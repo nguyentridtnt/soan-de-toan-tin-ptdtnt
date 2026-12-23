@@ -1,0 +1,16 @@
+{
+  "name": "Soạn Đề Toán – Tin | PTDTNT Tây Ninh",
+  "short_name": "Soạn Đề Toán-Tin",
+  "description": "Ứng dụng soạn Ma trận, Bảng đặc tả và Đề kiểm tra Tổ Toán – Tin (Lớp 6–12) Trường PTDTNT tỉnh Tây Ninh",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f294a",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

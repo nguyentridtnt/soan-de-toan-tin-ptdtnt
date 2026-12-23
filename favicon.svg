@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="24" fill="#0f294a"/>
+  <rect x="8" y="8" width="112" height="112" rx="18" fill="none" stroke="#f59e0b" stroke-width="3" opacity="0.85"/>
+  <text x="64" y="54" text-anchor="middle" font-family="Times New Roman, serif" font-size="38" font-weight="bold" fill="#ffffff">T–T</text>
+  <text x="64" y="84" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#fde68a">PTDTNT</text>
+  <text x="64" y="104" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#e2e8f0">TÂY NINH</text>
+</svg>

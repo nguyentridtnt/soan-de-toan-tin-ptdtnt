@@ -1,0 +1,2348 @@
+window.ExamApp = window.ExamApp || {};
+window.ExamApp.UI = window.ExamApp.UI || {};
+
+(function () {
+  let activeExamSet = 'official'; // 'official' | 'backup' (bộ đề gốc đang lắp ghép ở Mục 1)
+  let mixExamSet = 'official';    // 'official' | 'backup' (bộ đề gốc đang chọn trộn ở Mục 2)
+  let previewMode = 'GỐC';        // 'GỐC' | 'GỐC_SOL' | 'ANSWER_KEY' | 'OFFICIAL::<code>' | 'BACKUP_GỐC' | 'BACKUP_GỐC_SOL' | 'BACKUP_ANSWER_KEY' | 'BACKUP::<code>' | 'PROFILE::<id>'
+  let showSolutionsInSlots = true;
+  let lastMissingSlots = [];
+  let lastMeasuredExamPages = null;
+  let lastAuditAiHtml = '';
+  let lastAiReviewText = '';
+
+  function cleanOptText(text) {
+    if (ExamApp.DocxExport && ExamApp.DocxExport.stripOptionPrefix) {
+      return ExamApp.DocxExport.stripOptionPrefix(text);
+    }
+    return String(text || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, '').trim();
+  }
+
+  function cleanTfText(text) {
+    if (ExamApp.DocxExport && ExamApp.DocxExport.stripTfPrefix) {
+      return ExamApp.DocxExport.stripTfPrefix(text);
+    }
+    return String(text || '').replace(/^\s*[a-d][\.\)\:]\s+/i, '').trim();
+  }
+
+  function copyTextToClipboard(text) {
+    const str = String(text || '');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(str).catch(() => fallbackCopyText(str));
+    }
+    return fallbackCopyText(str);
+  }
+
+  function fallbackCopyText(str) {
+    return new Promise((resolve, reject) => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        resolve();
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function formatSlotQuestionText(q, type, num, includeSolution) {
+    if (!q) return '';
+    const lines = [`Câu ${num}. ${String(q.content || '').trim()}`];
+    if (type === 'mcq' && Array.isArray(q.options)) {
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.forEach((opt, oi) => lines.push(`${letters[oi]}. ${cleanOptText(opt)}`));
+      if (includeSolution) {
+        if (q.answer) lines.push(`Đáp án đúng: ${q.answer}`);
+        if (q.solution) lines.push(`Lời giải: ${q.solution}`);
+      }
+    } else if (type === 'tf' && Array.isArray(q.tfItems)) {
+      q.tfItems.forEach((it, ii) => {
+        const prefix = `${String.fromCharCode(97 + ii)})`;
+        lines.push(includeSolution ? `${prefix} [${it.correct ? 'Đ' : 'S'}] ${cleanTfText(it.text)}` : `${prefix} ${cleanTfText(it.text)}`);
+      });
+      if (includeSolution && q.solution) {
+        lines.push(`Lời giải: ${q.solution}`);
+      }
+    } else if (type === 'short') {
+      if (includeSolution) {
+        if (q.answer) lines.push(`Đáp số: ${q.answer}`);
+        if (q.solution) lines.push(`Lời giải: ${q.solution}`);
+      }
+    } else if (type === 'essay') {
+      if (includeSolution) {
+        if (Array.isArray(q.rubric) && q.rubric.length > 0) {
+          lines.push('Hướng dẫn chấm:');
+          q.rubric.forEach(r => lines.push(`- ${r.step} (${r.point}đ)`));
+        } else if (q.solution) {
+          lines.push(`Lời giải: ${q.solution}`);
+        }
+      }
+    }
+    return lines.join('\n');
+  }
+
+  function openSimilarExamModal(profile, origData, opts) {
+    const o = opts || {};
+    const sourceSet = (ExamApp.Mixer && ExamApp.Mixer.normalizeExamSet)
+      ? ExamApp.Mixer.normalizeExamSet(o.sourceSet || activeExamSet)
+      : 'official';
+    const defaultRadio = o.defaultMode || (sourceSet === 'official' ? 'save_backup' : 'replace_current');
+    const totalOrig = (origData.mcq || []).length + (origData.tf || []).length + (origData.short || []).length + (origData.essay || []).length;
+    if (totalOrig === 0) {
+      ExamApp.App.showToast('Đề gốc nguồn chưa có câu hỏi nào. Thầy hãy bấm "Bốc đề tự động từ Ngân hàng" hoặc nhập đề trước.', 'warn');
+      return;
+    }
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const defaultTitle = /dự\s*phòng/i.test(profile.meta.examType || '')
+      ? `${profile.meta.examType} (TƯƠNG TỰ)`
+      : `${profile.meta.examType} (ĐỀ DỰ PHÒNG)`;
+
+    const html = `
+      <div style="font-size:13.5px;line-height:1.5;">
+        ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('simExamAiBar') : ''}
+        <p style="margin-top:0;">AI sẽ dựa vào toàn bộ <strong>${totalOrig} câu hỏi</strong> hiện tại (<strong>${origData.mcq.length} NLC, ${origData.tf.length} Đ/S, ${origData.short.length} TLN, ${origData.essay.length} Tự luận</strong>) để sinh bộ câu hỏi tương tự mới: <strong>giữ nguyên 100% cùng Ma trận, Bảng đặc tả</strong>, đơn vị kiến thức và mức độ nhận thức (Biết / Hiểu / Vận dụng), khác số liệu/ngữ cảnh, chuẩn công thức Toán SGK, kèm đầy đủ đáp án &amp; lời giải chi tiết.</p>
+
+        <div class="form-group" style="margin-top:10px;padding:8px 10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="radio" name="simMode" value="save_backup" ${defaultRadio === 'save_backup' ? 'checked' : ''}>
+            <strong>📙 Lưu thành Đề gốc DỰ PHÒNG trong chính Hồ sơ này (chung 1 Ma trận – Đặc tả, trộn riêng) — Khuyên dùng</strong>
+          </label>
+        </div>
+
+        <div class="form-group" style="margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;">
+            <input type="radio" name="simMode" value="new_profile" ${defaultRadio === 'new_profile' ? 'checked' : ''}>
+            <span>Tạo thành một Hồ sơ mới tách biệt</span>
+          </label>
+          <input type="text" class="form-control" id="simNewTitle" value="${esc(defaultTitle)}" placeholder="Tên kì kiểm tra mới...">
+        </div>
+
+        <div class="form-group" style="margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="radio" name="simMode" value="replace_current" ${defaultRadio === 'replace_current' ? 'checked' : ''}>
+            <span>Thay thế trực tiếp các câu hỏi trong <strong>${sourceSet === 'backup' ? 'Đề gốc DỰ PHÒNG' : 'Đề gốc CHÍNH THỨC'}</strong> đang mở</span>
+          </label>
+        </div>
+
+        <div id="simProgressBox" style="display:none;margin-top:12px;padding:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;color:#1e3a8a;font-weight:600;"></div>
+      </div>
+    `;
+    const footer = `
+      <button type="button" class="btn btn-outline" id="btnSimCancel" onclick="ExamApp.App.closeModal()">Hủy</button>
+      <button type="button" class="btn btn-primary" id="btnSimStart">✨ Bắt đầu AI sinh đề tương tự</button>
+    `;
+
+    ExamApp.App.openModal('AI sinh Đề tương tự / Đề gốc Dự phòng chuẩn CT 2018', html, footer, (modal) => {
+      if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
+        ExamApp.GeminiAI.bindInlineKeyBar(modal, 'simExamAiBar');
+      }
+      const startBtn = modal.querySelector('#btnSimStart');
+      const cancelBtn = modal.querySelector('#btnSimCancel');
+      const progBox = modal.querySelector('#simProgressBox');
+
+      startBtn.addEventListener('click', async () => {
+        if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
+          ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi AI sinh đề.', 'warn');
+          const kInp = modal.querySelector('#simExamAiBar .inline-ai-key-inp');
+          if (kInp) kInp.focus();
+          return;
+        }
+        const mode = modal.querySelector('input[name="simMode"]:checked').value;
+        const newTitle = (modal.querySelector('#simNewTitle').value || '').trim() || defaultTitle;
+        startBtn.disabled = true;
+        cancelBtn.disabled = true;
+        startBtn.textContent = 'AI đang sinh đề tương tự...';
+        progBox.style.display = 'block';
+        progBox.textContent = 'Đang khởi tạo yêu cầu gửi trợ lý AI...';
+
+        try {
+          const gen = await ExamApp.GeminiAI.generateSimilarExam(profile, origData, (step, total, label) => {
+            progBox.textContent = `Đang sinh ${label} (${step}/${total})...`;
+          });
+
+          const newAssigned = { mcq: [], tf: [], short: [], essay: [] };
+          let countSaved = 0;
+          ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+            (gen[t] || []).forEach((q, idx) => {
+              const sourceQ = q || (origData[t] || [])[idx];
+              if (!sourceQ) return;
+              if (q) {
+                const cleanQ = ExamApp.Store.clone(q);
+                if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
+                if (Array.isArray(cleanQ.tfItems)) {
+                  cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+                }
+                const saved = ExamApp.Store.upsertQuestion(cleanQ);
+                newAssigned[t].push(saved.id);
+                countSaved++;
+              } else {
+                newAssigned[t].push(sourceQ.id);
+              }
+            });
+          });
+
+          if (countSaved === 0) {
+            throw new Error('AI chưa trả về câu hỏi mới nào. Thầy vui lòng kiểm tra API Key hoặc thử lại.');
+          }
+
+          if (mode === 'save_backup') {
+            ExamApp.Mixer.setAssignedObj(profile, 'backup', newAssigned);
+            ExamApp.Mixer.setVariantsArr(profile, 'backup', []);
+            profile.updatedAt = new Date().toISOString();
+            ExamApp.Store.save();
+            activeExamSet = 'backup';
+            mixExamSet = 'backup';
+            previewMode = 'BACKUP_GỐC';
+          } else if (mode === 'new_profile') {
+            const newProf = ExamApp.Store.clone(profile);
+            newProf.id = ExamApp.Store.uid('prof');
+            newProf.updatedAt = new Date().toISOString();
+            newProf.meta.examType = newTitle;
+            newProf.assignedQuestions = newAssigned;
+            newProf.mixedVariants = [];
+            newProf.backupAssignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
+            newProf.backupMixedVariants = [];
+            ExamApp.Store.getState().profiles.push(newProf);
+            ExamApp.Store.setActiveProfile(newProf.id);
+          } else {
+            ExamApp.Mixer.setAssignedObj(profile, sourceSet, newAssigned);
+            ExamApp.Mixer.setVariantsArr(profile, sourceSet, []);
+            profile.updatedAt = new Date().toISOString();
+            ExamApp.Store.save();
+          }
+
+          ExamApp.App.closeModal();
+          ExamApp.App.showToast(
+            mode === 'save_backup'
+              ? `Đã sinh thành công Đề gốc DỰ PHÒNG (${countSaved} câu mới, dùng chung 100% Ma trận – Đặc tả)!`
+              : `Đã sinh thành công ${countSaved} câu hỏi tương tự (đúng mức độ, đủ đáp án & lời giải)!`,
+            'success'
+          );
+          ExamApp.App.renderAll();
+        } catch (err) {
+          progBox.style.background = '#fef2f2';
+          progBox.style.borderColor = '#fecaca';
+          progBox.style.color = '#991b1b';
+          progBox.textContent = err.message;
+          startBtn.disabled = false;
+          cancelBtn.disabled = false;
+          startBtn.textContent = '✨ Thử lại';
+          ExamApp.App.showToast('Lỗi khi AI sinh đề tương tự.', 'error');
+        }
+      });
+    });
+  }
+
+  function renderQuestionSolutionHtml(q, type, m, renderRich, esc, fmt) {
+    if (!q) return '';
+    if (type === 'mcq') {
+      const ans = String(q.answer || 'A').trim().toUpperCase();
+      const sol = q.solution ? `<div style="margin-top:3px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : '';
+      return `<div class="exam-slot-solution"><strong>Đáp án đúng:</strong> <span style="font-weight:700;color:#15803d;">${esc(ans)}</span>${sol}</div>`;
+    }
+    if (type === 'tf') {
+      const items = q.tfItems || [];
+      const codeStr = items.map(it => (it.correct ? 'Đ' : 'S')).join('');
+      const detail = items.map((it, ii) => `${String.fromCharCode(97 + ii)}) ${it.correct ? 'Đúng' : 'Sai'}`).join(' · ');
+      const sol = q.solution ? `<div style="margin-top:3px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : '';
+      return `<div class="exam-slot-solution"><strong>Đáp án:</strong> <span style="font-weight:700;color:#15803d;">${esc(codeStr)}</span> <span style="color:#475569;">(${esc(detail)})</span>${sol}</div>`;
+    }
+    if (type === 'short') {
+      const ans = q.answer ? renderRich(String(q.answer)) : '<em>Chưa có đáp số</em>';
+      const sol = q.solution ? `<div style="margin-top:3px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : '';
+      return `<div class="exam-slot-solution"><strong>Đáp số:</strong> <span style="font-weight:700;color:#15803d;">${ans}</span>${sol}</div>`;
+    }
+    const rubric = Array.isArray(q.rubric) && q.rubric.length > 0
+      ? q.rubric
+      : (q.solution ? [{ step: q.solution, point: (m && m.weights && m.weights.essayDefault) || 1 }] : []);
+    if (rubric.length === 0) {
+      return '<div class="exam-slot-solution"><strong>Hướng dẫn chấm:</strong> <em>Chưa nhập hướng dẫn chấm chi tiết.</em></div>';
+    }
+    const stepsHtml = rubric.map(rb => `<li>${renderRich(rb.step || '')} <strong>(${fmt(rb.point, 2)}đ)</strong></li>`).join('');
+    return `<div class="exam-slot-solution"><strong>Hướng dẫn chấm &amp; Thang điểm:</strong><ul style="margin:3px 0 0 18px;padding:0;">${stepsHtml}</ul></div>`;
+  }
+
+  function renderExamPaperHtml(profile, examData, opts) {
+    const options = opts || {};
+    const withSolutions = Boolean(options.withSolutions);
+    const m = profile.meta;
+    const stats = ExamApp.Store.computeMatrixStats(profile);
+    const fmt = ExamApp.Store.formatVnNum;
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const renderRich = ExamApp.MathRenderer.renderRichContent;
+    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const ptsFmt = (n) => (ExamApp.DocxExport && ExamApp.DocxExport.formatExamPts)
+      ? ExamApp.DocxExport.formatExamPts(n)
+      : ExamApp.Store.formatVnNum(n);
+    const pageStr = (ExamApp.DocxExport && ExamApp.DocxExport.estimateExamPages)
+      ? ExamApp.DocxExport.estimateExamPages(examData)
+      : '03';
+    const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(examData)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+    const codeLabel = examData.code || 'GỐC';
+    const isBackupExam = (examData && examData.examSet === 'backup') || (options && options.examSet === 'backup') || /dự\s*phòng/i.test(m.examType || '');
+    const examStatusLabel = isBackupExam ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC';
+
+    const renderVis = (q) => q.svg
+      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}">${q.svg}</div>`
+      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:200px;"></div>` : '');
+
+    return `<div class="a4-paper" data-footer-left="Mã đề ${esc(codeLabel)}">
+      <table class="exam-header-tbl official-header">
+        <tr>
+          <td style="width:49%;text-align:center;font-weight:700;font-size:11pt;">
+            ${esc(m.department)}<br>
+            ${esc(m.school)}<br>
+            ${examStatusLabel}<br>
+            <span style="font-weight:400;font-style:italic;">(Đề thi có <span class="exam-page-count">${pageStr}</span> trang)</span>
+          </td>
+          <td style="width:51%;text-align:center;font-weight:700;font-size:11pt;">
+            ${esc(m.examType.toUpperCase())}<br>
+            NĂM HỌC ${esc(m.schoolYear)}<br>
+            Môn kiểm tra: ${subjName}, Lớp: ${m.grade}<br>
+            Thời gian làm bài: ${m.duration} phút<br>
+            <span style="font-weight:400;font-style:italic;">(không kể thời gian phát đề)</span>
+          </td>
+        </tr>
+      </table>
+
+      <div class="exam-student-row">
+        <div class="exam-student-info">
+          Họ và tên học sinh: ..................................................................<br>
+          Số báo danh: ............................... lớp ...................................
+        </div>
+        <div class="exam-code-box">Mã đề: ${esc(examData.code || 'GỐC')}</div>
+      </div>
+
+      ${examData.mcq.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.mcq || 'I'}. Câu trắc nghiệm nhiều phương án lựa chọn (${ptsFmt(stats.typePoints.mcq)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.mcq.length}. Mỗi câu hỏi thí sinh chỉ chọn một phương án.</div>
+        ${examData.mcq.map((q, i) => {
+          const cleanOpts = [0, 1, 2, 3].map(oi => cleanOptText((q.options || [])[oi] || ''));
+          const hasCodeOpt = cleanOpts.some(o => String(o).includes('```'));
+          return `<div class="exam-q">
+            <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
+            ${renderVis(q)}
+            <div class="exam-opts ${hasCodeOpt ? 'single-col' : ''}">
+              ${['A', 'B', 'C', 'D'].map((ltr, oi) => `<div><strong>${ltr}.</strong> ${renderRich(cleanOpts[oi])}</div>`).join('')}
+            </div>
+            ${withSolutions ? renderQuestionSolutionHtml(q, 'mcq', m, renderRich, esc, fmt) : ''}
+          </div>`;
+        }).join('')}
+      ` : ''}
+
+      ${examData.tf.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.tf || 'II'}. Câu trắc nghiệm đúng sai (${ptsFmt(stats.typePoints.tf)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.tf.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.</div>
+        ${examData.tf.map((q, i) => `
+          <div class="exam-q">
+            <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
+            ${renderVis(q)}
+            <div style="margin-left:14px;margin-top:4px;">
+              ${(q.tfItems || []).map((it, ii) => `<div><strong>${String.fromCharCode(97 + ii)})</strong> ${renderRich(cleanTfText(it.text))}</div>`).join('')}
+            </div>
+            ${withSolutions ? renderQuestionSolutionHtml(q, 'tf', m, renderRich, esc, fmt) : ''}
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${examData.short.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.short || 'III'}. Câu trắc nghiệm trả lời ngắn (${ptsFmt(stats.typePoints.short)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.short.length}.</div>
+        ${examData.short.map((q, i) => `
+          <div class="exam-q">
+            <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
+            ${renderVis(q)}
+            ${withSolutions ? renderQuestionSolutionHtml(q, 'short', m, renderRich, esc, fmt) : ''}
+          </div>
+        `).join('')}
+      ` : ''}
+
+      ${examData.essay.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.essay || 'IV'}. Tự luận (${ptsFmt(stats.typePoints.essay)} điểm)</div>
+        ${examData.essay.map((q, i) => `
+          <div class="exam-q">
+            <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
+            ${renderVis(q)}
+            ${withSolutions ? renderQuestionSolutionHtml(q, 'essay', m, renderRich, esc, fmt) : ''}
+          </div>
+        `).join('')}
+      ` : ''}
+
+      <div style="text-align:center;font-weight:700;margin-top:20px;">------ HẾT ------</div>
+      <div class="exam-footer-bar">
+        <span>Mã đề ${esc(codeLabel)}</span>
+        <span>Trang 1/${Number(pageStr) || 1}</span>
+      </div>
+    </div>`;
+  }
+
+  function renderAnswerKeyPaperHtml(profile, examList) {
+    const m = profile.meta;
+    const stats = ExamApp.Store.computeMatrixStats(profile);
+    const fmt = ExamApp.Store.formatVnNum;
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const renderRich = ExamApp.MathRenderer.renderRichContent;
+    const ptsFmt = (n) => (ExamApp.DocxExport && ExamApp.DocxExport.formatExamPts)
+      ? ExamApp.DocxExport.formatExamPts(n)
+      : ExamApp.Store.formatVnNum(n);
+    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const list = (examList && examList.length > 0) ? examList : [ExamApp.Mixer.resolveOriginalExamData(profile, ExamApp.Store.getState().questionBank)];
+    const base = list[0];
+    const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(base)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+    const isReserve = (base && base.examSet === 'backup') || /dự\s*phòng/i.test(m.examType || '');
+
+    const tfRuleHtml = (!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026')
+      ? `<div style="margin:2px 0 6px;font-size:11pt;line-height:1.4;">
+          - Thí sinh chỉ lựa chọn chính xác 01 ý trong 01 câu hỏi được 0,1 điểm;<br>
+          - Thí sinh chỉ lựa chọn chính xác 02 ý trong 01 câu hỏi được 0,25 điểm;<br>
+          - Thí sinh chỉ lựa chọn chính xác 03 ý trong 01 câu hỏi được 0,5 điểm;<br>
+          - Thí sinh chỉ lựa chọn chính xác 04 ý trong 01 câu hỏi được 1 điểm.
+        </div>`
+      : `<div style="margin:2px 0 6px;font-size:11pt;">- Mỗi ý trả lời đúng thí sinh được ${fmt(m.weights.tf)} điểm.</div>`;
+
+    return `<div class="a4-paper ans-key-paper" data-footer-left="Đáp án &amp; Hướng dẫn chấm">
+      <div class="ans-key-header">
+        ${esc(m.department)}<br>
+        ${esc(m.school)}<br>
+        ĐÁP ÁN ${esc(m.examType.toUpperCase())} - NĂM HỌC ${esc(m.schoolYear)}<br>
+        Môn : ${subjName} ${m.grade}<br>
+        ${isReserve ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC'}
+      </div>
+
+      ${base.mcq.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.mcq || 'I'}. Câu trắc nghiệm nhiều phương án lựa chọn (${ptsFmt(stats.typePoints.mcq)} điểm). Thí sinh trả lời từ câu 1 đến câu ${base.mcq.length} (Mỗi câu trả lời đúng thí sinh được ${fmt(m.weights.mcq)} điểm)</div>
+        <table class="ans-key-tbl">
+          <thead>
+            <tr>
+              <th style="width:110px;">Câu\\Mã Đề</th>
+              ${list.map(v => `<th>${esc(v.code || 'GỐC')}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${Array.from({ length: base.mcq.length }, (_, i) => `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${i + 1}</td>
+                ${list.map(v => `<td style="text-align:center;font-weight:700;">${esc(String((v.mcq[i] && v.mcq[i].answer) || 'A').trim().toUpperCase())}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+
+      ${base.tf.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.tf || 'II'}. Câu trắc nghiệm đúng sai (${ptsFmt(stats.typePoints.tf)} điểm). Thí sinh trả lời từ câu 1 đến câu ${base.tf.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.</div>
+        ${tfRuleHtml}
+        <table class="ans-key-tbl">
+          <thead>
+            <tr>
+              <th style="width:110px;">Câu\\Mã Đề</th>
+              ${list.map(v => `<th>${esc(v.code || 'GỐC')}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${Array.from({ length: base.tf.length }, (_, i) => `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${i + 1}</td>
+                ${list.map(v => {
+                  const q = v.tf[i];
+                  const ans = q ? (q.tfItems || []).map(it => (it.correct ? 'Đ' : 'S')).join('') : '';
+                  return `<td style="text-align:center;font-weight:700;">${esc(ans)}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+
+      ${base.short.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.short || 'III'}. Câu trắc nghiệm trả lời ngắn (${ptsFmt(stats.typePoints.short)} điểm). Thí sinh trả lời từ câu 1 đến câu ${base.short.length}. Mỗi câu trả lời đúng thí sinh được ${fmt(m.weights.short)} điểm</div>
+        <table class="ans-key-tbl">
+          <thead>
+            <tr>
+              <th style="width:110px;">Câu\\Mã Đề</th>
+              ${list.map(v => `<th>${esc(v.code || 'GỐC')}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${Array.from({ length: base.short.length }, (_, i) => `
+              <tr>
+                <td style="text-align:center;font-weight:700;">${i + 1}</td>
+                ${list.map(v => {
+                  let rawAns = String((v.short[i] && v.short[i].answer) || '').trim();
+                  if (rawAns && !rawAns.includes('$') && /[\\^_]/.test(rawAns)) {
+                    rawAns = `$${rawAns}$`;
+                  }
+                  return `<td style="text-align:center;font-weight:700;">${renderRich(rawAns)}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+
+      ${base.essay.length > 0 ? `
+        <div class="exam-section-title">PHẦN ${partRom.essay || 'IV'}. Tự luận (${ptsFmt(stats.typePoints.essay)} điểm)</div>
+        <table class="ans-key-tbl">
+          <thead>
+            <tr>
+              <th style="width:55px;">Câu</th>
+              <th>HƯỚNG DẪN CHẤM</th>
+              <th style="width:95px;">THANG ĐIỂM</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${base.essay.map((q, idx) => {
+              const rubric = Array.isArray(q.rubric) && q.rubric.length > 0
+                ? q.rubric
+                : [{ step: q.solution || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: m.weights.essayDefault || 1.0 }];
+              const qTotal = rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) || (m.weights.essayDefault || 1.0);
+              return `
+                <tr>
+                  <td style="text-align:center;font-weight:700;">${idx + 1}</td>
+                  <td><strong>${renderRich(q.content)}</strong></td>
+                  <td style="text-align:center;font-weight:700;">${esc(ptsFmt(qTotal))}</td>
+                </tr>
+                ${rubric.map(rb => `
+                  <tr>
+                    <td></td>
+                    <td>${renderRich(rb.step || '')}</td>
+                    <td style="text-align:center;">${esc(ptsFmt(rb.point))}</td>
+                  </tr>
+                `).join('')}
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+
+      <div style="font-style:italic;font-size:11pt;margin-top:8px;">
+        Lưu ý: Nếu thí sinh giải bằng phương pháp khác mà kết quả vẫn đúng so với đáp án thì vẫn chấm điểm tối đa.
+      </div>
+      <div class="exam-footer-bar">
+        <span>Đáp án &amp; Hướng dẫn chấm</span>
+        <span>Trang 1/1</span>
+      </div>
+    </div>`;
+  }
+
+  function paginateA4Preview(container) {
+    if (!container) return;
+    if (container.querySelector('.a4-pages-stack')) return;
+    const paper = container.querySelector('.a4-paper');
+    if (!paper || !paper.parentNode) return;
+
+    const footerLeft = paper.getAttribute('data-footer-left') || 'Mã đề GỐC';
+    const isAnsKey = paper.classList.contains('ans-key-paper');
+    const oldFooter = paper.querySelector('.exam-footer-bar');
+    if (oldFooter) oldFooter.remove();
+
+    const rawChildren = Array.from(paper.children).filter(el => el.tagName !== 'STYLE' && el.tagName !== 'SCRIPT');
+    if (rawChildren.length === 0) return;
+
+    const maxBodyH = 915;
+    const measureH = (el) => {
+      const rect = el.getBoundingClientRect();
+      const cs = window.getComputedStyle(el);
+      return rect.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    };
+    const heights = rawChildren.map(measureH);
+
+    const pages = [];
+    let curPage = [];
+    let curH = 0;
+
+    for (let i = 0; i < rawChildren.length; i++) {
+      const el = rawChildren[i];
+      const h = heights[i];
+      const isSectionHead = el.classList.contains('exam-section-title');
+      if (isSectionHead && i + 1 < rawChildren.length) {
+        const nextPreviewH = Math.min(heights[i + 1] || 0, 140);
+        if (curH > 0 && curH + h + nextPreviewH > maxBodyH) {
+          pages.push(curPage);
+          curPage = [el];
+          curH = h;
+          continue;
+        }
+      }
+      if (curH > 0 && curH + h > maxBodyH) {
+        pages.push(curPage);
+        curPage = [el];
+        curH = h;
+      } else {
+        curPage.push(el);
+        curH += h;
+      }
+    }
+    if (curPage.length > 0) pages.push(curPage);
+    if (pages.length === 0) return;
+
+    const totalPages = pages.length;
+    lastMeasuredExamPages = isAnsKey ? null : totalPages;
+    const pageCountSpan = paper.querySelector('.exam-page-count');
+    if (pageCountSpan) {
+      pageCountSpan.textContent = String(totalPages).padStart(2, '0');
+    }
+
+    const stack = document.createElement('div');
+    stack.className = 'a4-pages-stack';
+
+    pages.forEach((nodes, idx) => {
+      const pageEl = document.createElement('div');
+      pageEl.className = `a4-paper a4-page${isAnsKey ? ' ans-key-paper' : ''}`;
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'a4-page-body';
+      nodes.forEach((n, ni) => {
+        if (idx > 0 && ni === 0) n.style.marginTop = '0';
+        bodyEl.appendChild(n);
+      });
+      const ftr = document.createElement('div');
+      ftr.className = 'exam-footer-bar';
+      const leftSpan = document.createElement('span');
+      leftSpan.textContent = footerLeft;
+      const rightSpan = document.createElement('span');
+      rightSpan.textContent = `Trang ${idx + 1}/${totalPages}`;
+      ftr.appendChild(leftSpan);
+      ftr.appendChild(rightSpan);
+
+      pageEl.appendChild(bodyEl);
+      pageEl.appendChild(ftr);
+      stack.appendChild(pageEl);
+    });
+
+    paper.parentNode.replaceChild(stack, paper);
+  }
+
+  function syncPrintFooterStyle(leftText) {
+    if (typeof document === 'undefined' || !document.head) return;
+    let styleEl = document.getElementById('examPrintFooterStyle');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'examPrintFooterStyle';
+      document.head.appendChild(styleEl);
+    }
+    const safeLeft = String(leftText || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')
+      .replace(/[\r\n]+/g, ' ');
+    styleEl.textContent = `
+@media print {
+  @page {
+    @bottom-left {
+      content: "${safeLeft}";
+      font-family: "Times New Roman", Times, serif;
+      font-size: 11pt;
+      color: #595959;
+      border-top: 1px solid #595959;
+      padding-top: 4px;
+      width: 50%;
+      text-align: left;
+      vertical-align: top;
+    }
+    @bottom-right {
+      content: "Trang " counter(page) "/" counter(pages);
+      font-family: "Times New Roman", Times, serif;
+      font-size: 11pt;
+      color: #595959;
+      border-top: 1px solid #595959;
+      padding-top: 4px;
+      width: 50%;
+      text-align: right;
+      vertical-align: top;
+    }
+  }
+}`;
+  }
+
+  function openManualPickModal(profile, type, slotIdx, onPicked, examSet) {
+    const setKey = (ExamApp.Mixer && ExamApp.Mixer.normalizeExamSet) ? ExamApp.Mixer.normalizeExamSet(examSet || activeExamSet) : 'official';
+    const setTitle = setKey === 'backup' ? 'Đề gốc DỰ PHÒNG' : 'Đề gốc CHÍNH THỨC';
+    const bank = ExamApp.Store.getState().questionBank;
+    const reqs = ExamApp.Mixer.getMatrixRequirements(profile);
+    const slotReq = (reqs && reqs[type] && reqs[type][slotIdx]) || null;
+    const levelNames = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
+    const typeNames = { mcq: 'Nhiều lựa chọn', tf: 'Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' };
+    const esc = ExamApp.MathRenderer.escapeHtml;
+
+    const assigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
+    const curQid = (assigned[type] || [])[slotIdx] || null;
+    const curQ = curQid ? ExamApp.Store.getQuestionById(curQid) : null;
+    const usedElsewhere = new Set();
+    ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+      (assigned[t] || []).forEach((id, i) => {
+        if (id && !(t === type && i === slotIdx)) usedElsewhere.add(id);
+      });
+    });
+    // Tránh chọn trùng câu đã sử dụng ở đề gốc còn lại (Chính thức <-> Dự phòng)
+    ExamApp.Mixer.getOtherAssignedIdSet(profile, setKey).forEach(id => usedElsewhere.add(id));
+
+    const allowedUnitIds = slotReq
+      ? (type === 'tf' ? Array.from(slotReq.unitIds || []) : [slotReq.unitId].filter(Boolean))
+      : [];
+    const reqUnitName = slotReq
+      ? (type === 'tf' ? (Array.from(slotReq.unitNames || []).join(' · ') || 'Theo Ma trận') : (slotReq.unitName || ''))
+      : 'Theo Ma trận hiện tại';
+    const reqLevel = slotReq
+      ? (type === 'tf' ? ((slotReq.items && slotReq.items[0] && slotReq.items[0].level) || 'hieu') : (slotReq.level || 'hieu'))
+      : 'hieu';
+    const reqComp = slotReq
+      ? (type === 'tf' ? ((slotReq.items && slotReq.items[0] && slotReq.items[0].competency) || ExamApp.Presets.getDefaultCompCode(profile.meta.subject)) : (slotReq.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject)))
+      : ExamApp.Presets.getDefaultCompCode(profile.meta.subject);
+
+    const pool = bank.filter(q => {
+      if (q.subject !== profile.meta.subject || Number(q.grade) !== Number(profile.meta.grade) || q.type !== type) return false;
+      if (usedElsewhere.has(q.id) || q.id === curQid) return false;
+      if (allowedUnitIds.length > 0 && !allowedUnitIds.includes(q.unitId)) return false;
+      if (type !== 'tf' && slotReq && slotReq.level && q.level !== slotReq.level) return false;
+      return true;
+    });
+
+    const reqBannerHtml = `
+      <div style="padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;margin-bottom:10px;font-size:12.5px;line-height:1.45;">
+        <strong style="color:#1e3a8a;">📌 Yêu cầu Ma trận – Đặc tả tại Vị trí #${slotIdx + 1} (giữ nguyên không thay đổi):</strong>
+        <div style="margin-top:4px;color:#1e293b;">
+          • <strong>Dạng câu:</strong> ${esc(typeNames[type] || type)} &nbsp;|&nbsp;
+          <strong>Mức độ:</strong> ${type === 'tf' && slotReq && slotReq.items ? esc(slotReq.items.map(it => `${it.label}: ${levelNames[it.level] || it.level}`).join(', ')) : esc(levelNames[reqLevel] || reqLevel)} &nbsp;|&nbsp;
+          <strong>Năng lực:</strong> ${esc(reqComp)}
+        </div>
+        <div style="color:#1e293b;">• <strong>Đơn vị kiến thức:</strong> ${esc(reqUnitName)}</div>
+      </div>
+      ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('swapSlotAiBar') : ''}
+    `;
+
+    const poolListHtml = pool.length === 0
+      ? `<div style="padding:14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;font-size:13px;color:#92400e;">
+          <strong>Chưa có câu hỏi thay thế phù hợp trong Ngân hàng</strong> (khớp đúng đơn vị kiến thức và mức độ theo Ma trận – Đặc tả mà chưa dùng ở vị trí khác).
+          <div style="margin-top:6px;">Thầy hãy bấm nút <strong>✨ AI sinh câu hỏi mới khớp đúng Ma trận – Đặc tả</strong> hoặc <strong>Bỏ trống vị trí này</strong> để dùng chức năng <em>AI sinh câu hỏi còn thiếu</em>.</div>
+        </div>`
+      : pool.map(q => `
+          <div style="border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+              <span>
+                <span class="badge badge-${q.level}">${esc(levelNames[q.level] || q.level)}</span>
+                <span class="badge badge-comp">${esc(q.competency)}</span>
+              </span>
+              <button type="button" class="btn btn-xs btn-primary btn-pick-one" data-qid="${esc(q.id)}">Chọn câu này</button>
+            </div>
+            <div style="font-size:13px;">${ExamApp.MathRenderer.renderRichContent(q.content)}</div>
+          </div>
+        `).join('');
+
+    const html = `${reqBannerHtml}<div id="swapSlotListWrap">${poolListHtml}</div>`;
+    const footer = `
+      ${curQid ? '<button type="button" class="btn btn-outline btn-sm" id="btnClearSingleSlot">Bỏ trống vị trí này</button>' : ''}
+      <button type="button" class="btn btn-warning btn-sm" id="btnAiGenSingleSlot">✨ AI sinh câu hỏi mới khớp đúng Ma trận – Đặc tả</button>
+      <button type="button" class="btn btn-outline" onclick="ExamApp.App.closeModal()">Đóng</button>
+    `;
+
+    ExamApp.App.openModal(`Chọn lại câu hỏi đúng Ma trận – Đặc tả (${setTitle} · Vị trí #${slotIdx + 1})`, html, footer, (modal) => {
+      if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
+        ExamApp.GeminiAI.bindInlineKeyBar(modal, 'swapSlotAiBar');
+      }
+      modal.querySelectorAll('.btn-pick-one').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
+          targetAssigned[type][slotIdx] = btn.getAttribute('data-qid');
+          ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+          ExamApp.Mixer.setVariantsArr(profile, setKey, []);
+          ExamApp.Store.save();
+          ExamApp.App.closeModal();
+          onPicked();
+        });
+      });
+
+      const clearBtn = modal.querySelector('#btnClearSingleSlot');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
+          targetAssigned[type][slotIdx] = null;
+          ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+          ExamApp.Mixer.setVariantsArr(profile, setKey, []);
+          ExamApp.Store.save();
+          ExamApp.App.closeModal();
+          ExamApp.App.showToast('Đã bỏ trống vị trí này (thầy có thể bấm "AI sinh câu hỏi còn thiếu").', 'info');
+          onPicked();
+        });
+      }
+
+      const aiBtn = modal.querySelector('#btnAiGenSingleSlot');
+      if (aiBtn) {
+        aiBtn.addEventListener('click', async () => {
+          if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
+            ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi AI sinh câu mới.', 'warn');
+            const kInp = modal.querySelector('#swapSlotAiBar .inline-ai-key-inp');
+            if (kInp) kInp.focus();
+            return;
+          }
+          if (!allowedUnitIds[0]) {
+            ExamApp.App.showToast('Vị trí này chưa có đơn vị kiến thức trong Ma trận.', 'warn');
+            return;
+          }
+          aiBtn.disabled = true;
+          aiBtn.textContent = 'AI đang sinh câu hỏi đúng Ma trận...';
+          try {
+            const slotSpec = {
+              type,
+              slotIdx,
+              unitId: allowedUnitIds[0],
+              chapterId: slotReq ? (type === 'tf' ? Array.from(slotReq.chapterIds || [])[0] : slotReq.chapterId) : '',
+              unitName: reqUnitName,
+              level: reqLevel,
+              competency: reqComp,
+              tfLevels: type === 'tf' && slotReq && slotReq.items ? slotReq.items.map(i => i.level) : undefined,
+              avoidContent: curQ ? curQ.content : ''
+            };
+            const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, [slotSpec]);
+            if (!Array.isArray(generated) || generated.length === 0) {
+              throw new Error('AI chưa trả về câu hỏi hợp lệ. Vui lòng thử lại.');
+            }
+            const cleanQ = Object.assign({
+              subject: profile.meta.subject,
+              grade: Number(profile.meta.grade),
+              unitId: slotSpec.unitId,
+              chapterId: slotSpec.chapterId,
+              type,
+              level: slotSpec.level,
+              competency: slotSpec.competency
+            }, generated[0]);
+            cleanQ.type = type;
+            cleanQ.unitId = slotSpec.unitId;
+            cleanQ.level = slotSpec.level;
+            if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
+            if (Array.isArray(cleanQ.tfItems)) {
+              cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+            }
+            const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
+            const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
+            targetAssigned[type][slotIdx] = savedQ.id;
+            ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+            ExamApp.Mixer.setVariantsArr(profile, setKey, []);
+            ExamApp.Store.save();
+            ExamApp.App.closeModal();
+            ExamApp.App.showToast('AI đã sinh câu hỏi mới khớp đúng Ma trận – Đặc tả và thay vào đề!', 'success');
+            onPicked();
+          } catch (err) {
+            ExamApp.App.showToast(err.message, 'error');
+            aiBtn.disabled = false;
+            aiBtn.textContent = '✨ AI sinh câu hỏi mới khớp đúng Ma trận – Đặc tả';
+          }
+        });
+      }
+    });
+  }
+
+  function render(container) {
+    const profile = ExamApp.Store.getActiveProfile();
+    if (!profile) return;
+    const bank = ExamApp.Store.getState().questionBank;
+    const allProfiles = ExamApp.Store.getState().profiles || [];
+    const stats = ExamApp.Store.computeMatrixStats(profile);
+    const fmt = ExamApp.Store.formatVnNum;
+    const esc = ExamApp.MathRenderer.escapeHtml;
+
+    const assigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+    const needMcq = stats.counters.mcq;
+    const needTf = stats.tfQuestionCount;
+    const needShort = stats.counters.short;
+    const needEssay = stats.counters.essay;
+    const totalNeed = needMcq + needTf + needShort + needEssay;
+
+    const officialOrigData = ExamApp.Mixer.resolveOriginalExamData(profile, bank, 'official');
+    const backupOrigData = ExamApp.Mixer.resolveOriginalExamData(profile, bank, 'backup');
+    const officialVariants = ExamApp.Mixer.getVariantsArr(profile, 'official');
+    const backupVariants = ExamApp.Mixer.getVariantsArr(profile, 'backup');
+    const officialCount = officialOrigData.mcq.length + officialOrigData.tf.length + officialOrigData.short.length + officialOrigData.essay.length;
+    const backupCount = backupOrigData.mcq.length + backupOrigData.tf.length + backupOrigData.short.length + backupOrigData.essay.length;
+    const overlapIds = ExamApp.Mixer.getSetOverlapIds(profile);
+
+    const origData = activeExamSet === 'backup' ? backupOrigData : officialOrigData;
+    const mixOrigData = mixExamSet === 'backup' ? backupOrigData : officialOrigData;
+    const mixVariants = mixExamSet === 'backup' ? backupVariants : officialVariants;
+    const variants = officialVariants;
+    const otherProfiles = allProfiles.filter(p => p.id !== profile.id);
+    const audit = ExamApp.Store.auditProfile(profile, bank);
+    const hasAuditIssues = audit.findings.some(f => f.level === 'warn' || f.level === 'error');
+    const legalDocs = (ExamApp.Presets && ExamApp.Presets.CT2018_LEGAL_DOCS) || [];
+
+    const auditHtml = audit.findings.map(f => {
+      const label = f.level === 'ok' ? 'Đạt' : (f.level === 'warn' ? 'Lưu ý' : 'Cần sửa');
+      const legalTag = f.legalRef ? ` <span class="audit-legal-badge">${esc(f.legalRef)}</span>` : '';
+      const fixBtn = (f.level === 'warn' || f.level === 'error')
+        ? ` <button type="button" class="btn btn-xs btn-soft btn-ai-fix-one" style="margin-left:8px;">✨ AI gợi ý &amp; sửa (CT 2018)</button>`
+        : '';
+      return `<div class="audit-item ${f.level}">
+        <div style="flex:1;">
+          <strong>[${label}] ${esc(f.category)}:</strong>${legalTag}
+          <span>${esc(f.message)}</span>
+        </div>${fixBtn}
+      </div>`;
+    }).join('');
+
+    const legalDocsHtml = legalDocs.length > 0 ? `
+      <details class="legal-ref-panel">
+        <summary>📜 Căn cứ pháp lí Chương trình GDPT 2018 &amp; Công văn kiểm tra, đánh giá đã đối chiếu (${legalDocs.length} văn bản)</summary>
+        <ul class="legal-ref-list">
+          ${legalDocs.map(d => `<li><strong>${esc(d.code)}</strong> <em>(${esc(d.date)})</em> — ${esc(d.title)}: <span style="color:#475569;">${esc(d.scope)}</span></li>`).join('')}
+        </ul>
+      </details>
+    ` : '';
+
+    const variantCheckHtml = (audit.variantReport && audit.variantReport.length > 0) ? `
+      <div style="margin-top:12px;">
+        <strong style="display:block;font-size:13px;color:#0f294a;margin-bottom:6px;">Đối chiếu chi tiết Đề gốc – Đề trộn – Đáp án sau trộn (${audit.variantReport.length} mã đề):</strong>
+        <div class="table-scroll">
+          <table class="cv-table" style="min-width:580px;">
+            <thead>
+              <tr>
+                <th>Mã đề</th>
+                <th>Phần I (NLC)</th>
+                <th>Phần II (Đ/S)</th>
+                <th>Phần III (TLN)</th>
+                <th>Phần IV (TL)</th>
+                <th>Kết luận</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${audit.variantReport.map(vr => `
+                <tr>
+                  <td style="text-align:center;font-weight:700;">${esc(vr.code)}</td>
+                  <td style="text-align:center;color:${vr.mcqOk ? '#15803d' : '#b91c1c'};">${vr.mcqOk ? '✓ Khớp' : '✗ Lệch'}</td>
+                  <td style="text-align:center;color:${vr.tfOk ? '#15803d' : '#b91c1c'};">${vr.tfOk ? '✓ Khớp' : '✗ Lệch'}</td>
+                  <td style="text-align:center;color:${vr.shortOk ? '#15803d' : '#b91c1c'};">${vr.shortOk ? '✓ Khớp' : '✗ Lệch'}</td>
+                  <td style="text-align:center;color:${vr.essayOk ? '#15803d' : '#b91c1c'};">${vr.essayOk ? '✓ Khớp' : '✗ Lệch'}</td>
+                  <td style="text-align:center;font-weight:700;color:${vr.ok ? '#15803d' : '#b91c1c'};">${vr.ok ? 'Chính xác' : esc(vr.issues[0] || 'Cần trộn lại')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : '';
+
+    let targetProfile = profile;
+    let targetData = officialOrigData;
+    let targetVariants = officialVariants;
+    let targetExamSet = 'official';
+    let previewHtml = '';
+    let previewHeading = `4. Xem trước bản in A4 – Đang xem: Đề GỐC CHÍNH THỨC`;
+
+    if (previewMode.startsWith('PROFILE::')) {
+      const pid = previewMode.slice('PROFILE::'.length);
+      const found = otherProfiles.find(p => p.id === pid);
+      if (found) {
+        targetProfile = found;
+        targetData = ExamApp.Mixer.resolveOriginalExamData(found, bank, 'official');
+        targetVariants = ExamApp.Mixer.getVariantsArr(found, 'official');
+        const subjLbl = found.meta.subject === 'it' ? 'Tin học' : 'Toán';
+        previewHeading = `4. Xem trước bản in A4 – Đề GỐC: ${subjLbl} Lớp ${found.meta.grade} (${found.meta.examType})`;
+        previewHtml = renderExamPaperHtml(found, targetData, { withSolutions: false });
+      } else {
+        previewMode = 'GỐC';
+        previewHtml = renderExamPaperHtml(profile, officialOrigData, { withSolutions: false });
+      }
+    } else if (previewMode === 'GỐC_SOL') {
+      targetData = officialOrigData;
+      targetVariants = officialVariants;
+      targetExamSet = 'official';
+      previewHeading = '4. Xem trước bản in A4 – Đề GỐC CHÍNH THỨC (kèm đáp án & lời giải chi tiết)';
+      previewHtml = renderExamPaperHtml(profile, officialOrigData, { withSolutions: true });
+    } else if (previewMode === 'ANSWER_KEY') {
+      targetData = officialOrigData;
+      targetVariants = officialVariants;
+      targetExamSet = 'official';
+      const keyList = officialVariants.length > 0 ? officialVariants : [officialOrigData];
+      previewHeading = `4. Xem trước bản in A4 – Đáp án ĐỀ CHÍNH THỨC (${officialVariants.length > 0 ? officialVariants.length + ' mã đề' : 'Đề GỐC'})`;
+      previewHtml = renderAnswerKeyPaperHtml(profile, keyList);
+    } else if (previewMode === 'GỐC') {
+      targetData = officialOrigData;
+      targetVariants = officialVariants;
+      targetExamSet = 'official';
+      previewHeading = '4. Xem trước bản in A4 – Đang xem: Đề GỐC CHÍNH THỨC (không đáp án)';
+      previewHtml = renderExamPaperHtml(profile, officialOrigData, { withSolutions: false });
+    } else if (previewMode === 'BACKUP_GỐC') {
+      targetData = backupOrigData;
+      targetVariants = backupVariants;
+      targetExamSet = 'backup';
+      previewHeading = '4. Xem trước bản in A4 – Đang xem: Đề GỐC DỰ PHÒNG (không đáp án)';
+      previewHtml = renderExamPaperHtml(profile, backupOrigData, { withSolutions: false, examSet: 'backup' });
+    } else if (previewMode === 'BACKUP_GỐC_SOL') {
+      targetData = backupOrigData;
+      targetVariants = backupVariants;
+      targetExamSet = 'backup';
+      previewHeading = '4. Xem trước bản in A4 – Đề GỐC DỰ PHÒNG (kèm đáp án & lời giải chi tiết)';
+      previewHtml = renderExamPaperHtml(profile, backupOrigData, { withSolutions: true, examSet: 'backup' });
+    } else if (previewMode === 'BACKUP_ANSWER_KEY') {
+      targetData = backupOrigData;
+      targetVariants = backupVariants;
+      targetExamSet = 'backup';
+      const keyList = backupVariants.length > 0 ? backupVariants : [backupOrigData];
+      previewHeading = `4. Xem trước bản in A4 – Đáp án ĐỀ DỰ PHÒNG (${backupVariants.length > 0 ? backupVariants.length + ' mã đề' : 'Đề GỐC Dự phòng'})`;
+      previewHtml = renderAnswerKeyPaperHtml(profile, keyList);
+    } else if (previewMode.startsWith('BACKUP::')) {
+      const bCode = previewMode.slice('BACKUP::'.length);
+      const foundVar = backupVariants.find(v => v.code === bCode);
+      if (foundVar) {
+        targetData = Object.assign({ examSet: 'backup' }, foundVar);
+        targetVariants = backupVariants;
+        targetExamSet = 'backup';
+        previewHeading = `4. Xem trước bản in A4 – ĐỀ DỰ PHÒNG · Mã đề ${foundVar.code} (không đáp án)`;
+        previewHtml = renderExamPaperHtml(profile, targetData, { withSolutions: false, examSet: 'backup' });
+      } else {
+        previewMode = 'BACKUP_GỐC';
+        targetData = backupOrigData;
+        targetVariants = backupVariants;
+        targetExamSet = 'backup';
+        previewHtml = renderExamPaperHtml(profile, backupOrigData, { withSolutions: false, examSet: 'backup' });
+      }
+    } else {
+      const cleanCode = previewMode.startsWith('OFFICIAL::') ? previewMode.slice('OFFICIAL::'.length) : previewMode;
+      const foundVar = officialVariants.find(v => v.code === cleanCode);
+      if (foundVar) {
+        targetData = Object.assign({ examSet: 'official' }, foundVar);
+        targetVariants = officialVariants;
+        targetExamSet = 'official';
+        previewHeading = `4. Xem trước bản in A4 – ĐỀ CHÍNH THỨC · Mã đề ${foundVar.code} (không đáp án)`;
+        previewHtml = renderExamPaperHtml(profile, targetData, { withSolutions: false, examSet: 'official' });
+      } else {
+        previewMode = 'GỐC';
+        targetData = officialOrigData;
+        targetVariants = officialVariants;
+        targetExamSet = 'official';
+        previewHtml = renderExamPaperHtml(profile, officialOrigData, { withSolutions: false });
+      }
+    }
+
+    syncPrintFooterStyle(
+      (previewMode === 'ANSWER_KEY' || previewMode === 'BACKUP_ANSWER_KEY')
+        ? (targetExamSet === 'backup' ? 'Đáp án & Hướng dẫn chấm (Dự phòng)' : 'Đáp án & Hướng dẫn chấm')
+        : `Mã đề ${(targetData && targetData.code) || 'GỐC'}`
+    );
+
+    const renderSlotVisual = (q) => q.svg
+      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}">${q.svg}</div>`
+      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:160px;"></div>` : '');
+
+    const buildSlotList = (type, needCount) => {
+      const renderRich = ExamApp.MathRenderer.renderRichContent;
+      const matrixReqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+        ? ExamApp.Mixer.getMatrixRequirements(profile)
+        : { mcq: [], tf: [], short: [], essay: [] };
+      const lvLabelMap = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
+      const formatSlotSpecLabel = (slotReq) => {
+        if (!slotReq) return '';
+        if (type === 'tf') {
+          const uNames = Array.from(slotReq.unitNames || []).join(' · ') || 'Đơn vị KT';
+          const cMap = { biet: 0, hieu: 0, vd: 0 };
+          (slotReq.tfLevels || []).forEach(lv => { if (cMap[lv] !== undefined) cMap[lv]++; });
+          const lvParts = [];
+          if (cMap.biet) lvParts.push(`${cMap.biet}B`);
+          if (cMap.hieu) lvParts.push(`${cMap.hieu}H`);
+          if (cMap.vd) lvParts.push(`${cMap.vd}VD`);
+          const compStr = (slotReq.tfCompetencies || []).length > 0 ? ` · ${slotReq.tfCompetencies.join('/')}` : '';
+          return `${uNames} · ${lvParts.join('–') || '4 ý'}${compStr}`;
+        }
+        const compStr = slotReq.competency ? ` · ${slotReq.competency}` : '';
+        return `${slotReq.unitName || 'Bài học'} · ${lvLabelMap[slotReq.level] || slotReq.level}${compStr}`;
+      };
+
+      const list = [];
+      for (let i = 0; i < needCount; i++) {
+        const slotReq = (matrixReqs[type] || [])[i] || null;
+        const specDesc = formatSlotSpecLabel(slotReq);
+        const qid = (assigned[type] || [])[i];
+        const q = qid ? ExamApp.Store.getQuestionById(qid) : null;
+        if (!q) {
+          list.push(`<div class="exam-slot-card missing">
+            <div class="exam-slot-head">
+              <div>
+                <strong>Câu ${i + 1}.</strong> <em style="color:#b91c1c;">Chưa có câu khớp [${esc(specDesc || 'Ma trận')}] trong Ngân hàng</em>
+              </div>
+              <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
+            </div>
+          </div>`);
+          continue;
+        }
+        let matchBadgeHtml = '';
+        if (slotReq) {
+          const isUnitLvOk = type === 'tf'
+            ? (slotReq.unitIds && slotReq.unitIds.has(q.unitId))
+            : (q.unitId === slotReq.unitId && q.level === slotReq.level);
+          const isCompOk = type === 'tf'
+            ? ((slotReq.tfCompetencies || []).length === 0 || slotReq.tfCompetencies.includes(q.competency))
+            : (!slotReq.competency || q.competency === slotReq.competency);
+          const badgeTxt = isUnitLvOk
+            ? (isCompOk ? '✓ Khớp Ma trận – Đặc tả' : `✓ Khớp Bài·Mức (NL câu: ${esc(q.competency || '')})`)
+            : '⚠️ Lệch Ma trận – Đặc tả';
+          const badgeStyle = isUnitLvOk
+            ? 'background:#dcfce7;color:#166534;border:1px solid #86efac;'
+            : 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;';
+          matchBadgeHtml = `<div style="margin:2px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;">
+            <span style="color:#475569;">📚 ${esc(specDesc)}</span>
+            <span style="padding:1px 6px;border-radius:4px;font-weight:600;${badgeStyle}">${badgeTxt}</span>
+          </div>`;
+        }
+        let bodyExtra = '';
+        if (type === 'mcq' && Array.isArray(q.options)) {
+          bodyExtra = `<div class="exam-slot-opts">
+            ${['A', 'B', 'C', 'D'].map((ltr, oi) => `<div><strong>${ltr}.</strong> ${renderRich(cleanOptText(q.options[oi] || ''))}</div>`).join('')}
+          </div>`;
+        } else if (type === 'tf' && Array.isArray(q.tfItems)) {
+          bodyExtra = `<div class="exam-slot-tf">
+            ${q.tfItems.map((it, ii) => `<div><strong>${String.fromCharCode(97 + ii)})</strong> ${renderRich(cleanTfText(it.text || ''))}</div>`).join('')}
+          </div>`;
+        }
+        const solExtra = showSolutionsInSlots ? renderQuestionSolutionHtml(q, type, profile.meta, renderRich, esc, fmt) : '';
+        list.push(`<div class="exam-slot-card">
+          <div class="exam-slot-head">
+            <div class="exam-slot-stem">
+              ${matchBadgeHtml}
+              <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
+            </div>
+            <div class="btn-group" style="flex-shrink:0;">
+              <button class="btn btn-xs btn-soft btn-slot-copy" data-type="${type}" data-idx="${i}">📋 Copy</button>
+              <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
+            </div>
+          </div>
+          ${renderSlotVisual(q)}
+          ${bodyExtra}
+          ${solExtra}
+        </div>`);
+      }
+      return list.join('') || '<div style="font-size:12px;color:#64748b;">Không yêu cầu phần này trong Ma trận.</div>';
+    };
+
+    const origPartRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(origData)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+    const slotPartRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans({ mcq: needMcq, tf: needTf, short: needShort, essay: needEssay })
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+
+    const mixPartRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(mixOrigData)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+    const mixSetLabel = mixExamSet === 'backup' ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC';
+    const activeSetLabel = activeExamSet === 'backup' ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC';
+
+    // Bảng đáp án tổng hợp của các mã đề thuộc bộ đang chọn trộn
+    const answerMatrixHtml = mixVariants.length > 0 ? `
+      <div style="margin-top:14px;">
+        <h4 style="margin:0 0 8px;color:#0f294a;">Bảng đáp án tổng hợp – ${mixSetLabel} (${mixVariants.length} mã đề đã trộn)</h4>
+        <div class="table-scroll">
+          <table class="cv-table" style="min-width:600px;">
+            <thead>
+              <tr>
+                <th>Phần / Câu</th>
+                ${mixVariants.map(v => `<th>Mã đề ${esc(v.code)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${Array.from({ length: mixOrigData.mcq.length }, (_, i) => `<tr>
+                <td style="text-align:center;font-weight:700;">${mixPartRom.mcq || 'I'} – Câu ${i + 1}</td>
+                ${mixVariants.map(v => `<td style="text-align:center;font-weight:700;">${esc((v.mcq[i] && v.mcq[i].answer) || '')}</td>`).join('')}
+              </tr>`).join('')}
+              ${Array.from({ length: mixOrigData.tf.length }, (_, i) => `<tr>
+                <td style="text-align:center;font-weight:700;">${mixPartRom.tf || 'II'} – Câu ${i + 1}</td>
+                ${mixVariants.map(v => {
+                  const q = v.tf[i];
+                  const txt = q ? (q.tfItems || []).map(it => (it.correct ? 'Đ' : 'S')).join('') : '';
+                  return `<td style="text-align:center;font-weight:700;">${esc(txt)}</td>`;
+                }).join('')}
+              </tr>`).join('')}
+              ${Array.from({ length: mixOrigData.short.length }, (_, i) => `<tr>
+                <td style="text-align:center;font-weight:700;">${mixPartRom.short || 'III'} – Câu ${i + 1}</td>
+                ${mixVariants.map(v => `<td style="text-align:center;">${esc((v.short[i] && v.short[i].answer) || '')}</td>`).join('')}
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : '';
+
+    const wordFormulaMode = (ExamApp.Store.getState().settings && ExamApp.Store.getState().settings.wordFormulaMode) || 'omml';
+
+    const overlapBannerHtml = (officialCount > 0 && backupCount > 0)
+      ? (overlapIds.length === 0
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#15803d;background:#dcfce7;border:1px solid #86efac;border-radius:999px;padding:3px 10px;">✓ 2 Đề gốc dùng chung Ma trận – Đặc tả · 0 câu trùng nhau</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:3px 10px;">⚠️ Đang trùng ${overlapIds.length} câu giữa Đề Chính thức &amp; Dự phòng</span>`)
+      : `<span style="font-size:12px;color:#475569;">Hai Đề gốc (Chính thức &amp; Dự phòng) dùng chung 100% Ma trận – Đặc tả của hồ sơ này và được phép trộn mã đề riêng biệt.</span>`;
+
+    container.innerHTML = `
+      <div class="card no-print" id="examDualSetBar" style="padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border:1px solid #bfdbfe;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13.5px;color:#0f294a;">Bộ 2 Đề gốc (chung Ma trận – Đặc tả):</strong>
+            <button type="button" class="btn btn-sm ${activeExamSet === 'official' ? 'btn-primary' : 'btn-outline'}" id="btnSwitchSetOfficial" style="font-weight:700;">
+              📘 Đề gốc CHÍNH THỨC (${officialCount}/${totalNeed} câu${officialVariants.length > 0 ? ` · ${officialVariants.length} mã trộn` : ''})
+            </button>
+            <button type="button" class="btn btn-sm ${activeExamSet === 'backup' ? 'btn-warning' : 'btn-outline'}" id="btnSwitchSetBackup" style="font-weight:700;">
+              📙 Đề gốc DỰ PHÒNG (${backupCount}/${totalNeed} câu${backupVariants.length > 0 ? ` · ${backupVariants.length} mã trộn` : ''})
+            </button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnAutoPickBothSets" title="Bốc tự động đồng thời cả Đề gốc Chính thức và Đề gốc Dự phòng từ Ngân hàng (không trùng câu nào, đúng Ma trận – Đặc tả)">🎲 Sinh cả 2 Đề gốc (Chính thức + Dự phòng)</button>
+            <button type="button" class="btn btn-success btn-sm" id="btnAiCreateBackupFromOfficial" title="Nhờ AI dựa trên Đề gốc Chính thức sinh trọn bộ Đề gốc Dự phòng mới 100% khớp cùng Ma trận – Đặc tả">✨ AI sinh Đề gốc DỰ PHÒNG</button>
+          </div>
+        </div>
+        <div style="margin-top:8px;">${overlapBannerHtml}</div>
+      </div>
+
+      <div class="grid-2 no-print">
+        <div class="card" style="${activeExamSet === 'backup' ? 'border-top:3px solid #d97706;' : 'border-top:3px solid #1d4ed8;'}">
+          <div class="card-header">
+            <div>
+              <h3>1. Lắp ghép câu hỏi khớp Ma trận – <span style="color:${activeExamSet === 'backup' ? '#b45309' : '#1d4ed8'};">${activeSetLabel}</span></h3>
+              <p class="card-subtitle">Đang soạn <strong>${activeSetLabel}</strong>. Bốc tự động từ Ngân hàng (tự tránh trùng câu của ${activeExamSet === 'backup' ? 'Đề Chính thức' : 'Đề Dự phòng'}) hoặc nhờ AI sinh bổ sung vị trí còn thiếu.</p>
+            </div>
+          </div>
+
+          <div class="btn-group" style="margin-bottom:8px;">
+            <button class="btn btn-soft btn-sm" id="btnExamImport">📥 Nhập Đề (.pdf/.docx/.tex)</button>
+            <button class="btn btn-primary btn-sm" id="btnAutoPick">Bốc ${activeExamSet === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức'} từ Ngân hàng</button>
+            <button class="btn btn-warning btn-sm" id="btnAiFillGaps">AI sinh câu hỏi còn thiếu</button>
+            <button class="btn btn-success btn-sm" id="btnAiGenerateSimilar">✨ AI sinh đề tương tự</button>
+            <button class="btn btn-sm" id="btnAiCheckOrigAccuracy" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="AI tự giải lại, kiểm tra độ chính xác từng câu của Đề gốc trước khi trộn & in">🛡️ AI kiểm tra tính chính xác đề gốc</button>
+            <button class="btn btn-outline btn-sm" id="btnAiNormalizeFormulas" title="AI rà soát lỗi công thức LaTeX & đối chiếu đáp án toàn đề">🔧 AI chuẩn hóa công thức</button>
+            <button class="btn btn-outline btn-sm" id="btnCopyAllExam">📋 Copy toàn bộ đề</button>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#15803d;font-weight:600;margin-bottom:10px;cursor:pointer;">
+            <input type="checkbox" id="chkShowSlotSol" ${showSolutionsInSlots ? 'checked' : ''}>
+            Hiện đáp án &amp; lời giải chi tiết (chỉ xem trên app, không xuất vào file Đề)
+          </label>
+
+          <div style="max-height:480px;overflow-y:auto;padding-right:4px;">
+            ${needMcq > 0 ? `<strong style="display:block;margin:6px 0 4px;font-size:12.5px;">Phần ${slotPartRom.mcq} – Nhiều lựa chọn (${origData.mcq.length}/${needMcq})</strong>${buildSlotList('mcq', needMcq)}` : ''}
+
+            ${needTf > 0 ? `<strong style="display:block;margin:10px 0 4px;font-size:12.5px;">Phần ${slotPartRom.tf} – Đúng – Sai (${origData.tf.length}/${needTf} câu)</strong>${buildSlotList('tf', needTf)}` : ''}
+
+            ${needShort > 0 ? `<strong style="display:block;margin:10px 0 4px;font-size:12.5px;">Phần ${slotPartRom.short} – Trả lời ngắn (${origData.short.length}/${needShort})</strong>${buildSlotList('short', needShort)}` : ''}
+
+            ${needEssay > 0 ? `<strong style="display:block;margin:10px 0 4px;font-size:12.5px;">Phần ${slotPartRom.essay} – Tự luận (${origData.essay.length}/${needEssay})</strong>${buildSlotList('essay', needEssay)}` : ''}
+
+            ${(needMcq + needTf + needShort + needEssay === 0) ? '<div style="font-size:12px;color:#64748b;">Ma trận chưa thiết lập câu hỏi nào.</div>' : ''}
+          </div>
+        </div>
+
+        <div class="card" style="${mixExamSet === 'backup' ? 'border-top:3px solid #d97706;' : 'border-top:3px solid #15803d;'}">
+          <div class="card-header">
+            <div>
+              <h3>2. Trộn nhiều mã đề chuẩn CV 7991 – <span style="color:${mixExamSet === 'backup' ? '#b45309' : '#15803d'};">${mixSetLabel}</span></h3>
+              <p class="card-subtitle">Chọn nguồn trộn riêng cho Đề Chính thức hoặc Đề Dự phòng; giữ nguyên cấu trúc các phần và cập nhật bảng đáp án độc lập.</p>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;align-items:center;">
+            <span style="font-size:12px;font-weight:700;color:#0f294a;">Chọn đề gốc để trộn:</span>
+            <button type="button" class="btn btn-xs ${mixExamSet === 'official' ? 'btn-primary' : 'btn-outline'}" id="btnMixSetOfficial">
+              📘 Trộn Đề CHÍNH THỨC (${officialCount}/${totalNeed} câu${officialVariants.length > 0 ? ` · ${officialVariants.length} mã` : ''})
+            </button>
+            <button type="button" class="btn btn-xs ${mixExamSet === 'backup' ? 'btn-warning' : 'btn-outline'}" id="btnMixSetBackup">
+              📙 Trộn Đề DỰ PHÒNG (${backupCount}/${totalNeed} câu${backupVariants.length > 0 ? ` · ${backupVariants.length} mã` : ''})
+            </button>
+          </div>
+
+          <div class="form-group">
+            <label>Danh sách mã đề 4 chữ số cho <strong>${mixSetLabel}</strong> (cách nhau bằng dấu phẩy)</label>
+            <input type="text" class="form-control" id="mixCodes" value="${mixVariants.length > 0 ? esc(mixVariants.map(v => v.code).join(', ')) : esc(ExamApp.Mixer.getDefaultCodes(profile, mixExamSet).join(', '))}">
+          </div>
+
+          <div class="grid-2" style="margin-top:10px;font-size:12.5px;">
+            <label><input type="checkbox" id="chkMixMcqOrd" checked> Đảo thứ tự câu Phần I (NLC)</label>
+            <label><input type="checkbox" id="chkMixMcqOpt" checked> Đảo phương án A, B, C, D</label>
+            <label><input type="checkbox" id="chkMixTfOrd" checked> Đảo thứ tự câu Phần II (Đ/S)</label>
+            <label><input type="checkbox" id="chkMixTfStmt"> Đảo thứ tự các ý a, b, c, d</label>
+            <label><input type="checkbox" id="chkMixShortOrd" checked> Đảo câu Phần III (Trả lời ngắn)</label>
+            <label><input type="checkbox" id="chkMixEssayOrd"> Đảo câu Phần IV (Tự luận)</label>
+          </div>
+
+          <div class="btn-group" style="margin-top:12px;">
+            <button class="btn btn-success btn-sm" id="btnGenerateVariants">Trộn mã đề ${mixExamSet === 'backup' ? 'DỰ PHÒNG' : 'CHÍNH THỨC'} ngay</button>
+            <button class="btn btn-outline btn-sm" id="btnGoExport">Sang Bước 5: Xuất Word / Excel &amp; AI →</button>
+          </div>
+
+          <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
+            <label style="font-size:12px;font-weight:700;color:#0f294a;display:block;margin-bottom:5px;">Xuất Đáp án Excel (.xlsx) – ${mixSetLabel}:</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select class="form-control" id="examExcelFormat" style="flex:1;min-width:220px;">
+                ${ExamApp.Presets.EXCEL_FORMATS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}
+              </select>
+              <button class="btn btn-primary btn-sm" id="btnExamExportExcel">Tải Excel (.xlsx)</button>
+            </div>
+            <div id="examExcelNote" style="font-size:11.5px;color:#475569;margin-top:5px;">${esc(ExamApp.Presets.EXCEL_FORMATS[0].note)}</div>
+          </div>
+
+          ${answerMatrixHtml}
+        </div>
+      </div>
+
+      <div class="card no-print" id="examAuditReviewCard">
+        <div class="card-header">
+          <div>
+            <h3>3. Phản biện đề &amp; Kiểm định Hồ sơ bộ ba (CT 2018 – CV 7991)</h3>
+            <p class="card-subtitle">Đối chiếu tự động theo Thông tư 32/2018, TT 13/2022, TT 22/2021, Công văn 7991/BGDĐT-GDTrH (17/12/2024), CV 1760, CV 471 và đối chiếu chéo từng mã đề trộn với Đề gốc.</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary btn-sm" id="btnReviewAiExam">🤖 AI Phản biện toàn bộ đề</button>
+            ${hasAuditIssues ? '<button type="button" class="btn btn-warning btn-sm" id="btnAiFixAuditWarnings">✨ AI gợi ý &amp; điều chỉnh (CT 2018)</button>' : ''}
+            <button type="button" class="btn btn-soft btn-sm" id="btnExamReviewMinutes">📄 Tải Biên bản phản biện (.docx)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnReAuditExam">🔄 Kiểm tra lại</button>
+          </div>
+        </div>
+        <div class="audit-box">${auditHtml}</div>
+        ${legalDocsHtml}
+        <div id="auditAiResultBox" style="display:${lastAuditAiHtml ? 'block' : 'none'};margin-top:12px;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:13px;line-height:1.5;">${lastAuditAiHtml}</div>
+        <div id="examAiReviewOutputBox" style="display:${lastAiReviewText ? 'block' : 'none'};margin-top:12px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;line-height:1.55;white-space:pre-wrap;">${esc(lastAiReviewText)}</div>
+        ${variantCheckHtml}
+      </div>
+
+      <div class="card">
+        <div class="card-header no-print">
+          <div>
+            <h3>${esc(previewHeading)}</h3>
+          </div>
+          <div class="btn-group">
+            <select class="form-control" id="selPreviewVariant" style="width:auto;">
+              <optgroup label="📘 Đề CHÍNH THỨC (chung Ma trận – Đặc tả)">
+                <option value="GỐC" ${previewMode === 'GỐC' ? 'selected' : ''}>Đề GỐC CHÍNH THỨC (bản in không đáp án)</option>
+                <option value="GỐC_SOL" ${previewMode === 'GỐC_SOL' ? 'selected' : ''}>Đề GỐC CHÍNH THỨC (kèm đáp án &amp; lời giải)</option>
+                <option value="ANSWER_KEY" ${previewMode === 'ANSWER_KEY' ? 'selected' : ''}>Đáp án &amp; HDC – ĐỀ CHÍNH THỨC</option>
+                ${officialVariants.map(v => `<option value="OFFICIAL::${esc(v.code)}" ${(previewMode === v.code || previewMode === 'OFFICIAL::' + v.code) ? 'selected' : ''}>Chính thức · Mã đề ${esc(v.code)} (không đáp án)</option>`).join('')}
+              </optgroup>
+              <optgroup label="📙 Đề DỰ PHÒNG (chung Ma trận – Đặc tả)">
+                <option value="BACKUP_GỐC" ${previewMode === 'BACKUP_GỐC' ? 'selected' : ''}>Đề GỐC DỰ PHÒNG (bản in không đáp án)</option>
+                <option value="BACKUP_GỐC_SOL" ${previewMode === 'BACKUP_GỐC_SOL' ? 'selected' : ''}>Đề GỐC DỰ PHÒNG (kèm đáp án &amp; lời giải)</option>
+                <option value="BACKUP_ANSWER_KEY" ${previewMode === 'BACKUP_ANSWER_KEY' ? 'selected' : ''}>Đáp án &amp; HDC – ĐỀ DỰ PHÒNG</option>
+                ${backupVariants.map(v => `<option value="BACKUP::${esc(v.code)}" ${previewMode === 'BACKUP::' + v.code ? 'selected' : ''}>Dự phòng · Mã đề ${esc(v.code)} (không đáp án)</option>`).join('')}
+              </optgroup>
+              ${otherProfiles.length > 0 ? `
+                <optgroup label="Xem trước Đề gốc các hồ sơ khác">
+                  ${otherProfiles.map(p => `<option value="PROFILE::${esc(p.id)}" ${previewMode === 'PROFILE::' + p.id ? 'selected' : ''}>Đề GỐC – ${p.meta.subject === 'it' ? 'Tin học' : 'Toán'} Lớp ${p.meta.grade} (${esc(p.meta.examType)})</option>`).join('')}
+                </optgroup>
+              ` : ''}
+            </select>
+            <select class="form-control" id="examWordFormulaMode" style="width:auto;" title="Định dạng công thức khi xuất Word (.docx)">
+              <option value="omml" ${wordFormulaMode === 'omml' ? 'selected' : ''}>Công thức Word: OMML (tương thích MathType)</option>
+              <option value="mathtype_tex" ${wordFormulaMode === 'mathtype_tex' ? 'selected' : ''}>Công thức Word: MathType Toggle TeX ($...$)</option>
+            </select>
+            <button class="btn btn-outline btn-sm" id="btnPrintExamPreview">🖨️ In bản xem trước</button>
+            <button class="btn btn-primary btn-sm" id="btnDownloadThisExamDocx">Tải Word Đề này – Không đáp án (.docx)</button>
+            <button class="btn btn-outline btn-sm" id="btnDownloadThisKeyDocx">Tải Word Đáp án (.docx)</button>
+            <button class="btn btn-success btn-sm" id="btnPreviewGoExport">Sang Bước 5: Xuất Word / Excel &amp; AI →</button>
+          </div>
+        </div>
+        ${previewHtml}
+      </div>
+    `;
+
+    // Chuyển bộ Đề gốc Chính thức <-> Dự phòng ở Thanh tổng quan
+    container.querySelector('#btnSwitchSetOfficial').addEventListener('click', () => {
+      activeExamSet = 'official';
+      mixExamSet = 'official';
+      if (previewMode.startsWith('BACKUP')) previewMode = 'GỐC';
+      render(container);
+    });
+    container.querySelector('#btnSwitchSetBackup').addEventListener('click', () => {
+      activeExamSet = 'backup';
+      mixExamSet = 'backup';
+      if (!previewMode.startsWith('BACKUP') && !previewMode.startsWith('PROFILE::')) previewMode = 'BACKUP_GỐC';
+      render(container);
+    });
+    container.querySelector('#btnAutoPickBothSets').addEventListener('click', () => {
+      const both = ExamApp.Mixer.autoPickBothSets(profile, bank);
+      lastMissingSlots = activeExamSet === 'backup' ? both.backup.missing : both.official.missing;
+      ExamApp.Store.save();
+      ExamApp.App.refreshHeader();
+      const s1 = both.official.stats || {};
+      const s2 = both.backup.stats || {};
+      const allFull = both.official.missing.length === 0 && both.backup.missing.length === 0;
+      ExamApp.App.showToast(
+        allFull
+          ? `Đã sinh đủ cả 2 Đề gốc khớp chặt cùng Ma trận – Đặc tả (0 câu trùng): Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}!`
+          : `Đã bốc 2 Đề gốc (0 câu trùng): Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}. Vị trí còn thiếu thầy bấm "AI sinh câu hỏi còn thiếu".`,
+        allFull ? 'success' : 'warn'
+      );
+      render(container);
+    });
+    container.querySelector('#btnAiCreateBackupFromOfficial').addEventListener('click', () => {
+      if (officialCount === 0) {
+        ExamApp.App.showToast('Đề gốc CHÍNH THỨC chưa có câu hỏi nào. Thầy hãy bốc Đề Chính thức trước rồi bấm AI sinh Đề Dự phòng.', 'warn');
+        return;
+      }
+      openSimilarExamModal(profile, officialOrigData, { sourceSet: 'official', defaultMode: 'save_backup' });
+    });
+
+    // Chọn nguồn trộn riêng biệt tại Mục 2
+    container.querySelector('#btnMixSetOfficial').addEventListener('click', () => {
+      mixExamSet = 'official';
+      render(container);
+    });
+    container.querySelector('#btnMixSetBackup').addEventListener('click', () => {
+      mixExamSet = 'backup';
+      render(container);
+    });
+
+    container.querySelector('#chkShowSlotSol').addEventListener('change', (e) => {
+      showSolutionsInSlots = Boolean(e.target.checked);
+      render(container);
+    });
+
+    container.querySelector('#btnExamImport').addEventListener('click', () => ExamApp.UI.Importer.openModal());
+    container.querySelector('#btnAutoPick').addEventListener('click', () => {
+      const res = ExamApp.Mixer.autoPickFromBank(profile, bank, { examSet: activeExamSet, avoidOtherSet: true });
+      lastMissingSlots = res.missing;
+      ExamApp.Store.save();
+      ExamApp.App.refreshHeader();
+      const st = res.stats || {};
+      const setLbl = activeExamSet === 'backup' ? 'Đề gốc DỰ PHÒNG' : 'Đề gốc CHÍNH THỨC';
+      if (res.missing.length === 0) {
+        ExamApp.App.showToast(`Đã bốc đủ 100% (${st.pickedCount || 0} câu) cho ${setLbl} chuẩn Ma trận – Đặc tả (không trùng đề kia)!`, 'success');
+      } else {
+        ExamApp.App.showToast(`Đã bốc ${st.pickedCount || 0}/${st.totalSlots || 0} câu cho ${setLbl}; còn thiếu ${res.missing.length} vị trí (bấm "AI sinh câu hỏi còn thiếu").`, 'warn');
+      }
+      render(container);
+    });
+
+    container.querySelector('#btnAiFillGaps').addEventListener('click', () => {
+      let gaps = ExamApp.Mixer.findMissingSlots
+        ? ExamApp.Mixer.findMissingSlots(profile, bank, activeExamSet)
+        : ExamApp.Mixer.autoPickFromBank(profile, bank, { examSet: activeExamSet, avoidOtherSet: true }).missing;
+      if (gaps.length === 0) {
+        ExamApp.App.showToast(`${activeSetLabel} đã đủ câu hỏi, không có ô thiếu!`, 'success');
+        return;
+      }
+      ExamApp.App.ensureAiKeyOrPrompt(async () => {
+        const btn = container.querySelector('#btnAiFillGaps');
+        btn.disabled = true;
+        btn.textContent = `AI đang sinh ${Math.min(8, gaps.length)} câu...`;
+        try {
+          const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, gaps);
+          let addedCount = 0;
+          const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+          generated.forEach((gq, gIdx) => {
+            const cleanQ = Object.assign({
+              subject: profile.meta.subject,
+              grade: Number(profile.meta.grade)
+            }, gq);
+            if (Array.isArray(cleanQ.options)) {
+              cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
+            }
+            if (Array.isArray(cleanQ.tfItems)) {
+              cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+            }
+            const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
+            addedCount++;
+            const arr = targetAssigned[savedQ.type] || [];
+            const matchingGap = gaps.find(g => g.type === savedQ.type && arr[g.slotIdx] == null) || gaps[gIdx];
+            if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
+              arr[matchingGap.slotIdx] = savedQ.id;
+            } else {
+              const emptyIdx = arr.indexOf(null);
+              if (emptyIdx >= 0) arr[emptyIdx] = savedQ.id;
+              else arr.push(savedQ.id);
+            }
+            targetAssigned[savedQ.type] = arr;
+          });
+          ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+          ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast(`AI đã sinh và nạp ${addedCount} câu hỏi mới vào Ngân hàng & Đề kiểm tra!`, 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast(err.message, 'error');
+          btn.disabled = false;
+          btn.textContent = 'AI sinh câu hỏi còn thiếu';
+        }
+      });
+    });
+
+    const normBtn = container.querySelector('#btnAiNormalizeFormulas');
+    const accBtn = container.querySelector('#btnAiCheckOrigAccuracy');
+    if (accBtn) {
+      accBtn.addEventListener('click', () => {
+        openOriginalExamAccuracyModal(profile, origData, () => {
+          ExamApp.App.refreshHeader();
+          render(container);
+        });
+      });
+    }
+    if (normBtn) {
+      normBtn.addEventListener('click', () => {
+        const allQ = [...origData.mcq, ...origData.tf, ...origData.short, ...origData.essay];
+        if (allQ.length === 0) {
+          ExamApp.App.showToast('Đề gốc chưa có câu hỏi nào để chuẩn hóa.', 'warn');
+          return;
+        }
+        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+          normBtn.disabled = true;
+          normBtn.textContent = 'AI đang chuẩn hóa công thức...';
+          try {
+            const fixedList = await ExamApp.GeminiAI.fixFormulasAndAnswersWithAI(allQ, profile.meta.subject, profile.meta.grade);
+            let cnt = 0;
+            fixedList.forEach(fx => {
+              const cur = ExamApp.Store.getQuestionById(fx.id);
+              if (!cur) return;
+              if (fx.content) cur.content = fx.content;
+              if (cur.type === 'mcq' && Array.isArray(fx.options) && fx.options.length === 4) {
+                cur.options = fx.options.map(o => cleanOptText(o));
+                if (fx.answer && /^[A-D]$/i.test(String(fx.answer).trim())) cur.answer = String(fx.answer).trim().toUpperCase();
+              } else if (cur.type === 'tf' && Array.isArray(fx.tfItems) && fx.tfItems.length === 4) {
+                cur.tfItems = fx.tfItems.map((it, ii) => ({
+                  text: cleanTfText(it.text || ''),
+                  correct: Boolean(it.correct),
+                  level: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].level) || it.level || 'hieu',
+                  competency: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].competency) || cur.competency
+                }));
+              } else if (cur.type === 'short' && fx.answer !== undefined) {
+                cur.answer = String(fx.answer);
+              } else if (cur.type === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
+                cur.rubric = fx.rubric;
+              }
+              if (fx.solution !== undefined) cur.solution = fx.solution;
+              ExamApp.Store.upsertQuestion(cur);
+              cnt++;
+            });
+            ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+            ExamApp.Store.save();
+            ExamApp.App.showToast(`AI đã rà soát & chuẩn hóa công thức cho ${cnt} câu hỏi (${activeSetLabel})!`, 'success');
+            render(container);
+          } catch (err) {
+            ExamApp.App.showToast(err.message, 'error');
+            normBtn.disabled = false;
+            normBtn.textContent = '🔧 AI chuẩn hóa công thức';
+          }
+        });
+      });
+    }
+
+    container.querySelector('#btnAiGenerateSimilar').addEventListener('click', () => {
+      openSimilarExamModal(profile, origData, { sourceSet: activeExamSet });
+    });
+
+    container.querySelector('#btnCopyAllExam').addEventListener('click', async () => {
+      const blocks = [];
+      const addSection = (title, typeKey, arr) => {
+        if (!arr || arr.length === 0) return;
+        blocks.push(title);
+        arr.forEach((q, idx) => blocks.push(formatSlotQuestionText(q, typeKey, idx + 1, showSolutionsInSlots)));
+      };
+      addSection(`PHẦN ${origPartRom.mcq || 'I'}. TRẮC NGHIỆM NHIỀU PHƯƠNG ÁN LỰA CHỌN`, 'mcq', origData.mcq);
+      addSection(`PHẦN ${origPartRom.tf || 'II'}. TRẮC NGHIỆM ĐÚNG – SAI`, 'tf', origData.tf);
+      addSection(`PHẦN ${origPartRom.short || 'III'}. TRẢ LỜI NGẮN`, 'short', origData.short);
+      addSection(`PHẦN ${origPartRom.essay || 'IV'}. TỰ LUẬN`, 'essay', origData.essay);
+      if (blocks.length === 0) {
+        ExamApp.App.showToast('Đề chưa có câu hỏi nào để copy.', 'warn');
+        return;
+      }
+      await copyTextToClipboard(blocks.join('\n\n'));
+      ExamApp.App.showToast(`Đã copy toàn bộ đề (${showSolutionsInSlots ? 'kèm đáp án & lời giải' : 'không kèm đáp án'}) vào bộ nhớ tạm!`, 'success');
+    });
+
+    container.querySelectorAll('.btn-slot-copy').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const t = btn.getAttribute('data-type');
+        const idx = Number(btn.getAttribute('data-idx'));
+        const q = (origData[t] || [])[idx];
+        if (!q) return;
+        await copyTextToClipboard(formatSlotQuestionText(q, t, idx + 1, showSolutionsInSlots));
+        const old = btn.textContent;
+        btn.textContent = '✓ Đã copy';
+        ExamApp.App.showToast(`Đã copy Câu ${idx + 1} vào bộ nhớ tạm!`, 'success');
+        setTimeout(() => { btn.textContent = old; }, 1400);
+      });
+    });
+
+    container.querySelectorAll('.btn-slot-pick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openManualPickModal(profile, btn.getAttribute('data-type'), Number(btn.getAttribute('data-idx')), () => {
+          ExamApp.App.refreshHeader();
+          render(container);
+        }, activeExamSet);
+      });
+    });
+
+    container.querySelector('#btnGenerateVariants').addEventListener('click', () => {
+      const srcCount = mixOrigData.mcq.length + mixOrigData.tf.length + mixOrigData.short.length + mixOrigData.essay.length;
+      if (srcCount === 0) {
+        ExamApp.App.showToast(`${mixSetLabel} chưa có câu hỏi nào để trộn. Thầy hãy bốc hoặc sinh câu hỏi cho ${mixSetLabel} trước!`, 'warn');
+        return;
+      }
+      const codes = container.querySelector('#mixCodes').value.split(',').map(s => s.trim()).filter(Boolean);
+      if (codes.length === 0) {
+        ExamApp.App.showToast('Vui lòng nhập ít nhất 1 mã đề.', 'warn');
+        return;
+      }
+      const vars = ExamApp.Mixer.generateVariants(profile, bank, {
+        examSet: mixExamSet,
+        codes,
+        shuffleMcqOrder: container.querySelector('#chkMixMcqOrd').checked,
+        shuffleMcqOptions: container.querySelector('#chkMixMcqOpt').checked,
+        shuffleTfOrder: container.querySelector('#chkMixTfOrd').checked,
+        shuffleTfStatements: container.querySelector('#chkMixTfStmt').checked,
+        shuffleShortOrder: container.querySelector('#chkMixShortOrd').checked,
+        shuffleEssayOrder: container.querySelector('#chkMixEssayOrd').checked
+      });
+      previewMode = `${mixExamSet === 'backup' ? 'BACKUP' : 'OFFICIAL'}::${vars[0].code}`;
+      ExamApp.App.showToast(`Đã trộn xong ${vars.length} mã đề riêng cho ${mixSetLabel} chuẩn CV 7991.`, 'success');
+      render(container);
+    });
+
+    container.querySelector('#selPreviewVariant').addEventListener('change', (e) => {
+      previewMode = e.target.value;
+      render(container);
+    });
+
+    const wfModeSel = container.querySelector('#examWordFormulaMode');
+    if (wfModeSel) {
+      wfModeSel.addEventListener('change', (e) => {
+        ExamApp.Store.getState().settings.wordFormulaMode = e.target.value;
+        ExamApp.Store.save();
+      });
+    }
+
+    const printBtn = container.querySelector('#btnPrintExamPreview');
+    if (printBtn) {
+      printBtn.addEventListener('click', () => window.print());
+    }
+
+    container.querySelector('#btnDownloadThisExamDocx').addEventListener('click', async () => {
+      const isAnsKeyView = (previewMode === 'ANSWER_KEY' || previewMode === 'BACKUP_ANSWER_KEY');
+      const docxOpts = Object.assign(
+        { examSet: targetExamSet },
+        (!isAnsKeyView && lastMeasuredExamPages > 0) ? { actualPages: lastMeasuredExamPages } : {}
+      );
+      await ExamApp.DocxExport.exportExamDocx(targetProfile, targetData, docxOpts);
+      ExamApp.App.showToast(`Đang tải file Word ${targetExamSet === 'backup' ? 'Đề DỰ PHÒNG' : 'Đề CHÍNH THỨC'} (không kèm đáp án)...`, 'success');
+    });
+
+    container.querySelector('#btnDownloadThisKeyDocx').addEventListener('click', () => {
+      const useAllVariants = (
+        previewMode === 'ANSWER_KEY' || previewMode === 'GỐC' || previewMode === 'GỐC_SOL' ||
+        previewMode === 'BACKUP_ANSWER_KEY' || previewMode === 'BACKUP_GỐC' || previewMode === 'BACKUP_GỐC_SOL' ||
+        previewMode.startsWith('PROFILE::')
+      ) && targetVariants.length > 0;
+      const keyArg = useAllVariants ? targetVariants : [targetData];
+      ExamApp.DocxExport.exportAnswerKeyDocx(targetProfile, keyArg);
+      ExamApp.App.showToast(useAllVariants ? 'Đang tải file Word Đáp án tổng hợp theo mẫu Trường...' : 'Đang tải file Word Đáp án & Hướng dẫn chấm...', 'success');
+    });
+
+    container.querySelector('#btnGoExport').addEventListener('click', () => ExamApp.App.switchTab('export'));
+    const previewGoExportBtn = container.querySelector('#btnPreviewGoExport');
+    if (previewGoExportBtn) {
+      previewGoExportBtn.addEventListener('click', () => ExamApp.App.switchTab('export'));
+    }
+
+    container.querySelector('#btnReAuditExam').addEventListener('click', () => {
+      lastAuditAiHtml = '';
+      render(container);
+      ExamApp.App.showToast('Đã kiểm tra lại toàn bộ Ma trận – Đặc tả – Đề gốc & Đề trộn.', 'success');
+    });
+
+    container.querySelector('#btnExamReviewMinutes').addEventListener('click', () => {
+      ExamApp.DocxExport.exportReviewMinutesDocx(profile);
+      ExamApp.App.showToast('Đang tải Biên bản phản biện (.docx)...', 'success');
+    });
+
+    container.querySelector('#btnReviewAiExam').addEventListener('click', () => {
+      ExamApp.App.ensureAiKeyOrPrompt(async () => {
+        const box = container.querySelector('#examAiReviewOutputBox');
+        const btn = container.querySelector('#btnReviewAiExam');
+        const oldTxt = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'AI đang phản biện đề...';
+        box.style.display = 'block';
+        box.textContent = 'AI đang đọc Ma trận, Đặc tả và toàn bộ câu hỏi trong Đề kiểm tra để phản biện...';
+        try {
+          const msg = await ExamApp.GeminiAI.reviewExamWithAI(profile);
+          lastAiReviewText = msg;
+          box.textContent = msg;
+          ExamApp.App.showToast('Đã hoàn tất phản biện đề kiểm tra!', 'success');
+        } catch (err) {
+          box.textContent = err.message;
+          ExamApp.App.showToast('Lỗi gọi AI phản biện.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldTxt;
+        }
+      });
+    });
+
+    const runAiResolveAudit = (triggerBtn) => {
+      ExamApp.App.ensureAiKeyOrPrompt(async () => {
+        const box = container.querySelector('#auditAiResultBox');
+        const allFixBtns = [container.querySelector('#btnAiFixAuditWarnings'), ...container.querySelectorAll('.btn-ai-fix-one')].filter(Boolean);
+        const setBusy = (text) => {
+          allFixBtns.forEach(b => { b.disabled = true; });
+          if (triggerBtn) triggerBtn.textContent = text;
+          if (box) {
+            box.style.display = 'block';
+            box.innerHTML = `<div style="color:#1e3a8a;font-weight:600;">⏳ ${esc(text)}</div>`;
+          }
+        };
+
+        const curBank = ExamApp.Store.getState().questionBank || [];
+        const beforeAudit = ExamApp.Store.auditProfile(profile, curBank);
+        const countIssues = (aud) => {
+          const fs = (aud && aud.findings) || [];
+          return {
+            errs: fs.filter(f => f.level === 'error').length,
+            warns: fs.filter(f => f.level === 'warn').length
+          };
+        };
+        const beforeCnt = countIssues(beforeAudit);
+        const hadVariantsBefore = Array.isArray(profile.mixedVariants) && profile.mixedVariants.length > 0;
+        const prevVariantCodes = hadVariantsBefore ? profile.mixedVariants.map(v => v.code).filter(Boolean) : [];
+        const logs = { setup: [], matrix: [], spec: [], exam: [] };
+        let adviceArr = [];
+        let srcArr = [];
+        let aiSpecErrMsg = '';
+        let aiExamErrMsg = '';
+
+        try {
+          // BƯỚC 1/4: Rà soát & tự điều chỉnh Thiết lập (Tab 1) + Ma trận (Tab 2) + Đặc tả offline (Tab 3)
+          setBusy('Bước 1/4: Rà soát Thiết lập (Tab 1) & Ma trận (Tab 2)...');
+          const r1 = ExamApp.Store.autoRepairSetupAndMatrix(profile);
+          if (r1.setupActions.length) logs.setup.push(...r1.setupActions);
+          if (r1.matrixActions.length) logs.matrix.push(...r1.matrixActions);
+          if (r1.specActions.length) logs.spec.push(...r1.specActions);
+
+          // BƯỚC 2/4: Tra cứu CT 2018 bằng AI để hoàn thiện Bảng đặc tả (YCCĐ & Năng lực)
+          setBusy('Bước 2/4: AI đối chiếu CT 2018 hoàn thiện Bảng đặc tả...');
+          const midAudit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
+          try {
+            const res = await ExamApp.GeminiAI.resolveAuditWarningsWithAI(profile, midAudit);
+            let appliedYccd = 0;
+            let appliedComp = 0;
+            const validCompSet = new Set((ExamApp.Presets.getCompetenciesBySubject(profile.meta.subject) || []).map(c => c.code));
+            const patches = Array.isArray(res && res.specPatches) ? res.specPatches : [];
+            patches.forEach(p => {
+              const row = (profile.matrixRows || []).find(r => r.id === p.rowId);
+              if (!row) return;
+              row.yccd = row.yccd || { biet: '', hieu: '', vd: '' };
+              if (p.yccd) {
+                ['biet', 'hieu', 'vd'].forEach(lv => {
+                  if (p.yccd[lv] && !String(row.yccd[lv] || '').trim()) {
+                    row.yccd[lv] = String(p.yccd[lv]).trim();
+                    appliedYccd++;
+                  }
+                });
+              }
+              row.compCodes = row.compCodes || {};
+              if (p.compCodes && typeof p.compCodes === 'object') {
+                Object.entries(p.compCodes).forEach(([k, code]) => {
+                  const cleanCode = String(code || '').trim();
+                  if (cleanCode && validCompSet.has(cleanCode) && (!row.compCodes[k] || !validCompSet.has(row.compCodes[k]))) {
+                    row.compCodes[k] = cleanCode;
+                    appliedComp++;
+                  }
+                });
+              }
+            });
+            if (appliedYccd > 0 || appliedComp > 0) {
+              ExamApp.Store.save();
+              logs.spec.push(`AI đã bổ sung thêm ${appliedYccd} YCCĐ và ${appliedComp} mã năng lực chuẩn CT 2018.`);
+            }
+            adviceArr = Array.isArray(res && res.advice) ? res.advice : [];
+            srcArr = Array.isArray(res && res.sources) ? res.sources : [];
+          } catch (aiErr) {
+            aiSpecErrMsg = aiErr.message || 'Không kết nối được AI ở bước tra cứu Đặc tả.';
+          }
+
+          // BƯỚC 3/4: Đồng bộ Đề gốc khớp Ma trận, AI sinh bổ sung câu thiếu & sửa lỗi Đề gốc
+          setBusy('Bước 3/4: Đồng bộ Đề gốc khớp Ma trận & sửa lỗi câu hỏi...');
+          const needsSyncExam = r1.matrixChanged ||
+            beforeAudit.findings.some(f => (f.category === 'Bộ ba thống nhất' || f.category === 'Độ chính xác Đề gốc') && f.level !== 'ok');
+
+          if (needsSyncExam) {
+            const syncRes = ExamApp.Mixer.syncAssignedWithMatrix(
+              profile,
+              ExamApp.Store.getState().questionBank,
+              { strictMatchUnitLevel: r1.matrixChanged }
+            );
+            if (syncRes.removed > 0 || syncRes.picked > 0) {
+              ExamApp.Store.save();
+              const parts = [];
+              if (syncRes.kept > 0) parts.push(`giữ ${syncRes.kept} câu hợp lệ`);
+              if (syncRes.picked > 0) parts.push(`bốc bổ sung ${syncRes.picked} câu khớp Ma trận từ Ngân hàng`);
+              if (syncRes.removed > 0) parts.push(`loại ${syncRes.removed} vị trí lệch/trùng/thừa`);
+              logs.exam.push(`Đồng bộ Đề gốc theo Ma trận: ${parts.join(', ')}.`);
+            }
+
+            if (syncRes.missing.length > 0) {
+              let totalGenerated = 0;
+              let guard = 0;
+              let remainingGaps = syncRes.missing.slice();
+              while (remainingGaps.length > 0 && guard < 4) {
+                guard++;
+                const batch = remainingGaps.slice(0, 8);
+                setBusy(`Bước 3/4: AI đang sinh ${batch.length} câu còn thiếu cho Đề gốc (lượt ${guard})...`);
+                try {
+                  const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, batch);
+                  let addedThisRound = 0;
+                  (generated || []).forEach((gq, gIdx) => {
+                    const cleanQ = Object.assign({
+                      subject: profile.meta.subject,
+                      grade: Number(profile.meta.grade)
+                    }, gq);
+                    if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
+                    if (Array.isArray(cleanQ.tfItems)) {
+                      cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+                    }
+                    const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
+                    profile.assignedQuestions = profile.assignedQuestions || { mcq: [], tf: [], short: [], essay: [] };
+                    const arr = profile.assignedQuestions[savedQ.type] || [];
+                    const matchingGap = remainingGaps.find(g => g.type === savedQ.type && g.unitId === savedQ.unitId && g.level === savedQ.level && arr[g.slotIdx] == null)
+                      || remainingGaps.find(g => g.type === savedQ.type && arr[g.slotIdx] == null)
+                      || batch[gIdx];
+                    if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
+                      arr[matchingGap.slotIdx] = savedQ.id;
+                    } else {
+                      const emptyIdx = arr.indexOf(null);
+                      if (emptyIdx >= 0) arr[emptyIdx] = savedQ.id;
+                      else arr.push(savedQ.id);
+                    }
+                    addedThisRound++;
+                    totalGenerated++;
+                  });
+                  ExamApp.Store.save();
+                  if (addedThisRound === 0) break;
+                  remainingGaps = ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank);
+                } catch (gapErr) {
+                  aiExamErrMsg = gapErr.message || 'Lỗi AI khi sinh câu hỏi còn thiếu.';
+                  break;
+                }
+              }
+              if (totalGenerated > 0) {
+                logs.exam.push(`AI đã sinh mới và gán ${totalGenerated} câu hỏi chuẩn Ma trận – Đặc tả vào Đề gốc.`);
+              }
+            }
+          }
+
+          // Sửa offline các lỗi Đề gốc (đáp án dạng text "$[160; 165)$" -> "C", LaTeX, thang điểm Tự luận...)
+          const repOff = ExamApp.Store.repairOriginalExamOffline(profile);
+          if (repOff.actions.length) logs.exam.push(...repOff.actions);
+
+          // Nếu còn câu hỏi lỗi trên Đề gốc -> nhờ AI tự giải & sửa lại cho chính xác
+          if (repOff.unresolvedIds.length > 0) {
+            const bankNow = ExamApp.Store.getState().questionBank || [];
+            const flaggedQs = repOff.unresolvedIds
+              .map(id => bankNow.find(q => q.id === id))
+              .filter(Boolean)
+              .map((q, idx) => Object.assign({}, q, { slotLabel: `Câu lỗi #${idx + 1}` }));
+
+            if (flaggedQs.length > 0) {
+              setBusy(`Bước 3/4: AI đang tự giải & sửa ${flaggedQs.length} câu hỏi lỗi trên Đề gốc...`);
+              try {
+                const aiFixed = await ExamApp.GeminiAI.auditAndFixBankQuestions(
+                  flaggedQs,
+                  (pg) => setBusy(`Bước 3/4: AI sửa lỗi Đề gốc (${pg.done}/${pg.total} câu)...`),
+                  {
+                    mode: 'exam_original',
+                    subject: profile.meta.subject,
+                    grade: profile.meta.grade,
+                    examTitle: profile.meta.examType
+                  }
+                );
+                let aiOrigApplied = 0;
+                (aiFixed || []).forEach(r => {
+                  if (r && r.fixed) {
+                    const storeQ = ExamApp.Store.getQuestionById(r.id);
+                    if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed)) {
+                      aiOrigApplied++;
+                    }
+                  }
+                });
+                if (aiOrigApplied > 0) {
+                  ExamApp.Store.save();
+                  ExamApp.Store.repairOriginalExamOffline(profile);
+                  logs.exam.push(`AI đã tự giải kiểm chứng và sửa chính xác ${aiOrigApplied} câu hỏi lỗi trên Đề gốc.`);
+                }
+              } catch (fixErr) {
+                aiExamErrMsg = aiExamErrMsg || fixErr.message || 'Lỗi AI khi sửa câu hỏi Đề gốc.';
+              }
+            }
+          }
+
+          // BƯỚC 4/4: Đồng bộ Trộn lại các mã đề & Kiểm định lại toàn bộ Hồ sơ bộ ba
+          setBusy('Bước 4/4: Đồng bộ Đề trộn & kiểm định lại toàn bộ quy trình...');
+          const hasOrigNow = ['mcq', 'tf', 'short', 'essay'].some(t =>
+            (profile.assignedQuestions && profile.assignedQuestions[t] || []).some(Boolean)
+          );
+          const needsRemix = hasOrigNow && (
+            hadVariantsBefore ||
+            r1.changed ||
+            logs.exam.length > 0 ||
+            beforeAudit.findings.some(f => f.category === 'Đề trộn & Đáp án sau trộn' && f.level !== 'ok')
+          );
+
+          if (needsRemix) {
+            const mixInp = container.querySelector('#mixCodes');
+            const inputCodes = mixInp ? mixInp.value.split(',').map(s => s.trim()).filter(Boolean) : [];
+            const codes = prevVariantCodes.length > 0
+              ? prevVariantCodes
+              : (inputCodes.length > 0 ? inputCodes : ExamApp.Mixer.getDefaultCodes(profile));
+            ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, {
+              codes,
+              shuffleMcqOrder: container.querySelector('#chkMixMcqOrd') ? container.querySelector('#chkMixMcqOrd').checked : true,
+              shuffleMcqOptions: container.querySelector('#chkMixMcqOpt') ? container.querySelector('#chkMixMcqOpt').checked : true,
+              shuffleTfOrder: container.querySelector('#chkMixTfOrd') ? container.querySelector('#chkMixTfOrd').checked : true,
+              shuffleTfStatements: container.querySelector('#chkMixTfStmt') ? container.querySelector('#chkMixTfStmt').checked : false,
+              shuffleShortOrder: container.querySelector('#chkMixShortOrd') ? container.querySelector('#chkMixShortOrd').checked : true,
+              shuffleEssayOrder: container.querySelector('#chkMixEssayOrd') ? container.querySelector('#chkMixEssayOrd').checked : false
+            });
+            logs.exam.push(`Đã tự động trộn lại ${codes.length} mã đề (${codes.join(', ')}) đồng bộ 100% với Đề gốc.`);
+          } else {
+            ExamApp.Store.save();
+          }
+
+          const afterAudit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
+          const afterCnt = countIssues(afterAudit);
+
+          const renderGroupLog = (title, items) => items.length > 0
+            ? `<div style="margin-top:6px;"><strong>${title}:</strong><ul style="margin:3px 0 0 18px;padding:0;">${items.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+            : '';
+
+          const allOk = afterCnt.errs === 0 && afterCnt.warns === 0;
+          const totalChanges = logs.setup.length + logs.matrix.length + logs.spec.length + logs.exam.length;
+          lastAuditAiHtml = `
+            <div style="padding:8px 10px;border-radius:6px;margin-bottom:8px;background:${allOk ? '#ecfdf5' : '#fefce8'};border:1px solid ${allOk ? '#6ee7b7' : '#fde047'};color:${allOk ? '#065f46' : '#854d0e'};">
+              <strong>✨ Kết quả rà soát &amp; tự điều chỉnh đồng bộ 4 bước (CT 2018 – CV 7991):</strong>
+              Trước: <strong>${beforeCnt.errs} lỗi, ${beforeCnt.warns} lưu ý</strong> → Sau điều chỉnh: <strong>${afterCnt.errs} lỗi, ${afterCnt.warns} lưu ý</strong>
+              ${allOk ? ' (Đạt chuẩn 100%!)' : ''}
+            </div>
+            ${totalChanges > 0 ? `
+              <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 12px;margin-bottom:8px;">
+                ${renderGroupLog('1. Thiết lập (Tab 1)', logs.setup)}
+                ${renderGroupLog('2. Ma trận (Tab 2)', logs.matrix)}
+                ${renderGroupLog('3. Bảng đặc tả (Tab 3)', logs.spec)}
+                ${renderGroupLog('4. Đề gốc &amp; Đề trộn (Tab 4)', logs.exam)}
+              </div>
+            ` : '<div style="margin-bottom:6px;color:#334155;">Không cần thay đổi cấu trúc; đã kiểm tra chéo đầy đủ 4 bước.</div>'}
+            ${(aiSpecErrMsg || aiExamErrMsg) ? `<div style="color:#b45309;font-size:12px;margin-bottom:6px;">⚠️ Lưu ý kết nối AI: ${esc([aiSpecErrMsg, aiExamErrMsg].filter(Boolean).join(' | '))}</div>` : ''}
+            ${adviceArr.length > 0 ? `<div style="margin-top:6px;"><strong>Khuyến nghị chuyên môn từ AI:</strong><ul style="margin:3px 0 0 18px;padding:0;">${adviceArr.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
+            ${srcArr.length > 0 ? `<div style="font-size:12px;color:#475569;margin-top:6px;"><strong>Nguồn CT 2018 tham chiếu:</strong> ${srcArr.map(s => esc(s)).join(' · ')}</div>` : ''}
+          `;
+
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast(
+            allOk
+              ? 'Đã tự động rà soát & điều chỉnh đồng bộ 4 bước: 100% tiêu chí Đạt chuẩn CT 2018!'
+              : `Đã hoàn tất rà soát & điều chỉnh 4 bước (còn ${afterCnt.errs} lỗi, ${afterCnt.warns} lưu ý).`,
+            allOk ? 'success' : 'warn'
+          );
+          render(container);
+        } catch (err) {
+          if (box) box.innerHTML = `<span style="color:#b91c1c;">${esc(err.message)}</span>`;
+          ExamApp.App.showToast('Lỗi trong quá trình rà soát & điều chỉnh.', 'error');
+          allFixBtns.forEach(b => { b.disabled = false; });
+          if (triggerBtn) triggerBtn.textContent = '✨ AI gợi ý & điều chỉnh (CT 2018)';
+        }
+      });
+    };
+
+    const btnAiAudit = container.querySelector('#btnAiFixAuditWarnings');
+    if (btnAiAudit) {
+      btnAiAudit.addEventListener('click', () => runAiResolveAudit(btnAiAudit));
+    }
+    container.querySelectorAll('.btn-ai-fix-one').forEach(btn => {
+      btn.addEventListener('click', () => runAiResolveAudit(btn));
+    });
+
+    const fmtSel = container.querySelector('#examExcelFormat');
+    const fmtNote = container.querySelector('#examExcelNote');
+    fmtSel.addEventListener('change', () => {
+      const f = ExamApp.Presets.EXCEL_FORMATS.find(x => x.id === fmtSel.value);
+      if (f && fmtNote) fmtNote.textContent = f.note;
+    });
+    container.querySelector('#btnExamExportExcel').addEventListener('click', () => {
+      const fname = ExamApp.XlsxExport.exportAnswerExcel(profile, fmtSel.value, mixExamSet);
+      ExamApp.App.showToast(fmtSel.value === 'all' ? `Đã tải gói tất cả đáp án (${mixSetLabel}): ${fname}` : `Đã tạo file Excel (${mixSetLabel}): ${fname}`, 'success');
+    });
+
+    paginateA4Preview(container);
+  }
+
+  function buildOrigAccuracySnapshotHtml(q) {
+    if (!q) return '';
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const renderRich = ExamApp.MathRenderer.renderRichContent;
+    const vis = q.svg
+      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}" style="margin:6px 0;">${q.svg}</div>`
+      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:130px;"></div>` : '');
+    let ansHtml = '';
+    if (q.type === 'mcq') {
+      const letters = ['A', 'B', 'C', 'D'];
+      ansHtml = `<div style="margin-top:4px;">${(q.options || []).map((opt, i) => {
+        const isC = String(q.answer || '').toUpperCase() === letters[i];
+        return `<div style="margin:2px 0;${isC ? 'color:#15803d;font-weight:700;' : ''}">${letters[i]}. ${renderRich(cleanOptText(opt))}${isC ? ' ✓' : ''}</div>`;
+      }).join('')}</div>`;
+    } else if (q.type === 'tf') {
+      ansHtml = `<div style="margin-top:4px;">${(q.tfItems || []).map((it, i) => {
+        const ch = String.fromCharCode(97 + i);
+        return `<div style="margin:2px 0;"><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))} <strong style="color:${it.correct ? '#15803d' : '#b91c1c'};">[${it.correct ? 'Đúng' : 'Sai'}]</strong></div>`;
+      }).join('')}</div>`;
+    } else if (q.type === 'short') {
+      ansHtml = `<div style="margin-top:4px;"><strong>Đáp số:</strong> ${renderRich(String(q.answer || ''))}</div>`;
+    } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
+      ansHtml = `<ul style="margin:4px 0 0 16px;padding:0;">${q.rubric.map(r => `<li>${renderRich(r.step || '')} (${esc(String(r.point || 0.25))}đ)</li>`).join('')}</ul>`;
+    }
+    const solHtml = q.solution ? `<div style="margin-top:4px;font-size:12px;color:#334155;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : '';
+    return `<div>${renderRich(q.content || '')}</div>${vis}${ansHtml}${solHtml}`;
+  }
+
+  function applyOrigAccuracyFixToQuestion(origQ, fixed) {
+    if (!origQ || !fixed) return false;
+    if (fixed.content !== undefined && String(fixed.content).trim()) origQ.content = fixed.content;
+    if (fixed.solution !== undefined) origQ.solution = fixed.solution;
+    if (origQ.type === 'mcq') {
+      if (Array.isArray(fixed.options) && fixed.options.length === 4) origQ.options = fixed.options;
+      if (fixed.answer && ['A', 'B', 'C', 'D'].includes(String(fixed.answer).toUpperCase())) {
+        origQ.answer = String(fixed.answer).toUpperCase();
+      }
+    } else if (origQ.type === 'tf') {
+      if (Array.isArray(fixed.tfItems) && fixed.tfItems.length === 4) origQ.tfItems = fixed.tfItems;
+    } else if (origQ.type === 'short') {
+      if (fixed.answer !== undefined) origQ.answer = String(fixed.answer);
+    } else if (origQ.type === 'essay') {
+      if (Array.isArray(fixed.rubric) && fixed.rubric.length > 0) origQ.rubric = fixed.rubric;
+    }
+    if (fixed.svg) {
+      origQ.svg = fixed.svg;
+      origQ.imageDataUrl = '';
+    }
+    return true;
+  }
+
+  function openOriginalExamAccuracyModal(profile, origData, onApplied) {
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(origData)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+
+    const taggedList = [];
+    const pushGroup = (arr, typeKey, romLbl) => {
+      (arr || []).forEach((q, idx) => {
+        if (!q) return;
+        taggedList.push(Object.assign({}, q, {
+          _origRef: q,
+          slotLabel: `Phần ${romLbl} – Câu ${idx + 1}`,
+          _slotType: typeKey,
+          _slotIdx: idx
+        }));
+      });
+    };
+    pushGroup(origData.mcq, 'mcq', partRom.mcq || 'I');
+    pushGroup(origData.tf, 'tf', partRom.tf || 'II');
+    pushGroup(origData.short, 'short', partRom.short || 'III');
+    pushGroup(origData.essay, 'essay', partRom.essay || 'IV');
+
+    if (taggedList.length === 0) {
+      ExamApp.App.showToast('Đề gốc chưa có câu hỏi nào để kiểm tra. Thầy hãy bốc đề từ Ngân hàng hoặc tạo câu hỏi trước.', 'warn');
+      return;
+    }
+
+    // Kiểm tra trùng lặp câu hỏi & kiểm tra rubric ngay trên Đề gốc
+    const preStructureIssuesById = new Map();
+    const seenById = new Map();
+    const seenByContent = new Map();
+    const m = profile.meta || {};
+    const expectedEssayUnitPt = Number(m.weights && m.weights.essayDefault) || 1;
+
+    taggedList.forEach(item => {
+      const msgs = [];
+      if (seenById.has(item.id)) {
+        msgs.push(`Câu này bị trùng với ${seenById.get(item.id)} trong Đề gốc.`);
+      } else {
+        seenById.set(item.id, item.slotLabel);
+      }
+      const normKey = String(item.content || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 140);
+      if (normKey.length > 15) {
+        if (seenByContent.has(normKey) && seenByContent.get(normKey) !== item.slotLabel) {
+          msgs.push(`Nội dung trùng hoặc rất giống với ${seenByContent.get(normKey)}.`);
+        } else {
+          seenByContent.set(normKey, item.slotLabel);
+        }
+      }
+      if (item.type === 'essay' && Array.isArray(item.rubric) && item.rubric.length > 0) {
+        const sumPts = item.rubric.reduce((s, r) => s + (Number(r.point) || 0), 0);
+        if (Math.abs(sumPts - expectedEssayUnitPt) > 0.26) {
+          msgs.push(`Tổng điểm hướng dẫn chấm hiện là ${sumPts}đ (khác định mức ${expectedEssayUnitPt}đ/câu trên cấu hình).`);
+        }
+      }
+      if (msgs.length > 0) preStructureIssuesById.set(item.id + '|' + item.slotLabel, msgs);
+    });
+
+    let onlyShowNeedsFix = true;
+    let isRunning = false;
+    let progressText = '';
+    let checkMode = '';
+    let checkResults = [];
+    const checkedFixKeys = new Set();
+
+    const makeKey = (item) => `${item.id}|${item.slotLabel}`;
+    const byKey = new Map(taggedList.map(it => [makeKey(it), it]));
+
+    const enrichWithPreIssues = (results) => {
+      return results.map((res, idx) => {
+        const item = taggedList[idx] || taggedList.find(it => it.id === res.id);
+        const key = item ? makeKey(item) : `${res.id}|${idx}`;
+        const extra = item ? (preStructureIssuesById.get(key) || []) : [];
+        const issues = [...extra, ...(Array.isArray(res.issues) ? res.issues : [])];
+        const severity = extra.length > 0 && res.severity !== 'major' ? 'major' : res.severity;
+        const status = issues.length > 0 || res.fixed ? 'needs_fix' : 'ok';
+        return Object.assign({}, res, { _key: key, _slotLabel: item ? item.slotLabel : `Câu ${idx + 1}`, status, severity, issues });
+      });
+    };
+
+    const buildBodyHtml = () => {
+      const dupCount = Array.from(preStructureIssuesById.values()).length;
+      const needsFixList = checkResults.filter(r => r.status === 'needs_fix');
+      const majorCnt = checkResults.filter(r => r.severity === 'major').length;
+      const minorCnt = checkResults.filter(r => r.severity === 'minor').length;
+      const okCnt = checkResults.filter(r => r.status === 'ok').length;
+      const shownResults = onlyShowNeedsFix ? needsFixList : checkResults;
+
+      const resultsHtml = checkResults.length === 0
+        ? `<div style="padding:18px;text-align:center;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
+            Bấm <strong>⚡ Quét lỗi kỹ thuật nhanh (Offline)</strong> để kiểm tra lỗi công thức/đáp án thiếu/trùng lặp, hoặc bấm <strong>🛡️ AI tự giải &amp; kiểm tra độ chính xác toàn bộ Đề gốc</strong> để AI tự giải từng câu và đối chiếu đáp án chuẩn trước khi trộn đề.
+          </div>`
+        : `
+          <div class="bank-review-summary">
+            <div>
+              <strong>Kết quả (${checkMode === 'ai' ? 'AI tự giải kiểm chứng' : 'Quét kỹ thuật Offline'}):</strong>
+              <span class="badge badge-biet" style="margin-left:6px;">Chính xác: ${okCnt}</span>
+              <span class="badge badge-vd" style="margin-left:4px;">Sai đáp án / Lỗi nặng: ${majorCnt}</span>
+              <span class="badge badge-hieu" style="margin-left:4px;">Chuẩn hóa công thức/hình: ${minorCnt}</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
+              <input type="checkbox" id="chkOrigAccOnlyFix" ${onlyShowNeedsFix ? 'checked' : ''}>
+              Chỉ hiện câu có lỗi / cần sửa (${needsFixList.length})
+            </label>
+          </div>
+          ${shownResults.length === 0
+            ? '<div style="padding:18px;text-align:center;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:600;">✓ Toàn bộ Đề gốc đều chính xác về chuyên môn, đáp án và công thức! Có thể trộn mã đề ngay.</div>'
+            : `<div style="max-height:390px;overflow-y:auto;padding-right:4px;">
+                ${shownResults.map((res) => {
+                  const origItem = byKey.get(res._key) || taggedList.find(it => it.id === res.id);
+                  if (!origItem) return '';
+                  const hasFixObj = Boolean(res.fixed);
+                  const needsFix = res.status === 'needs_fix';
+                  const cls = !needsFix ? 'is-ok' : (res.severity === 'major' ? 'is-major' : 'is-minor');
+                  const previewFixed = hasFixObj
+                    ? Object.assign({}, origItem, res.fixed, { svg: res.fixed.svg || origItem.svg, imageDataUrl: res.fixed.svg ? '' : origItem.imageDataUrl })
+                    : null;
+                  return `<div class="bank-review-item ${cls}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${hasFixObj ? `<input type="checkbox" class="chk-orig-acc-apply" data-key="${esc(res._key)}" ${checkedFixKeys.has(res._key) ? 'checked' : ''}>` : (needsFix ? '⚠️' : '✅')}
+                        <strong>${esc(res._slotLabel)}</strong>
+                        <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
+                          ${res.severity === 'major' ? 'Lỗi đáp án / dữ kiện' : (needsFix ? 'Chuẩn hóa công thức/hình' : 'Chính xác')}
+                        </span>
+                      </div>
+                      ${hasFixObj ? `<button type="button" class="btn btn-xs btn-success btn-orig-acc-single" data-key="${esc(res._key)}">Áp dụng câu này</button>` : ''}
+                    </div>
+                    ${res.issues && res.issues.length > 0 ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;color:#991b1b;">${res.issues.map(ms => `<li>${esc(ms)}</li>`).join('')}</ul>` : ''}
+                    ${hasFixObj ? `
+                      <div class="bank-review-diff">
+                        <div class="bank-diff-col">
+                          <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">TRÊN ĐỀ GỐC HIỆN TẠI</div>
+                          ${buildOrigAccuracySnapshotHtml(origItem)}
+                        </div>
+                        <div class="bank-diff-col is-fixed">
+                          <div style="font-size:11px;font-weight:700;color:#166534;margin-bottom:4px;">ĐỀ XUẤT SỬA SAU KIỂM CHỨNG</div>
+                          ${buildOrigAccuracySnapshotHtml(previewFixed)}
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>`;
+                }).join('')}
+              </div>`
+          }
+        `;
+
+      return `
+        <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;font-size:13px;">
+          <div>
+            <strong>Đề gốc đang kiểm tra:</strong> ${esc(m.examType || 'Đề kiểm tra')} · Môn <strong>${m.subject === 'it' ? 'Tin học' : 'Toán'}</strong> Lớp <strong>${m.grade || 12}</strong> ·
+            Tổng <strong>${taggedList.length} câu hỏi</strong> (${origData.mcq.length} NLC · ${origData.tf.length} Đ/S · ${origData.short.length} TLN · ${origData.essay.length} TL)
+          </div>
+          ${dupCount > 0 ? `<div style="margin-top:4px;color:#b91c1c;font-weight:600;">⚠️ Cảnh báo cấu trúc Đề gốc: phát hiện ${dupCount} câu có dấu hiệu trùng lặp hoặc lệch tổng điểm hướng dẫn chấm.</div>` : ''}
+        </div>
+
+        ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('origExamAccuracyAiBar') : ''}
+
+        <div class="btn-group" style="margin-bottom:10px;">
+          <button type="button" class="btn btn-soft btn-sm" id="btnOrigAccOffline" ${isRunning ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật nhanh (Offline)</button>
+          <button type="button" class="btn btn-sm" id="btnOrigAccAi" style="background:#0f766e;color:#fff;border-color:#0f766e;" ${isRunning ? 'disabled' : ''}>🛡️ AI tự giải &amp; kiểm tra độ chính xác toàn bộ Đề gốc</button>
+        </div>
+
+        ${progressText ? `<div style="margin-bottom:8px;padding:7px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">${esc(progressText)}</div>` : ''}
+        ${resultsHtml}
+      `;
+    };
+
+    const footerHtml = `
+      <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnOrigAccApplyAll" disabled>✅ Áp dụng các chỉnh sửa vào Đề gốc</button>
+    `;
+
+    const bindEvents = (modal) => {
+      if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
+        ExamApp.GeminiAI.bindInlineKeyBar(modal, 'origExamAccuracyAiBar');
+      }
+
+      const applyBtn = modal.querySelector('#btnOrigAccApplyAll');
+      const syncApplyBtn = () => {
+        if (!applyBtn) return;
+        const fixableKeys = new Set(checkResults.filter(r => r.fixed).map(r => r._key));
+        const cnt = Array.from(checkedFixKeys).filter(k => fixableKeys.has(k)).length;
+        applyBtn.disabled = cnt === 0 || isRunning;
+        applyBtn.textContent = cnt > 0 ? `✅ Áp dụng ${cnt} chỉnh sửa vào Đề gốc` : '✅ Áp dụng các chỉnh sửa vào Đề gốc';
+      };
+      syncApplyBtn();
+
+      const chkOnly = modal.querySelector('#chkOrigAccOnlyFix');
+      if (chkOnly) {
+        chkOnly.addEventListener('change', (e) => {
+          onlyShowNeedsFix = e.target.checked;
+          refresh(modal);
+        });
+      }
+
+      modal.querySelectorAll('.chk-orig-acc-apply').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const k = chk.getAttribute('data-key');
+          if (chk.checked) checkedFixKeys.add(k);
+          else checkedFixKeys.delete(k);
+          syncApplyBtn();
+        });
+      });
+
+      const commitUpdatedData = (cnt) => {
+        const hadVariants = Array.isArray(profile.mixedVariants) && profile.mixedVariants.length > 0;
+        if (hadVariants) {
+          profile.mixedVariants = [];
+        }
+        ExamApp.Store.save();
+        ExamApp.App.showToast(
+          hadVariants
+            ? `Đã sửa ${cnt} câu trên Đề gốc! Lưu ý bấm lại "Trộn mã đề ngay" để đồng bộ các mã đề.`
+            : `Đã cập nhật ${cnt} câu chính xác trên Đề gốc!`,
+          'success'
+        );
+      };
+
+      modal.querySelectorAll('.btn-orig-acc-single').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-key');
+          const res = checkResults.find(r => r._key === k && r.fixed);
+          const item = byKey.get(k);
+          const storeQ = item ? ExamApp.Store.getQuestionById(item.id) : null;
+          if (res && storeQ && applyOrigAccuracyFixToQuestion(storeQ, res.fixed)) {
+            if (item._origRef) applyOrigAccuracyFixToQuestion(item._origRef, res.fixed);
+            commitUpdatedData(1);
+            res.status = 'ok';
+            res.severity = 'none';
+            res.issues = [];
+            res.fixed = null;
+            checkedFixKeys.delete(k);
+            if (typeof onApplied === 'function') onApplied();
+            refresh(modal);
+          }
+        });
+      });
+
+      modal.querySelector('#btnOrigAccOffline').addEventListener('click', () => {
+        checkMode = 'offline';
+        const raw = ExamApp.GeminiAI.quickAuditBankQuestionsOffline(taggedList);
+        checkResults = enrichWithPreIssues(raw);
+        checkedFixKeys.clear();
+        checkResults.forEach(r => { if (r.fixed) checkedFixKeys.add(r._key); });
+        progressText = '';
+        refresh(modal);
+      });
+
+      modal.querySelector('#btnOrigAccAi').addEventListener('click', () => {
+        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+          isRunning = true;
+          checkMode = 'ai';
+          checkResults = [];
+          checkedFixKeys.clear();
+          progressText = `AI đang tự giải và kiểm tra 0 / ${taggedList.length} câu trên Đề gốc...`;
+          refresh(modal);
+          try {
+            const raw = await ExamApp.GeminiAI.auditAndFixBankQuestions(
+              taggedList,
+              (pg) => {
+                progressText = `AI đang tự giải & kiểm định lô ${pg.batchIdx}/${pg.totalBatches} (${pg.done}/${pg.total} câu)...`;
+                refresh(modal);
+              },
+              {
+                mode: 'exam_original',
+                subject: m.subject,
+                grade: m.grade,
+                examTitle: m.examType
+              }
+            );
+            checkResults = enrichWithPreIssues(raw);
+            checkResults.forEach(r => { if (r.fixed) checkedFixKeys.add(r._key); });
+            progressText = '';
+          } catch (err) {
+            progressText = '';
+            ExamApp.App.showToast(err.message, 'error');
+          } finally {
+            isRunning = false;
+            refresh(modal);
+          }
+        });
+      });
+
+      if (applyBtn) {
+        applyBtn.addEventListener('click', () => {
+          let applied = 0;
+          checkResults.forEach(r => {
+            if (r.fixed && checkedFixKeys.has(r._key)) {
+              const item = byKey.get(r._key);
+              const storeQ = item ? ExamApp.Store.getQuestionById(item.id) : null;
+              if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed)) {
+                applied++;
+              }
+            }
+          });
+          if (applied > 0) {
+            commitUpdatedData(applied);
+            ExamApp.App.closeModal();
+            if (typeof onApplied === 'function') onApplied();
+          }
+        });
+      }
+    };
+
+    const refresh = (modal) => {
+      modal.querySelector('#modalBody').innerHTML = buildBodyHtml();
+      bindEvents(modal);
+    };
+
+    ExamApp.App.openModal(
+      '🛡️ AI Kiểm tra tính chính xác & Tự giải lại toàn bộ Đề gốc',
+      buildBodyHtml(),
+      footerHtml,
+      bindEvents
+    );
+  }
+
+  ExamApp.UI.Exam = {
+    render,
+    renderExamPaperHtml,
+    renderAnswerKeyPaperHtml
+  };
+})();
