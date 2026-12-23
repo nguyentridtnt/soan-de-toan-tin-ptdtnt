@@ -11,7 +11,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const html = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
-        <span style="font-size:13px;color:#475569;">Chương trình <strong>${profile.meta.subject === 'it' ? 'Tin học' : 'Toán'} Lớp ${profile.meta.grade}</strong></span>
+        <span style="font-size:13px;color:#475569;">Chương trình <strong>${ExamApp.Presets.getSubjectName(profile.meta.subject)} Lớp ${profile.meta.grade}</strong> · ${ExamApp.Presets.getSubjectBookName(profile.meta.subject)}</span>
         <div class="btn-group">
           <button class="btn btn-sm btn-soft" id="btnSelectSem">Chọn tất cả ${baseSem === 'hk2' ? 'HK2' : (baseSem === 'all' ? 'Cả năm' : 'HK1')}</button>
           <button class="btn btn-sm btn-outline" id="btnUnselectAll">Bỏ chọn</button>
@@ -247,7 +247,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="card-header">
           <div>
             <h3>Phụ lục I – Ma trận phân bổ 4 mức độ (NB – TH – VDT – VDC) & Tự quy đổi chuẩn CV 7991</h3>
-            <p class="card-subtitle">Môn ${m.subject === 'it' ? 'Tin học (ICT)' : 'Toán'} – Lớp ${m.grade} | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> để tính tỉ lệ <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong> và xuất Word chuẩn CV 7991.</p>
+            <p class="card-subtitle">Môn ${ExamApp.Presets.getSubjectName(m.subject)} – Lớp ${m.grade} (${ExamApp.Presets.getSubjectBookName(m.subject)}) | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> để tính tỉ lệ <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong> và xuất Word chuẩn CV 7991.</p>
           </div>
           <div class="btn-group">
             <button class="btn btn-soft btn-sm" id="btnMatrixImport">📥 Nhập Đề (.pdf/.docx/.tex)</button>
@@ -523,7 +523,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;font-size:12.5px;">
           <div>
             <strong>Phạm vi nội dung kiểm tra đã chọn:</strong> ${rows.length} bài học thuộc ${chapterCount} chương ·
-            Môn <strong>${m.subject === 'it' ? 'Tin học (ICT)' : 'Toán'}</strong> Lớp <strong>${m.grade}</strong> · ${esc(m.examType || '')}
+            Môn <strong>${ExamApp.Presets.getSubjectName(m.subject)}</strong> Lớp <strong>${m.grade}</strong> · ${esc(m.examType || '')}
           </div>
           <div style="margin-top:4px;color:#475569;">
             Cấu trúc Tab 1: NLC <strong>${mt.mcqCount}</strong> câu · Đúng–Sai <strong>${mt.tfCount}</strong> câu (${mt.tfCount * 4} ý) · TL ngắn <strong>${mt.shortCount}</strong> câu · Tự luận <strong>${mt.essayCount}</strong> câu ·
@@ -570,7 +570,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       modal.querySelector('#btnMatrixAiWebSuggest').addEventListener('click', () => {
         ExamApp.App.ensureAiKeyOrPrompt(async () => {
           isRunning = true;
-          statusMsg = `AI đang tìm kiếm tham khảo đề kiểm tra ${m.subject === 'it' ? 'Tin học' : 'Toán'} lớp ${m.grade} của các trường trên Internet và phân bổ đều ${rows.length} bài học...`;
+          statusMsg = `AI đang tìm kiếm tham khảo đề kiểm tra ${ExamApp.Presets.getSubjectName(m.subject)} lớp ${m.grade} (bộ SGK Kết nối tri thức) của các trường trên Internet và phân bổ đều ${rows.length} bài học...`;
           refresh(modal);
           try {
             const { suggestion, grounding } = await ExamApp.GeminiAI.suggestMatrixFromWebWithAI(profile);

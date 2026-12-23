@@ -45,7 +45,7 @@ window.ExamApp = window.ExamApp || {};
     const esc = ExamApp.MathRenderer.escapeHtml;
     sel.innerHTML = state.profiles.map(p => {
       const m = p.meta;
-      const subj = m.subject === 'it' ? 'Tin học' : 'Toán';
+      const subj = ExamApp.Presets.getSubjectName(m.subject);
       const label = `${subj} ${m.grade} – ${m.examType}`;
       return `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? 'selected' : ''}>${esc(label)}</option>`;
     }).join('');
@@ -58,10 +58,12 @@ window.ExamApp = window.ExamApp || {};
     const stats = ExamApp.Store.computeMatrixStats(profile);
     const fmt = ExamApp.Store.formatVnNum;
 
-    const subjLabel = m.subject === 'it' ? 'Tin học' : 'Toán học';
+    const subjLabel = ExamApp.Presets.getSubjectFullName(m.subject);
+    const bookName = ExamApp.Presets.getSubjectBookName(m.subject);
     document.getElementById('topbarTitle').textContent = `${m.examType} – Môn ${subjLabel} – Lớp ${m.grade}`;
     document.getElementById('topbarMeta').innerHTML = `
       <span>🏫 ${ExamApp.MathRenderer.escapeHtml(m.school)}</span>
+      <span>📚 SGK thống nhất: ${ExamApp.MathRenderer.escapeHtml(bookName)}</span>
     `;
 
     const ptsOk = Math.abs(stats.totalPoints - 10) <= 0.01;

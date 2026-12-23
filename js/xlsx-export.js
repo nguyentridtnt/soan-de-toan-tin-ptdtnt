@@ -289,7 +289,7 @@ window.ExamApp = window.ExamApp || {};
   // 5. Tổng hợp chuẩn Tổ Toán – Tin
   function buildSummaryRows(profile, variants) {
     const m = profile.meta;
-    const subjName = m.subject === 'it' ? 'Tin học' : 'Toán';
+    const subjName = ExamApp.Presets.getSubjectName(m.subject);
     const rows = [
       [`BẢNG ĐÁP ÁN TỔNG HỢP – ${m.examType.toUpperCase()} (${m.school})`],
       [`Môn: ${subjName} – Lớp ${m.grade} | Năm học ${m.schoolYear} | ${ExamApp.Presets.getTfScoringText(m).matrixNote}`],
@@ -323,7 +323,7 @@ window.ExamApp = window.ExamApp || {};
 
     const uint8 = buildXlsxUint8(spec.sheetName, spec.rows, spec.opts);
     const m = profile.meta;
-    const subj = m.subject === 'it' ? 'TinHoc' : 'Toan';
+    const subj = ExamApp.Presets.getSubjectSlug(m.subject);
     const prefix = (ExamApp.DocxExport && ExamApp.DocxExport.safeFilePrefix)
       ? ExamApp.DocxExport.safeFilePrefix(profile)
       : `${subj}_Lop${m.grade}`;
@@ -356,7 +356,7 @@ window.ExamApp = window.ExamApp || {};
     });
 
     const m = profile.meta;
-    const subj = m.subject === 'it' ? 'TinHoc' : 'Toan';
+    const subj = ExamApp.Presets.getSubjectSlug(m.subject);
     const prefix = (ExamApp.DocxExport && ExamApp.DocxExport.safeFilePrefix)
       ? ExamApp.DocxExport.safeFilePrefix(profile)
       : `${subj}_Lop${m.grade}`;

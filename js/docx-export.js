@@ -856,7 +856,7 @@ window.ExamApp = window.ExamApp || {};
 
   function safeFilePrefix(profile) {
     const m = profile.meta;
-    const subj = m.subject === 'it' ? 'TinHoc' : 'Toan';
+    const subj = ExamApp.Presets.getSubjectSlug(m.subject);
     const sem = (m.semester || 'HK1').toUpperCase();
     const yearSlug = sanitizeSchoolYearSlug(m.schoolYear);
     return yearSlug ? `${subj}_Lop${m.grade}_${sem}_${yearSlug}` : `${subj}_Lop${m.grade}_${sem}`;
@@ -920,7 +920,7 @@ window.ExamApp = window.ExamApp || {};
     const stats = ExamApp.Store.computeMatrixStats(profile);
     const fmt = ExamApp.Store.formatVnNum;
     const displayMode = ExamApp.Store.getState().settings.matrixDisplayMode || 'count';
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const landscape = (opts && opts.landscape !== undefined)
       ? Boolean(opts.landscape)
       : (ExamApp.Store.getState().settings.matrixOrientation !== 'portrait');
@@ -1063,7 +1063,7 @@ window.ExamApp = window.ExamApp || {};
     const m = profile.meta;
     const stats = ExamApp.Store.computeMatrixStats(profile);
     const fmt = ExamApp.Store.formatVnNum;
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const landscape = (opts && opts.landscape !== undefined)
       ? Boolean(opts.landscape)
       : (ExamApp.Store.getState().settings.specOrientation !== 'portrait');
@@ -1268,7 +1268,7 @@ window.ExamApp = window.ExamApp || {};
     const o = opts || {};
     const m = profile.meta;
     const stats = ExamApp.Store.computeMatrixStats(profile);
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const { imgMap, inlineBbtMap } = await rasterizeQuestionImages(examData);
     const actualPageNum = (o && Number(o.actualPages) > 0) ? Math.round(Number(o.actualPages)) : 0;
     const pageStr = actualPageNum > 0 ? String(actualPageNum).padStart(2, '0') : estimateExamPages(examData);
@@ -1402,7 +1402,7 @@ window.ExamApp = window.ExamApp || {};
     const m = profile.meta;
     const stats = ExamApp.Store.computeMatrixStats(profile);
     const fmt = ExamApp.Store.formatVnNum;
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
 
     const list = Array.isArray(examDataOrList)
       ? examDataOrList.filter(Boolean)
@@ -1532,7 +1532,7 @@ window.ExamApp = window.ExamApp || {};
   function appendReviewMinutesToBuilder(doc, profile) {
     const m = profile.meta;
     const audit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
-    const subjName = m.subject === 'it' ? 'Tin học (ICT)' : 'Toán';
+    const subjName = ExamApp.Presets.getSubjectName(m.subject);
 
     doc.table([4500, 5100], [[
       { text: `${m.school}\n${m.group}`, align: 'center', bold: true, sizePt: 11 },
@@ -1884,7 +1884,7 @@ window.ExamApp = window.ExamApp || {};
 
   function getBankImportTemplateData(subject, grade) {
     const isIt = subject === 'it';
-    const subjLabel = isIt ? 'TIN HỌC (ICT)' : 'TOÁN';
+    const subjLabel = ExamApp.Presets.getSubjectUpperName(subject);
     const subjSlug = isIt ? 'TinHoc' : 'Toan';
     const gr = Number(grade || 10);
 

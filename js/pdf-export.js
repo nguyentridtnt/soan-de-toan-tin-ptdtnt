@@ -287,7 +287,7 @@ window.ExamApp = window.ExamApp || {};
     const fmt = ExamApp.Store.formatVnNum;
     const esc = ExamApp.MathRenderer.escapeHtml;
     const displayMode = ExamApp.Store.getState().settings.matrixDisplayMode || 'count';
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const landscape = (opts && opts.landscape !== undefined)
       ? Boolean(opts.landscape)
       : (ExamApp.Store.getState().settings.matrixOrientation !== 'portrait');
@@ -408,7 +408,7 @@ window.ExamApp = window.ExamApp || {};
     const stats = ExamApp.Store.computeMatrixStats(profile);
     const fmt = ExamApp.Store.formatVnNum;
     const esc = ExamApp.MathRenderer.escapeHtml;
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const defaultComp = ExamApp.Presets.getDefaultCompCode(m.subject);
     const landscape = (opts && opts.landscape !== undefined)
       ? Boolean(opts.landscape)
@@ -546,7 +546,7 @@ window.ExamApp = window.ExamApp || {};
   function buildReviewMinutesPdfBytes(profile) {
     const m = profile.meta;
     const audit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
-    const subjName = m.subject === 'it' ? 'Tin học (ICT)' : 'Toán';
+    const subjName = ExamApp.Presets.getSubjectName(m.subject);
     const esc = ExamApp.MathRenderer.escapeHtml;
 
     const findingsHtml = audit.findings.map(f => {

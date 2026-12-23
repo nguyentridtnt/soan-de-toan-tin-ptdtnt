@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f294a">
+  <title>Soạn Ma trận – Đặc tả – Đề kiểm tra GDPT 2018 | PTDTNT Tây Ninh</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css?v=20261208_fix25">
+  <!-- KaTeX, pdf.js và html2canvas từ CDN (defer, hoàn toàn không chặn hoạt động khi chạy offline) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar no-print">
+      <div class="brand">
+        <h1>Tổ Toán – Tin</h1>
+        <p>Trường PTDTNT tỉnh Tây Ninh</p>
+      </div>
+
+      <div class="profile-switcher">
+        <label for="profileSelect">Hồ sơ đề đang soạn</label>
+        <select id="profileSelect"></select>
+        <div class="profile-actions">
+          <button type="button" id="btnNewProfile">+ Tạo mới</button>
+          <button type="button" id="btnDupProfile">Nhân bản</button>
+          <button type="button" id="btnDelProfile">Xóa</button>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button type="button" class="nav-btn active" data-tab="setup">
+          <span class="nav-step">1</span>
+          <span>Thiết lập &amp; Thang điểm</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="matrix">
+          <span class="nav-step">2</span>
+          <span>Phụ lục I: Ma trận</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="spec">
+          <span class="nav-step">3</span>
+          <span>Phụ lục II: Bảng đặc tả</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="exam">
+          <span class="nav-step">4</span>
+          <span>Đề gốc &amp; Trộn mã đề</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="export">
+          <span class="nav-step">5</span>
+          <span>Xuất Word / Excel &amp; AI</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="bank">
+          <span class="nav-step">6</span>
+          <span>Ngân hàng câu hỏi</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <strong>Nguyễn Minh Trí</strong>
+        <span>Tổ trưởng Tổ Toán – Tin</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar no-print">
+        <div class="topbar-title">
+          <h2 id="topbarTitle">Đang tải hồ sơ...</h2>
+          <div class="topbar-meta" id="topbarMeta"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" id="btnTopbarAiKey" title="Cấu hình API Key AI dùng chung cho toàn bộ ứng dụng">🔑 Nhập API Key AI</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btnOpenImporter">📥 Nhập Đề (.pdf/.docx/.tex)</button>
+          <div class="topbar-stats" id="topbarStats"></div>
+        </div>
+      </header>
+
+      <section class="workspace" id="workspace"></section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop no-print" id="modalBackdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">Thông báo</h3>
+        <button type="button" class="modal-close" id="modalCloseBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-container no-print" id="toastContainer"></div>
+
+  <!-- Load tuần tự không dùng ES Module để chạy mượt dưới file:// -->
+  <script src="js/presets.js?v=20261208_fix25"></script>
+  <script src="js/curriculum-math.js?v=20261208_fix25"></script>
+  <script src="js/curriculum-it.js?v=20261208_fix25"></script>
+  <script src="js/curriculum-stem.js?v=20261208_fix25"></script>
+  <script src="js/curriculum-social.js?v=20261208_fix25"></script>
+  <script src="js/math-svg.js?v=20261208_fix25"></script>
+  <script src="js/solid-svg.js?v=20261208_fix25"></script>
+  <script src="js/sample-bank.js?v=20261208_fix25"></script>
+  <script src="js/store.js?v=20261208_fix25"></script>
+  <script src="js/mixer.js?v=20261208_fix25"></script>
+  <script src="js/omml-math.js?v=20261208_fix25"></script>
+  <script src="js/docx-export.js?v=20261208_fix25"></script>
+  <script src="js/pdf-export.js?v=20261208_fix25"></script>
+  <script src="js/bank-export.js?v=20261208_fix25"></script>
+  <script src="js/xlsx-export.js?v=20261208_fix25"></script>
+  <script src="js/mathtype-mtef.js?v=20261208_fix25"></script>
+  <script src="js/exam-importer.js?v=20261208_fix25"></script>
+  <script src="js/gemini-ai.js?v=20261208_fix25"></script>
+  <script src="js/ui-setup.js?v=20261208_fix25"></script>
+  <script src="js/ui-matrix.js?v=20261208_fix25"></script>
+  <script src="js/ui-spec.js?v=20261208_fix25"></script>
+  <script src="js/ui-bank.js?v=20261208_fix25"></script>
+  <script src="js/ui-exam.js?v=20261208_fix25"></script>
+  <script src="js/ui-export.js?v=20261208_fix25"></script>
+  <script src="js/ui-importer.js?v=20261208_fix25"></script>
+  <script src="js/app.js?v=20261208_fix25"></script>
+</body>
+</html>

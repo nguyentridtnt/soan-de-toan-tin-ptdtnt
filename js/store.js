@@ -251,10 +251,14 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
+  function getCurriculumBySubjectGrade(subject, grade) {
+    const tree = (ExamApp.Curriculum && (ExamApp.Curriculum[subject] || ExamApp.Curriculum.math)) || {};
+    return tree[Number(grade)] || [];
+  }
+
   function getCurriculumForProfile(profile) {
-    const m = profile.meta;
-    const tree = (m.subject === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
-    return tree[Number(m.grade)] || [];
+    const m = (profile && profile.meta) || {};
+    return getCurriculumBySubjectGrade(m.subject || 'math', m.grade || 12);
   }
 
   function pruneInvalidMatrixRows(profile) {
@@ -1655,7 +1659,7 @@ window.ExamApp = window.ExamApp || {};
 
     const subjCode = (profile.meta && profile.meta.subject) || 'math';
     const gradeNum = Number((profile.meta && profile.meta.grade) || 10);
-    const subjLabel = subjCode === 'it' ? 'Tin học' : 'Toán';
+    const subjLabel = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subjCode) : (subjCode === 'it' ? 'Tin học' : 'Toán');
 
     // 1. Tổng điểm = 10 (TT 22/2021)
     if (Math.abs(stats.totalPoints - 10) > 0.01) {
@@ -1676,36 +1680,53 @@ window.ExamApp = window.ExamApp || {};
 
     // 1b. Thời lượng kiểm tra định kì (Điều 7 Thông tư 22/2021/TT-BGDĐT)
     const durationMin = Number((profile.meta && profile.meta.duration) || 0);
-    if (subjCode === 'it') {
-      if (durationMin === 45) {
+    const over70Subjects = ['math', 'lit', 'eng', 'khtn', 'lsdl'];
+    if (subjCode === 'lit') {
+      if (durationMin >= 60 && durationMin <= 120) {
         findings.push({
           level: 'ok',
           category: 'Thời lượng làm bài',
           legalRef: 'TT 22/2021 – Điều 7',
-          message: `Thời gian làm bài ${durationMin} phút đạt chuẩn Điều 7 TT 22/2021 (môn Tin học ≤ 70 tiết/năm học).`
+          message: `Thời gian làm bài ${durationMin} phút đạt chuẩn Điều 7 TT 22/2021 (môn Ngữ văn: 60–120 phút).`
         });
       } else {
         findings.push({
           level: 'warn',
           category: 'Thời lượng làm bài',
           legalRef: 'TT 22/2021 – Điều 7',
-          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn Tin học (≤ 70 tiết/năm) quy định 45 phút.`
+          message: `Thời gian làm bài đang là ${durationMin} phút; môn Ngữ văn nên bố trí từ 60 đến 90 phút (tối đa 120 phút).`
         });
       }
-    } else {
+    } else if (over70Subjects.includes(subjCode)) {
       if (durationMin >= 60 && durationMin <= 90) {
         findings.push({
           level: 'ok',
           category: 'Thời lượng làm bài',
           legalRef: 'TT 22/2021 – Điều 7',
-          message: `Thời gian làm bài ${durationMin} phút đạt chuẩn Điều 7 TT 22/2021 (môn Toán > 70 tiết/năm: 60–90 phút).`
+          message: `Thời gian làm bài ${durationMin} phút đạt chuẩn Điều 7 TT 22/2021 (môn ${subjLabel} > 70 tiết/năm: 60–90 phút).`
         });
       } else {
         findings.push({
           level: 'warn',
           category: 'Thời lượng làm bài',
           legalRef: 'TT 22/2021 – Điều 7',
-          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn Toán (> 70 tiết/năm) quy định từ 60 đến 90 phút.`
+          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn ${subjLabel} (> 70 tiết/năm) quy định từ 60 đến 90 phút.`
+        });
+      }
+    } else {
+      if (durationMin >= 45 && durationMin <= 60) {
+        findings.push({
+          level: 'ok',
+          category: 'Thời lượng làm bài',
+          legalRef: 'TT 22/2021 – Điều 7',
+          message: `Thời gian làm bài ${durationMin} phút đạt chuẩn Điều 7 TT 22/2021 (môn ${subjLabel} ≤ 70 tiết/năm: 45–50 phút).`
+        });
+      } else {
+        findings.push({
+          level: 'warn',
+          category: 'Thời lượng làm bài',
+          legalRef: 'TT 22/2021 – Điều 7',
+          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn ${subjLabel} (≤ 70 tiết/năm) quy định 45 phút (hoặc 50 phút theo mẫu TN THPT).`
         });
       }
     }
@@ -1730,13 +1751,21 @@ window.ExamApp = window.ExamApp || {};
       });
     }
 
-    // 2b. Tỉ lệ Trắc nghiệm – Tự luận (CV 7991 & CV 471 Tây Ninh)
+    // 2b. Tỉ lệ Trắc nghiệm – Tự luận (CV 7991, CV 3175 Ngữ văn & CV 471 Tây Ninh)
     const tnPct = Math.round(((stats.typePercents.mcq || 0) + (stats.typePercents.tf || 0) + (stats.typePercents.short || 0)) * 10) / 10;
     const tlPct = Math.round((stats.typePercents.essay || 0) * 10) / 10;
-    const allowFullMcq = (subjCode === 'math' && gradeNum === 12) || (subjCode === 'it' && gradeNum >= 10);
+    const allowFullMcq = (gradeNum === 12 && subjCode !== 'lit') || (subjCode === 'it' && gradeNum >= 10) || (subjCode === 'eng' && gradeNum >= 10);
     const is7030 = Math.abs(tnPct - 70) <= 5 && Math.abs(tlPct - 30) <= 5;
     const is100Tn = Math.abs(tnPct - 100) <= 2;
-    if (is7030 || (allowFullMcq && is100Tn)) {
+    const is100Tl = Math.abs(tlPct - 100) <= 2;
+    if (subjCode === 'lit' && is100Tl) {
+      findings.push({
+        level: 'ok',
+        category: 'Cấu trúc TN – TL',
+        legalRef: 'CV 3175 & CV 7991',
+        message: 'Cấu trúc 100% Tự luận (Đọc hiểu + Viết) đúng quy định kiểm tra, đánh giá môn Ngữ văn theo CV 3175/BGDĐT-GDTrH.'
+      });
+    } else if (is7030 || (allowFullMcq && is100Tn)) {
       findings.push({
         level: 'ok',
         category: 'Cấu trúc TN – TL',
@@ -1748,7 +1777,7 @@ window.ExamApp = window.ExamApp || {};
         level: 'warn',
         category: 'Cấu trúc TN – TL',
         legalRef: 'CV 7991 (17/12/2024)',
-        message: `Tỉ lệ hiện tại ${formatVnNum(tnPct)}% Trắc nghiệm – ${formatVnNum(tlPct)}% Tự luận (định hướng chung CV 7991 là 70% TN – 30% TL${allowFullMcq ? ' hoặc 100% TN cho Lớp 12 / Tin THPT' : ''}).`
+        message: `Tỉ lệ hiện tại ${formatVnNum(tnPct)}% Trắc nghiệm – ${formatVnNum(tlPct)}% Tự luận (định hướng chung CV 7991 là ${subjCode === 'lit' ? '100% Tự luận cho Ngữ văn' : ('70% TN – 30% TL' + (allowFullMcq ? ' hoặc 100% TN cho Lớp 12 / Tin – Anh THPT' : ''))}).`
       });
     }
 
@@ -2696,6 +2725,7 @@ window.ExamApp = window.ExamApp || {};
     duplicateActiveProfile,
     deleteProfile,
     getMetaTargets,
+    getCurriculumBySubjectGrade,
     getCurriculumForProfile,
     pruneInvalidMatrixRows,
     getActiveTypes,

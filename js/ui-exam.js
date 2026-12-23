@@ -278,7 +278,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const fmt = ExamApp.Store.formatVnNum;
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const ptsFmt = (n) => (ExamApp.DocxExport && ExamApp.DocxExport.formatExamPts)
       ? ExamApp.DocxExport.formatExamPts(n)
       : ExamApp.Store.formatVnNum(n);
@@ -392,7 +392,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const ptsFmt = (n) => (ExamApp.DocxExport && ExamApp.DocxExport.formatExamPts)
       ? ExamApp.DocxExport.formatExamPts(n)
       : ExamApp.Store.formatVnNum(n);
-    const subjName = m.subject === 'it' ? 'TIN HỌC' : 'TOÁN';
+    const subjName = ExamApp.Presets.getSubjectUpperName(m.subject);
     const list = (examList && examList.length > 0) ? examList : [ExamApp.Mixer.resolveOriginalExamData(profile, ExamApp.Store.getState().questionBank)];
     const base = list[0];
     const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
@@ -941,7 +941,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         targetProfile = found;
         targetData = ExamApp.Mixer.resolveOriginalExamData(found, bank, 'official');
         targetVariants = ExamApp.Mixer.getVariantsArr(found, 'official');
-        const subjLbl = found.meta.subject === 'it' ? 'Tin học' : 'Toán';
+        const subjLbl = ExamApp.Presets.getSubjectName(found.meta.subject);
         previewHeading = `4. Xem trước bản in A4 – Đề GỐC: ${subjLbl} Lớp ${found.meta.grade} (${found.meta.examType})`;
         previewHtml = renderExamPaperHtml(found, targetData, { withSolutions: false });
       } else {
@@ -1324,7 +1324,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </optgroup>
               ${otherProfiles.length > 0 ? `
                 <optgroup label="Xem trước Đề gốc các hồ sơ khác">
-                  ${otherProfiles.map(p => `<option value="PROFILE::${esc(p.id)}" ${previewMode === 'PROFILE::' + p.id ? 'selected' : ''}>Đề GỐC – ${p.meta.subject === 'it' ? 'Tin học' : 'Toán'} Lớp ${p.meta.grade} (${esc(p.meta.examType)})</option>`).join('')}
+                  ${otherProfiles.map(p => `<option value="PROFILE::${esc(p.id)}" ${previewMode === 'PROFILE::' + p.id ? 'selected' : ''}>Đề GỐC – ${esc(ExamApp.Presets.getSubjectName(p.meta.subject))} Lớp ${p.meta.grade} (${esc(p.meta.examType)})</option>`).join('')}
                 </optgroup>
               ` : ''}
             </select>
@@ -2172,7 +2172,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return `
         <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;font-size:13px;">
           <div>
-            <strong>Đề gốc đang kiểm tra:</strong> ${esc(m.examType || 'Đề kiểm tra')} · Môn <strong>${m.subject === 'it' ? 'Tin học' : 'Toán'}</strong> Lớp <strong>${m.grade || 12}</strong> ·
+            <strong>Đề gốc đang kiểm tra:</strong> ${esc(m.examType || 'Đề kiểm tra')} · Môn <strong>${esc(ExamApp.Presets.getSubjectName(m.subject))}</strong> Lớp <strong>${m.grade || 12}</strong> ·
             Tổng <strong>${taggedList.length} câu hỏi</strong> (${origData.mcq.length} NLC · ${origData.tf.length} Đ/S · ${origData.short.length} TLN · ${origData.essay.length} TL)
           </div>
           ${dupCount > 0 ? `<div style="margin-top:4px;color:#b91c1c;font-weight:600;">⚠️ Cảnh báo cấu trúc Đề gốc: phát hiện ${dupCount} câu có dấu hiệu trùng lặp hoặc lệch tổng điểm hướng dẫn chấm.</div>` : ''}

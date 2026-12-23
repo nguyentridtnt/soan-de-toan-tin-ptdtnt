@@ -9,14 +9,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let pageSize = 25;
 
   function getCurriculumChapters(subject, grade) {
-    const subj = subject === 'it' ? 'it' : 'math';
-    const tree = (subj === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
-    return tree[Number(grade)] || [];
+    const subj = (subject && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
+    return ExamApp.Store.getCurriculumBySubjectGrade(subj, Number(grade));
   }
 
   function getUnitDisplay(subject, grade, unitId) {
     if (!unitId) return { short: 'Chưa gắn bài', full: 'Chưa gắn đơn vị kiến thức', chapterName: '', unitName: '' };
-    const subjList = subject ? [subject === 'it' ? 'it' : 'math'] : ['math', 'it'];
+    const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
+    const subjList = (subject && ExamApp.Presets.isValidSubject(subject)) ? [subject] : allSubjIds;
     const tryGrades = grade ? [Number(grade), 12, 11, 10, 9, 8, 7, 6] : [12, 11, 10, 9, 8, 7, 6];
     const seenG = new Set();
     for (const s of subjList) {
@@ -39,11 +39,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   function buildChapterOptionsForPair(subject, grade, selectedChapter, placeholderText) {
     const esc = ExamApp.MathRenderer.escapeHtml;
-    const subjects = (subject && subject !== 'all') ? [subject] : ['math', 'it'];
+    const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
+    const subjects = (subject && subject !== 'all') ? [subject] : allSubjIds;
     const grades = (grade && grade !== 'all') ? [Number(grade)] : [12, 11, 10, 9, 8, 7, 6];
     let html = placeholderText ? `<option value="${esc(placeholderText.val)}">${esc(placeholderText.text)}</option>` : '';
     subjects.forEach(s => {
-      const sLbl = s === 'it' ? 'Tin học' : 'Toán';
+      const sLbl = ExamApp.Presets.getSubjectShortName(s);
       grades.forEach(g => {
         const chs = getCurriculumChapters(s, g);
         const prefix = (subjects.length > 1 || grades.length > 1) ? `${sLbl} ${g} · ` : '';
@@ -58,12 +59,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   function buildUnitOptionsForPair(subject, grade, selectedValue, placeholderText, chapterFilter) {
     const esc = ExamApp.MathRenderer.escapeHtml;
-    const subjects = (subject && subject !== 'all') ? [subject] : ['math', 'it'];
+    const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
+    const subjects = (subject && subject !== 'all') ? [subject] : allSubjIds;
     const grades = (grade && grade !== 'all') ? [Number(grade)] : [12, 11, 10, 9, 8, 7, 6];
     const chFilter = (chapterFilter && chapterFilter !== 'all') ? chapterFilter : null;
     let html = placeholderText ? `<option value="${placeholderText.val}">${esc(placeholderText.text)}</option>` : '';
     subjects.forEach(s => {
-      const sLbl = s === 'it' ? 'Tin học' : 'Toán';
+      const sLbl = ExamApp.Presets.getSubjectShortName(s);
       grades.forEach(g => {
         const chs = getCurriculumChapters(s, g);
         chs.forEach(ch => {
@@ -207,7 +209,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const html = `
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
-        <span class="badge badge-type">${q.subject === 'it' ? 'Tin học' : 'Toán'} – Lớp ${q.grade}</span>
+        <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectName(q.subject))} – Lớp ${q.grade}</span>
         <span class="badge badge-type">${esc(typeLabel)}</span>
         <span class="badge badge-${q.level === 'biet' ? 'biet' : (q.level === 'hieu' ? 'hieu' : 'vd')}">${esc(lvLabel)}</span>
         <span class="badge badge-comp">Năng lực: ${esc(q.competency || '')}</span>
@@ -628,8 +630,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="form-group">
           <label>Môn học</label>
           <select class="form-control" id="qeSubject">
-            <option value="math" ${q.subject === 'math' ? 'selected' : ''}>Toán</option>
-            <option value="it" ${q.subject === 'it' ? 'selected' : ''}>Tin học</option>
+            ${ExamApp.Presets.renderSubjectOptionsHtml(q.subject)}
           </select>
         </div>
         <div class="form-group">
@@ -725,7 +726,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const populateUnitsAndComps = () => {
         const subj = modal.querySelector('#qeSubject').value;
         const gr = Number(modal.querySelector('#qeGrade').value);
-        const tree = (subj === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math)[gr] || [];
+        const tree = getCurriculumChapters(subj, gr);
         const unitSel = modal.querySelector('#qeUnit');
         unitSel.innerHTML = tree.map(ch =>
           `<optgroup label="${esc(ch.name)}">${ch.units.map(u => `<option value="${esc(ch.id)}|${esc(u.id)}" ${q.unitId === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</optgroup>`
@@ -1184,7 +1185,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <div class="q-card-head">
         <div class="q-card-tags">
           ${o.showSelection ? `<input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${isChecked ? 'checked' : ''} title="Chọn câu này để chỉnh sửa hàng loạt">` : ''}
-          <span class="badge badge-type">${q.subject === 'it' ? 'Tin học' : 'Toán'} ${q.grade}</span>
+          <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectName(q.subject))} ${q.grade}</span>
           <span class="badge badge-type">${typeLabel}</span>
           <span class="badge ${lvCls}">${lvLabel}</span>
           <span class="badge badge-comp">${esc(q.competency || '')}</span>
@@ -1228,7 +1229,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </thead>
         <tbody>
           ${pageItems.map((q, idx) => {
-            const comps = ExamApp.Presets.getCompetenciesBySubject(q.subject === 'it' ? 'it' : 'math');
+            const comps = ExamApp.Presets.getCompetenciesBySubject(q.subject);
             const previewRaw = String(q.content || '');
             const previewShort = previewRaw.length > 180 ? previewRaw.slice(0, 178) + '…' : previewRaw;
             const ansHint = q.type === 'mcq'
@@ -1245,8 +1246,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </td>
               <td>
                 <select class="form-control bk-inline-subj" data-id="${esc(q.id)}">
-                  <option value="math" ${q.subject === 'math' ? 'selected' : ''}>Toán</option>
-                  <option value="it" ${q.subject === 'it' ? 'selected' : ''}>Tin học</option>
+                  ${ExamApp.Presets.renderSubjectOptionsHtml(q.subject)}
                 </select>
               </td>
               <td>
@@ -1318,9 +1318,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         <div class="grid-4" style="margin-bottom:8px;">
           <select class="form-control" id="fltSubject">
-            <option value="all" ${filters.subject === 'all' ? 'selected' : ''}>Tất cả Môn</option>
-            <option value="math" ${filters.subject === 'math' ? 'selected' : ''}>Toán</option>
-            <option value="it" ${filters.subject === 'it' ? 'selected' : ''}>Tin học</option>
+            ${ExamApp.Presets.renderSubjectOptionsHtml(filters.subject, { includeAll: true, allLabel: 'Tất cả các môn GDPT 2018' })}
           </select>
           <select class="form-control" id="fltGrade">
             <option value="all" ${filters.grade === 'all' ? 'selected' : ''}>Tất cả Khối lớp</option>
@@ -1395,8 +1393,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <button type="button" class="btn btn-xs btn-outline" id="btnClearSelection">Bỏ chọn</button>
         <select class="form-control" id="bulkSubj" style="width:auto;font-size:12px;padding:4px 6px;">
           <option value="">-- Giữ Môn --</option>
-          <option value="math">Toán</option>
-          <option value="it">Tin học</option>
+          ${ExamApp.Presets.renderSubjectOptionsHtml('')}
         </select>
         <select class="form-control" id="bulkGrade" style="width:auto;font-size:12px;padding:4px 6px;">
           <option value="">-- Giữ Lớp --</option>
@@ -1889,8 +1886,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Môn học của file mẫu</label>
             <select class="form-control" id="tplSubj">
-              <option value="math" ${selSubj === 'math' ? 'selected' : ''}>Toán</option>
-              <option value="it" ${selSubj === 'it' ? 'selected' : ''}>Tin học</option>
+              ${ExamApp.Presets.renderSubjectOptionsHtml(selSubj)}
             </select>
           </div>
           <div class="form-group">
@@ -1995,8 +1991,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     let classifiedItems = [];
 
     const getChapters = () => {
-      const tree = (selSubject === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
-      return tree[selGrade] || [];
+      return getCurriculumChapters(selSubject, selGrade);
     };
 
     const makeFakeProfile = () => ({
@@ -2029,8 +2024,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Môn học</label>
             <select class="form-control" id="biSubject">
-              <option value="math" ${selSubject === 'math' ? 'selected' : ''}>Toán</option>
-              <option value="it" ${selSubject === 'it' ? 'selected' : ''}>Tin học</option>
+              ${ExamApp.Presets.renderSubjectOptionsHtml(selSubject)}
             </select>
           </div>
           <div class="form-group">
@@ -2649,7 +2643,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                         ${needsFix ? `<input type="checkbox" class="chk-rv-apply" data-id="${esc(orig.id)}" ${checkedFixIds.has(orig.id) ? 'checked' : ''}>` : '✅'}
-                        <strong>Câu ${dispNo} (${orig.subject === 'it' ? 'Tin' : 'Toán'} ${orig.grade} · ${esc(unitInfo.short)})</strong>
+                        <strong>Câu ${dispNo} (${esc(ExamApp.Presets.getSubjectShortName(orig.subject))} ${orig.grade} · ${esc(unitInfo.short)})</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
                           ${res.severity === 'major' ? 'Cần sửa đáp án/nội dung' : (needsFix ? 'Chuẩn hóa SGK' : 'Đạt chuẩn')}
                         </span>
@@ -2966,9 +2960,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Môn học</label>
             <select class="form-control" id="exSubject">
-              <option value="all" ${sc.subject === 'all' ? 'selected' : ''}>Tất cả Môn (Toán &amp; Tin)</option>
-              <option value="math" ${sc.subject === 'math' ? 'selected' : ''}>Toán</option>
-              <option value="it" ${sc.subject === 'it' ? 'selected' : ''}>Tin học</option>
+              ${ExamApp.Presets.renderSubjectOptionsHtml(sc.subject, { includeAll: true, allLabel: 'Tất cả các môn GDPT 2018' })}
             </select>
           </div>
           <div class="form-group">

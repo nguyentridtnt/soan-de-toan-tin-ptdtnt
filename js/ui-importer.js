@@ -30,8 +30,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Môn học</label>
             <select class="form-control" id="impSubject">
-              <option value="math" ${m.subject === 'math' ? 'selected' : ''}>Toán</option>
-              <option value="it" ${m.subject === 'it' ? 'selected' : ''}>Tin học</option>
+              ${ExamApp.Presets.renderSubjectOptionsHtml(m.subject)}
             </select>
           </div>
           <div class="form-group">

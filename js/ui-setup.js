@@ -135,9 +135,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const totalPlannedQ = mt.mcqCount + mt.tfCount + mt.shortCount + mt.essayCount;
     const denomPts = totalPlannedPts > 0 ? totalPlannedPts : 1;
 
-    const gradeOptions = [6, 7, 8, 9, 10, 11, 12].map(g => {
+    const validGrades = ExamApp.Presets.getGradesForSubject(m.subject);
+    if (!validGrades.includes(Number(m.grade))) {
+      m.grade = ExamApp.Presets.getSubjectInfo(m.subject).defaultGrade || validGrades[0] || 10;
+      m.levelSchool = m.grade <= 9 ? 'THCS' : 'THPT';
+    }
+    const gradeOptions = validGrades.map(g => {
       return `<option value="${g}" ${Number(m.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`;
     }).join('');
+    const subjBook = ExamApp.Presets.getSubjectBookName(m.subject);
 
     container.innerHTML = `
       <div class="card">
@@ -164,10 +170,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         <div class="grid-4" style="margin-top:12px;">
           <div class="form-group">
-            <label>Môn học</label>
+            <label>Môn học (CT GDPT 2018)</label>
             <select class="form-control" id="metaSubject">
-              <option value="math" ${m.subject === 'math' ? 'selected' : ''}>Toán</option>
-              <option value="it" ${m.subject === 'it' ? 'selected' : ''}>Tin học</option>
+              ${ExamApp.Presets.renderSubjectOptionsHtml(m.subject, { withGradeHint: true })}
             </select>
           </div>
           <div class="form-group">
@@ -199,6 +204,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <label>Năm học</label>
             <input type="text" class="form-control" id="metaSchoolYear" value="${esc(m.schoolYear)}">
           </div>
+        </div>
+        <div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:12.5px;color:#166534;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>📚 <strong>Bộ sách giáo khoa thống nhất:</strong> ${esc(subjBook)} · Bám sát YCCĐ Thông tư 32/2018 &amp; Công văn 7991/BGDĐT-GDTrH.</span>
+          <button type="button" class="btn btn-xs btn-outline" id="btnApplySubjectPreset">⚡ Áp dụng khung điểm chuẩn môn này</button>
         </div>
       </div>
 
@@ -548,17 +557,68 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     renderTopicSelector();
 
+    const applyPresetToProfile = (presetObj) => {
+      if (!presetObj) return;
+      m.weights = Object.assign({}, presetObj.weights);
+      m.tfScoringMode = presetObj.tfScoringMode || 'tnthpt_2026';
+      m.targets = Object.assign({}, presetObj.targets);
+      m.targetLevels = Object.assign({}, presetObj.targetLevels || { biet: 40, hieu: 30, vd: 30 });
+    };
+
+    const btnApplySubjPreset = container.querySelector('#btnApplySubjectPreset');
+    if (btnApplySubjPreset) {
+      btnApplySubjPreset.addEventListener('click', () => {
+        saveFields();
+        const preset = ExamApp.Presets.getDefaultPresetForSubject(m.subject, m.grade);
+        const sInfo = ExamApp.Presets.getSubjectInfo(m.subject);
+        applyPresetToProfile(preset);
+        m.duration = sInfo.defaultDuration || m.duration;
+        profile.updatedAt = new Date().toISOString();
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+        ExamApp.App.showToast(`Đã áp dụng khung điểm chuẩn CV 7991 cho môn ${sInfo.name} Lớp ${m.grade}!`, 'success');
+        render(container);
+      });
+    }
+
     container.querySelectorAll('input, select').forEach(el => {
       if (el.classList.contains('chip-qty-input')) return;
       el.addEventListener('change', () => {
+        const prevSubj = m.subject;
         const shouldRerender = ['metaSubject', 'metaGrade', 'metaSemester', 'tfScoringMode', 'cntMcq', 'cntTf', 'cntShort', 'cntEssay', 'wMcq', 'wTf', 'wShort', 'wEssay'].includes(el.id);
         saveFields();
-        if (el.id === 'metaSubject' || el.id === 'metaGrade') {
+        if (el.id === 'metaSubject') {
+          const sInfo = ExamApp.Presets.getSubjectInfo(m.subject);
+          const validGrs = ExamApp.Presets.getGradesForSubject(m.subject);
+          if (!validGrs.includes(Number(m.grade))) {
+            m.grade = sInfo.defaultGrade || validGrs[0] || 10;
+            m.levelSchool = m.grade <= 9 ? 'THCS' : 'THPT';
+          }
+          m.duration = sInfo.defaultDuration || m.duration;
+          const allDefaultGroups = ExamApp.Presets.SUBJECTS.map(s => s.defaultGroup);
+          if (!m.group || allDefaultGroups.includes(m.group)) {
+            m.group = sInfo.defaultGroup || m.group;
+          }
+          if (prevSubj !== m.subject) {
+            applyPresetToProfile(ExamApp.Presets.getDefaultPresetForSubject(m.subject, m.grade));
+          }
+          profile.matrixRows = [];
+          profile.assignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
+          profile.mixedVariants = [];
+          profile.backupAssignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
+          profile.backupMixedVariants = [];
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
+        } else if (el.id === 'metaGrade') {
           ExamApp.Store.pruneInvalidMatrixRows(profile);
           profile.assignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
           profile.mixedVariants = [];
+          profile.backupAssignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
+          profile.backupMixedVariants = [];
           ExamApp.Store.save();
           ExamApp.App.refreshHeader();
+          ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
         } else if (el.id === 'metaSemester') {
           m.examType = getDefaultExamTypeForSemester(m.semester);
           profile.updatedAt = new Date().toISOString();

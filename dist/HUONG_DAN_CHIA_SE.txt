@@ -1,0 +1,43 @@
+====================================================================
+HƯỚNG DẪN CHIA SẺ ỨNG DỤNG SOẠN MA TRẬN – ĐẶC TẢ – ĐỀ KIỂM TRA
+TỔ TOÁN – TIN | TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH
+====================================================================
+
+Bộ sản phẩm đóng gói trong thư mục này gồm 2 hình thức chia sẻ tiện lợi
+để đồng nghiệp trong Tổ sử dụng ngay khi có kết nối Internet:
+
+--------------------------------------------------------------------
+CÁCH 1: GỬI 1 TỆP DUY NHẤT QUA ZALO / EMAIL / GOOGLE DRIVE (NHANH NHẤT)
+--------------------------------------------------------------------
+- Tệp sử dụng: SoanDe_ToanTin_PTDTNT_TayNinh.html
+- Cách gửi: Gửi trực tiếp tệp này qua Zalo nhóm Tổ hoặc Google Drive.
+- Cách đồng nghiệp dùng:
+  1. Tải tệp về máy tính.
+  2. Bấm đúp chuột để mở bằng Google Chrome hoặc Microsoft Edge.
+  3. Khi có Internet, ứng dụng tự tải đủ bộ hiển thị công thức Toán (KaTeX),
+     đọc tệp PDF (pdf.js) và xuất tệp PDF (html2canvas).
+  4. Toàn bộ dữ liệu đề thi, ngân hàng câu hỏi và API Key (nếu dùng AI) được
+     lưu cục bộ trên trình duyệt riêng của từng thầy cô (localStorage).
+
+--------------------------------------------------------------------
+CÁCH 2: ĐĂNG THÀNH LINK WEB HTTPS DÙNG CHUNG MIỄN PHÍ TRONG 30 GIÂY
+--------------------------------------------------------------------
+- Tệp / thư mục sử dụng:
+  + Thư mục: web-deploy\
+  + Hoặc tệp nén: SoanDe_ToanTin_PTDTNT_WebDeploy.zip
+- Cách đăng miễn phí không cần cài đặt phần mềm:
+  1. Truy cập https://app.netlify.com/drop (hoặc Cloudflare Pages / GitHub Pages).
+  2. Kéo thả thư mục "web-deploy" (hoặc tệp "SoanDe_ToanTin_PTDTNT_WebDeploy.zip")
+     vào trình duyệt.
+  3. Hệ thống cấp ngay đường link dạng https://...netlify.app để thầy gửi vào
+     nhóm Zalo Tổ; mọi giáo viên chỉ cần bấm link là dùng ngay trên máy tính hoặc
+     điện thoại có Internet (hỗ trợ cài thành Web App / PWA trên trình duyệt).
+
+--------------------------------------------------------------------
+CHIA SẺ NGÂN HÀNG CÂU HỎI & ĐỀ ĐANG SOẠN GIỮA CÁC THẦY CÔ
+--------------------------------------------------------------------
+- Tại "Tab 5. Xuất Word / Excel & AI" -> mục "4. Chia sẻ & Sao lưu dữ liệu Tổ Toán – Tin (.json)":
+  + Bấm "Xuất toàn bộ Hồ sơ + Ngân hàng (.json)" để gửi qua Zalo.
+  + Đồng nghiệp mở app -> chọn "Khôi phục từ tệp (.json)" để nhận đồng bộ
+    toàn bộ ngân hàng câu hỏi và ma trận mẫu của Tổ.
+- Lưu ý: Tệp JSON sao lưu tự động không kèm API Key cá nhân để bảo mật.

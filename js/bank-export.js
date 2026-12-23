@@ -13,10 +13,8 @@ window.ExamApp = window.ExamApp || {};
 
   function resolveCurriculumMeta(q) {
     if (!q) return { chapterId: '', chapterName: '', unitId: '', unitName: '' };
-    const subj = q.subject === 'it' ? 'it' : 'math';
-    const tree = (subj === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
-    const gr = Number(q.grade) || 12;
-    const chapters = tree[gr] || [];
+    const subj = (q.subject && ExamApp.Presets.isValidSubject(q.subject)) ? q.subject : 'math';
+    const chapters = ExamApp.Store.getCurriculumBySubjectGrade(subj, Number(q.grade) || 12);
     for (const ch of chapters) {
       if (q.unitId) {
         const u = (ch.units || []).find(item => item.id === q.unitId);
@@ -56,8 +54,7 @@ window.ExamApp = window.ExamApp || {};
     let unitName = sc.unitName || '';
     const lookupSubj = subjVal !== 'all' ? subjVal : (list[0] && list[0].subject) || 'math';
     const lookupGrade = gradeVal !== 'all' ? Number(gradeVal) : (list[0] && Number(list[0].grade)) || 12;
-    const tree = (lookupSubj === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
-    const chapters = tree[lookupGrade] || [];
+    const chapters = ExamApp.Store.getCurriculumBySubjectGrade(lookupSubj, lookupGrade);
 
     if (!chapterName && sc.chapterId && sc.chapterId !== 'all') {
       const ch = chapters.find(c => c.id === sc.chapterId);
@@ -141,7 +138,7 @@ window.ExamApp = window.ExamApp || {};
     const lvMap = { biet: 'Nhận biết', hieu: 'Thông hiểu', vd: 'Vận dụng' };
     const meta = resolveCurriculumMeta(q);
     const items = [];
-    items.push(`${q.subject === 'it' ? 'Tin' : 'Toán'} ${q.grade || 12}`);
+    items.push(`${ExamApp.Presets.getSubjectShortName(q.subject)} ${q.grade || 12}`);
     items.push(lvMap[q.level] || q.level || 'Hiểu');
     if (q.competency) items.push(q.competency);
     if (meta.unitName) items.push(meta.unitName);

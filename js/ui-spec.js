@@ -8,7 +8,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const esc = ExamApp.MathRenderer.escapeHtml;
 
     const html = `
-      <h4 style="margin-top:0;color:#0f294a;">1. Bảng mã Năng lực đặc thù (${subject === 'it' ? 'Môn Tin học' : 'Môn Toán – Theo tài liệu tập huấn Nhan_biet_nang_luc'})</h4>
+      <h4 style="margin-top:0;color:#0f294a;">1. Bảng mã Năng lực đặc thù (Môn ${ExamApp.Presets.getSubjectName(subject)} – Chương trình GDPT 2018 / Thông tư 32/2018)</h4>
       ${comps.map(c => `
         <div class="q-card">
           <div><span class="badge badge-comp">${esc(c.code)}</span> <strong>${esc(c.name)}</strong></div>

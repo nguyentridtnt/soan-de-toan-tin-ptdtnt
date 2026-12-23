@@ -774,7 +774,7 @@ window.ExamApp = window.ExamApp || {};
 
   async function suggestYccdAndCompetency(profile, row) {
     const m = profile.meta;
-    const subjLabel = m.subject === 'it' ? 'Tin học (định hướng Tin học ứng dụng ICT)' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const compList = ExamApp.Presets.getCompetenciesBySubject(m.subject).map(c => `${c.code}: ${c.name}`).join('\n');
 
     const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (bộ sách Kết nối tri thức với cuộc sống).
@@ -800,7 +800,7 @@ Hãy trả về JSON đúng cấu trúc sau:
 
   async function generateQuestionsForGaps(profile, missingSlots) {
     const m = profile.meta;
-    const subjLabel = m.subject === 'it' ? 'Tin học (định hướng Tin học ứng dụng ICT)' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const levelDesc = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
     const typeDesc = {
       mcq: 'Trắc nghiệm nhiều lựa chọn (4 phương án A, B, C, D)',
@@ -892,7 +892,7 @@ Trả về JSON là một mảng các đối tượng câu hỏi theo đúng m�
   }
 
   async function generateRubric(question, subject, grade) {
-    const subjLabel = subject === 'it' ? 'Tin học' : 'Toán';
+    const subjLabel = ExamApp.Presets.getSubjectName(subject);
     const prompt = `Hãy lập hướng dẫn chấm chi tiết (thang điểm bội số 0,25 điểm) cho câu tự luận môn ${subjLabel} lớp ${grade} sau đây:
 Nội dung câu hỏi:
 ${question.content}
@@ -926,7 +926,7 @@ Trả về JSON là mảng gồm các bước:
 ${legalRefText}
 
 Hãy nhận xét ngắn gọn, súc tích bằng tiếng Việt (khi trích dẫn văn bản phải ghi đúng số hiệu và ngày ban hành như trên, không tự suy đoán ngày khác) về hồ sơ đề kiểm tra sau:
-- Môn: ${m.subject === 'it' ? 'Tin học (ICT)' : 'Toán'}, Lớp ${m.grade}, Thời gian ${m.duration} phút.
+- Môn: ${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)}), Lớp ${m.grade}, Thời gian ${m.duration} phút.
 - Kiểm tra tự động hiện có: ${audit.findings.map(f => f.message).join(' | ')}
 - Nội dung các câu hỏi hiện tại:
 ${sampleText || '(Chưa gán câu hỏi vào đề)'}
@@ -942,7 +942,7 @@ Hãy kiểm tra 4 điểm:
 
   async function analyzeImportedExam(profile, payload) {
     const m = profile.meta;
-    const subjLabel = m.subject === 'it' ? 'Tin học (định hướng Tin học ứng dụng ICT)' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const chapters = ExamApp.Store.getCurriculumForProfile(profile);
     const unitCatalog = [];
     chapters.forEach(ch => {
@@ -1066,18 +1066,18 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
   }
 
   async function classifyQuestionLevels(questions, subjectHint, gradeHint) {
-    const hasSubjHint = subjectHint === 'math' || subjectHint === 'it';
+    const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
+    const hasSubjHint = ExamApp.Presets.isValidSubject(subjectHint);
     const hasGradeHint = gradeHint && gradeHint !== 'all' && Number(gradeHint) >= 6 && Number(gradeHint) <= 12;
 
     const unitLookup = new Map();
     const catalogLines = [];
-    const subjectsToInclude = hasSubjHint ? [subjectHint] : ['math', 'it'];
+    const subjectsToInclude = hasSubjHint ? [subjectHint] : allSubjIds;
     const gradesToInclude = hasGradeHint ? [Number(gradeHint)] : [6, 7, 8, 9, 10, 11, 12];
 
-    ['math', 'it'].forEach(s => {
-      const tree = (s === 'it' ? ExamApp.Curriculum.it : ExamApp.Curriculum.math) || {};
+    allSubjIds.forEach(s => {
       [6, 7, 8, 9, 10, 11, 12].forEach(g => {
-        (tree[g] || []).forEach(ch => {
+        (ExamApp.Store.getCurriculumBySubjectGrade(s, g) || []).forEach(ch => {
           (ch.units || []).forEach(u => {
             unitLookup.set(u.id, { subject: s, grade: g, chapterId: ch.id, unitId: u.id, unitName: u.name });
             if (subjectsToInclude.includes(s) && gradesToInclude.includes(g)) {
@@ -1088,8 +1088,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       });
     });
 
-    const mathComps = new Set(ExamApp.Presets.getCompetenciesBySubject('math').map(c => c.code));
-    const itComps = new Set(ExamApp.Presets.getCompetenciesBySubject('it').map(c => c.code));
+    const subjCodesList = allSubjIds.map(id => `"${id}" (${ExamApp.Presets.getSubjectName(id)})`).join(', ');
     const results = [];
 
     for (let start = 0; start < questions.length; start += 15) {
@@ -1105,14 +1104,14 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
         hasRubric: Array.isArray(q.rubric) && q.rubric.length > 0
       }));
 
-      const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (Toán học & Tin học) theo Công văn 7991/BGDĐT-GDTrH.
+      const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (Bộ sách giáo khoa thống nhất Kết nối tri thức với cuộc sống) theo Công văn 7991/BGDĐT-GDTrH.
 Hãy phân loại TOÀN DIỆN cho từng câu hỏi dưới đây:
-1. "subject": "math" (Toán) hoặc "it" (Tin học).
+1. "subject": chọn mã môn đúng trong danh sách: ${subjCodesList}.
 2. "grade": khối lớp từ 6 đến 12 (số nguyên) đúng theo nội dung kiến thức của câu hỏi.
 3. "type": dạng thức ("mcq" Nhiều lựa chọn có 4 phương án A–D | "tf" Đúng–Sai có 4 ý a–d | "short" Trả lời ngắn | "essay" Tự luận).
 4. "unitId" và "chapterId": khớp ĐÚNG một bài học trong Danh mục chương trình bên dưới.
 5. "level": mức độ nhận thức theo bài học đó ("biet" Nhận biết | "hieu" Thông hiểu | "vd" Vận dụng).
-6. "competency": mã năng lực (Toán: TD, GQ, MH, CC, GT; Tin học: NLa, NLb, NLc, NLd, NLe).
+6. "competency": mã năng lực đặc thù hợp lệ của đúng môn học đó theo Thông tư 32/2018/TT-BGDĐT.
 
 Danh mục đơn vị kiến thức hợp lệ (subject|grade|chapterId|unitId|Tên bài):
 ${catalogLines.slice(0, 220).join('\n')}
@@ -1121,21 +1120,21 @@ Danh sách câu hỏi cần phân loại:
 ${JSON.stringify(batch)}
 
 Trả về DUY NHẤT mảng JSON (không thêm chữ thừa):
-[{"id": "...", "subject": "math|it", "grade": 12, "type": "mcq|tf|short|essay", "chapterId": "...", "unitId": "...", "level": "biet|hieu|vd", "competency": "..."}]`;
+[{"id": "...", "subject": "...", "grade": 12, "type": "mcq|tf|short|essay", "chapterId": "...", "unitId": "...", "level": "biet|hieu|vd", "competency": "..."}]`;
 
       const arr = await callGemini(prompt, true);
       if (Array.isArray(arr)) {
         arr.forEach(item => {
           if (!item || !item.id) return;
           const unitInfo = item.unitId ? unitLookup.get(item.unitId) : null;
-          const subj = unitInfo ? unitInfo.subject : (['math', 'it'].includes(item.subject) ? item.subject : null);
+          const subj = unitInfo ? unitInfo.subject : (ExamApp.Presets.isValidSubject(item.subject) ? item.subject : null);
           const grNum = Number(item.grade);
           const grade = unitInfo ? unitInfo.grade : (grNum >= 6 && grNum <= 12 ? grNum : null);
           const chapterId = unitInfo ? unitInfo.chapterId : (item.chapterId || null);
           const unitId = unitInfo ? unitInfo.unitId : null;
           const type = ['mcq', 'tf', 'short', 'essay'].includes(item.type) ? item.type : null;
           const level = ['biet', 'hieu', 'vd'].includes(item.level) ? item.level : null;
-          const compSet = (subj === 'it') ? itComps : mathComps;
+          const compSet = new Set(ExamApp.Presets.getCompetenciesBySubject(subj || 'math').map(c => c.code));
           const competency = compSet.has(item.competency) ? item.competency : null;
           if (level || unitId || subj || grade || type) {
             results.push({ id: item.id, subject: subj, grade, type, chapterId, unitId, level, competency });
@@ -1148,7 +1147,7 @@ Trả về DUY NHẤT mảng JSON (không thêm chữ thừa):
 
   async function generateSimilarExam(profile, origData, onProgress) {
     const m = profile.meta;
-    const subjLabel = m.subject === 'it' ? 'Tin học' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const defaultComp = ExamApp.Presets.getDefaultCompCode(m.subject);
     const levelLabel = { biet: 'Biết (Nhận biết)', hieu: 'Hiểu (Thông hiểu)', vd: 'Vận dụng' };
     const batches = [];
@@ -1315,7 +1314,7 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
 
   async function resolveAuditWarningsWithAI(profile, audit) {
     const m = profile.meta;
-    const subjLabel = m.subject === 'it' ? 'Tin học' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const comps = ExamApp.Presets.getCompetenciesBySubject(m.subject).map(c => `${c.code}: ${c.name}`).join('; ');
     const defaultComp = ExamApp.Presets.getDefaultCompCode(m.subject);
     const warnings = (audit && audit.findings ? audit.findings : [])
@@ -1389,7 +1388,7 @@ Hãy trả về duy nhất đối tượng JSON (KHÔNG thêm chữ thừa ngoà
   }
 
   async function fixFormulasAndAnswersWithAI(questions, subject, grade) {
-    const subjLabel = subject === 'it' ? 'Tin học' : 'Toán';
+    const subjLabel = ExamApp.Presets.getSubjectName(subject);
     const targetList = (questions || []).filter(Boolean);
     if (targetList.length === 0) return [];
     const out = [];
@@ -1460,14 +1459,15 @@ ${JSON.stringify(batch)}`;
 
   function normalizeFieldWithSgk(val, subject) {
     const base = normalizeAiLatex(val || '');
-    if (subject !== 'it' && ExamApp.MathRenderer && typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function') {
+    const mathFormulaSubjects = ['math', 'phy', 'chem', 'khtn', 'bio', 'tech'];
+    if (mathFormulaSubjects.includes(subject || 'math') && ExamApp.MathRenderer && typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function') {
       return ExamApp.MathRenderer.normalizeSgkMathText(base);
     }
     return base;
   }
 
   function cloneAndNormalizeQuestionTexts(q) {
-    const subj = q.subject === 'it' ? 'it' : 'math';
+    const subj = (q.subject && ExamApp.Presets.isValidSubject(q.subject)) ? q.subject : 'math';
     const fixed = {
       content: normalizeFieldWithSgk(q.content || '', subj),
       solution: normalizeFieldWithSgk(q.solution || '', subj)
@@ -1612,7 +1612,7 @@ ${JSON.stringify(batch)}`;
     const out = [];
 
     const origExamCtx = isOrigExam
-      ? `\nNGỮ CẢNH ĐẶC BIỆT – ĐÂY LÀ ĐỀ KIỂM TRA GỐC (${o.subject === 'it' ? 'Tin học' : 'Toán'} Lớp ${o.grade || 12}${o.examTitle ? ` – ${o.examTitle}` : ''}) CHUẨN BỊ ĐEM TRỘN & IN ẤN CHÍNH THỨC:
+      ? `\nNGỮ CẢNH ĐẶC BIỆT – ĐÂY LÀ ĐỀ KIỂM TRA GỐC (${ExamApp.Presets.getSubjectName(o.subject)} Lớp ${o.grade || 12}${o.examTitle ? ` – ${o.examTitle}` : ''}) CHUẨN BỊ ĐEM TRỘN & IN ẤN CHÍNH THỨC:
 - PHẢI tự giải lại từng câu hỏi từ đầu như một giáo viên chấm thẩm định độc lập.
 - Kiểm tra chặt chẽ điều kiện xác định, giả thiết bài toán (không thiếu điều kiện, không mâu thuẫn dữ kiện, không vượt quá YCCĐ lớp ${o.grade || 12}).
 - Với câu Nhiều lựa chọn: xác minh tồn tại DUY NHẤT 1 phương án đúng khớp hoàn toàn với trường "answer", 3 phương án còn lại đều khác đáp án đúng và hợp lí (nếu đề bị 0 phương án đúng hoặc 2 phương án cùng đúng thì sửa ngay phương án nhiễu / đáp án và báo mức "major").
@@ -1630,7 +1630,7 @@ ${JSON.stringify(batch)}`;
         return {
           id: q.id,
           slotLabel: q.slotLabel || undefined,
-          subject: q.subject === 'it' ? 'it' : 'math',
+          subject: (q.subject && ExamApp.Presets.isValidSubject(q.subject)) ? q.subject : 'math',
           grade: Number(q.grade) || 12,
           type: q.type,
           level: q.level || 'hieu',
@@ -1696,7 +1696,7 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
         arr.forEach(item => {
           if (!item || !item.id || !byId.has(item.id)) return;
           const origQ = byId.get(item.id);
-          const origSubj = origQ.subject === 'it' ? 'it' : 'math';
+          const origSubj = (origQ.subject && ExamApp.Presets.isValidSubject(origQ.subject)) ? origQ.subject : 'math';
           const issues = Array.isArray(item.issues) ? item.issues.filter(Boolean).map(String) : [];
           let fixed = item.fixed && typeof item.fixed === 'object' ? Object.assign({}, item.fixed) : null;
           if (fixed) {
@@ -1780,7 +1780,7 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
     const mt = ExamApp.Store.getMetaTargets(profile);
     const w = m.weights || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
     const target = m.targetLevels || { biet: 40, hieu: 30, vd: 30 };
-    const subjLabel = m.subject === 'it' ? 'Tin học (ICT)' : 'Toán';
+    const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const semLabelMap = { gk1: 'Giữa học kì I', hk1: 'Cuối học kì I', gk2: 'Giữa học kì II', hk2: 'Cuối học kì II', all: 'Cả năm / Tổng hợp' };
     const semText = semLabelMap[m.semester] || m.examType || 'Học kì';
 
