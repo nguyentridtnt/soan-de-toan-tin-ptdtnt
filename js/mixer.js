@@ -288,17 +288,42 @@ window.ExamApp = window.ExamApp || {};
     return dup;
   }
 
+  function isRecentlyUsedQuestion(q, months) {
+    const m = Number(months);
+    if (!q || !m || m <= 0) return false;
+    const cutoff = Date.now() - m * 30.5 * 24 * 3600 * 1000;
+    if (typeof q.lastUsedAt === 'number' && q.lastUsedAt >= cutoff) return true;
+    if (Array.isArray(q.usageHistory) && q.usageHistory.length > 0) {
+      return q.usageHistory.some(h => h && Number(h.usedAt) >= cutoff);
+    }
+    return false;
+  }
+
   // Bốc câu hỏi tự động từ Ngân hàng khớp chặt Ma trận (bài học, mức độ, phân tầng Đ/S) và Đặc tả (năng lực, YCCĐ)
   function autoPickFromBank(profile, bank, opts) {
     const o = opts || {};
     const setKey = normalizeExamSet(o.examSet);
     const avoidOtherSet = o.avoidOtherSet !== undefined ? Boolean(o.avoidOtherSet) : true;
+    const approvedOnly = Boolean(o.approvedOnly);
+    const avoidUsedMonths = Number(o.avoidUsedMonths || 0);
     const reqs = getMatrixRequirements(profile);
     const subject = profile.meta.subject;
     const grade = Number(profile.meta.grade);
     const allBank = Array.isArray(bank) ? bank : [];
     const bankById = new Map(allBank.map(q => [q.id, q]));
-    const pool = allBank.filter(q => q && q.subject === subject && Number(q.grade) === grade);
+    let pool = allBank.filter(q => q && q.subject === subject && Number(q.grade) === grade);
+    let filteredDraftCount = 0;
+    if (approvedOnly) {
+      const beforeLen = pool.length;
+      pool = pool.filter(q => (q.approvalStatus || 'approved') === 'approved');
+      filteredDraftCount = beforeLen - pool.length;
+    }
+    let skippedRecentCount = 0;
+    if (avoidUsedMonths > 0) {
+      const freshPool = pool.filter(q => !isRecentlyUsedQuestion(q, avoidUsedMonths));
+      skippedRecentCount = pool.length - freshPool.length;
+      pool = freshPool;
+    }
 
     const usedIds = new Set();
     if (o.avoidIds && typeof o.avoidIds.forEach === 'function') {
@@ -387,15 +412,18 @@ window.ExamApp = window.ExamApp || {};
         pickedCount,
         missingCount: missing.length,
         exactCompCount,
-        exactTfLevelCount
+        exactTfLevelCount,
+        filteredDraftCount,
+        skippedRecentCount
       }
     };
   }
 
   // Bốc đồng thời cả 2 đề gốc (Chính thức + Dự phòng) cùng Ma trận – Đặc tả, bảo đảm không trùng câu hỏi
-  function autoPickBothSets(profile, bank) {
-    const official = autoPickFromBank(profile, bank, { examSet: 'official', avoidOtherSet: false });
-    const backup = autoPickFromBank(profile, bank, { examSet: 'backup', avoidOtherSet: true });
+  function autoPickBothSets(profile, bank, opts) {
+    const o = opts || {};
+    const official = autoPickFromBank(profile, bank, Object.assign({}, o, { examSet: 'official', avoidOtherSet: false }));
+    const backup = autoPickFromBank(profile, bank, Object.assign({}, o, { examSet: 'backup', avoidOtherSet: true }));
     return { official, backup };
   }
 

@@ -33,7 +33,11 @@ rules_version = '2';
 //      svg (string <= 30000, empty or strict single <svg>...</svg> fragment; client also renders via <img data-uri>),
 //      imageDataUrl (string <= 150000, empty or base64 png/jpeg/webp/gif data URI length >= 40),
 //      sourceFile (string <= 255, no '@'/whitespace-only, immutable),
-//      batchId ('' or valid ID format, immutable)
+//      batchId ('' or valid ID format, immutable),
+//      approvalStatus (enum: 'approved' | 'draft', default 'approved' for legacy docs; non-admin MUST explicitly send 'draft' on create and on any content update; usage-only updates keep 'approved'),
+//      lastUsedLabel (string <= 120),
+//      lastUsedAt (int 0..4102444800000 epoch ms),
+//      usedCount (int 0..500)
 //
 // 3. Collection /import_batches/{batchId} (ID: ^[a-zA-Z0-9_-]{3,100}$)
 //    - Required: id (string 3..100), fileName (string 1..255, no '@'/whitespace-only),
@@ -45,6 +49,25 @@ rules_version = '2';
 //      authorName (string 1..100, displayName only, no '@'/email/PII),
 //      createdAt (timestamp == request.time on create, immutable)
 //
+// 4. Collection /exam_profiles/{profileId} (ID: ^[a-zA-Z0-9_-]{3,100}$)
+//    - Cloud-synced exam profiles & Department Head approval workflow (no email/PII stored)
+//    - Required: id (string 3..100, == profileId, immutable),
+//      title (string 1..200, non-whitespace, no control chars),
+//      subject (enum 14 subjects), grade (int 6..12),
+//      semester (enum: gk1|hk1|gk2|hk2|all),
+//      schoolYear (string <= 30),
+//      ownerId (string 1..128, == request.auth.uid on create, immutable),
+//      authorName (string 1..100, displayName only, no '@'/email/PII, immutable),
+//      reviewStatus (enum: draft|pending_review|needs_revision|approved),
+//      payloadJson (string 2..350000 serialized profile snapshot),
+//      createdAt (timestamp == request.time on create, immutable),
+//      updatedAt (timestamp == request.time on create/update)
+//    - Optional: reviewNote (string <= 1000; '' on non-admin create, immutable for non-admin),
+//      reviewedBy (string <= 100; '' on non-admin create, immutable for non-admin),
+//      reviewedAt (timestamp; absent on non-admin create, immutable for non-admin),
+//      questionCount (int 0..200),
+//      totalPoints (number 0..20)
+//
 // Access Matrix:
 // - /user_access/{userId} (contains user email PII):
 //     get: single verified admin OR owner (request.auth.uid == userId)
@@ -55,14 +78,20 @@ rules_version = '2';
 // - /shared_questions/{questionId} (no PII stored):
 //     get: admin OR admin-approved verified Google user (user_access/{uid}.status == 'approved')
 //     list: admin OR admin-approved verified Google user with request.query.limit <= 200
-//     create: admin OR admin-approved verified Google user with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema
-//     update: admin OR (admin-approved owner), immutable id/ownerId/authorName/createdAt/batchId/sourceFile
+//     create: admin OR admin-approved verified Google user with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema (non-admin MUST explicitly send approvalStatus == 'draft')
+//     update: admin OR (admin-approved owner), immutable id/ownerId/authorName/createdAt/batchId/sourceFile (non-admin edits to approved docs either touch usage fields only OR explicitly demote approvalStatus to 'draft')
 //     delete: admin OR (admin-approved owner)
 // - /import_batches/{batchId} (no PII stored):
 //     get: admin OR admin-approved verified Google user
 //     list: admin OR admin-approved verified Google user with request.query.limit <= 20
 //     create: admin OR admin-approved verified Google user with ownerId == request.auth.uid, id == batchId, normalized authorName, valid schema
 //     update: denied (immutable audit log)
+//     delete: admin OR (admin-approved owner)
+// - /exam_profiles/{profileId} (no PII stored; teacher exam drafts are private to owner + admin):
+//     get: admin OR (admin-approved owner: resource.data.ownerId == request.auth.uid)
+//     list: (admin OR admin-approved owner: resource.data.ownerId == request.auth.uid) with request.query.limit <= 100
+//     create: admin OR admin-approved owner (reviewStatus in [draft, pending_review], empty reviewNote/reviewedBy, no reviewedAt)
+//     update: admin (any valid reviewStatus/reviewNote/reviewedBy/reviewedAt) OR admin-approved owner (reviewStatus in [draft, pending_review]; reviewNote/reviewedBy/reviewedAt immutable)
 //     delete: admin OR (admin-approved owner)
 // - All other paths: denied
 
@@ -127,10 +156,7 @@ service cloud.firestore {
     }
 
     function isValidSubject(subj) {
-      return subj in [
-        'math', 'it', 'lit', 'eng', 'khtn', 'phy', 'chem', 'bio',
-        'lsdl', 'hist', 'geo', 'gdcd', 'ktpl', 'tech'
-      ];
+      return subj is string && subj.matches('^(math|it|lit|eng|khtn|phy|chem|bio|lsdl|hist|geo|gdcd|ktpl|tech)$');
     }
 
     function isValidImageDataUrl(url) {
@@ -153,26 +179,28 @@ service cloud.firestore {
       );
     }
 
-    function isValidTfItem(item) {
-      let cp = item.get('competency', '');
-      return item is map
-        && item.keys().hasAll(['text', 'correct'])
-        && item.keys().hasOnly(['text', 'correct', 'level', 'competency'])
-        && item.text is string && item.text.size() <= 4000
-        && item.correct is bool
-        && item.get('level', 'biet') in ['biet', 'hieu', 'vd']
-        && cp is string && cp.size() <= 30;
+    function isValidTfItem(rawItem) {
+      let m = rawItem;
+      return m is map
+        && m.keys().hasAll(['text', 'correct'])
+        && m.keys().hasOnly(['text', 'correct', 'level', 'competency'])
+        && m.text is string && m.text.size() <= 4000
+        && m.correct is bool
+        && (!('level' in m) || m.level in ['biet', 'hieu', 'vd'])
+        && (!('competency' in m) || (m.competency is string && m.competency.size() <= 30));
     }
 
-    function isValidRubricItem(item) {
-      return item is map
-        && item.keys().hasAll(['step', 'point'])
-        && item.keys().hasOnly(['step', 'point'])
-        && item.step is string && item.step.size() >= 1 && item.step.size() <= 2000 && item.step.matches('(?s).*\\S.*')
-        && item.point is number && item.point >= 0 && item.point <= 10;
+    function isValidRubricItem(rawItem) {
+      let m = rawItem;
+      return m is map
+        && m.keys().hasAll(['step', 'point'])
+        && m.keys().hasOnly(['step', 'point'])
+        && m.step is string && m.step.size() >= 1 && m.step.size() <= 2000 && m.step.matches('(?s).*\\S.*')
+        && m.point is number && m.point >= 0 && m.point <= 10;
     }
 
-    function isValidRubricList(r) {
+    function isValidRubricList(rawList) {
+      let r = rawList;
       return r is list && r.size() <= 10
         && (r.size() <= 0 || isValidRubricItem(r[0]))
         && (r.size() <= 1 || isValidRubricItem(r[1]))
@@ -186,35 +214,40 @@ service cloud.firestore {
         && (r.size() <= 9 || isValidRubricItem(r[9]));
     }
 
-    function isValidTypeFields(data) {
-      return (data.type == 'mcq'
-          && ('options' in data) && data.options is list && data.options.size() == 4
-          && data.options[0] is string && data.options[0].size() <= 4000
-          && data.options[1] is string && data.options[1].size() <= 4000
-          && data.options[2] is string && data.options[2].size() <= 4000
-          && data.options[3] is string && data.options[3].size() <= 4000
-          && ('answer' in data) && data.answer is string && data.answer.matches('^[A-D]$')
-          && !('tfItems' in data) && !('rubric' in data))
-        || (data.type == 'tf'
-          && ('tfItems' in data) && data.tfItems is list && data.tfItems.size() == 4
-          && isValidTfItem(data.tfItems[0])
-          && isValidTfItem(data.tfItems[1])
-          && isValidTfItem(data.tfItems[2])
-          && isValidTfItem(data.tfItems[3])
-          && data.get('answer', '') == ''
-          && !('options' in data) && !('rubric' in data))
-        || (data.type == 'short'
-          && !('options' in data) && !('tfItems' in data) && !('rubric' in data))
-        || (data.type == 'essay'
-          && data.get('answer', '') == ''
-          && !('options' in data) && !('tfItems' in data)
-          && (!('rubric' in data) || isValidRubricList(data.rubric)));
+    function isValidMcqFields(d) {
+      let opts = d.get('options', null);
+      return ('options' in d) && opts is list && opts.size() == 4
+        && opts[0] is string && opts[0].size() <= 4000
+        && opts[1] is string && opts[1].size() <= 4000
+        && opts[2] is string && opts[2].size() <= 4000
+        && opts[3] is string && opts[3].size() <= 4000
+        && ('answer' in d) && d.answer is string && d.answer.matches('^[A-D]$')
+        && !('tfItems' in d) && !('rubric' in d);
     }
 
-    function isValidUserAccess(data) {
-      let note = data.get('note', '');
-      let rNote = data.get('reviewNote', '');
-      let rBy = data.get('reviewedBy', '');
+    function isValidTfFields(d) {
+      let tfs = d.get('tfItems', null);
+      return ('tfItems' in d) && tfs is list && tfs.size() == 4
+        && isValidTfItem(tfs[0])
+        && isValidTfItem(tfs[1])
+        && isValidTfItem(tfs[2])
+        && isValidTfItem(tfs[3])
+        && (!('answer' in d) || d.answer == '')
+        && !('options' in d) && !('rubric' in d);
+    }
+
+    function isValidTypeFields(d) {
+      return (d.type == 'mcq' && isValidMcqFields(d))
+        || (d.type == 'tf' && isValidTfFields(d))
+        || (d.type == 'short' && !('options' in d) && !('tfItems' in d) && !('rubric' in d))
+        || (d.type == 'essay'
+          && (!('answer' in d) || d.answer == '')
+          && !('options' in d) && !('tfItems' in d)
+          && (!('rubric' in d) || isValidRubricList(d.rubric)));
+    }
+
+    function isValidUserAccess(rawData) {
+      let data = rawData;
       return data.keys().hasAll([
           'uid', 'email', 'displayName', 'status', 'role', 'createdAt', 'updatedAt'
         ])
@@ -231,57 +264,58 @@ service cloud.firestore {
         && data.role in ['teacher', 'admin']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
-        && isValidOptionalUrl(data.get('photoURL', ''))
-        && note is string && note.size() <= 300
-        && rNote is string && rNote.size() <= 300
-        && rBy is string && rBy.size() <= 100
+        && (!('photoURL' in data) || isValidOptionalUrl(data.photoURL))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 100))
         && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
     }
 
-    function isValidSharedQuestion(data) {
-      let ch = data.get('chapterId', '');
-      let un = data.get('unitId', '');
-      let cp = data.get('competency', '');
-      let ans = data.get('answer', '');
-      let sol = data.get('solution', '');
-      let svg = data.get('svg', '');
-      let img = data.get('imageDataUrl', '');
-      let sf = data.get('sourceFile', '');
-      let bid = data.get('batchId', '');
-      return data.keys().hasAll([
+    function isValidQuestionOptionals(d) {
+      return (!('chapterId' in d) || (d.chapterId is string && d.chapterId.size() <= 80))
+        && (!('unitId' in d) || (d.unitId is string && d.unitId.size() <= 80))
+        && (!('competency' in d) || (d.competency is string && d.competency.size() <= 30))
+        && (!('answer' in d) || (d.answer is string && d.answer.size() <= 2000))
+        && (!('solution' in d) || (d.solution is string && d.solution.size() <= 15000))
+        && (!('svg' in d) || d.svg == '' || isValidSvg(d.svg))
+        && (!('imageDataUrl' in d) || d.imageDataUrl == '' || isValidImageDataUrl(d.imageDataUrl))
+        && (!('sourceFile' in d) || d.sourceFile == '' || isValidFileName(d.sourceFile))
+        && (!('batchId' in d) || d.batchId == '' || isValidId(d.batchId))
+        && (!('approvalStatus' in d) || d.approvalStatus in ['approved', 'draft'])
+        && (!('lastUsedLabel' in d) || (d.lastUsedLabel is string && d.lastUsedLabel.size() <= 120))
+        && (!('lastUsedAt' in d) || (d.lastUsedAt is int && d.lastUsedAt >= 0 && d.lastUsedAt <= 4102444800000))
+        && (!('usedCount' in d) || (d.usedCount is int && d.usedCount >= 0 && d.usedCount <= 500));
+    }
+
+    function isValidSharedQuestion(d) {
+      return d.keys().hasAll([
           'id', 'contentHash', 'subject', 'grade', 'type', 'level',
           'content', 'ownerId', 'authorName', 'createdAt', 'updatedAt'
         ])
-        && data.keys().hasOnly([
+        && d.keys().hasOnly([
           'id', 'contentHash', 'subject', 'grade', 'chapterId', 'unitId',
           'type', 'level', 'competency', 'content', 'options', 'answer',
           'tfItems', 'rubric', 'solution', 'svg', 'imageDataUrl',
-          'sourceFile', 'batchId', 'ownerId', 'authorName', 'createdAt', 'updatedAt'
+          'sourceFile', 'batchId', 'approvalStatus', 'lastUsedLabel', 'lastUsedAt', 'usedCount',
+          'ownerId', 'authorName', 'createdAt', 'updatedAt'
         ])
-        && isValidId(data.id)
-        && data.contentHash is string && data.contentHash.matches('^[a-f0-9]{64}$')
-        && isValidSubject(data.subject)
-        && data.grade is int && data.grade >= 6 && data.grade <= 12
-        && data.type in ['mcq', 'tf', 'short', 'essay']
-        && data.level in ['biet', 'hieu', 'vd']
-        && data.content is string && data.content.size() >= 1 && data.content.size() <= 15000 && data.content.matches('(?s).*\\S.*')
-        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
-        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp
-        && ch is string && ch.size() <= 80
-        && un is string && un.size() <= 80
-        && cp is string && cp.size() <= 30
-        && ans is string && ans.size() <= 2000
-        && sol is string && sol.size() <= 15000
-        && (svg == '' || isValidSvg(svg))
-        && (img == '' || isValidImageDataUrl(img))
-        && (sf == '' || isValidFileName(sf))
-        && (bid == '' || isValidId(bid))
-        && isValidTypeFields(data);
+        && isValidId(d.id)
+        && d.contentHash is string && d.contentHash.matches('^[a-f0-9]{64}$')
+        && isValidSubject(d.subject)
+        && d.grade is int && d.grade >= 6 && d.grade <= 12
+        && d.type in ['mcq', 'tf', 'short', 'essay']
+        && d.level in ['biet', 'hieu', 'vd']
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 15000 && d.content.matches('(?s).*\\S.*')
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 100
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp
+        && isValidQuestionOptionals(d)
+        && isValidTypeFields(d);
     }
 
-    function isValidImportBatch(data) {
+    function isValidImportBatch(rawData) {
+      let data = rawData;
       return data.keys().hasAll([
           'id', 'fileName', 'fileType', 'subject', 'grade',
           'addedCount', 'skippedCount', 'ownerId', 'authorName', 'createdAt'
@@ -300,6 +334,85 @@ service cloud.firestore {
         && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
         && data.createdAt is timestamp;
+    }
+
+    function isValidExamProfile(rawData) {
+      let data = rawData;
+      return data.keys().hasAll([
+          'id', 'title', 'subject', 'grade', 'semester', 'schoolYear',
+          'ownerId', 'authorName', 'reviewStatus', 'payloadJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'subject', 'grade', 'semester', 'schoolYear',
+          'ownerId', 'authorName', 'reviewStatus', 'payloadJson',
+          'reviewNote', 'reviewedBy', 'reviewedAt', 'questionCount', 'totalPoints',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.title.matches('(?s).*\\S.*')
+        && !data.title.matches('(?s).*[[:cntrl:]].*')
+        && isValidSubject(data.subject)
+        && data.grade is int && data.grade >= 6 && data.grade <= 12
+        && data.semester in ['gk1', 'hk1', 'gk2', 'hk2', 'all']
+        && data.schoolYear is string && data.schoolYear.size() <= 30
+        && !data.schoolYear.matches('(?s).*[[:cntrl:]].*')
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.reviewStatus in ['draft', 'pending_review', 'needs_revision', 'approved']
+        && data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 350000
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 1000))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 100))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && (!('questionCount' in data) || (data.questionCount is int && data.questionCount >= 0 && data.questionCount <= 200))
+        && (!('totalPoints' in data) || (data.totalPoints is number && data.totalPoints >= 0 && data.totalPoints <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function canCreateSharedQuestion(questionId) {
+      let d = request.resource.data;
+      let adm = isAdminToken();
+      let uid = request.auth.uid;
+      return (adm || get(/databases/$(database)/documents/user_access/$(uid)).data.get('status', '') == 'approved')
+        && isValidSharedQuestion(d)
+        && d.ownerId == uid
+        && d.id == questionId
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && isValidAuthorNameOnCreate(d.authorName)
+        && (adm || (('approvalStatus' in d) && d.approvalStatus == 'draft'))
+        && (
+          !('batchId' in d) || d.batchId == ''
+          || get(/databases/$(database)/documents/import_batches/$(d.batchId)).data.get('ownerId', '') == uid
+        );
+    }
+
+    function canUpdateSharedQuestion() {
+      let d = request.resource.data;
+      let old = resource.data;
+      let adm = isAdminToken();
+      let uid = request.auth.uid;
+      return (adm || get(/databases/$(database)/documents/user_access/$(uid)).data.get('status', '') == 'approved')
+        && (adm || old.get('ownerId', '') == uid)
+        && isValidSharedQuestion(d)
+        && !d.diff(old).affectedKeys().hasAny(['id', 'ownerId', 'authorName', 'createdAt', 'batchId', 'sourceFile'])
+        && (
+          adm
+          || (
+            old.get('approvalStatus', 'approved') == 'draft'
+            && ('approvalStatus' in d)
+            && d.approvalStatus == 'draft'
+          )
+          || (
+            old.get('approvalStatus', 'approved') == 'approved'
+            && (
+              d.diff(old).affectedKeys().hasOnly(['lastUsedLabel', 'lastUsedAt', 'usedCount', 'updatedAt'])
+              || (('approvalStatus' in d) && d.approvalStatus == 'draft')
+            )
+          )
+        )
+        && d.updatedAt == request.time;
     }
 
     match /user_access/{userId} {
@@ -334,22 +447,8 @@ service cloud.firestore {
     match /shared_questions/{questionId} {
       allow get: if isApprovedUser();
       allow list: if isApprovedUser() && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 200;
-      allow create: if isApprovedUser()
-        && isValidSharedQuestion(request.resource.data)
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.id == questionId
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && isValidAuthorNameOnCreate(request.resource.data.authorName)
-        && (
-          request.resource.data.get('batchId', '') == ''
-          || get(/databases/$(database)/documents/import_batches/$(request.resource.data.batchId)).data.get('ownerId', '') == request.auth.uid
-        );
-      allow update: if isApprovedUser()
-        && (isAdminToken() || resource.data.get('ownerId', '') == request.auth.uid)
-        && isValidSharedQuestion(request.resource.data)
-        && areImmutableFieldsUnchanged(['id', 'ownerId', 'authorName', 'createdAt', 'batchId', 'sourceFile'])
-        && request.resource.data.updatedAt == request.time;
+      allow create: if isAuthenticated() && canCreateSharedQuestion(questionId);
+      allow update: if isAuthenticated() && canUpdateSharedQuestion();
       allow delete: if isApprovedUser()
         && (isAdminToken() || resource.data.get('ownerId', '') == request.auth.uid);
     }
@@ -366,6 +465,44 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isApprovedUser()
         && (isAdminToken() || resource.data.get('ownerId', '') == request.auth.uid);
+    }
+
+    match /exam_profiles/{profileId} {
+      allow get: if isApprovedUser()
+        && (isAdminToken() || resource.data.ownerId == request.auth.uid);
+      allow list: if isApprovedUser()
+        && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 100
+        && (isAdminToken() || resource.data.ownerId == request.auth.uid);
+      allow create: if isApprovedUser()
+        && isValidExamProfile(request.resource.data)
+        && request.resource.data.id == profileId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidAuthorNameOnCreate(request.resource.data.authorName)
+        && (
+          isAdminToken()
+          || (
+            request.resource.data.reviewStatus in ['draft', 'pending_review']
+            && request.resource.data.get('reviewNote', '') == ''
+            && request.resource.data.get('reviewedBy', '') == ''
+            && !('reviewedAt' in request.resource.data)
+          )
+        );
+      allow update: if isApprovedUser()
+        && isValidExamProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'authorName', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && (
+          isAdminToken()
+          || (
+            resource.data.ownerId == request.auth.uid
+            && request.resource.data.reviewStatus in ['draft', 'pending_review']
+            && areImmutableFieldsUnchanged(['reviewNote', 'reviewedBy', 'reviewedAt'])
+          )
+        );
+      allow delete: if isApprovedUser()
+        && (isAdminToken() || resource.data.ownerId == request.auth.uid);
     }
 
     match /{document=**} {

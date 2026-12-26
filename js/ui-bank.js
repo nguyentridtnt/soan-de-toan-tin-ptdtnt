@@ -2,7 +2,7 @@ window.ExamApp = window.ExamApp || {};
 window.ExamApp.UI = window.ExamApp.UI || {};
 
 (function () {
-  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', search: '' };
+  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', search: '' };
   let viewMode = 'cards'; // 'cards' | 'table'
   let selectedIds = new Set();
   let page = 1;
@@ -146,6 +146,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (flt.unit && flt.unit !== 'all' && q.unitId !== flt.unit) return false;
       if (flt.type && flt.type !== 'all' && q.type !== flt.type) return false;
       if (flt.level && flt.level !== 'all' && q.level !== flt.level) return false;
+      if (flt.approval && flt.approval !== 'all') {
+        const ap = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
+        if (ap !== flt.approval) return false;
+      }
+      if (flt.usage && flt.usage !== 'all') {
+        const isUsed = Boolean((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel);
+        if (flt.usage === 'used' && !isUsed) return false;
+        if (flt.usage === 'unused' && isUsed) return false;
+      }
       if (qLower && !String(q.content || '').toLowerCase().includes(qLower)) return false;
       return true;
     });
@@ -1244,6 +1253,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const unitInfo = getUnitDisplay(q.subject, q.grade, q.unitId);
     const isChecked = selectedIds.has(q.id);
     const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
+    const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
+    const apStatus = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
+    const apBadge = apStatus === 'draft'
+      ? '<span class="badge badge-local" title="Câu hỏi bản nháp cá nhân (chờ Tổ trưởng duyệt vào Ngân hàng chuẩn Tổ)">📝 Bản nháp</span>'
+      : '<span class="badge badge-biet" title="Đã kiểm duyệt trong Ngân hàng chuẩn của Tổ">✅ Chuẩn Tổ</span>';
+    const usedCnt = Number(q.usedCount) || 0;
+    const usageBadge = (q.lastUsedLabel || usedCnt > 0)
+      ? `<span class="badge badge-hieu" title="Lịch sử ra đề gần nhất: ${esc(q.lastUsedLabel || 'Đã dùng')}${usedCnt > 1 ? ` (${usedCnt} lần)` : ''}">📅 Đã ra: ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}</span>`
+      : '';
     const srcBadge = q._source === 'cloud'
       ? `<span class="badge badge-cloud" title="Đồng bộ từ Ngân hàng Đám mây${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️ Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`
       : (q._source === 'seed'
@@ -1258,11 +1276,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <span class="badge badge-type">${typeLabel}</span>
           <span class="badge ${lvCls}">${lvLabel}</span>
           <span class="badge badge-comp">${esc(q.competency || '')}</span>
+          ${apBadge}
+          ${usageBadge}
           ${srcBadge}
           ${q.unitId ? `<span class="badge q-unit-badge" title="${esc(unitInfo.full)}">📚 ${esc(unitInfo.short)}</span>` : ''}
         </div>
         <div class="btn-group">
           ${o.showActions !== false ? `
+            ${isAdm && apStatus === 'draft' ? `<button class="btn btn-xs btn-success btn-approve-q" data-id="${esc(q.id)}" title="Duyệt câu này vào Ngân hàng chuẩn của Tổ">✅ Duyệt chuẩn Tổ</button>` : ''}
             <button class="btn btn-xs btn-outline btn-view-q" data-id="${esc(q.id)}">👁️ Xem</button>
             <button class="btn btn-xs btn-soft btn-copy-q" data-id="${esc(q.id)}">📋 Copy</button>
             ${canMod ? `<button class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}">✏️ Sửa</button>` : ''}
@@ -1514,9 +1535,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-primary btn-sm" id="btnNewQuestion">+ Soạn câu hỏi mới</button>
             <button class="btn btn-soft btn-sm" id="btnImportBankFile">📥 Nhập Word / PDF (.docx, .pdf)</button>
             <button class="btn btn-outline btn-sm" id="btnBankImportTemplate" title="Xem &amp; tải file Word / PDF mẫu chuẩn nhập Ngân hàng">📄 Mẫu nhập (.docx/.pdf)</button>
+            <button class="btn btn-sm" id="btnCoverageHeatmap" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="Xem Bản đồ độ phủ câu hỏi theo Chương/Bài × Mức độ, phát hiện ngay bài đang thiếu câu hỏi để phân công Tổ">🗺️ Bản đồ độ phủ Ngân hàng</button>
             <button class="btn btn-warning btn-sm" id="btnAiClassifyLevels">🤖 AI phân loại (Môn·Lớp·Bài·Mức độ)</button>
             <button class="btn btn-success btn-sm" id="btnAiReviewBank">🛡️ AI rà soát &amp; chỉnh chuẩn SGK</button>
-            <button class="btn btn-sm" id="btnDuplicateReviewBank" style="background:#7c3aed;color:#fff;border-color:#7c3aed;" title="Quét toàn bộ Ngân hàng câu hỏi để phát hiện câu trùng hoặc gần giống nội dung, xóa gọn hoặc nhờ AI tạo câu mới thay thế">🔍 Rà soát trùng nội dung</button>
+            <button class="btn btn-sm" id="btnDuplicateReviewBank" style="background:#1e40af;color:#fff;border-color:#1e40af;" title="Quét toàn bộ Ngân hàng câu hỏi để phát hiện câu trùng hoặc gần giống nội dung, xóa gọn hoặc nhờ AI tạo câu mới thay thế">🔍 Rà soát trùng nội dung</button>
             <button class="btn btn-outline btn-sm" id="btnOpenExportBankModal">📤 Xuất Ngân hàng (Word·PDF·TeX·JSON)</button>
             <label class="btn btn-outline btn-sm" style="margin:0;">
               Nhập Ngân hàng (.json)
@@ -1540,7 +1562,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ${buildUnitOptionsForPair(filters.subject, filters.grade, filters.unit, { val: 'all', text: 'Tất cả Bài học', valueMode: 'unitOnly' }, filters.chapter)}
           </select>
         </div>
-        <div class="grid-3" style="margin-bottom:10px;">
+        <div class="grid-4" style="margin-bottom:8px;">
           <select class="form-control" id="fltType">
             <option value="all" ${filters.type === 'all' ? 'selected' : ''}>Tất cả Dạng thức</option>
             <option value="mcq" ${filters.type === 'mcq' ? 'selected' : ''}>Nhiều lựa chọn</option>
@@ -1554,7 +1576,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <option value="hieu" ${filters.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
             <option value="vd" ${filters.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
           </select>
-          <input type="text" class="form-control" id="fltSearch" value="${esc(filters.search)}" placeholder="Tìm nội dung câu hỏi...">
+          <select class="form-control" id="fltApproval">
+            <option value="all" ${filters.approval === 'all' ? 'selected' : ''}>Tất cả Trạng thái duyệt</option>
+            <option value="approved" ${filters.approval === 'approved' ? 'selected' : ''}>✅ Ngân hàng chuẩn Tổ (Đã duyệt)</option>
+            <option value="draft" ${filters.approval === 'draft' ? 'selected' : ''}>📝 Bản nháp cá nhân (Chờ duyệt)</option>
+          </select>
+          <select class="form-control" id="fltUsage">
+            <option value="all" ${filters.usage === 'all' ? 'selected' : ''}>Tất cả Lịch sử ra đề</option>
+            <option value="unused" ${filters.usage === 'unused' ? 'selected' : ''}>🆕 Chưa từng ra đề</option>
+            <option value="used" ${filters.usage === 'used' ? 'selected' : ''}>📅 Đã sử dụng trong đề</option>
+          </select>
+        </div>
+        <div style="margin-bottom:10px;">
+          <input type="text" class="form-control" id="fltSearch" value="${esc(filters.search)}" placeholder="🔍 Tìm nhanh theo nội dung câu hỏi, công thức...">
         </div>
 
         <div class="bank-toolbar" id="bankToolbar">
@@ -1595,6 +1629,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       const bulkSubjVal = filters.subject !== 'all' ? filters.subject : 'math';
       const bulkGradeVal = filters.grade !== 'all' ? Number(filters.grade) : 12;
+      const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
       bulkEl.style.display = 'flex';
       bulkEl.innerHTML = `
         <strong>Đang chọn ${selectedIds.size} câu</strong>
@@ -1618,6 +1653,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <option value="vd">Vận dụng</option>
         </select>
         <button type="button" class="btn btn-xs btn-primary" id="btnBulkApply">Áp dụng hàng loạt</button>
+        ${isAdm ? '<button type="button" class="btn btn-xs btn-success" id="btnBulkApproveDept">✅ Duyệt chuẩn Tổ</button>' : ''}
+        ${isAdm ? '<button type="button" class="btn btn-xs btn-outline" id="btnBulkDraftDept">📝 Chuyển bản nháp</button>' : ''}
         <button type="button" class="btn btn-xs btn-warning" id="btnBulkAiClassify">🤖 AI phân loại đã chọn</button>
         <button type="button" class="btn btn-xs btn-success" id="btnBulkAiReview">🛡️ AI rà soát đã chọn</button>
         <button type="button" class="btn btn-xs btn-outline" id="btnBulkExportSelected">📤 Xuất đã chọn</button>
@@ -1667,6 +1704,36 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ExamApp.App.showToast(`Đã cập nhật hàng loạt ${modifiedList.length} câu hỏi và tự động lưu!`, 'success');
         renderBankList();
       });
+      const btnBulkApprove = bulkEl.querySelector('#btnBulkApproveDept');
+      if (btnBulkApprove) {
+        btnBulkApprove.addEventListener('click', async () => {
+          const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
+          btnBulkApprove.disabled = true;
+          try {
+            await ExamApp.CloudBank.setQuestionsApprovalStatus(targetQs, 'approved');
+            ExamApp.App.showToast(`Đã duyệt ${targetQs.length} câu hỏi vào Ngân hàng chuẩn Tổ!`, 'success');
+            renderBankList();
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi duyệt câu hỏi: ' + err.message, 'error');
+            btnBulkApprove.disabled = false;
+          }
+        });
+      }
+      const btnBulkDraft = bulkEl.querySelector('#btnBulkDraftDept');
+      if (btnBulkDraft) {
+        btnBulkDraft.addEventListener('click', async () => {
+          const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
+          btnBulkDraft.disabled = true;
+          try {
+            await ExamApp.CloudBank.setQuestionsApprovalStatus(targetQs, 'draft');
+            ExamApp.App.showToast(`Đã chuyển ${targetQs.length} câu hỏi về trạng thái Bản nháp.`, 'info');
+            renderBankList();
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi cập nhật trạng thái: ' + err.message, 'error');
+            btnBulkDraft.disabled = false;
+          }
+        });
+      }
       bulkEl.querySelector('#btnBulkDelete').addEventListener('click', () => {
         const cnt = selectedIds.size;
         if (!confirm(`Thầy có chắc chắn muốn xóa ${cnt} câu hỏi đang chọn khỏi Ngân hàng?`)) return;
@@ -1825,6 +1892,28 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       });
 
+      area.querySelectorAll('.btn-approve-q').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
+          if (!q) return;
+          btn.disabled = true;
+          btn.textContent = 'Đang duyệt...';
+          try {
+            if (ExamApp.CloudBank && typeof ExamApp.CloudBank.setQuestionsApprovalStatus === 'function') {
+              await ExamApp.CloudBank.setQuestionsApprovalStatus([q], 'approved');
+            } else {
+              ExamApp.Store.setQuestionsApprovalLocal([q.id], 'approved');
+            }
+            ExamApp.App.showToast('Đã duyệt câu hỏi vào Ngân hàng chuẩn Tổ!', 'success');
+            renderBankList();
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi duyệt câu hỏi: ' + err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = '✅ Duyệt chuẩn Tổ';
+          }
+        });
+      });
+
       area.querySelectorAll('.btn-edit-q').forEach(btn => {
         btn.addEventListener('click', () => {
           const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
@@ -1938,6 +2027,23 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       openBankImportTemplateModal(s, g, () => openBankFileImporterModal(renderBankList));
     });
 
+    const covBtn = container.querySelector('#btnCoverageHeatmap');
+    if (covBtn) {
+      covBtn.addEventListener('click', () => {
+        const prof = ExamApp.Store.getActiveProfile();
+        const initSubj = filters.subject !== 'all' ? filters.subject : ((prof && prof.meta && prof.meta.subject) || 'math');
+        const initGrade = filters.grade !== 'all' ? Number(filters.grade) : ((prof && prof.meta && Number(prof.meta.grade)) || 12);
+        openCoverageHeatmapModal(initSubj, initGrade, (picked) => {
+          filters.subject = picked.subject;
+          filters.grade = String(picked.grade);
+          filters.chapter = picked.chapterId || 'all';
+          filters.unit = picked.unitId || 'all';
+          page = 1;
+          render(container);
+        });
+      });
+    }
+
     container.querySelector('#btnViewCards').addEventListener('click', () => { viewMode = 'cards'; renderBankList(); });
     container.querySelector('#btnViewTable').addEventListener('click', () => { viewMode = 'table'; renderBankList(); });
     container.querySelector('#selBankPageSize').addEventListener('change', (e) => {
@@ -2003,8 +2109,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     };
 
-    ['fltSubject', 'fltGrade', 'fltChapter', 'fltUnit', 'fltType', 'fltLevel'].forEach(id => {
-      container.querySelector('#' + id).addEventListener('change', () => {
+    ['fltSubject', 'fltGrade', 'fltChapter', 'fltUnit', 'fltType', 'fltLevel', 'fltApproval', 'fltUsage'].forEach(id => {
+      const el = container.querySelector('#' + id);
+      if (!el) return;
+      el.addEventListener('change', () => {
         filters.subject = container.querySelector('#fltSubject').value;
         filters.grade = container.querySelector('#fltGrade').value;
         filters.chapter = container.querySelector('#fltChapter').value;
@@ -2016,6 +2124,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         filters.unit = container.querySelector('#fltUnit').value;
         filters.type = container.querySelector('#fltType').value;
         filters.level = container.querySelector('#fltLevel').value;
+        filters.approval = container.querySelector('#fltApproval') ? container.querySelector('#fltApproval').value : 'all';
+        filters.usage = container.querySelector('#fltUsage') ? container.querySelector('#fltUsage').value : 'all';
         page = 1;
         renderBankList();
       });
@@ -4142,6 +4252,159 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     );
   }
 
+  function openCoverageHeatmapModal(initSubject, initGrade, onPickUnit) {
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    let curSubj = initSubject || 'math';
+    let curGrade = Number(initGrade) || 12;
+    let curSem = 'all';
+
+    const heatCell = (val, targetLow) => {
+      const n = Number(val) || 0;
+      const bg = n === 0 ? '#fee2e2' : (n < (targetLow || 3) ? '#fef3c7' : '#dcfce7');
+      const col = n === 0 ? '#991b1b' : (n < (targetLow || 3) ? '#92400e' : '#166534');
+      return `<td style="text-align:center;font-weight:700;background:${bg};color:${col};">${n}</td>`;
+    };
+
+    const buildBody = () => {
+      const cov = ExamApp.Store.computeBankCoverage(curSubj, curGrade, curSem);
+      const subjName = ExamApp.Presets.getSubjectName(curSubj);
+      return `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+          <select class="form-control" id="covSubj" style="width:auto;min-width:160px;">
+            ${ExamApp.Presets.renderSubjectOptionsHtml(curSubj)}
+          </select>
+          <select class="form-control" id="covGrade" style="width:auto;">
+            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${g === curGrade ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+          </select>
+          <select class="form-control" id="covSem" style="width:auto;">
+            <option value="all" ${curSem === 'all' ? 'selected' : ''}>Cả năm (HK1 + HK2)</option>
+            <option value="hk1" ${curSem === 'hk1' ? 'selected' : ''}>Học kì I</option>
+            <option value="hk2" ${curSem === 'hk2' ? 'selected' : ''}>Học kì II</option>
+          </select>
+          <button type="button" class="btn btn-soft btn-sm" id="btnCovCopyReport">📋 Copy báo cáo phân công Tổ</button>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;">
+            <div style="font-size:11.5px;color:#475569;">Tổng câu (${esc(subjName)} ${curGrade})</div>
+            <strong style="font-size:18px;color:#0f294a;">${cov.totalQuestions} câu</strong>
+            ${cov.unassignedCount > 0 ? `<div style="font-size:11px;color:#b45309;">⚠️ ${cov.unassignedCount} câu chưa gắn bài</div>` : ''}
+          </div>
+          <div style="padding:10px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:8px;">
+            <div style="font-size:11.5px;color:#166534;">Bài đủ câu (≥ 4)</div>
+            <strong style="font-size:18px;color:#15803d;">${cov.readyUnits} / ${cov.totalUnits}</strong>
+          </div>
+          <div style="padding:10px 12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;">
+            <div style="font-size:11.5px;color:#92400e;">Bài còn ít (1–3)</div>
+            <strong style="font-size:18px;color:#b45309;">${cov.lowUnits} bài</strong>
+          </div>
+          <div style="padding:10px 12px;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;">
+            <div style="font-size:11.5px;color:#991b1b;">Bài trống (0 câu)</div>
+            <strong style="font-size:18px;color:#dc2626;">${cov.emptyUnits} bài</strong>
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+          💡 Bấm vào tên bài học bất kỳ để lọc nhanh Ngân hàng theo bài đó. Màu đỏ = đang thiếu (0 câu), vàng = còn ít, xanh = đủ dùng.
+        </div>
+
+        <div class="table-scroll" style="max-height:420px;overflow-y:auto;">
+          <table class="cv-table" style="min-width:740px;font-size:12px;">
+            <thead>
+              <tr>
+                <th style="width:42px;">HK</th>
+                <th>Chương &amp; Đơn vị kiến thức / Bài học</th>
+                <th class="lvl-nb" style="width:52px;">Biết</th>
+                <th class="lvl-th" style="width:52px;">Hiểu</th>
+                <th class="lvl-vdt" style="width:52px;">VD</th>
+                <th style="width:48px;">TN</th>
+                <th style="width:48px;">Đ/S</th>
+                <th style="width:48px;">TLN</th>
+                <th style="width:48px;">TL</th>
+                <th style="width:62px;">Tổng</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cov.rows.length === 0
+                ? '<tr><td colspan="10" style="text-align:center;color:#64748b;padding:18px;">Chưa có dữ liệu chương trình cho môn/lớp này.</td></tr>'
+                : cov.rows.map(r => `
+                  <tr>
+                    <td style="text-align:center;font-weight:600;">${r.semester === 'hk2' ? 'HK2' : 'HK1'}</td>
+                    <td>
+                      <div style="font-size:11px;color:#64748b;">${esc(r.chapterName)}</div>
+                      <button type="button" class="btn-cov-pick-unit" data-chap="${esc(r.chapterId)}" data-unit="${esc(r.unitId)}" style="background:none;border:none;padding:0;margin:0;color:#0f294a;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;">
+                        ${esc(r.unitName)}
+                      </button>
+                    </td>
+                    ${heatCell(r.counts.biet, 2)}
+                    ${heatCell(r.counts.hieu, 2)}
+                    ${heatCell(r.counts.vd, 1)}
+                    <td style="text-align:center;">${r.counts.mcq}</td>
+                    <td style="text-align:center;">${r.counts.tf}</td>
+                    <td style="text-align:center;">${r.counts.short}</td>
+                    <td style="text-align:center;">${r.counts.essay}</td>
+                    ${heatCell(r.counts.total, 4)}
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    };
+
+    const bind = (modal) => {
+      const rerender = () => {
+        modal.querySelector('#modalBody').innerHTML = buildBody();
+        bind(modal);
+      };
+      modal.querySelector('#covSubj').addEventListener('change', (e) => { curSubj = e.target.value; rerender(); });
+      modal.querySelector('#covGrade').addEventListener('change', (e) => { curGrade = Number(e.target.value); rerender(); });
+      modal.querySelector('#covSem').addEventListener('change', (e) => { curSem = e.target.value; rerender(); });
+      modal.querySelector('#btnCovCopyReport').addEventListener('click', () => {
+        const cov = ExamApp.Store.computeBankCoverage(curSubj, curGrade, curSem);
+        const subjName = ExamApp.Presets.getSubjectName(curSubj);
+        const emptyList = cov.rows.filter(r => r.counts.total === 0);
+        const lowList = cov.rows.filter(r => r.counts.total > 0 && r.counts.total < 4);
+        const lines = [
+          `📊 BÁO CÁO ĐỘ PHỦ NGÂN HÀNG CÂU HỎI – MÔN ${subjName.toUpperCase()} LỚP ${curGrade}`,
+          `Tổng câu hiện có: ${cov.totalQuestions} câu | Đủ dùng: ${cov.readyUnits}/${cov.totalUnits} bài | Còn ít: ${cov.lowUnits} bài | Trống: ${cov.emptyUnits} bài`,
+          ''
+        ];
+        if (emptyList.length > 0) {
+          lines.push('🔴 CÁC BÀI CHƯA CÓ CÂU HỎI (ƯU TIÊN PHÂN CÔNG BỔ SUNG):');
+          emptyList.forEach((r, idx) => lines.push(`  ${idx + 1}. [${r.semester.toUpperCase()}] ${r.unitName} (${r.chapterName})`));
+          lines.push('');
+        }
+        if (lowList.length > 0) {
+          lines.push('🟡 CÁC BÀI CÒN ÍT CÂU HỎI (1–3 CÂU):');
+          lowList.forEach((r, idx) => lines.push(`  ${idx + 1}. [${r.semester.toUpperCase()}] ${r.unitName} — hiện có ${r.counts.total} câu (Biết:${r.counts.biet}, Hiểu:${r.counts.hieu}, VD:${r.counts.vd})`));
+        }
+        const txt = lines.join('\n');
+        copyTextSafe(txt);
+        ExamApp.App.showToast('Đã sao chép Báo cáo độ phủ & phân công Tổ vào bộ nhớ tạm (dán thẳng vào Zalo)!', 'success');
+      });
+      modal.querySelectorAll('.btn-cov-pick-unit').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const picked = {
+            subject: curSubj,
+            grade: curGrade,
+            chapterId: btn.getAttribute('data-chap') || 'all',
+            unitId: btn.getAttribute('data-unit') || 'all'
+          };
+          ExamApp.App.closeModal();
+          if (typeof onPickUnit === 'function') onPickUnit(picked);
+        });
+      });
+    };
+
+    ExamApp.App.openModal(
+      '🗺️ Bản đồ độ phủ Ngân hàng câu hỏi (Dashboard Tổ chuyên môn)',
+      buildBody(),
+      '<button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>',
+      bind
+    );
+  }
+
   ExamApp.UI.Bank = {
     render,
     renderQuestionCard,
@@ -4149,6 +4412,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     openBankFileImporterModal,
     openAiReviewBankModal,
     openDuplicateReviewBankModal,
+    openCoverageHeatmapModal,
     openExportBankModal
   };
 })();

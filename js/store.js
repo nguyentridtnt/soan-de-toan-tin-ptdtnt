@@ -2912,6 +2912,7 @@ window.ExamApp = window.ExamApp || {};
   function markQuestionModified(q) {
     if (!q || typeof q !== 'object') return q;
     sanitizeQuestionLatex(q);
+    delete q._usageOnlyModified;
     q._localModified = true;
     q._localUpdatedAt = Date.now();
     clearDeletedQuestion(q);
@@ -3508,6 +3509,174 @@ window.ExamApp = window.ExamApp || {};
     save();
   }
 
+  function stampExamUsage(profile, examSet) {
+    if (!profile) return { stamped: 0, label: '' };
+    const setKey = examSet === 'backup' ? 'backup' : 'official';
+    const assigned = setKey === 'backup'
+      ? (profile.backupAssignedQuestions || profile.backupAssigned || {})
+      : (profile.assignedQuestions || profile.assigned || {});
+    const ids = new Set();
+    ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+      const arr = assigned[t];
+      if (Array.isArray(arr)) arr.forEach(id => { if (id) ids.add(id); });
+    });
+    if (ids.size === 0) return { stamped: 0, label: '' };
+
+    const m = profile.meta || {};
+    const semMap = { gk1: 'GK1', hk1: 'HK1', gk2: 'GK2', hk2: 'HK2', all: 'Cả năm' };
+    const semLbl = semMap[m.semester] || String(m.examType || 'Kiểm tra');
+    const yr = String(m.schoolYear || '').trim();
+    const label = `${semLbl}${yr ? ' ' + yr : ''}${setKey === 'backup' ? ' (Dự phòng)' : ''}`.slice(0, 120);
+    const nowMs = Date.now();
+    const modifiedQs = [];
+
+    (state.questionBank || []).forEach(q => {
+      if (!q || !ids.has(q.id)) return;
+      if (!Array.isArray(q.usageHistory)) q.usageHistory = [];
+      // Không cộng dồn trùng cùng 1 đợt trong vòng 5 phút
+      const dupRecent = q.usageHistory.some(h => h && h.label === label && Math.abs(nowMs - Number(h.usedAt || 0)) < 300000);
+      if (!dupRecent) {
+        q.usageHistory.unshift({
+          label,
+          examType: String(m.examType || '').slice(0, 80),
+          schoolYear: yr.slice(0, 30),
+          semester: String(m.semester || ''),
+          usedAt: nowMs
+        });
+        if (q.usageHistory.length > 15) q.usageHistory = q.usageHistory.slice(0, 15);
+        q.usedCount = Math.min(500, (Number(q.usedCount) || 0) + 1);
+      }
+      q.lastUsedLabel = label;
+      q.lastUsedAt = nowMs;
+      if (q._localModified !== true) {
+        q._usageOnlyModified = true;
+      }
+      q._localModified = true;
+      q._localUpdatedAt = nowMs;
+      modifiedQs.push(q);
+    });
+
+    save();
+    emitBankChange('usage');
+    if (modifiedQs.length > 0 && ExamApp.CloudBank && typeof ExamApp.CloudBank.syncModifiedQuestions === 'function') {
+      ExamApp.CloudBank.syncModifiedQuestions(modifiedQs, []).catch(() => {});
+    }
+    return { stamped: modifiedQs.length, label };
+  }
+
+  function setQuestionsApprovalLocal(ids, nextStatus) {
+    const idSet = new Set(Array.isArray(ids) ? ids : []);
+    const st = nextStatus === 'draft' ? 'draft' : 'approved';
+    const modifiedQs = [];
+    (state.questionBank || []).forEach(q => {
+      if (!q || !idSet.has(q.id)) return;
+      q.approvalStatus = st;
+      markQuestionModified(q);
+      modifiedQs.push(q);
+    });
+    if (modifiedQs.length > 0) {
+      save();
+      emitBankChange('approval');
+    }
+    return modifiedQs;
+  }
+
+  function upsertCloudProfileLocally(cloudDoc) {
+    if (!cloudDoc || !cloudDoc.payloadJson) {
+      throw new Error('Dữ liệu hồ sơ Đám mây không hợp lệ.');
+    }
+    const parsed = JSON.parse(cloudDoc.payloadJson);
+    if (!parsed || !parsed.meta) {
+      throw new Error('Nội dung JSON hồ sơ đề bị thiếu thông tin.');
+    }
+    parsed.id = cloudDoc.id || parsed.id || uid('prof');
+    parsed._cloudMeta = {
+      cloudId: cloudDoc.id,
+      ownerId: cloudDoc.ownerId || '',
+      authorName: cloudDoc.authorName || '',
+      reviewStatus: cloudDoc.reviewStatus || 'draft',
+      reviewNote: cloudDoc.reviewNote || '',
+      reviewedBy: cloudDoc.reviewedBy || '',
+      reviewedAt: cloudDoc.reviewedAt || null,
+      updatedAt: cloudDoc.updatedAt || null
+    };
+    const idx = state.profiles.findIndex(p => p && p.id === parsed.id);
+    if (idx >= 0) {
+      state.profiles[idx] = parsed;
+    } else {
+      state.profiles.unshift(parsed);
+    }
+    state.activeProfileId = parsed.id;
+    save();
+    return parsed;
+  }
+
+  function computeBankCoverage(subject, grade, semester) {
+    const subj = (subject && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
+    const gr = Number(grade) || 12;
+    const sem = semester || 'all';
+    const chapters = getCurriculumBySubjectGrade(subj, gr) || [];
+    const bank = (state.questionBank || []).filter(q => q && q.subject === subj && Number(q.grade) === gr);
+
+    const byUnit = new Map();
+    bank.forEach(q => {
+      const uidKey = q.unitId || '__unassigned__';
+      if (!byUnit.has(uidKey)) {
+        byUnit.set(uidKey, { total: 0, approved: 0, draft: 0, biet: 0, hieu: 0, vd: 0, mcq: 0, tf: 0, short: 0, essay: 0 });
+      }
+      const b = byUnit.get(uidKey);
+      b.total++;
+      if ((q.approvalStatus || 'approved') === 'approved') b.approved++;
+      else b.draft++;
+      if (q.level === 'biet') b.biet++;
+      else if (q.level === 'vd') b.vd++;
+      else b.hieu++;
+      if (b[q.type] !== undefined) b[q.type]++;
+    });
+
+    const rows = [];
+    let totalUnits = 0;
+    let emptyUnits = 0;
+    let lowUnits = 0;
+    let readyUnits = 0;
+
+    chapters.forEach(ch => {
+      const chSem = ch.semester || 'hk1';
+      if (sem !== 'all' && chSem !== sem && !(sem === 'gk1' && chSem === 'hk1') && !(sem === 'gk2' && chSem === 'hk2')) {
+        return;
+      }
+      (ch.units || []).forEach(u => {
+        totalUnits++;
+        const c = byUnit.get(u.id) || { total: 0, approved: 0, draft: 0, biet: 0, hieu: 0, vd: 0, mcq: 0, tf: 0, short: 0, essay: 0 };
+        if (c.total === 0) emptyUnits++;
+        else if (c.total < 4) lowUnits++;
+        else readyUnits++;
+        rows.push({
+          chapterId: ch.id,
+          chapterName: ch.name,
+          semester: chSem,
+          unitId: u.id,
+          unitName: u.name,
+          counts: c
+        });
+      });
+    });
+
+    const unassigned = byUnit.get('__unassigned__') || { total: 0, approved: 0, draft: 0, biet: 0, hieu: 0, vd: 0, mcq: 0, tf: 0, short: 0, essay: 0 };
+    return {
+      subject: subj,
+      grade: gr,
+      semester: sem,
+      totalQuestions: bank.length,
+      totalUnits,
+      emptyUnits,
+      lowUnits,
+      readyUnits,
+      unassignedCount: unassigned.total,
+      rows
+    };
+  }
+
   ExamApp.Store = {
     TYPES,
     LEVELS,
@@ -3550,6 +3719,10 @@ window.ExamApp = window.ExamApp || {};
     computeQuestionSimilarity,
     findDuplicateClustersInBank,
     syncMatrixAndSpecToExam,
+    stampExamUsage,
+    setQuestionsApprovalLocal,
+    upsertCloudProfileLocally,
+    computeBankCoverage,
     onBankChange,
     loadStaticSeedBank,
     syncCloudQuestions,

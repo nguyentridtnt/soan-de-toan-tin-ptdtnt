@@ -41,11 +41,13 @@ window.ExamApp = window.ExamApp || {};
   let lastError = '';
   let unsubQuestions = null;
   let unsubBatches = null;
+  let unsubExamProfiles = null;
   let unsubMyAccess = null;
   let unsubAdminUsers = null;
   let cloudDocsById = new Map();
   let cloudSigSet = new Set();
   let recentBatches = [];
+  let cloudProfilesList = [];
   let listeners = [];
   let didFlushPendingThisSession = false;
 
@@ -98,6 +100,14 @@ window.ExamApp = window.ExamApp || {};
     return allUserAccessList.slice();
   }
 
+  function getCloudProfiles() {
+    return cloudProfilesList.slice();
+  }
+
+  function getPendingProfilesCount() {
+    return cloudProfilesList.filter(p => p && p.reviewStatus === 'pending_review').length;
+  }
+
   function getStatus() {
     return {
       status,
@@ -109,6 +119,8 @@ window.ExamApp = window.ExamApp || {};
       adminEmail: ADMIN_EMAIL,
       myAccessRecord: myAccessRecord ? Object.assign({}, myAccessRecord) : null,
       pendingUsersCount: getPendingUsersCount(),
+      pendingProfilesCount: getPendingProfilesCount(),
+      cloudProfilesCount: cloudProfilesList.length,
       user: currentUser ? {
         uid: currentUser.uid,
         email: currentUser.email || '',
@@ -322,6 +334,11 @@ window.ExamApp = window.ExamApp || {};
     const safeSvg = sanitizeSvg(q.svg);
     const safeImg = q.imageDataUrl ? await compressImageDataUrl(q.imageDataUrl, 120000) : '';
 
+    const usedAtNum = Number(q.lastUsedAt);
+    const safeUsedAt = (!isNaN(usedAtNum) && usedAtNum >= 0 && usedAtNum <= 4102444800000) ? Math.floor(usedAtNum) : 0;
+    const usedCntNum = Number(q.usedCount);
+    const safeUsedCount = (!isNaN(usedCntNum) && usedCntNum >= 0 && usedCntNum <= 500) ? Math.floor(usedCntNum) : 0;
+
     const fields = {
       contentHash: hash,
       subject: subj,
@@ -335,8 +352,14 @@ window.ExamApp = window.ExamApp || {};
       solution: safeStr(q.solution || '', 15000),
       svg: safeSvg,
       imageDataUrl: safeImg,
+      lastUsedLabel: safeStr(q.lastUsedLabel || '', 120),
+      lastUsedAt: safeUsedAt,
+      usedCount: safeUsedCount,
       updatedAt: sdk.fsMod.serverTimestamp()
     };
+    fields.approvalStatus = isAdmin(currentUser)
+      ? (q.approvalStatus === 'draft' ? 'draft' : 'approved')
+      : 'draft';
 
     if (qtype === 'mcq') {
       const optsRaw = Array.isArray(q.options) ? q.options : [];
@@ -385,6 +408,7 @@ window.ExamApp = window.ExamApp || {};
       id: docId,
       sourceFile: (o.sourceFile || q.sourceFile) ? sanitizeFileName(o.sourceFile || q.sourceFile) : '',
       batchId: safeStr(o.batchId || '', 100),
+      approvalStatus: isAdmin(user) ? (q.approvalStatus === 'draft' ? 'draft' : 'approved') : 'draft',
       ownerId: user.uid,
       authorName: sanitizeAuthorName(user),
       createdAt: sdk.fsMod.serverTimestamp()
@@ -401,6 +425,10 @@ window.ExamApp = window.ExamApp || {};
       try { unsubBatches(); } catch (e) {}
       unsubBatches = null;
     }
+    if (unsubExamProfiles) {
+      try { unsubExamProfiles(); } catch (e) {}
+      unsubExamProfiles = null;
+    }
   }
 
   function detachAllListeners() {
@@ -413,6 +441,14 @@ window.ExamApp = window.ExamApp || {};
       try { unsubAdminUsers(); } catch (e) {}
       unsubAdminUsers = null;
     }
+  }
+
+  function tsToMillis(ts) {
+    if (!ts) return 0;
+    if (typeof ts.toMillis === 'function') return ts.toMillis();
+    if (typeof ts.seconds === 'number') return ts.seconds * 1000;
+    const n = Number(ts);
+    return isNaN(n) ? 0 : n;
   }
 
   function attachRealtimeListeners() {
@@ -437,6 +473,7 @@ window.ExamApp = window.ExamApp || {};
           const id = data.id || docSnap.id;
           const safeData = Object.assign({}, data, {
             id,
+            approvalStatus: data.approvalStatus === 'draft' ? 'draft' : 'approved',
             svg: sanitizeSvg(data.svg),
             imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
             _source: 'cloud'
@@ -478,6 +515,35 @@ window.ExamApp = window.ExamApp || {};
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'import_batches');
+      }
+    );
+
+    // Đồng bộ hồ sơ đề trên Đám mây (Admin thấy tất cả để duyệt; giáo viên thấy hồ sơ của chính mình)
+    const profilesQuery = isAdmin(currentUser)
+      ? fsMod.query(
+          fsMod.collection(db, 'exam_profiles'),
+          fsMod.orderBy('updatedAt', 'desc'),
+          fsMod.limit(100)
+        )
+      : fsMod.query(
+          fsMod.collection(db, 'exam_profiles'),
+          fsMod.where('ownerId', '==', currentUser.uid),
+          fsMod.limit(100)
+        );
+    unsubExamProfiles = fsMod.onSnapshot(
+      profilesQuery,
+      (snap) => {
+        const arr = [];
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d) arr.push(Object.assign({ id: docSnap.id }, d));
+        });
+        arr.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
+        cloudProfilesList = arr;
+        emit();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'exam_profiles');
       }
     );
   }
@@ -753,6 +819,7 @@ window.ExamApp = window.ExamApp || {};
             cloudDocsById = new Map();
             cloudSigSet = new Set();
             recentBatches = [];
+            cloudProfilesList = [];
             myAccessRecord = null;
             allUserAccessList = [];
             status = 'ready';
@@ -948,7 +1015,7 @@ window.ExamApp = window.ExamApp || {};
       }
 
       // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 8 câu/batch
-      const CHUNK = 8;
+      const CHUNK = 5;
       let committedCount = 0;
       try {
         for (let i = 0; i < toWrite.length; i += CHUNK) {
@@ -986,6 +1053,29 @@ window.ExamApp = window.ExamApp || {};
 
     const { db, fsMod } = sdk;
     if (isExistingCloud) {
+      // Nếu chỉ cập nhật lịch sử ra đề (không sửa nội dung câu hỏi), chỉ gửi các trường usage để giữ nguyên trạng thái đã duyệt chuẩn Tổ
+      if (q._usageOnlyModified === true) {
+        const usedAtNum = Number(q.lastUsedAt);
+        const safeUsedAt = (!isNaN(usedAtNum) && usedAtNum >= 0 && usedAtNum <= 4102444800000) ? Math.floor(usedAtNum) : 0;
+        const usedCntNum = Number(q.usedCount);
+        const safeUsedCount = (!isNaN(usedCntNum) && usedCntNum >= 0 && usedCntNum <= 500) ? Math.floor(usedCntNum) : 0;
+        try {
+          await fsMod.updateDoc(fsMod.doc(db, 'shared_questions', q.id), {
+            lastUsedLabel: safeStr(q.lastUsedLabel || '', 120),
+            lastUsedAt: safeUsedAt,
+            usedCount: safeUsedCount,
+            updatedAt: fsMod.serverTimestamp()
+          });
+          delete q._usageOnlyModified;
+          delete q._localModified;
+          delete q._localUpdatedAt;
+          if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+          return true;
+        } catch (err) {
+          throw handleFirestoreError(err, OperationType.UPDATE, `shared_questions/${q.id}`);
+        }
+      }
+
       // Dùng updateDoc chỉ gửi các trường cho phép sửa (không động tới id/ownerId/authorName/createdAt/batchId/sourceFile)
       const built = await buildMutableFields(q);
       if (!built) return false;
@@ -1007,6 +1097,8 @@ window.ExamApp = window.ExamApp || {};
       }
       try {
         await fsMod.updateDoc(fsMod.doc(db, 'shared_questions', q.id), updatePayload);
+        if (!isAdmin(currentUser)) q.approvalStatus = 'draft';
+        delete q._usageOnlyModified;
         delete q._localModified;
         delete q._localUpdatedAt;
         if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
@@ -1023,6 +1115,7 @@ window.ExamApp = window.ExamApp || {};
     if (!builtCreate) return false;
     try {
       await fsMod.setDoc(fsMod.doc(db, 'shared_questions', builtCreate.docId), builtCreate.payload);
+      delete q._usageOnlyModified;
       delete q._localModified;
       delete q._localUpdatedAt;
       if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
@@ -1146,6 +1239,179 @@ window.ExamApp = window.ExamApp || {};
     });
   }
 
+  const VALID_SEMESTERS = new Set(['gk1', 'hk1', 'gk2', 'hk2', 'all']);
+
+  async function saveProfileToCloud(profile, opts) {
+    const o = opts || {};
+    await init();
+    if (!sdk || !currentUser || !isApproved()) {
+      throw new Error('Vui lòng đăng nhập Gmail đã được duyệt để đồng bộ hồ sơ đề lên Đám mây.');
+    }
+    if (!profile || !profile.meta) {
+      throw new Error('Hồ sơ đề không hợp lệ.');
+    }
+    const { db, fsMod } = sdk;
+    const m = profile.meta;
+    const subj = VALID_SUBJECTS.has(m.subject) ? m.subject : 'math';
+    let gr = parseInt(m.grade, 10);
+    if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;
+    const sem = VALID_SEMESTERS.has(m.semester) ? m.semester : 'hk1';
+    const subjName = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subj) : subj;
+    const rawTitle = `${m.examType || 'Đề kiểm tra'} – ${subjName} ${gr}${m.schoolYear ? ' (' + m.schoolYear + ')' : ''}`
+      .replace(/[\x00-\x1f\x7f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const title = safeStr(rawTitle || 'Hồ sơ đề kiểm tra', 200);
+    const schoolYear = safeStr(String(m.schoolYear || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim(), 30);
+
+    // Chuẩn bị bản chụp gọn nhẹ của hồ sơ (không gồm ảnh base64 thừa trong variants)
+    const snapshotObj = ExamApp.Store ? ExamApp.Store.clone(profile) : JSON.parse(JSON.stringify(profile));
+    delete snapshotObj._cloudMeta;
+    let payloadJson = JSON.stringify(snapshotObj);
+    if (payloadJson.length > 345000) {
+      // Lược bỏ các đề trộn tạm thời để đảm bảo luôn dưới giới hạn 350KB
+      snapshotObj.mixedVariants = [];
+      snapshotObj.backupMixedVariants = [];
+      payloadJson = JSON.stringify(snapshotObj);
+    }
+    if (payloadJson.length > 349000) {
+      throw new Error('Hồ sơ đề quá lớn để lưu Đám mây (>350KB). Vui lòng giảm số dòng thừa rồi thử lại.');
+    }
+
+    const stats = (ExamApp.Store && ExamApp.Store.computeMatrixStats) ? ExamApp.Store.computeMatrixStats(profile) : { totalPoints: 0 };
+    const assigned = profile.assignedQuestions || profile.assigned || {};
+    const qCnt = ['mcq', 'tf', 'short', 'essay'].reduce((acc, k) => {
+      const arr = Array.isArray(assigned[k]) ? assigned[k] : [];
+      return acc + arr.filter(Boolean).length;
+    }, 0);
+
+    const existingCloudId = (profile._cloudMeta && profile._cloudMeta.cloudId) || profile.id || '';
+    const existingDoc = cloudProfilesList.find(p => p && p.id === existingCloudId);
+    const isOwnerOrAdminOfExisting = existingDoc && (existingDoc.ownerId === currentUser.uid || isAdmin(currentUser));
+    const docId = isOwnerOrAdminOfExisting
+      ? sanitizeDocId(existingDoc.id, 'prof')
+      : sanitizeDocId(`prof_${currentUser.uid.slice(0, 8)}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, 'prof');
+
+    const desiredStatus = o.reviewStatus === 'pending_review'
+      ? 'pending_review'
+      : (isAdmin(currentUser) && o.reviewStatus === 'approved' ? 'approved' : 'draft');
+
+    const ref = fsMod.doc(db, 'exam_profiles', docId);
+    try {
+      if (isOwnerOrAdminOfExisting) {
+        const upd = {
+          title,
+          subject: subj,
+          grade: gr,
+          semester: sem,
+          schoolYear,
+          reviewStatus: desiredStatus,
+          payloadJson,
+          questionCount: Math.min(200, Math.max(0, qCnt)),
+          totalPoints: Math.min(20, Math.max(0, Number(stats.totalPoints) || 0)),
+          updatedAt: fsMod.serverTimestamp()
+        };
+        await fsMod.updateDoc(ref, upd);
+      } else {
+        const createPayload = {
+          id: docId,
+          title,
+          subject: subj,
+          grade: gr,
+          semester: sem,
+          schoolYear,
+          ownerId: currentUser.uid,
+          authorName: sanitizeAuthorName(currentUser),
+          reviewStatus: desiredStatus,
+          payloadJson,
+          reviewNote: '',
+          reviewedBy: '',
+          questionCount: Math.min(200, Math.max(0, qCnt)),
+          totalPoints: Math.min(20, Math.max(0, Number(stats.totalPoints) || 0)),
+          createdAt: fsMod.serverTimestamp(),
+          updatedAt: fsMod.serverTimestamp()
+        };
+        await fsMod.setDoc(ref, createPayload);
+      }
+      profile._cloudMeta = Object.assign({}, profile._cloudMeta || {}, {
+        cloudId: docId,
+        ownerId: isOwnerOrAdminOfExisting ? existingDoc.ownerId : currentUser.uid,
+        authorName: isOwnerOrAdminOfExisting ? existingDoc.authorName : sanitizeAuthorName(currentUser),
+        reviewStatus: desiredStatus
+      });
+      if (ExamApp.Store && ExamApp.Store.save) ExamApp.Store.save();
+      emit();
+      return { id: docId, reviewStatus: desiredStatus };
+    } catch (err) {
+      throw handleFirestoreError(err, isOwnerOrAdminOfExisting ? OperationType.UPDATE : OperationType.CREATE, `exam_profiles/${docId}`);
+    }
+  }
+
+  async function submitProfileForReview(profile) {
+    return saveProfileToCloud(profile, { reviewStatus: 'pending_review' });
+  }
+
+  async function reviewCloudProfile(profileId, nextStatus, reviewNote) {
+    if (!sdk || !currentUser || !isAdmin(currentUser) || !profileId) {
+      throw new Error('Chỉ Tổ trưởng / Quản trị viên mới có quyền duyệt đề kiểm tra.');
+    }
+    const st = nextStatus === 'approved' ? 'approved' : 'needs_revision';
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.updateDoc(fsMod.doc(db, 'exam_profiles', profileId), {
+        reviewStatus: st,
+        reviewNote: safeStr(reviewNote || '', 1000),
+        reviewedBy: sanitizeAuthorName(currentUser),
+        reviewedAt: fsMod.serverTimestamp(),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `exam_profiles/${profileId}`);
+    }
+  }
+
+  async function deleteCloudProfile(profileId) {
+    if (!sdk || !currentUser || !isApproved() || !profileId) {
+      throw new Error('Chưa đăng nhập hoặc không đủ quyền xóa hồ sơ Đám mây.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.deleteDoc(fsMod.doc(db, 'exam_profiles', profileId));
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.DELETE, `exam_profiles/${profileId}`);
+    }
+  }
+
+  async function setQuestionsApprovalStatus(questions, nextStatus) {
+    if (!sdk || !currentUser || !isAdmin(currentUser)) {
+      throw new Error('Chỉ Tổ trưởng / Quản trị viên mới có quyền duyệt câu hỏi vào Ngân hàng chuẩn Tổ.');
+    }
+    const st = nextStatus === 'draft' ? 'draft' : 'approved';
+    const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
+    const { db, fsMod } = sdk;
+    let updated = 0;
+    const cloudList = list.filter(q => q._source === 'cloud' && cloudDocsById.has(q.id));
+    const CHUNK = 8;
+    for (let i = 0; i < cloudList.length; i += CHUNK) {
+      const chunk = cloudList.slice(i, i + CHUNK);
+      const batch = fsMod.writeBatch(db);
+      chunk.forEach(q => {
+        batch.update(fsMod.doc(db, 'shared_questions', q.id), {
+          approvalStatus: st,
+          updatedAt: fsMod.serverTimestamp()
+        });
+      });
+      await batch.commit();
+      updated += chunk.length;
+    }
+    if (ExamApp.Store && typeof ExamApp.Store.setQuestionsApprovalLocal === 'function') {
+      ExamApp.Store.setQuestionsApprovalLocal(list.map(q => q.id), st);
+    }
+    return { updated, total: list.length, status: st };
+  }
+
   ExamApp.CloudBank = {
     OperationType,
     init,
@@ -1157,6 +1423,8 @@ window.ExamApp = window.ExamApp || {};
     isApproved,
     getAccessUsers,
     getPendingUsersCount,
+    getCloudProfiles,
+    getPendingProfilesCount,
     refreshMyAccessStatus,
     requestAccessAgain,
     approveUserAccess,
@@ -1173,6 +1441,11 @@ window.ExamApp = window.ExamApp || {};
     syncModifiedQuestions,
     flushPendingLocalChanges,
     syncUnsyncedLocalQuestions,
+    saveProfileToCloud,
+    submitProfileForReview,
+    reviewCloudProfile,
+    deleteCloudProfile,
+    setQuestionsApprovalStatus,
     onStateChange
   };
 })();

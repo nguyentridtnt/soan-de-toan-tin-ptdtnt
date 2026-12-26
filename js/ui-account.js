@@ -112,6 +112,109 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     `;
   }
 
+  let cloudProfileFilter = 'all'; // 'all' | 'pending_review' | 'approved' | 'needs_revision' | 'draft'
+
+  function renderCloudProfilesCardHtml(cst, activeProfile, esc) {
+    if (!cst || !cst.isHttp || !cst.signedIn || !cst.approved) {
+      return `
+        <div class="card" id="cloudProfilesCard">
+          <div class="card-header">
+            <div>
+              <h3>☁️ Đồng bộ Hồ sơ đề &amp; Quy trình duyệt Tổ chuyên môn</h3>
+              <p class="card-subtitle">Lưu bộ đề lên Đám mây để mở lại trên mọi máy tính/điện thoại và gửi Tổ trưởng duyệt chốt in trực tuyến.</p>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:#64748b;padding:10px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;">
+            Đăng nhập tài khoản Gmail đã được duyệt (trên bản web HTTPS) để bật đồng bộ hồ sơ đề và gửi Tổ trưởng duyệt trực tiếp.
+          </div>
+        </div>
+      `;
+    }
+
+    const isAdm = Boolean(cst.user && cst.user.isAdmin);
+    const list = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getCloudProfiles === 'function')
+      ? ExamApp.CloudBank.getCloudProfiles()
+      : [];
+    const cPending = list.filter(p => p.reviewStatus === 'pending_review').length;
+    const cApproved = list.filter(p => p.reviewStatus === 'approved').length;
+    const cNeedsRev = list.filter(p => p.reviewStatus === 'needs_revision').length;
+
+    const filtered = list.filter(p => {
+      if (cloudProfileFilter === 'all') return true;
+      return (p.reviewStatus || 'draft') === cloudProfileFilter;
+    });
+
+    const statusBadge = (st) => {
+      if (st === 'approved') return '<span class="badge badge-biet">✅ Đã duyệt chốt in</span>';
+      if (st === 'pending_review') return '<span class="badge badge-hieu">⏳ Chờ Tổ trưởng duyệt</span>';
+      if (st === 'needs_revision') return '<span class="badge badge-vd">✏️ Cần chỉnh sửa</span>';
+      return '<span class="badge badge-type">📝 Bản nháp Cloud</span>';
+    };
+
+    const curTitle = activeProfile && activeProfile.meta
+      ? `${activeProfile.meta.examType} – ${ExamApp.Presets.getSubjectName(activeProfile.meta.subject)} ${activeProfile.meta.grade}`
+      : 'Hồ sơ hiện tại';
+
+    return `
+      <div class="card" id="cloudProfilesCard" style="border-top:3px solid #0284c7;">
+        <div class="card-header">
+          <div>
+            <h3>☁️ Hồ sơ đề trên Đám mây &amp; Duyệt Tổ chuyên môn (${list.length} hồ sơ)</h3>
+            <p class="card-subtitle">${isAdm
+              ? 'Tổ trưởng xem toàn bộ hồ sơ đề giáo viên gửi lên, mở kiểm tra Ma trận – Đặc tả – Đề, ghi nhận xét hoặc duyệt chốt in.'
+              : 'Lưu hồ sơ đang soạn lên Đám mây để đồng bộ giữa máy ở trường &amp; ở nhà, hoặc gửi Tổ trưởng duyệt trực tuyến.'}</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary btn-sm" id="btnCloudSaveProfile" title="Lưu hồ sơ '${esc(curTitle)}' lên Đám mây">☁️ Lưu hồ sơ đang mở lên Cloud</button>
+            <button type="button" class="btn btn-success btn-sm" id="btnCloudSubmitProfile" title="Gửi hồ sơ '${esc(curTitle)}' lên Tổ trưởng duyệt">📤 Gửi Tổ trưởng duyệt</button>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="btn-group" style="gap:5px;">
+            <button type="button" class="btn btn-xs ${cloudProfileFilter === 'all' ? 'btn-primary' : 'btn-outline'} btn-cp-tab" data-tab="all">Tất cả (${list.length})</button>
+            <button type="button" class="btn btn-xs ${cloudProfileFilter === 'pending_review' ? 'btn-primary' : 'btn-outline'} btn-cp-tab" data-tab="pending_review">⏳ Chờ duyệt (${cPending})</button>
+            <button type="button" class="btn btn-xs ${cloudProfileFilter === 'approved' ? 'btn-primary' : 'btn-outline'} btn-cp-tab" data-tab="approved">✅ Đã duyệt (${cApproved})</button>
+            <button type="button" class="btn btn-xs ${cloudProfileFilter === 'needs_revision' ? 'btn-primary' : 'btn-outline'} btn-cp-tab" data-tab="needs_revision">✏️ Cần sửa (${cNeedsRev})</button>
+          </div>
+          <span style="font-size:12px;color:#475569;">Đang mở: <strong>${esc(curTitle)}</strong></span>
+        </div>
+
+        ${filtered.length === 0
+          ? `<div style="padding:18px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
+              Chưa có hồ sơ đề nào trong mục này. Bấm <strong>☁️ Lưu hồ sơ đang mở lên Cloud</strong> hoặc <strong>📤 Gửi Tổ trưởng duyệt</strong> ở trên.
+            </div>`
+          : `<div style="display:flex;flex-direction:column;gap:8px;max-height:380px;overflow-y:auto;padding-right:4px;">
+              ${filtered.map(cp => {
+                const rowCls = cp.reviewStatus === 'approved'
+                  ? 'is-approved'
+                  : (cp.reviewStatus === 'needs_revision' ? 'is-rejected' : (cp.reviewStatus === 'pending_review' ? 'is-pending' : ''));
+                const isMine = cst.user && cp.ownerId === cst.user.uid;
+                return `<div class="admin-user-row ${rowCls}">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong style="font-size:13.5px;">${esc(cp.title || 'Hồ sơ đề')}</strong>
+                      ${statusBadge(cp.reviewStatus)}
+                    </div>
+                    <div style="font-size:12px;color:#475569;margin-top:2px;">
+                      👤 ${esc(cp.authorName || 'Giáo viên')} · ${Number(cp.questionCount) || 0} câu (${ExamApp.Store.formatVnNum(Number(cp.totalPoints) || 0)} điểm) · Cập nhật: ${esc(formatTsVn(cp.updatedAt))}
+                    </div>
+                    ${cp.reviewNote ? `<div style="font-size:12px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;padding:5px 8px;border-radius:6px;margin-top:5px;"><strong>💬 Nhận xét Tổ trưởng (${esc(cp.reviewedBy || 'Tổ trưởng')}):</strong> ${esc(cp.reviewNote)}</div>` : ''}
+                  </div>
+                  <div class="btn-group" style="gap:5px;">
+                    <button type="button" class="btn btn-xs btn-soft btn-cp-load" data-cpid="${esc(cp.id)}">📂 Mở kiểm tra / soạn tiếp</button>
+                    ${isAdm && cp.reviewStatus !== 'approved' ? `<button type="button" class="btn btn-xs btn-success btn-cp-approve" data-cpid="${esc(cp.id)}">✅ Duyệt chốt in</button>` : ''}
+                    ${isAdm ? `<button type="button" class="btn btn-xs btn-warning btn-cp-revise" data-cpid="${esc(cp.id)}">✏️ Nhận xét / Yêu cầu sửa</button>` : ''}
+                    ${(isAdm || isMine) ? `<button type="button" class="btn btn-xs btn-danger btn-cp-delete" data-cpid="${esc(cp.id)}" title="Xóa hồ sơ này trên Đám mây">🗑️</button>` : ''}
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>`
+        }
+      </div>
+    `;
+  }
+
   function render(container) {
     if (!container) return;
     const esc = ExamApp.MathRenderer.escapeHtml;
@@ -230,6 +333,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
       </div>
 
+      ${renderCloudProfilesCardHtml(cst, ExamApp.Store.getActiveProfile(), esc)}
+
       ${renderAdminUsersCardHtml(cst, esc)}
 
       <!-- Card 4: Sao lưu & Khôi phục dữ liệu -->
@@ -245,6 +350,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               📂 Khôi phục từ file (.json)
               <input type="file" id="inpAccImportBackup" accept=".json" style="display:none;">
             </label>
+            <button type="button" class="btn btn-danger btn-sm" id="btnAccResetSample">↺ Dữ liệu mẫu ban đầu</button>
           </div>
         </div>
       </div>
@@ -484,13 +590,123 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     bindAdminListButtons(container.querySelector('#accAdminUsersList'));
 
+    // ===== Bind Cloud Exam Profiles & Department Review events =====
+    const btnCloudSaveProf = container.querySelector('#btnCloudSaveProfile');
+    if (btnCloudSaveProf) {
+      btnCloudSaveProf.addEventListener('click', async () => {
+        const curProf = ExamApp.Store.getActiveProfile();
+        if (!curProf) return;
+        btnCloudSaveProf.disabled = true;
+        btnCloudSaveProf.textContent = 'Đang lưu lên Cloud...';
+        try {
+          await ExamApp.CloudBank.saveProfileToCloud(curProf, { reviewStatus: 'draft' });
+          ExamApp.App.showToast('Đã đồng bộ hồ sơ đề đang mở lên Đám mây thành công!', 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi lưu hồ sơ lên Đám mây: ' + err.message, 'error');
+          btnCloudSaveProf.disabled = false;
+          btnCloudSaveProf.textContent = '☁️ Lưu hồ sơ đang mở lên Cloud';
+        }
+      });
+    }
+
+    const btnCloudSubmitProf = container.querySelector('#btnCloudSubmitProfile');
+    if (btnCloudSubmitProf) {
+      btnCloudSubmitProf.addEventListener('click', async () => {
+        const curProf = ExamApp.Store.getActiveProfile();
+        if (!curProf) return;
+        btnCloudSubmitProf.disabled = true;
+        btnCloudSubmitProf.textContent = 'Đang gửi duyệt...';
+        try {
+          await ExamApp.CloudBank.submitProfileForReview(curProf);
+          ExamApp.App.showToast('Đã gửi hồ sơ đề lên Tổ trưởng phê duyệt!', 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi gửi duyệt hồ sơ: ' + err.message, 'error');
+          btnCloudSubmitProf.disabled = false;
+          btnCloudSubmitProf.textContent = '📤 Gửi Tổ trưởng duyệt';
+        }
+      });
+    }
+
+    container.querySelectorAll('.btn-cp-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cloudProfileFilter = btn.getAttribute('data-tab') || 'all';
+        render(container);
+      });
+    });
+
+    container.querySelectorAll('.btn-cp-load').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cpid = btn.getAttribute('data-cpid');
+        const doc = (ExamApp.CloudBank.getCloudProfiles ? ExamApp.CloudBank.getCloudProfiles() : []).find(x => x.id === cpid);
+        if (!doc) return;
+        try {
+          ExamApp.Store.upsertCloudProfileLocally(doc);
+          ExamApp.App.refreshProfileSelect();
+          ExamApp.App.showToast(`Đã mở hồ sơ "${doc.title}" vào không gian làm việc!`, 'success');
+          ExamApp.App.switchTab('exam');
+        } catch (err) {
+          ExamApp.App.showToast('Không mở được hồ sơ Cloud: ' + err.message, 'error');
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-cp-approve').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cpid = btn.getAttribute('data-cpid');
+        const note = prompt('Ghi chú duyệt đề (có thể để trống, ví dụ: "Đề chuẩn CV 7991, duyệt chốt in"):', 'Đề đạt chuẩn, duyệt chốt in.');
+        if (note === null) return;
+        btn.disabled = true;
+        try {
+          await ExamApp.CloudBank.reviewCloudProfile(cpid, 'approved', note);
+          ExamApp.App.showToast('Đã duyệt chốt in hồ sơ đề thành công!', 'success');
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi duyệt đề: ' + err.message, 'error');
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-cp-revise').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cpid = btn.getAttribute('data-cpid');
+        const note = prompt('Nhập nhận xét / yêu cầu chỉnh sửa gửi lại cho giáo viên:', '');
+        if (note === null) return;
+        btn.disabled = true;
+        try {
+          await ExamApp.CloudBank.reviewCloudProfile(cpid, 'needs_revision', note);
+          ExamApp.App.showToast('Đã gửi nhận xét yêu cầu chỉnh sửa cho giáo viên.', 'info');
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi gửi nhận xét: ' + err.message, 'error');
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll('.btn-cp-delete').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cpid = btn.getAttribute('data-cpid');
+        if (!confirm('Xóa hồ sơ đề này khỏi Đám mây? (Bản lưu cục bộ trên máy cá nhân vẫn giữ nguyên.)')) return;
+        btn.disabled = true;
+        try {
+          await ExamApp.CloudBank.deleteCloudProfile(cpid);
+          ExamApp.App.showToast('Đã xóa hồ sơ khỏi Đám mây.', 'success');
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi xóa hồ sơ: ' + err.message, 'error');
+          btn.disabled = false;
+        }
+      });
+    });
+
     // ===== Bind Backup / Restore events =====
     const btnExportBk = container.querySelector('#btnAccExportBackup');
     if (btnExportBk) {
       btnExportBk.addEventListener('click', () => {
         try {
-          const data = ExamApp.Store.exportAllBackup();
-          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+          const raw = ExamApp.Store.exportAllBackup();
+          const jsonText = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2);
+          const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -525,6 +741,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         };
         reader.readAsText(file);
         e.target.value = '';
+      });
+    }
+
+    const btnResetSample = container.querySelector('#btnAccResetSample');
+    if (btnResetSample) {
+      btnResetSample.addEventListener('click', () => {
+        if (confirm('Khôi phục dữ liệu mẫu ban đầu sẽ ghi đè dữ liệu hiện tại trên trình duyệt (không xóa ngân hàng Đám mây). Thầy chắc chắn muốn thực hiện?')) {
+          ExamApp.Store.resetToSampleData(true);
+          ExamApp.App.showToast('Đã khôi phục dữ liệu mẫu ban đầu.', 'success');
+          ExamApp.App.renderAll();
+        }
       });
     }
   }

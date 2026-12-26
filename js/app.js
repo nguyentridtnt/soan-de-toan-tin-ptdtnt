@@ -84,7 +84,9 @@ window.ExamApp = window.ExamApp || {};
 
     const topAccBtn = document.getElementById('btnTopbarAccount');
     if (topAccBtn) {
-      const pCnt = (cst.user && cst.user.isAdmin) ? (cst.pendingUsersCount || 0) : 0;
+      const pUsers = (cst.user && cst.user.isAdmin) ? (cst.pendingUsersCount || 0) : 0;
+      const pProfs = (cst.user && cst.user.isAdmin) ? (cst.pendingProfilesCount || 0) : 0;
+      const pCnt = pUsers + pProfs;
       const shortName = (cst.signedIn && cst.user)
         ? String(cst.user.displayName || 'Tài khoản').trim().split(/\s+/).slice(-2).join(' ')
         : (cst.isHttp ? 'Tài khoản' : 'Cài đặt');
@@ -105,13 +107,13 @@ window.ExamApp = window.ExamApp || {};
         topAccBtn.style.color = '';
         topAccBtn.style.borderColor = '';
       }
-      topAccBtn.innerHTML = `<span>${cst.user && cst.user.isAdmin ? '👑' : '⚙️'} ${esc(shortName)} · ${esc(aiTag)}</span>${pCnt > 0 ? `<span class="admin-pending-pill">${pCnt}</span>` : ''}`;
-      topAccBtn.title = 'Mở tab Tài khoản & Cài đặt (Đăng nhập/Đăng xuất Gmail, cấu hình API Key AI, duyệt tài khoản)';
+      topAccBtn.innerHTML = `<span>${cst.user && cst.user.isAdmin ? '👑' : '⚙️'} ${esc(shortName)} · ${esc(aiTag)}</span>${pCnt > 0 ? `<span class="admin-pending-pill" title="${pUsers} tài khoản + ${pProfs} đề chờ duyệt">${pCnt}</span>` : ''}`;
+      topAccBtn.title = 'Mở tab Tài khoản & Cài đặt (Gmail, API Key AI, duyệt tài khoản & duyệt đề Tổ chuyên môn)';
     }
 
     const navBadge = document.getElementById('navAccountBadge');
     if (navBadge) {
-      const pCnt = (cst.user && cst.user.isAdmin) ? (cst.pendingUsersCount || 0) : 0;
+      const pCnt = (cst.user && cst.user.isAdmin) ? ((cst.pendingUsersCount || 0) + (cst.pendingProfilesCount || 0)) : 0;
       if (pCnt > 0) {
         navBadge.innerHTML = `<span class="admin-pending-pill">${pCnt}</span>`;
       } else if (!aiSt.ready) {

@@ -6,6 +6,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let mixExamSet = 'official';    // 'official' | 'backup' (bộ đề gốc đang chọn trộn ở Mục 2)
   let previewMode = 'GỐC';        // 'GỐC' | 'GỐC_SOL' | 'ANSWER_KEY' | 'OFFICIAL::<code>' | 'BACKUP_GỐC' | 'BACKUP_GỐC_SOL' | 'BACKUP_ANSWER_KEY' | 'BACKUP::<code>' | 'PROFILE::<id>'
   let showSolutionsInSlots = true;
+  let avoidUsed12m = true;
+  let approvedBankOnly = false;
   let lastMissingSlots = [];
   let lastMeasuredExamPages = null;
   let lastAuditAiHtml = '';
@@ -1207,6 +1209,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         : `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;padding:3px 10px;">⚠️ Đang trùng ${overlapIds.length} câu giữa Đề Chính thức &amp; Dự phòng</span>`)
       : `<span style="font-size:12px;color:#475569;">Hai Đề gốc (Chính thức &amp; Dự phòng) dùng chung 100% Ma trận – Đặc tả của hồ sơ này và được phép trộn mã đề riêng biệt.</span>`;
 
+    const cm = profile._cloudMeta || null;
+    const cloudRevBannerHtml = cm && cm.reviewStatus ? (() => {
+      const st = cm.reviewStatus;
+      const bg = st === 'approved' ? '#f0fdf4;border:1px solid #86efac;color:#166534;'
+        : (st === 'needs_revision' ? '#fff7ed;border:1px solid #fdba74;color:#9a3412;'
+          : (st === 'pending_review' ? '#eff6ff;border:1px solid #93c5fd;color:#1e40af;' : '#f8fafc;border:1px solid #cbd5e1;color:#334155;'));
+      const txt = st === 'approved' ? '✅ Tổ trưởng đã duyệt chốt in'
+        : (st === 'needs_revision' ? '✏️ Tổ trưởng yêu cầu chỉnh sửa'
+          : (st === 'pending_review' ? '⏳ Đã gửi Tổ trưởng chờ duyệt' : '☁️ Bản nháp đã đồng bộ Đám mây'));
+      return `<div style="margin-top:8px;padding:7px 10px;border-radius:8px;font-size:12px;${bg}">
+        <strong>${txt}</strong>${cm.reviewedBy ? ` (${esc(cm.reviewedBy)})` : ''}${cm.reviewNote ? ` · 💬 ${esc(cm.reviewNote)}` : ''}
+      </div>`;
+    })() : '';
+
     container.innerHTML = `
       <div class="card no-print" id="examDualSetBar" style="padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border:1px solid #bfdbfe;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -1222,9 +1238,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm" id="btnAutoPickBothSets" title="Bốc tự động đồng thời cả Đề gốc Chính thức và Đề gốc Dự phòng từ Ngân hàng (không trùng câu nào, đúng Ma trận – Đặc tả)">🎲 Sinh cả 2 Đề gốc (Chính thức + Dự phòng)</button>
             <button type="button" class="btn btn-success btn-sm" id="btnAiCreateBackupFromOfficial" title="Nhờ AI dựa trên Đề gốc Chính thức sinh trọn bộ Đề gốc Dự phòng mới 100% khớp cùng Ma trận – Đặc tả">✨ AI sinh Đề gốc DỰ PHÒNG</button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnExamSubmitReview" title="Đồng bộ hồ sơ đề hiện tại lên Đám mây và gửi Tổ trưởng phê duyệt">📤 Gửi Tổ trưởng duyệt</button>
           </div>
         </div>
         <div style="margin-top:8px;">${overlapBannerHtml}</div>
+        ${cloudRevBannerHtml}
       </div>
 
       <div class="grid-2 no-print">
@@ -1242,14 +1260,25 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-warning btn-sm" id="btnAiFillGaps">AI sinh câu hỏi còn thiếu</button>
             <button class="btn btn-success btn-sm" id="btnAiGenerateSimilar">✨ AI sinh đề tương tự</button>
             <button class="btn btn-sm" id="btnAiCheckOrigAccuracy" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="AI tự giải lại, kiểm tra độ chính xác từng câu của Đề gốc trước khi trộn & in">🛡️ AI kiểm tra tính chính xác đề gốc</button>
-            <button class="btn btn-sm" id="btnExamDupReplace" style="background:#7c3aed;color:#fff;border-color:#7c3aed;" title="Rà soát câu bị trùng nội dung trong Đề gốc, nhờ AI đề xuất câu hỏi khác và tự động điều chỉnh Ma trận – Bảng đặc tả">🔁 Câu trùng &amp; AI thay thế</button>
+            <button class="btn btn-sm" id="btnExamDupReplace" style="background:#1e40af;color:#fff;border-color:#1e40af;" title="Rà soát câu bị trùng nội dung trong Đề gốc, nhờ AI đề xuất câu hỏi khác và tự động điều chỉnh Ma trận – Bảng đặc tả">🔁 Câu trùng &amp; AI thay thế</button>
             <button class="btn btn-outline btn-sm" id="btnAiNormalizeFormulas" title="AI rà soát lỗi công thức LaTeX & đối chiếu đáp án toàn đề">🔧 AI chuẩn hóa công thức</button>
+            <button class="btn btn-outline btn-sm" id="btnStampExamUsage" title="Đánh dấu lịch sử đã ra đề cho tất cả câu hỏi trong đề này để tránh lặp ở các kì/năm học sau">📌 Chốt lịch sử ra đề</button>
             <button class="btn btn-outline btn-sm" id="btnCopyAllExam">📋 Copy toàn bộ đề</button>
           </div>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#15803d;font-weight:600;margin-bottom:10px;cursor:pointer;">
-            <input type="checkbox" id="chkShowSlotSol" ${showSolutionsInSlots ? 'checked' : ''}>
-            Hiện đáp án &amp; lời giải chi tiết (chỉ xem trên app, không xuất vào file Đề)
-          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;padding:7px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
+            <label style="display:inline-flex;align-items:center;gap:5px;color:#15803d;font-weight:600;cursor:pointer;">
+              <input type="checkbox" id="chkShowSlotSol" ${showSolutionsInSlots ? 'checked' : ''}>
+              Hiện đáp án &amp; lời giải (chỉ xem trên app)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;color:#0f294a;font-weight:600;cursor:pointer;" title="Khi bốc tự động, tự bỏ qua các câu đã được chốt lịch sử ra đề trong 12 tháng gần nhất">
+              <input type="checkbox" id="chkAvoidUsed12m" ${avoidUsed12m ? 'checked' : ''}>
+              📅 Tránh bốc lại câu đã ra (12 tháng)
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;color:#1e40af;font-weight:600;cursor:pointer;" title="Chỉ chọn câu đã được Tổ trưởng duyệt vào Ngân hàng chuẩn Tổ">
+              <input type="checkbox" id="chkApprovedBankOnly" ${approvedBankOnly ? 'checked' : ''}>
+              ✅ Chỉ bốc câu chuẩn Tổ (Đã duyệt)
+            </label>
+          </div>
 
           <div style="max-height:480px;overflow-y:auto;padding-right:4px;">
             ${needMcq > 0 ? `<strong style="display:block;margin:6px 0 4px;font-size:12.5px;">Phần ${slotPartRom.mcq} – Nhiều lựa chọn (${origData.mcq.length}/${needMcq})</strong>${buildSlotList('mcq', needMcq)}` : ''}
@@ -1389,17 +1418,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       render(container);
     });
     container.querySelector('#btnAutoPickBothSets').addEventListener('click', () => {
-      const both = ExamApp.Mixer.autoPickBothSets(profile, bank);
+      const pickOpts = { avoidUsedMonths: avoidUsed12m ? 12 : 0, approvedOnly: approvedBankOnly };
+      const both = ExamApp.Mixer.autoPickBothSets(profile, bank, pickOpts);
       lastMissingSlots = activeExamSet === 'backup' ? both.backup.missing : both.official.missing;
       ExamApp.Store.save();
       ExamApp.App.refreshHeader();
       const s1 = both.official.stats || {};
       const s2 = both.backup.stats || {};
       const allFull = both.official.missing.length === 0 && both.backup.missing.length === 0;
+      const skipNote = (s1.skippedRecentCount || 0) > 0 ? ` (đã tránh ${s1.skippedRecentCount} câu vừa ra trong 12 tháng)` : '';
       ExamApp.App.showToast(
         allFull
-          ? `Đã sinh đủ cả 2 Đề gốc khớp chặt cùng Ma trận – Đặc tả (0 câu trùng): Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}!`
-          : `Đã bốc 2 Đề gốc (0 câu trùng): Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}. Vị trí còn thiếu thầy bấm "AI sinh câu hỏi còn thiếu".`,
+          ? `Đã sinh đủ cả 2 Đề gốc khớp chặt cùng Ma trận – Đặc tả (0 câu trùng)${skipNote}: Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}!`
+          : `Đã bốc 2 Đề gốc (0 câu trùng)${skipNote}: Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}. Vị trí còn thiếu thầy bấm "AI sinh câu hỏi còn thiếu".`,
         allFull ? 'success' : 'warn'
       );
       render(container);
@@ -1411,6 +1442,27 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       openSimilarExamModal(profile, officialOrigData, { sourceSet: 'official', defaultMode: 'save_backup' });
     });
+
+    const btnSubmitRev = container.querySelector('#btnExamSubmitReview');
+    if (btnSubmitRev) {
+      btnSubmitRev.addEventListener('click', async () => {
+        if (!ExamApp.CloudBank || typeof ExamApp.CloudBank.submitProfileForReview !== 'function') {
+          ExamApp.App.showToast('Tính năng gửi Tổ trưởng duyệt cần mở bản web HTTPS và đăng nhập Gmail.', 'warn');
+          return;
+        }
+        btnSubmitRev.disabled = true;
+        btnSubmitRev.textContent = 'Đang gửi duyệt...';
+        try {
+          await ExamApp.CloudBank.submitProfileForReview(profile);
+          ExamApp.App.showToast('Đã đồng bộ và gửi hồ sơ đề lên Tổ trưởng duyệt thành công!', 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast(err.message || 'Chưa gửi duyệt được hồ sơ.', 'warn');
+          btnSubmitRev.disabled = false;
+          btnSubmitRev.textContent = '📤 Gửi Tổ trưởng duyệt';
+        }
+      });
+    }
 
     // Chọn nguồn trộn riêng biệt tại Mục 2
     container.querySelector('#btnMixSetOfficial').addEventListener('click', () => {
@@ -1426,19 +1478,45 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       showSolutionsInSlots = Boolean(e.target.checked);
       render(container);
     });
+    const chkAvoid = container.querySelector('#chkAvoidUsed12m');
+    if (chkAvoid) {
+      chkAvoid.addEventListener('change', (e) => { avoidUsed12m = Boolean(e.target.checked); });
+    }
+    const chkAppr = container.querySelector('#chkApprovedBankOnly');
+    if (chkAppr) {
+      chkAppr.addEventListener('change', (e) => { approvedBankOnly = Boolean(e.target.checked); });
+    }
+
+    const btnStamp = container.querySelector('#btnStampExamUsage');
+    if (btnStamp) {
+      btnStamp.addEventListener('click', () => {
+        const res = ExamApp.Store.stampExamUsage(profile, activeExamSet);
+        if (!res || res.stamped === 0) {
+          ExamApp.App.showToast('Chưa có câu hỏi nào trong đề này để chốt lịch sử ra đề.', 'warn');
+          return;
+        }
+        ExamApp.App.showToast(`Đã chốt lịch sử "${res.label}" cho ${res.stamped} câu hỏi (tự tránh lặp trong 12 tháng tới)!`, 'success');
+      });
+    }
 
     container.querySelector('#btnExamImport').addEventListener('click', () => ExamApp.UI.Importer.openModal());
     container.querySelector('#btnAutoPick').addEventListener('click', () => {
-      const res = ExamApp.Mixer.autoPickFromBank(profile, bank, { examSet: activeExamSet, avoidOtherSet: true });
+      const res = ExamApp.Mixer.autoPickFromBank(profile, bank, {
+        examSet: activeExamSet,
+        avoidOtherSet: true,
+        avoidUsedMonths: avoidUsed12m ? 12 : 0,
+        approvedOnly: approvedBankOnly
+      });
       lastMissingSlots = res.missing;
       ExamApp.Store.save();
       ExamApp.App.refreshHeader();
       const st = res.stats || {};
       const setLbl = activeExamSet === 'backup' ? 'Đề gốc DỰ PHÒNG' : 'Đề gốc CHÍNH THỨC';
+      const skipNote = (st.skippedRecentCount || 0) > 0 ? ` (đã tránh ${st.skippedRecentCount} câu vừa ra)` : '';
       if (res.missing.length === 0) {
-        ExamApp.App.showToast(`Đã bốc đủ 100% (${st.pickedCount || 0} câu) cho ${setLbl} chuẩn Ma trận – Đặc tả (không trùng đề kia)!`, 'success');
+        ExamApp.App.showToast(`Đã bốc đủ 100% (${st.pickedCount || 0} câu) cho ${setLbl} chuẩn Ma trận – Đặc tả${skipNote}!`, 'success');
       } else {
-        ExamApp.App.showToast(`Đã bốc ${st.pickedCount || 0}/${st.totalSlots || 0} câu cho ${setLbl}; còn thiếu ${res.missing.length} vị trí (bấm "AI sinh câu hỏi còn thiếu").`, 'warn');
+        ExamApp.App.showToast(`Đã bốc ${st.pickedCount || 0}/${st.totalSlots || 0} câu cho ${setLbl}${skipNote}; còn thiếu ${res.missing.length} vị trí (bấm "AI sinh câu hỏi còn thiếu").`, 'warn');
       }
       render(container);
     });
