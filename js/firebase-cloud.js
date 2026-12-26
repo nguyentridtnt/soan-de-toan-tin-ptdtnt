@@ -545,6 +545,7 @@ window.ExamApp = window.ExamApp || {};
     if (!sdk || !user || !user.uid) return;
     const { db, fsMod } = sdk;
     let createRequested = false;
+    let hadDocPreviously = false;
 
     unsubMyAccess = fsMod.onSnapshot(
       fsMod.doc(db, 'user_access', user.uid),
@@ -552,8 +553,17 @@ window.ExamApp = window.ExamApp || {};
         if (!currentUser || currentUser.uid !== user.uid) return;
         if (!docSnap.exists()) {
           myAccessRecord = null;
-          accessStatus = 'pending';
           detachBankListeners();
+          cloudDocsById = new Map();
+          cloudSigSet = new Set();
+          recentBatches = [];
+          if (hadDocPreviously) {
+            // Tài khoản vừa bị Quản trị viên xóa khỏi hệ thống -> khóa ngay lập tức, không tự gửi lại yêu cầu ngầm
+            accessStatus = 'deleted';
+            emit();
+            return;
+          }
+          accessStatus = 'pending';
           emit();
           if (!createRequested) {
             createRequested = true;
@@ -561,6 +571,7 @@ window.ExamApp = window.ExamApp || {};
           }
           return;
         }
+        hadDocPreviously = true;
         const d = docSnap.data() || {};
         myAccessRecord = Object.assign({ uid: docSnap.id }, d);
         const st = String(d.status || 'pending');
@@ -591,6 +602,14 @@ window.ExamApp = window.ExamApp || {};
         emit();
       }
     );
+  }
+
+  async function requestAccessAgain() {
+    if (!sdk || !currentUser || isAdmin(currentUser)) return getStatus();
+    await ensurePendingAccessRequest(currentUser);
+    accessStatus = 'pending';
+    emit();
+    return getStatus();
   }
 
   async function refreshMyAccessStatus() {
@@ -1139,6 +1158,7 @@ window.ExamApp = window.ExamApp || {};
     getAccessUsers,
     getPendingUsersCount,
     refreshMyAccessStatus,
+    requestAccessAgain,
     approveUserAccess,
     rejectUserAccess,
     deleteUserAccess,

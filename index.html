@@ -7,7 +7,7 @@
   <title>Soạn Ma trận – Đặc tả – Đề kiểm tra GDPT 2018 | PTDTNT Tây Ninh</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261226_auth1">
+  <link rel="stylesheet" href="css/styles.css?v=20261226_auth2">
   <!-- KaTeX, pdf.js và html2canvas từ CDN (defer, hoàn toàn không chặn hoạt động khi chạy offline) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -66,6 +66,7 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div id="sidebarAccountBox" class="sidebar-account-box" style="display:none;"></div>
         <strong>Nguyễn Minh Trí</strong>
         <span>Tổ trưởng Tổ Toán – Tin</span>
       </div>
@@ -77,9 +78,10 @@
           <h2 id="topbarTitle">Đang tải hồ sơ...</h2>
           <div class="topbar-meta" id="topbarMeta"></div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" id="btnTopbarAdminUsers" style="display:none;background:#7c3aed;color:#fff;border-color:#7c3aed;" title="Duyệt &amp; quản lý tài khoản Gmail được phép sử dụng ứng dụng">👑 Duyệt tài khoản</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnTopbarCloudAuth" title="Đăng nhập Google để đồng bộ &amp; cập nhật Ngân hàng câu hỏi Đám mây dùng chung">☁️ Đồng bộ Đám mây</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="btnTopbarAdminUsers" style="display:none;background:#7c3aed;color:#fff;border-color:#7c3aed;" title="Duyệt &amp; xóa tài khoản Gmail được phép sử dụng ứng dụng">👑 Duyệt tài khoản</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnTopbarCloudAuth" title="Tài khoản Gmail &amp; Ngân hàng câu hỏi Đám mây dùng chung">☁️ Đồng bộ Đám mây</button>
+          <button type="button" class="btn btn-sm" id="btnTopbarSignOut" style="display:none;background:#fee2e2;color:#b91c1c;border-color:#fca5a5;" title="Đăng xuất tài khoản Gmail khỏi hệ thống">🚪 Đăng xuất</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnTopbarAiKey" title="Cấu hình API Key AI dùng chung cho toàn bộ ứng dụng">🔑 Nhập API Key AI</button>
           <button type="button" class="btn btn-soft btn-sm" id="btnOpenImporter">📥 Nhập Đề (.pdf/.docx/.tex)</button>
           <div class="topbar-stats" id="topbarStats"></div>
@@ -131,7 +133,7 @@
   <script src="js/ui-exam.js?v=20261226_dup1"></script>
   <script src="js/ui-export.js?v=20261208_fix25"></script>
   <script src="js/ui-importer.js?v=20261208_fix25"></script>
-  <script src="js/firebase-cloud.js?v=20261226_auth1"></script>
-  <script src="js/app.js?v=20261226_auth1"></script>
+  <script src="js/firebase-cloud.js?v=20261226_auth2"></script>
+  <script src="js/app.js?v=20261226_auth2"></script>
 </body>
 </html>

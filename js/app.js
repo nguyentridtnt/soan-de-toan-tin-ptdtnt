@@ -125,9 +125,39 @@ window.ExamApp = window.ExamApp || {};
           adminBtn.style.alignItems = 'center';
           adminBtn.innerHTML = pCnt > 0
             ? `👑 Duyệt tài khoản <span class="admin-pending-pill">${pCnt}</span>`
-            : '👑 Duyệt tài khoản';
+            : '👑 Duyệt &amp; xóa tài khoản';
         } else {
           adminBtn.style.display = 'none';
+        }
+      }
+
+      const topSignOutBtn = document.getElementById('btnTopbarSignOut');
+      if (topSignOutBtn) {
+        topSignOutBtn.style.display = (cst.isHttp && cst.signedIn) ? 'inline-flex' : 'none';
+      }
+
+      const sideBox = document.getElementById('sidebarAccountBox');
+      if (sideBox) {
+        if (cst.isHttp && cst.signedIn && cst.user) {
+          const esc = ExamApp.MathRenderer.escapeHtml;
+          sideBox.style.display = 'block';
+          sideBox.innerHTML = `
+            <div style="font-weight:700;color:#ffffff;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span>${esc(cst.user.displayName || 'Giáo viên')}</span>
+              <span style="font-size:10px;padding:1px 5px;border-radius:999px;background:${cst.user.isAdmin ? '#7c3aed' : '#16a34a'};color:#fff;">${cst.user.isAdmin ? 'Admin' : 'Đã duyệt'}</span>
+            </div>
+            <div class="sidebar-account-email" title="${esc(cst.user.email || '')}">${esc(cst.user.email || '')}</div>
+            <button type="button" class="sidebar-signout-btn" id="btnSidebarSignOut">🚪 Đăng xuất Gmail</button>
+          `;
+          const sbOut = sideBox.querySelector('#btnSidebarSignOut');
+          if (sbOut) {
+            sbOut.addEventListener('click', () => {
+              if (typeof ExamApp.App.signOutWithGate === 'function') ExamApp.App.signOutWithGate();
+            });
+          }
+        } else {
+          sideBox.style.display = 'none';
+          sideBox.innerHTML = '';
         }
       }
     }
@@ -444,10 +474,13 @@ window.ExamApp = window.ExamApp || {};
               switchTab('bank');
             });
             modal.querySelector('#mdlCloudSignOut').addEventListener('click', async () => {
-              await ExamApp.CloudBank.signOut();
-              closeModal();
-              refreshHeader();
-              showToast('Đã đăng xuất khỏi Ngân hàng Đám mây.', 'info');
+              if (typeof ExamApp.App.signOutWithGate === 'function') {
+                await ExamApp.App.signOutWithGate(true);
+              } else {
+                await ExamApp.CloudBank.signOut();
+                closeModal();
+                refreshHeader();
+              }
             });
           }
         );
@@ -467,6 +500,31 @@ window.ExamApp = window.ExamApp || {};
     let seedBankLoadedOnce = false;
     let lastNotifiedPendingCount = -1;
     let adminModalRefreshCb = null;
+    let justSignedOut = false;
+
+    const signOutWithGate = async (skipConfirm) => {
+      if (!skipConfirm && !confirm('Thầy/cô có chắc chắn muốn đăng xuất khỏi tài khoản Gmail hiện tại? (Sau khi đăng xuất sẽ cần đăng nhập lại mới sử dụng được web.)')) {
+        return;
+      }
+      try {
+        if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+        closeModal();
+        justSignedOut = true;
+        await ExamApp.CloudBank.signOut();
+        refreshHeader();
+        renderAuthGate();
+        showToast('Đã đăng xuất khỏi tài khoản Gmail.', 'info');
+      } catch (err) {
+        justSignedOut = false;
+        showToast('Lỗi đăng xuất: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
+    };
+    ExamApp.App.signOutWithGate = signOutWithGate;
+
+    const topSignOutBtn = document.getElementById('btnTopbarSignOut');
+    if (topSignOutBtn) {
+      topSignOutBtn.addEventListener('click', () => signOutWithGate(false));
+    }
 
     const triggerSeedLoadOnce = () => {
       if (seedBankLoadedOnce) return;
@@ -493,6 +551,8 @@ window.ExamApp = window.ExamApp || {};
       }
     };
 
+    const googleLogoSvg = `<span class="auth-gate-g-badge" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.86-3c-1.07.72-2.44 1.15-3.42 1.15-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/></svg></span>`;
+
     function renderAuthGate() {
       const overlay = document.getElementById('authGateOverlay');
       if (!overlay) return;
@@ -502,6 +562,7 @@ window.ExamApp = window.ExamApp || {};
 
       // Cho phép chạy trực tiếp dưới file:// offline; trên web (http/https) bắt buộc đăng nhập Gmail & được Admin duyệt
       if (!cst.isHttp || cst.approved) {
+        justSignedOut = false;
         document.body.classList.remove('auth-gate-locked');
         overlay.style.display = 'none';
         overlay.innerHTML = '';
@@ -509,10 +570,11 @@ window.ExamApp = window.ExamApp || {};
         return;
       }
 
+      closeModal();
       document.body.classList.add('auth-gate-locked');
       overlay.style.display = 'flex';
       const esc = ExamApp.MathRenderer.escapeHtml;
-      const adminMail = esc(cst.adminEmail || 'nguyentridtnt01@gmail.com');
+      const adminMail = 'Nguyentridtnt01@gmail.com';
       const u = cst.user;
       const safePhoto = (u && u.photoURL && /^https?:\/\//i.test(u.photoURL)) ? u.photoURL : '';
       const initials = u ? String(u.displayName || u.email || 'G').trim().charAt(0).toUpperCase() : 'G';
@@ -549,13 +611,30 @@ window.ExamApp = window.ExamApp || {};
             <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-pending">
-              <strong>✓ Đã gửi yêu cầu truy cập thành công!</strong><br>
-              Tài khoản Gmail của thầy/cô hiện đang ở trạng thái <strong>Chờ phê duyệt</strong>. Vui lòng liên hệ Quản trị viên (<code>${adminMail}</code>) để duyệt.<br>
-              <span style="font-size:12px;">Ngay khi Quản trị viên bấm <strong>Duyệt</strong>, hệ thống sẽ <strong>tự động mở khóa</strong> tại màn hình này.</span>
+              <strong>✓ Đã gửi yêu cầu sử dụng thành công!</strong><br>
+              Tài khoản Gmail của thầy/cô hiện đang <strong>Chờ phê duyệt</strong>. Vui lòng liên hệ Quản trị viên (<code>${esc(adminMail)}</code>) để duyệt.<br>
+              <span style="font-size:12px;">Ngay khi Quản trị viên bấm <strong>Duyệt</strong>, màn hình này sẽ <strong>tự động mở khóa</strong> vào hệ thống.</span>
             </div>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnGateRefreshStatus">🔄 Kiểm tra lại trạng thái</button>
-              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">Đăng xuất / Đổi Gmail khác</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail khác</button>
+            </div>
+          </div>
+        `;
+      } else if (cst.accessStatus === 'deleted') {
+        bodyHtml = `
+          <div class="auth-gate-card">
+            <div class="auth-gate-crest" style="background:linear-gradient(135deg,#dc2626,#991b1b);">🗑️</div>
+            <h2>Tài khoản đã bị xóa khỏi danh sách sử dụng</h2>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
+            ${userBoxHtml}
+            <div class="auth-gate-status is-rejected">
+              Quản trị viên (<code>${esc(adminMail)}</code>) đã xóa tài khoản Gmail này khỏi danh sách được phép truy cập hệ thống.<br>
+              <span style="font-size:12px;">Thầy/cô không thể tiếp tục sử dụng cho tới khi gửi lại yêu cầu và được Quản trị viên phê duyệt lại.</span>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnGateReapply">📩 Gửi lại yêu cầu duyệt</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail</button>
             </div>
           </div>
         `;
@@ -570,10 +649,10 @@ window.ExamApp = window.ExamApp || {};
             <div class="auth-gate-status is-rejected">
               Quản trị viên đã từ chối hoặc tạm thu hồi quyền truy cập của tài khoản Gmail này.
               ${note ? `<div style="margin-top:6px;"><strong>Lý do / Ghi chú:</strong> ${esc(note)}</div>` : ''}
-              <div style="margin-top:6px;font-size:12px;">Nếu có nhầm lẫn, vui lòng liên hệ Quản trị viên (<code>${adminMail}</code>).</div>
+              <div style="margin-top:6px;font-size:12px;">Nếu có nhầm lẫn, vui lòng liên hệ Quản trị viên (<code>${esc(adminMail)}</code>).</div>
             </div>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">Đăng xuất / Đổi Gmail khác</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail khác</button>
             </div>
           </div>
         `;
@@ -585,7 +664,7 @@ window.ExamApp = window.ExamApp || {};
             <p class="auth-gate-sub">${esc(cst.error || 'Vui lòng kiểm tra kết nối mạng và thử lại.')}</p>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnGateRetryLogin">🔄 Thử đăng nhập lại</button>
-              ${u ? '<button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">Đăng xuất</button>' : ''}
+              ${u ? '<button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất</button>' : ''}
             </div>
           </div>
         `;
@@ -594,15 +673,20 @@ window.ExamApp = window.ExamApp || {};
         bodyHtml = `
           <div class="auth-gate-card">
             <div class="auth-gate-crest">🔐</div>
-            <h2>Hệ thống Soạn đề Kiểm tra chuẩn CV 7991</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin<br>Vui lòng đăng nhập bằng tài khoản <strong>Gmail (Google)</strong> để tiếp tục.</p>
+            <h2>Đăng nhập Hệ thống Soạn đề CV 7991</h2>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin<br><strong>Bắt buộc đăng nhập Gmail</strong> — không đăng nhập sẽ không thể sử dụng hệ thống.</p>
+            ${justSignedOut ? '<div class="auth-gate-banner">✓ Bạn đã đăng xuất an toàn khỏi hệ thống. Đăng nhập lại bằng Gmail để tiếp tục.</div>' : ''}
+            <div class="auth-gate-steps">
+              <div class="auth-gate-step"><strong>Bước 1</strong>Đăng nhập tài khoản Gmail</div>
+              <div class="auth-gate-step"><strong>Bước 2</strong>Quản trị viên phê duyệt</div>
+              <div class="auth-gate-step"><strong>Bước 3</strong>Mở khóa toàn bộ web</div>
+            </div>
             <button type="button" class="auth-gate-btn-google" id="btnGateGoogleSignIn">
-              <span>🔑</span>
+              ${googleLogoSvg}
               <span>Đăng nhập bằng tài khoản Gmail</span>
             </button>
             <div class="auth-gate-note">
-              🔒 Hệ thống yêu cầu xác thực Gmail và được <strong>Quản trị viên phê duyệt</strong> trước khi sử dụng.<br>
-              Tài khoản Quản trị viên: <code>${adminMail}</code> (tự động vào thẳng).
+              👑 Quản trị viên hệ thống: <code>${esc(adminMail)}</code> (vào thẳng, có quyền <strong>duyệt</strong> &amp; <strong>xóa tài khoản</strong> người dùng).
             </div>
           </div>
         `;
@@ -615,6 +699,7 @@ window.ExamApp = window.ExamApp || {};
         btnSignIn.addEventListener('click', async () => {
           btnSignIn.disabled = true;
           try {
+            justSignedOut = false;
             await ExamApp.CloudBank.signIn();
           } catch (err) {
             showToast('Lỗi đăng nhập Gmail: ' + (err && err.message ? err.message : String(err)), 'error');
@@ -642,16 +727,27 @@ window.ExamApp = window.ExamApp || {};
         });
       }
 
+      const btnReapply = overlay.querySelector('#btnGateReapply');
+      if (btnReapply) {
+        btnReapply.addEventListener('click', async () => {
+          btnReapply.disabled = true;
+          btnReapply.textContent = 'Đang gửi yêu cầu...';
+          try {
+            await ExamApp.CloudBank.requestAccessAgain();
+            showToast('Đã gửi lại yêu cầu phê duyệt tới Quản trị viên!', 'info');
+          } catch (err) {
+            showToast('Không gửi lại được yêu cầu: ' + err.message, 'error');
+          } finally {
+            renderAuthGate();
+          }
+        });
+      }
+
       const btnOut = overlay.querySelector('#btnGateSignOut');
       if (btnOut) {
         btnOut.addEventListener('click', async () => {
           btnOut.disabled = true;
-          try {
-            await ExamApp.CloudBank.signOut();
-            showToast('Đã đăng xuất tài khoản Gmail.', 'info');
-          } catch (err) {
-            showToast('Lỗi đăng xuất: ' + err.message, 'error');
-          }
+          await signOutWithGate(true);
         });
       }
     }
@@ -659,7 +755,7 @@ window.ExamApp = window.ExamApp || {};
     function openAdminUsersModal() {
       const cst = ExamApp.CloudBank && ExamApp.CloudBank.getStatus ? ExamApp.CloudBank.getStatus() : null;
       if (!cst || !cst.user || !cst.user.isAdmin) {
-        showToast('Chỉ Quản trị viên mới có quyền truy cập mục này.', 'warn');
+        showToast('Chỉ Quản trị viên (Nguyentridtnt01@gmail.com) mới có quyền truy cập mục này.', 'warn');
         return;
       }
       const esc = ExamApp.MathRenderer.escapeHtml;
@@ -689,9 +785,9 @@ window.ExamApp = window.ExamApp || {};
 
         return `
           <div style="padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;margin-bottom:10px;font-size:13px;">
-            <div><strong>👑 Quản trị viên:</strong> ${esc(cst.user.displayName)} (<code>${esc(cst.user.email)}</code>)</div>
+            <div><strong>👑 Quản trị viên:</strong> ${esc(cst.user.displayName)} (<code>Nguyentridtnt01@gmail.com</code>)</div>
             <div style="margin-top:4px;font-size:12px;color:#475569;">
-              Mọi người dùng đăng nhập Gmail mới sẽ tự động hiện ở tab <strong>Chờ duyệt</strong>. Khi thầy bấm <strong>✅ Duyệt</strong>, trình duyệt của người dùng sẽ tự động mở khóa ngay lập tức.
+              Thầy có toàn quyền <strong>✅ Duyệt</strong>, <strong>🚫 Thu hồi</strong> hoặc <strong>🗑️ Xóa tài khoản</strong> người dùng. Khi bấm <strong>Duyệt</strong> người dùng tự mở khóa ngay; khi bấm <strong>Xóa</strong> hoặc <strong>Thu hồi</strong>, tài khoản đó bị khóa truy cập ngay lập tức.
             </div>
           </div>
 
@@ -727,8 +823,8 @@ window.ExamApp = window.ExamApp || {};
                     </div>
                     <div class="btn-group" style="gap:4px;">
                       ${u.status !== 'approved' ? `<button type="button" class="btn btn-xs btn-success btn-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">✅ Duyệt</button>` : ''}
-                      ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-danger btn-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
-                      ${u.status === 'rejected' ? `<button type="button" class="btn btn-xs btn-outline btn-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">🗑️ Xóa</button>` : ''}
+                      ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
+                      <button type="button" class="btn btn-xs btn-danger btn-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống (khóa truy cập ngay)">🗑️ Xóa</button>
                     </div>
                   </div>`;
                 }).join('')}
@@ -791,14 +887,16 @@ window.ExamApp = window.ExamApp || {};
           btn.addEventListener('click', async () => {
             const uid = btn.getAttribute('data-uid');
             const mail = btn.getAttribute('data-email');
-            if (!confirm(`Xóa bản ghi yêu cầu của ${mail}?`)) return;
+            if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNgười dùng này sẽ lập tức bị khóa truy cập web và ngân hàng câu hỏi.`)) return;
             btn.disabled = true;
+            btn.textContent = 'Đang xóa...';
             try {
               await ExamApp.CloudBank.deleteUserAccess(uid);
-              showToast(`Đã xóa yêu cầu của ${mail}.`, 'info');
+              showToast(`Đã xóa tài khoản ${mail} khỏi hệ thống.`, 'success');
             } catch (err) {
-              showToast('Lỗi xóa: ' + err.message, 'error');
+              showToast('Lỗi xóa tài khoản: ' + err.message, 'error');
               btn.disabled = false;
+              btn.textContent = '🗑️ Xóa';
             }
           });
         });
@@ -822,7 +920,7 @@ window.ExamApp = window.ExamApp || {};
       };
 
       openModal(
-        '👑 Quản trị & Phê duyệt tài khoản Gmail',
+        '👑 Quản trị: Duyệt & Xóa tài khoản Gmail',
         buildBody(),
         footer,
         (modal) => {
