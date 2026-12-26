@@ -35,13 +35,19 @@ window.ExamApp = window.ExamApp || {};
   let initPromise = null;
   let currentUser = null;
   let status = 'idle'; // idle | offline_file | loading | ready | signed_in | error
+  let accessStatus = 'checking'; // checking | signed_out | pending | approved | rejected | offline_file | error
+  let myAccessRecord = null;
+  let allUserAccessList = [];
   let lastError = '';
   let unsubQuestions = null;
   let unsubBatches = null;
+  let unsubMyAccess = null;
+  let unsubAdminUsers = null;
   let cloudDocsById = new Map();
   let cloudSigSet = new Set();
   let recentBatches = [];
   let listeners = [];
+  let didFlushPendingThisSession = false;
 
   function emit() {
     const snap = getStatus();
@@ -62,26 +68,50 @@ window.ExamApp = window.ExamApp || {};
     return location.protocol === 'http:' || location.protocol === 'https:';
   }
 
+  function isSafeHttpUrl(url) {
+    const s = String(url || '').trim();
+    return Boolean(s && s.length <= 2048 && /^https?:\/\//i.test(s));
+  }
+
   function isAdmin(user) {
     const u = user || currentUser;
     return Boolean(u && u.emailVerified === true && String(u.email || '').toLowerCase() === ADMIN_EMAIL);
   }
 
+  function isApproved() {
+    if (!isHttpProtocol()) return true;
+    return Boolean(currentUser && (isAdmin(currentUser) || accessStatus === 'approved'));
+  }
+
   function canModifyQuestion(q) {
     if (!q) return false;
     if (q._source !== 'cloud') return true;
-    if (!currentUser) return false;
+    if (!currentUser || !isApproved()) return false;
     return q.ownerId === currentUser.uid || isAdmin(currentUser);
+  }
+
+  function getPendingUsersCount() {
+    return allUserAccessList.filter(u => u && u.status === 'pending').length;
+  }
+
+  function getAccessUsers() {
+    return allUserAccessList.slice();
   }
 
   function getStatus() {
     return {
       status,
+      accessStatus,
+      approved: isApproved(),
       isHttp: isHttpProtocol(),
       ready: status === 'ready' || status === 'signed_in',
       signedIn: Boolean(currentUser),
+      adminEmail: ADMIN_EMAIL,
+      myAccessRecord: myAccessRecord ? Object.assign({}, myAccessRecord) : null,
+      pendingUsersCount: getPendingUsersCount(),
       user: currentUser ? {
         uid: currentUser.uid,
+        email: currentUser.email || '',
         displayName: currentUser.displayName || 'Giáo viên',
         emailVerified: Boolean(currentUser.emailVerified),
         photoURL: currentUser.photoURL || '',
@@ -362,7 +392,7 @@ window.ExamApp = window.ExamApp || {};
     return { docId, hash: built.hash, sig: computeLocalSig(built.fields), payload };
   }
 
-  function detachListeners() {
+  function detachBankListeners() {
     if (unsubQuestions) {
       try { unsubQuestions(); } catch (e) {}
       unsubQuestions = null;
@@ -373,9 +403,21 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  function detachAllListeners() {
+    detachBankListeners();
+    if (unsubMyAccess) {
+      try { unsubMyAccess(); } catch (e) {}
+      unsubMyAccess = null;
+    }
+    if (unsubAdminUsers) {
+      try { unsubAdminUsers(); } catch (e) {}
+      unsubAdminUsers = null;
+    }
+  }
+
   function attachRealtimeListeners() {
-    detachListeners();
-    if (!sdk || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true) return;
+    detachBankListeners();
+    if (!sdk || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved()) return;
     const { db, fsMod } = sdk;
 
     // Giới hạn truy vấn 200 câu mới nhất khớp với firestore.rules (request.query.limit <= 200)
@@ -440,15 +482,207 @@ window.ExamApp = window.ExamApp || {};
     );
   }
 
+  function attachAdminUsersListener() {
+    if (unsubAdminUsers) {
+      try { unsubAdminUsers(); } catch (e) {}
+      unsubAdminUsers = null;
+    }
+    if (!sdk || !currentUser || !isAdmin(currentUser)) return;
+    const { db, fsMod } = sdk;
+    unsubAdminUsers = fsMod.onSnapshot(
+      fsMod.query(
+        fsMod.collection(db, 'user_access'),
+        fsMod.orderBy('updatedAt', 'desc'),
+        fsMod.limit(200)
+      ),
+      (snap) => {
+        const arr = [];
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d) arr.push(Object.assign({ uid: docSnap.id }, d));
+        });
+        allUserAccessList = arr;
+        emit();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'user_access');
+      }
+    );
+  }
+
+  async function ensurePendingAccessRequest(user) {
+    if (!sdk || !user || !user.uid || isAdmin(user)) return null;
+    const { db, fsMod } = sdk;
+    const ref = fsMod.doc(db, 'user_access', user.uid);
+    const emailLower = String(user.email || '').trim().toLowerCase();
+    const payload = {
+      uid: user.uid,
+      email: emailLower,
+      displayName: sanitizeAuthorName(user),
+      photoURL: isSafeHttpUrl(user.photoURL) ? safeStr(user.photoURL, 2048) : '',
+      status: 'pending',
+      role: 'teacher',
+      note: '',
+      reviewNote: '',
+      reviewedBy: '',
+      createdAt: fsMod.serverTimestamp(),
+      updatedAt: fsMod.serverTimestamp()
+    };
+    try {
+      await fsMod.setDoc(ref, payload);
+      return payload;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `user_access/${user.uid}`);
+      return null;
+    }
+  }
+
+  function attachMyAccessListener(user) {
+    if (unsubMyAccess) {
+      try { unsubMyAccess(); } catch (e) {}
+      unsubMyAccess = null;
+    }
+    if (!sdk || !user || !user.uid) return;
+    const { db, fsMod } = sdk;
+    let createRequested = false;
+
+    unsubMyAccess = fsMod.onSnapshot(
+      fsMod.doc(db, 'user_access', user.uid),
+      async (docSnap) => {
+        if (!currentUser || currentUser.uid !== user.uid) return;
+        if (!docSnap.exists()) {
+          myAccessRecord = null;
+          accessStatus = 'pending';
+          detachBankListeners();
+          emit();
+          if (!createRequested) {
+            createRequested = true;
+            await ensurePendingAccessRequest(user);
+          }
+          return;
+        }
+        const d = docSnap.data() || {};
+        myAccessRecord = Object.assign({ uid: docSnap.id }, d);
+        const st = String(d.status || 'pending');
+        if (st === 'approved') {
+          const wasApproved = accessStatus === 'approved';
+          accessStatus = 'approved';
+          if (!wasApproved || !unsubQuestions) {
+            attachRealtimeListeners();
+          }
+        } else if (st === 'rejected') {
+          accessStatus = 'rejected';
+          detachBankListeners();
+          cloudDocsById = new Map();
+          cloudSigSet = new Set();
+          recentBatches = [];
+        } else {
+          accessStatus = 'pending';
+          detachBankListeners();
+          cloudDocsById = new Map();
+          cloudSigSet = new Set();
+          recentBatches = [];
+        }
+        emit();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, `user_access/${user.uid}`);
+        accessStatus = 'error';
+        emit();
+      }
+    );
+  }
+
+  async function refreshMyAccessStatus() {
+    if (!sdk || !currentUser) return getStatus();
+    if (isAdmin(currentUser)) {
+      accessStatus = 'approved';
+      emit();
+      return getStatus();
+    }
+    const { db, fsMod } = sdk;
+    try {
+      const snap = await fsMod.getDoc(fsMod.doc(db, 'user_access', currentUser.uid));
+      if (!snap.exists()) {
+        await ensurePendingAccessRequest(currentUser);
+        accessStatus = 'pending';
+      } else {
+        const d = snap.data() || {};
+        myAccessRecord = Object.assign({ uid: snap.id }, d);
+        accessStatus = d.status === 'approved' ? 'approved' : (d.status === 'rejected' ? 'rejected' : 'pending');
+        if (accessStatus === 'approved' && !unsubQuestions) {
+          attachRealtimeListeners();
+        }
+      }
+      emit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, `user_access/${currentUser.uid}`);
+    }
+    return getStatus();
+  }
+
+  async function approveUserAccess(uid, reviewNote) {
+    if (!sdk || !currentUser || !isAdmin(currentUser) || !uid) {
+      throw new Error('Chỉ Quản trị viên mới có quyền duyệt tài khoản.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.updateDoc(fsMod.doc(db, 'user_access', uid), {
+        status: 'approved',
+        reviewNote: safeStr(reviewNote || '', 300),
+        reviewedBy: sanitizeAuthorName(currentUser),
+        reviewedAt: fsMod.serverTimestamp(),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `user_access/${uid}`);
+    }
+  }
+
+  async function rejectUserAccess(uid, reviewNote) {
+    if (!sdk || !currentUser || !isAdmin(currentUser) || !uid) {
+      throw new Error('Chỉ Quản trị viên mới có quyền từ chối hoặc thu hồi tài khoản.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.updateDoc(fsMod.doc(db, 'user_access', uid), {
+        status: 'rejected',
+        reviewNote: safeStr(reviewNote || '', 300),
+        reviewedBy: sanitizeAuthorName(currentUser),
+        reviewedAt: fsMod.serverTimestamp(),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `user_access/${uid}`);
+    }
+  }
+
+  async function deleteUserAccess(uid) {
+    if (!sdk || !currentUser || !isAdmin(currentUser) || !uid) {
+      throw new Error('Chỉ Quản trị viên mới có quyền xóa yêu cầu.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.deleteDoc(fsMod.doc(db, 'user_access', uid));
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.DELETE, `user_access/${uid}`);
+    }
+  }
+
   async function init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
       if (!isHttpProtocol()) {
         status = 'offline_file';
+        accessStatus = 'offline_file';
         emit();
         return getStatus();
       }
       status = 'loading';
+      accessStatus = 'checking';
       lastError = '';
       emit();
 
@@ -479,13 +713,31 @@ window.ExamApp = window.ExamApp || {};
           lastError = '';
           if (currentUser) {
             status = 'signed_in';
-            attachRealtimeListeners();
+            if (isAdmin(currentUser)) {
+              accessStatus = 'approved';
+              myAccessRecord = {
+                uid: currentUser.uid,
+                email: String(currentUser.email || '').toLowerCase(),
+                displayName: sanitizeAuthorName(currentUser),
+                status: 'approved',
+                role: 'admin'
+              };
+              attachRealtimeListeners();
+              attachAdminUsersListener();
+            } else {
+              accessStatus = 'checking';
+              allUserAccessList = [];
+              attachMyAccessListener(currentUser);
+            }
           } else {
-            detachListeners();
+            detachAllListeners();
             cloudDocsById = new Map();
             cloudSigSet = new Set();
             recentBatches = [];
+            myAccessRecord = null;
+            allUserAccessList = [];
             status = 'ready';
+            accessStatus = 'signed_out';
             if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
               ExamApp.Store.syncCloudQuestions([]);
             }
@@ -493,10 +745,10 @@ window.ExamApp = window.ExamApp || {};
           emit();
         });
 
-        status = (auth.currentUser && auth.currentUser.emailVerified === true && auth.currentUser.isAnonymous !== true) ? 'signed_in' : 'ready';
         emit();
       } catch (err) {
         status = 'error';
+        accessStatus = 'error';
         lastError = err && err.message ? err.message : String(err);
         console.warn('Không khởi tạo được Firebase Cloud Bank:', lastError);
         emit();
@@ -562,10 +814,11 @@ window.ExamApp = window.ExamApp || {};
 
     try {
       const provider = new sdk.authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
       const cred = await sdk.authMod.signInWithPopup(sdk.auth, provider);
       if (!cred.user || cred.user.emailVerified !== true || cred.user.isAnonymous === true) {
         await sdk.authMod.signOut(sdk.auth);
-        throw new Error('Vui lòng đăng nhập bằng tài khoản Google đã xác minh email.');
+        throw new Error('Vui lòng đăng nhập bằng tài khoản Gmail/Google đã xác minh email.');
       }
       currentUser = cred.user;
       status = 'signed_in';
@@ -590,13 +843,16 @@ window.ExamApp = window.ExamApp || {};
   async function signOut() {
     if (!sdk || !sdk.authMod) return;
     didFlushPendingThisSession = false;
-    detachListeners();
+    detachAllListeners();
     await sdk.authMod.signOut(sdk.auth);
     currentUser = null;
     cloudDocsById = new Map();
     cloudSigSet = new Set();
     recentBatches = [];
+    myAccessRecord = null;
+    allUserAccessList = [];
     status = 'ready';
+    accessStatus = 'signed_out';
     if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
       ExamApp.Store.syncCloudQuestions([]);
     }
@@ -612,6 +868,9 @@ window.ExamApp = window.ExamApp || {};
     if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true) {
       const user = await signIn();
       if (!user) throw new Error('Đã hủy đăng nhập Google — câu hỏi vẫn được lưu cục bộ trên trình duyệt.');
+    }
+    if (!isApproved()) {
+      throw new Error('Tài khoản của thầy/cô chưa được Quản trị viên phê duyệt để đồng bộ lên Đám mây.');
     }
 
     const meta = batchMeta || {};
@@ -700,7 +959,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function upsertCloudQuestion(q) {
-    if (!q || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) return false;
+    if (!q || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved() || !sdk) return false;
     const isExistingCloud = q._source === 'cloud' && cloudDocsById.has(q.id);
     if (isExistingCloud && !canModifyQuestion(q)) {
       return false;
@@ -755,7 +1014,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function deleteCloudQuestion(q) {
-    if (!q || q._source !== 'cloud' || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) return false;
+    if (!q || q._source !== 'cloud' || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved() || !sdk) return false;
     if (!canModifyQuestion(q)) {
       return false;
     }
@@ -774,7 +1033,7 @@ window.ExamApp = window.ExamApp || {};
   // Đồng bộ tự động danh sách câu vừa chỉnh sửa/thêm mới/xóa lên Firebase Cloud (không chặn giao diện)
   async function syncModifiedQuestions(modifiedList, deletedList) {
     const out = { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
-    if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) {
+    if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved() || !sdk) {
       return out;
     }
     const mods = Array.isArray(modifiedList) ? modifiedList.filter(Boolean) : [];
@@ -832,7 +1091,7 @@ window.ExamApp = window.ExamApp || {};
 
   // Khi mở lại app & đăng nhập Cloud, tự động đẩy các thay đổi/xóa đã làm ở lần dùng trước
   async function flushPendingLocalChanges() {
-    if (!currentUser || !sdk || !ExamApp.Store) return { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
+    if (!currentUser || !isApproved() || !sdk || !ExamApp.Store) return { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
     const st = ExamApp.Store.getState();
     const bank = Array.isArray(st.questionBank) ? st.questionBank : [];
     const pendingDels = Array.isArray(st.settings && st.settings.pendingCloudDeletes)
@@ -876,6 +1135,13 @@ window.ExamApp = window.ExamApp || {};
     getStatus,
     getRecentBatches,
     isAdmin,
+    isApproved,
+    getAccessUsers,
+    getPendingUsersCount,
+    refreshMyAccessStatus,
+    approveUserAccess,
+    rejectUserAccess,
+    deleteUserAccess,
     canModifyQuestion,
     hasCloudSig,
     computeContentHash,

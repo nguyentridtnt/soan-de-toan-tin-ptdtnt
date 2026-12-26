@@ -1908,3 +1908,185 @@ pre.code-block {
   color: #92400e;
   border: 1px solid #fcd34d;
 }
+
+/* ===== CỔNG ĐĂNG NHẬP GMAIL & PHÊ DUYỆT ADMIN ===== */
+body.auth-gate-locked .app-shell {
+  display: none !important;
+}
+
+.auth-gate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(135deg, #0f294a 0%, #1e3a8a 52%, #0f766e 100%);
+  overflow-y: auto;
+}
+
+.auth-gate-card {
+  width: 100%;
+  max-width: 470px;
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.38);
+  padding: 28px 26px;
+  text-align: center;
+  color: #0f172a;
+}
+
+.auth-gate-crest {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1d4ed8, #0f766e);
+  color: #ffffff;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(29, 78, 216, 0.28);
+}
+
+.auth-gate-card h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: #0f294a;
+  line-height: 1.35;
+}
+
+.auth-gate-sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.auth-gate-userbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 14px;
+}
+
+.auth-gate-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.auth-gate-status {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.auth-gate-status.is-pending {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.auth-gate-status.is-rejected {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}
+
+.auth-gate-btn-google {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: 14.5px;
+  font-weight: 700;
+  border-radius: 10px;
+  border: 1px solid #1d4ed8;
+  background: #1d4ed8;
+  color: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.28);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.auth-gate-btn-google:hover {
+  background: #1e40af;
+  transform: translateY(-1px);
+}
+
+.auth-gate-btn-google:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.auth-gate-note {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.admin-user-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.admin-user-row.is-pending {
+  border-left: 4px solid #f59e0b;
+  background: #fffdf5;
+}
+
+.admin-user-row.is-approved {
+  border-left: 4px solid #16a34a;
+}
+
+.admin-user-row.is-rejected {
+  border-left: 4px solid #dc2626;
+  background: #fefafa;
+}
+
+.admin-pending-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 4px;
+}
