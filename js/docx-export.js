@@ -1535,7 +1535,13 @@ window.ExamApp = window.ExamApp || {};
     const subjName = ExamApp.Presets.getSubjectName(m.subject);
 
     doc.table([4500, 5100], [[
-      { text: `${m.school}\n${m.group}`, align: 'center', bold: true, sizePt: 11 },
+      {
+        align: 'center',
+        lines: [
+          { text: m.school, bold: false, sizePt: 11 },
+          { text: m.group, bold: true, sizePt: 11 }
+        ]
+      },
       { text: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc', align: 'center', bold: true, sizePt: 11 }
     ]], { noBorder: true });
 

@@ -177,7 +177,7 @@ window.ExamApp = window.ExamApp || {};
         else doc.addImagePng(info.dataUrl, info.maxW, info.maxH);
       };
 
-      doc.p('SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', { bold: true, align: 'center', sizePt: 11, before: 0, after: 10 });
+      doc.p('SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', { bold: false, align: 'center', sizePt: 11, before: 0, after: 10 });
       doc.p('TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH – TỔ TOÁN – TIN', { bold: true, align: 'center', sizePt: 11, before: 0, after: 30 });
       doc.p(meta.title, { bold: true, align: 'center', sizePt: 13.5, before: 20, after: 20 });
       doc.p(meta.subtitle, { italic: true, align: 'center', sizePt: 11, before: 0, after: 80 });
@@ -388,7 +388,7 @@ window.ExamApp = window.ExamApp || {};
 
     const sheetHtml = `
       <div class="a4-paper" style="padding:14mm 14mm 14mm 20mm;font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.42;color:#000;background:#fff;">
-        <div style="text-align:center;font-weight:700;font-size:11pt;">SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH</div>
+        <div style="text-align:center;font-weight:400;font-size:11pt;">SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH</div>
         <div style="text-align:center;font-weight:700;font-size:11pt;margin-bottom:6px;">TRƯỜNG PTDTNT TỈNH TÂY NINH – TỔ TOÁN – TIN</div>
         <div style="text-align:center;font-weight:700;font-size:13.5pt;">${esc(meta.title)}</div>
         <div style="text-align:center;font-style:italic;font-size:10.5pt;margin-bottom:10px;border-bottom:1px solid #94a3b8;padding-bottom:6px;">${esc(meta.subtitle)}</div>
@@ -462,7 +462,7 @@ window.ExamApp = window.ExamApp || {};
       <div class="a4-paper" style="padding:14mm 14mm 14mm 20mm;font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.42;color:#000;background:#fff;">
         <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:12px;text-align:center;font-weight:700;font-size:11pt;margin-bottom:6px;">
           <div>
-            <div>SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH</div>
+            <div style="font-weight:400;">SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH</div>
             <div>TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH</div>
           </div>
           <div>
@@ -594,7 +594,7 @@ window.ExamApp = window.ExamApp || {};
       '',
       '\\begin{document}',
       '\\begin{center}',
-      '  {\\bfseries SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH}\\\\',
+      '  SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH\\\\',
       '  {\\bfseries TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH -- TỔ TOÁN -- TIN}\\\\[4pt]',
       `  {\\Large\\bfseries ${escapeTexOutsideMath(meta.title)}}\\\\[3pt]`,
       `  {\\itshape ${escapeTexOutsideMath(meta.subtitle)}}`,

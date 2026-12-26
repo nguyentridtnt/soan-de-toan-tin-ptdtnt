@@ -195,10 +195,10 @@ window.ExamApp = window.ExamApp || {};
     NGU_VAN_TL: {
       id: 'NGU_VAN_TL',
       name: 'Ngữ văn THCS – THPT (100% Tự luận: Đọc hiểu 4đ + Viết 6đ, chuẩn CV 3175 & 7991)',
-      description: 'Phần Đọc hiểu (4 câu Tự luận, 4,0đ) + Phần Viết (2 câu Tự luận nghị luận/viết bài văn, 6,0đ). Tỉ lệ 40% Biết - 30% Hiểu - 30% Vận dụng.',
-      weights: { mcq: 0, tf: 0, short: 0, essayDefault: 1.0 },
+      description: 'Phần Đọc hiểu (4 câu, tổng 4,0đ) + Phần Viết (1 bài văn nghị luận, 6,0đ) — dự kiến 5 câu × trung bình 2,0đ = 10,0đ (chỉnh điểm chi tiết từng dòng ở Tab 2 Ma trận). Tỉ lệ 40% Biết – 30% Hiểu – 30% Vận dụng.',
+      weights: { mcq: 0, tf: 0, short: 0, essayDefault: 2.0 },
       tfScoringMode: 'per_item',
-      targets: { mcqCount: 0, tfCount: 0, shortCount: 0, essayCount: 6 },
+      targets: { mcqCount: 0, tfCount: 0, shortCount: 0, essayCount: 5 },
       targetLevels: { biet: 40, hieu: 30, vd: 30 }
     },
     TIENG_ANH_CV7991: {

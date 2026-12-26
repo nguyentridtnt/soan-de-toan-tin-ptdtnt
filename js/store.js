@@ -1647,18 +1647,33 @@ window.ExamApp = window.ExamApp || {};
     const m = profile.meta;
     const subjCode = m.subject || 'math';
     const gradeNum = Number(m.grade || 10);
-    const subjLabel = subjCode === 'it' ? 'Tin học' : 'Toán';
+    const subjInfo = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(subjCode) : null;
+    const subjLabel = (ExamApp.Presets && ExamApp.Presets.getSubjectName)
+      ? ExamApp.Presets.getSubjectName(subjCode)
+      : (subjCode === 'it' ? 'Tin học' : 'Toán');
 
-    // 1. Kiểm tra & sửa Thời lượng làm bài (TT 22/2021 Điều 7)
+    // 1. Kiểm tra & sửa Thời lượng làm bài (Điều 7 TT 22/2021/TT-BGDĐT — khớp 100% với auditProfile)
     const curDur = Number(m.duration || 0);
-    if (subjCode === 'it' && curDur !== 45) {
-      m.duration = 45;
-      out.changed = true;
-      out.setupActions.push(`Điều chỉnh thời gian làm bài môn Tin học từ ${curDur} phút → 45 phút (Điều 7 TT 22/2021).`);
-    } else if (subjCode !== 'it' && (curDur < 60 || curDur > 90)) {
-      m.duration = 90;
-      out.changed = true;
-      out.setupActions.push(`Điều chỉnh thời gian làm bài môn Toán từ ${curDur} phút → 90 phút (Điều 7 TT 22/2021).`);
+    const over70Subjects = ['math', 'lit', 'eng', 'khtn', 'lsdl'];
+    const defaultDur = (subjInfo && subjInfo.defaultDuration) ? Number(subjInfo.defaultDuration) : (over70Subjects.includes(subjCode) ? 90 : 45);
+    if (subjCode === 'lit') {
+      if (curDur < 60 || curDur > 120) {
+        m.duration = defaultDur || 90;
+        out.changed = true;
+        out.setupActions.push(`Điều chỉnh thời gian làm bài môn ${subjLabel} từ ${curDur} phút → ${m.duration} phút (Điều 7 TT 22/2021).`);
+      }
+    } else if (over70Subjects.includes(subjCode)) {
+      if (curDur < 60 || curDur > 90) {
+        m.duration = defaultDur || 90;
+        out.changed = true;
+        out.setupActions.push(`Điều chỉnh thời gian làm bài môn ${subjLabel} từ ${curDur} phút → ${m.duration} phút (Điều 7 TT 22/2021).`);
+      }
+    } else {
+      if (curDur < 45 || curDur > 60) {
+        m.duration = defaultDur || 45;
+        out.changed = true;
+        out.setupActions.push(`Điều chỉnh thời gian làm bài môn ${subjLabel} từ ${curDur} phút → ${m.duration} phút (Điều 7 TT 22/2021).`);
+      }
     }
 
     // 2. Kiểm tra & sửa tỉ lệ mục tiêu Biết–Hiểu–VD
@@ -1670,7 +1685,7 @@ window.ExamApp = window.ExamApp || {};
       out.setupActions.push('Chuẩn hóa tỉ lệ mục tiêu nhận thức Tab 1 về 40% Biết – 30% Hiểu – 30% Vận dụng (CV 7991).');
     }
 
-    // 3. Kiểm tra & sửa cấu trúc mục tiêu 10đ và tỉ lệ TN–TL Tab 1
+    // 3. Kiểm tra & sửa cấu trúc mục tiêu 10đ và tỉ lệ TN–TL Tab 1 (khớp 100% với auditProfile)
     const mt0 = getMetaTargets(profile);
     const w0 = m.weights || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
     const plannedMcqPts = mt0.mcqCount * (Number(w0.mcq) || 0);
@@ -1680,16 +1695,17 @@ window.ExamApp = window.ExamApp || {};
     const plannedTotal = round2(plannedMcqPts + plannedTfPts + plannedShortPts + plannedEssayPts);
     const plannedTnPct = plannedTotal > 0 ? ((plannedMcqPts + plannedTfPts + plannedShortPts) / plannedTotal) * 100 : 0;
     const plannedTlPct = plannedTotal > 0 ? (plannedEssayPts / plannedTotal) * 100 : 0;
-    const allowFullMcq = (subjCode === 'math' && gradeNum === 12) || (subjCode === 'it' && gradeNum >= 10);
+    const allowFullMcq = (gradeNum === 12 && subjCode !== 'lit') || (subjCode === 'it' && gradeNum >= 10) || (subjCode === 'eng' && gradeNum >= 10);
+    const is100Tl = Math.abs(plannedTlPct - 100) <= 2;
     const tab1StructureOk = Math.abs(plannedTotal - 10) <= 0.01 &&
-      ((Math.abs(plannedTnPct - 70) <= 5 && Math.abs(plannedTlPct - 30) <= 5) ||
-        (allowFullMcq && Math.abs(plannedTnPct - 100) <= 2));
+      ((subjCode === 'lit' && is100Tl) ||
+        (subjCode !== 'lit' && ((Math.abs(plannedTnPct - 70) <= 5 && Math.abs(plannedTlPct - 30) <= 5) ||
+          (allowFullMcq && Math.abs(plannedTnPct - 100) <= 2))));
 
     if (!tab1StructureOk) {
-      const stdPresetKey = subjCode === 'it'
-        ? (gradeNum >= 10 ? 'TIN_THPT_100TN' : 'THCS_7_3')
-        : (gradeNum === 12 ? 'THPT12_100TN' : (gradeNum >= 10 ? 'THPT_7_3' : 'THCS_7_3'));
-      const preset = ExamApp.Presets.PRESETS[stdPresetKey] || ExamApp.Presets.PRESETS.THPT_7_3;
+      const preset = (ExamApp.Presets && ExamApp.Presets.getDefaultPresetForSubject)
+        ? ExamApp.Presets.getDefaultPresetForSubject(subjCode, gradeNum)
+        : (ExamApp.Presets.PRESETS.THPT_7_3);
       m.presetId = preset.id;
       m.tfScoringMode = preset.tfScoringMode || m.tfScoringMode || 'tnthpt_2026';
       m.weights = clone(preset.weights);
@@ -1890,19 +1906,36 @@ window.ExamApp = window.ExamApp || {};
     return out;
   }
 
-  // Sửa offline các lỗi kỹ thuật trên Đề gốc & lập danh sách câu còn lỗi cần AI giải/sửa
+  // Sửa offline các lỗi kỹ thuật trên Đề gốc (Chính thức & Dự phòng) & lập danh sách câu còn lỗi cần AI giải/sửa
   function repairOriginalExamOffline(profile) {
     const out = { fixedCount: 0, actions: [], unresolvedIds: [] };
     if (!profile) return out;
     const assigned = profile.assignedQuestions || { mcq: [], tf: [], short: [], essay: [] };
+    const bakAssigned = profile.backupAssignedQuestions || { mcq: [], tf: [], short: [], essay: [] };
     const stats = computeMatrixStats(profile);
     const bankMap = new Map((state.questionBank || []).map(q => [q.id, q]));
 
-    const origMcq = (assigned.mcq || []).map(id => bankMap.get(id)).filter(Boolean);
-    const origTf = (assigned.tf || []).map(id => bankMap.get(id)).filter(Boolean);
-    const origShort = (assigned.short || []).map(id => bankMap.get(id)).filter(Boolean);
+    const collectUnique = (idsA, idsB) => {
+      const seen = new Set();
+      const res = [];
+      [...(idsA || []), ...(idsB || [])].forEach(id => {
+        if (!id || seen.has(id)) return;
+        const q = bankMap.get(id);
+        if (q) {
+          seen.add(id);
+          res.push(q);
+        }
+      });
+      return res;
+    };
+
+    const origMcq = collectUnique(assigned.mcq, bakAssigned.mcq);
+    const origTf = collectUnique(assigned.tf, bakAssigned.tf);
+    const origShort = collectUnique(assigned.short, bakAssigned.short);
     const origEssay = (assigned.essay || []).map(id => bankMap.get(id)).filter(Boolean);
-    const allOrig = [...origMcq, ...origTf, ...origShort, ...origEssay];
+    const bakEssay = (bakAssigned.essay || []).map(id => bankMap.get(id)).filter(Boolean);
+    const allEssay = collectUnique(assigned.essay, bakAssigned.essay);
+    const allOrig = [...origMcq, ...origTf, ...origShort, ...allEssay];
     if (allOrig.length === 0) return out;
 
     const normTxt = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -1959,24 +1992,25 @@ window.ExamApp = window.ExamApp || {};
       out.actions.push(`Đã chuẩn hóa đáp án dạng chữ cái A–D cho ${mcqAnsFixed} câu Nhiều lựa chọn trên Đề gốc.`);
     }
 
-    // 3. Cân chỉnh hướng dẫn chấm & tổng thang điểm Tự luận khớp đúng Ma trận (stats.typePoints.essay)
-    if (origEssay.length > 0 && stats.typePoints.essay > 0) {
+    // 3. Cân chỉnh hướng dẫn chấm & tổng thang điểm Tự luận khớp đúng Ma trận (cho cả Đề Chính thức & Dự phòng)
+    const rebalanceEssaySet = (essayList, setLabel) => {
+      if (!essayList || essayList.length === 0 || stats.typePoints.essay <= 0) return;
       const targetEssayTotal = round2(stats.typePoints.essay);
-      const curTotalEssayPts = round2(origEssay.reduce((s, q) => {
+      const curTotalEssayPts = round2(essayList.reduce((s, q) => {
         if (!Array.isArray(q.rubric) || q.rubric.length === 0) return s;
         return s + q.rubric.reduce((acc, r) => acc + (Number(r.point) || 0), 0);
       }, 0));
-      const anyMissingRubric = origEssay.some(q => !Array.isArray(q.rubric) || q.rubric.length === 0);
-      const anyZeroRubric = origEssay.some(q => Array.isArray(q.rubric) && q.rubric.length > 0 && q.rubric.reduce((a, r) => a + (Number(r.point) || 0), 0) <= 0);
+      const anyMissingRubric = essayList.some(q => !Array.isArray(q.rubric) || q.rubric.length === 0);
+      const anyZeroRubric = essayList.some(q => Array.isArray(q.rubric) && q.rubric.length > 0 && q.rubric.reduce((a, r) => a + (Number(r.point) || 0), 0) <= 0);
 
       if (anyMissingRubric || anyZeroRubric || Math.abs(curTotalEssayPts - targetEssayTotal) > 0.05) {
         const slotReqs = (ExamApp.Mixer && ExamApp.Mixer.getMatrixRequirements)
           ? ExamApp.Mixer.getMatrixRequirements(profile).essay
           : [];
         const rows = profile.matrixRows || [];
-        const fallbackUnitPt = round2(targetEssayTotal / origEssay.length);
+        const fallbackUnitPt = round2(targetEssayTotal / essayList.length);
 
-        const targetPerQ = origEssay.map((q, idx) => {
+        const targetPerQ = essayList.map((q, idx) => {
           const sr = slotReqs[idx];
           if (sr) {
             const rowObj = rows.find(r => r.id === sr.rowId);
@@ -1988,7 +2022,6 @@ window.ExamApp = window.ExamApp || {};
           }
           return fallbackUnitPt;
         });
-        // Chuẩn hóa phần dư làm tròn để tổng đúng bằng targetEssayTotal
         const sumPerQ = round2(targetPerQ.reduce((s, x) => s + x, 0));
         if (Math.abs(sumPerQ - targetEssayTotal) > 0.01 && targetPerQ.length > 0) {
           targetPerQ[targetPerQ.length - 1] = round2(Math.max(0.25, targetPerQ[targetPerQ.length - 1] + (targetEssayTotal - sumPerQ)));
@@ -2006,7 +2039,7 @@ window.ExamApp = window.ExamApp || {};
           const k = cleanSteps.length;
           const baseQ = Math.floor(totalQuarters / k);
           let rem = totalQuarters - baseQ * k;
-          return cleanSteps.map((st, idx) => {
+          return cleanSteps.map((st) => {
             const addQ = rem > 0 ? 1 : 0;
             if (rem > 0) rem--;
             return { step: normTxt(st.step), point: round2((baseQ + addQ) * 0.25) };
@@ -2014,9 +2047,9 @@ window.ExamApp = window.ExamApp || {};
         };
 
         let essayAdjusted = 0;
-        origEssay.forEach((q, idx) => {
+        essayList.forEach((q, idx) => {
           const tPt = targetPerQ[idx];
-          let srcSteps = Array.isArray(q.rubric) && q.rubric.length > 0
+          const srcSteps = Array.isArray(q.rubric) && q.rubric.length > 0
             ? q.rubric
             : String(q.solution || '')
               .split(/\n+|(?<=\.)\s+(?=[A-ZĐÀ-Ỹ])/)
@@ -2031,10 +2064,12 @@ window.ExamApp = window.ExamApp || {};
         });
         if (essayAdjusted > 0) {
           out.fixedCount += essayAdjusted;
-          out.actions.push(`Đã đồng bộ thang điểm hướng dẫn chấm ${essayAdjusted} câu Tự luận khớp Ma trận (${formatVnNum(targetEssayTotal, 2)} điểm).`);
+          out.actions.push(`Đã đồng bộ thang điểm hướng dẫn chấm ${essayAdjusted} câu Tự luận ${setLabel} khớp Ma trận (${formatVnNum(targetEssayTotal, 2)} điểm).`);
         }
       }
-    }
+    };
+    rebalanceEssaySet(origEssay, 'Đề Chính thức');
+    rebalanceEssaySet(bakEssay, 'Đề Dự phòng');
 
     // 4. Thu thập các câu hỏi vẫn còn lỗi cấu trúc hoặc lỗi kỹ thuật để AI kiểm tra & sửa
     const unresolvedSet = new Set();
@@ -2054,7 +2089,7 @@ window.ExamApp = window.ExamApp || {};
     origShort.forEach(q => {
       if (!normTxt(q.content) || !normTxt(q.answer)) unresolvedSet.add(q.id);
     });
-    origEssay.forEach(q => {
+    allEssay.forEach(q => {
       const hasRub = Array.isArray(q.rubric) && q.rubric.length > 0 && q.rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) > 0;
       if (!normTxt(q.content) || (!hasRub && !normTxt(q.solution))) unresolvedSet.add(q.id);
     });
@@ -2429,8 +2464,12 @@ window.ExamApp = window.ExamApp || {};
         LEVELS.forEach(l => {
           const c = Number((row.counts && row.counts[t] && row.counts[t][l]) || 0);
           const cc = row.compCodes && row.compCodes[`${t}-${l}`];
-          if (c > 0 && cc && !validCompSet.has(cc)) {
-            invalidComps.push(`${row.unitName || 'Dòng'}: "${cc}"`);
+          if (c > 0 && cc) {
+            const parts = String(cc).split(/[,;\/]+/).map(s => s.trim()).filter(Boolean);
+            const badPart = parts.find(p => !validCompSet.has(p));
+            if (parts.length === 0 || badPart) {
+              invalidComps.push(`${row.unitName || 'Dòng'}: "${cc}"`);
+            }
           }
         });
       });
@@ -2844,12 +2883,33 @@ window.ExamApp = window.ExamApp || {};
         });
       }
 
-      if (bakGotMcq === needMcq && bakGotTf === needTf && bakGotShort === needShort && bakGotEssay === needEssay && bakMismatches.length === 0 && overlapIds.length === 0) {
+      const bakTechErrors = [];
+      (backupAssigned.mcq || []).map(id => bankMap.get(id)).filter(Boolean).forEach((q, i) => {
+        const opts = (q.options || []).map(normOpt);
+        if (!normTxt(q.content) || opts.length < 4 || opts.some(o => !o) || new Set(opts).size < 4 || !['A', 'B', 'C', 'D'].includes(String(q.answer || '').trim().toUpperCase())) {
+          bakTechErrors.push(`NLC Câu ${i + 1}`);
+        }
+      });
+      (backupAssigned.tf || []).map(id => bankMap.get(id)).filter(Boolean).forEach((q, i) => {
+        const items = q.tfItems || [];
+        if (!normTxt(q.content) || items.length !== 4 || items.some(it => !normTf(it.text) || typeof it.correct !== 'boolean')) {
+          bakTechErrors.push(`Đ/S Câu ${i + 1}`);
+        }
+      });
+      (backupAssigned.short || []).map(id => bankMap.get(id)).filter(Boolean).forEach((q, i) => {
+        if (!normTxt(q.content) || !normTxt(q.answer)) bakTechErrors.push(`TLN Câu ${i + 1}`);
+      });
+      (backupAssigned.essay || []).map(id => bankMap.get(id)).filter(Boolean).forEach((q, i) => {
+        const hasRub = Array.isArray(q.rubric) && q.rubric.length > 0 && q.rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) > 0;
+        if (!normTxt(q.content) || (!hasRub && !normTxt(q.solution))) bakTechErrors.push(`Tự luận Câu ${i + 1}`);
+      });
+
+      if (bakGotMcq === needMcq && bakGotTf === needTf && bakGotShort === needShort && bakGotEssay === needEssay && bakMismatches.length === 0 && overlapIds.length === 0 && bakTechErrors.length === 0) {
         findings.push({
           level: 'ok',
           category: 'Đề gốc Dự phòng (cùng Ma trận – Đặc tả)',
           legalRef: 'CV 7991 & CV 471',
-          message: `Đề gốc Dự phòng đã đủ ${bakTotal} câu khớp chặt cùng Ma trận – Đặc tả và không trùng câu nào với Đề gốc Chính thức${bakVariants.length > 0 ? ` (đã trộn ${bakVariants.length} mã đề Dự phòng: ${bakVariants.map(v => v.code).join(', ')})` : ''}.`
+          message: `Đề gốc Dự phòng đã đủ ${bakTotal} câu khớp chặt cùng Ma trận – Đặc tả, không lỗi kỹ thuật và không trùng câu nào với Đề gốc Chính thức${bakVariants.length > 0 ? ` (đã trộn ${bakVariants.length} mã đề Dự phòng: ${bakVariants.map(v => v.code).join(', ')})` : ''}.`
         });
       } else {
         const notes = [];
@@ -2858,8 +2918,9 @@ window.ExamApp = window.ExamApp || {};
         }
         if (bakMismatches.length > 0) notes.push(`${bakMismatches.length} câu lệch Ma trận (${bakMismatches.slice(0, 3).join(', ')})`);
         if (overlapIds.length > 0) notes.push(`trùng ${overlapIds.length} câu với Đề gốc Chính thức`);
+        if (bakTechErrors.length > 0) notes.push(`${bakTechErrors.length} câu lỗi phương án/đáp án (${bakTechErrors.slice(0, 3).join(', ')})`);
         findings.push({
-          level: 'warn',
+          level: bakTechErrors.length > 0 ? 'error' : 'warn',
           category: 'Đề gốc Dự phòng (cùng Ma trận – Đặc tả)',
           legalRef: 'CV 7991 & CV 471',
           message: `Đề gốc Dự phòng cần hoàn thiện: ${notes.join('; ')}.`

@@ -7,36 +7,34 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let lastWrongMap = {};
   let lastAnalysis = null;
 
-  function parseScoresList(raw) {
-    const tokens = String(raw || '').replace(/;/g, ' ').replace(/\r?\n/g, ' ').split(/[\s,]+/);
-    const nums = [];
-    for (const tok of tokens) {
-      if (!tok) continue;
-      // Hỗ trợ dấu phẩy thập phân kiểu Việt (VD: 7,5 nếu người dùng dán cột Excel mỗi dòng 1 số)
-      const cleaned = tok.replace(',', '.');
-      const v = Number(cleaned);
-      if (!isNaN(v) && v >= 0 && v <= 10) nums.push(v);
-    }
-    return nums;
-  }
-
   function parseScoresFromLines(raw) {
     const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     if (lines.length === 0) return [];
     const out = [];
+    const pushIfValid = (tok) => {
+      const s = String(tok || '').trim().replace(',', '.');
+      if (!/^\d{1,2}(\.\d{1,2})?$/.test(s)) return;
+      const v = Number(s);
+      if (!isNaN(v) && v >= 0 && v <= 10) out.push(v);
+    };
     for (const ln of lines) {
-      // Nếu dòng có dấu phẩy dạng "7,5" đơn lẻ -> xem như số thập phân; nếu nhiều số cách bằng dấu phẩy/tab -> tách từng số
       if (/^\d{1,2}[,.]\d{1,2}$/.test(ln)) {
-        const v = Number(ln.replace(',', '.'));
-        if (!isNaN(v) && v >= 0 && v <= 10) out.push(v);
-      } else {
-        const parts = ln.split(/[\t;,\s]+/);
-        parts.forEach(p => {
-          if (/^\d{1,2}(\.\d{1,2})?$/.test(p)) {
-            const v = Number(p);
-            if (!isNaN(v) && v >= 0 && v <= 10) out.push(v);
-          }
+        pushIfValid(ln);
+      } else if (/[;\t]/.test(ln)) {
+        ln.split(/[;\t]+/).forEach(cell => {
+          const c = cell.trim();
+          if (/^\d{1,2}[,.]\d{1,2}$/.test(c)) pushIfValid(c);
+          else c.split(/\s+/).forEach(pushIfValid);
         });
+      } else {
+        // Nếu dòng gồm các số cách nhau bằng khoảng trắng và dùng dấu phẩy thập phân (VD: "7,5 8,25 6,0")
+        const wsTokens = ln.split(/\s+/).filter(Boolean);
+        const looksLikeSpaceSeparatedVnDecimals = wsTokens.length > 1 && wsTokens.every(t => /^\d{1,2}(,\d{1,2})?$/.test(t));
+        if (looksLikeSpaceSeparatedVnDecimals) {
+          wsTokens.forEach(pushIfValid);
+        } else {
+          ln.split(/[\t;,\s]+/).forEach(pushIfValid);
+        }
       }
     }
     return out;
@@ -479,29 +477,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ExamApp.App.showToast('Chưa có thêm câu hỏi cùng bài trong Ngân hàng để sinh phiếu phụ đạo.', 'warn');
             return;
           }
-          const lines = [`PHIẾU BÀI TẬP PHỤ ĐẠO – ${ExamApp.Presets.getSubjectFullName(profile.meta.subject).toUpperCase()} LỚP ${profile.meta.grade}`, ''];
-          let n = 1;
-          qs.mcq.forEach(q => {
-            lines.push(`Câu ${n++}. ${q.content}`);
-            const ans = String(q.answer || 'A').trim().toUpperCase();
-            ['A', 'B', 'C', 'D'].forEach((L, i) => lines.push(`${L === ans ? '*' : ''}${L}. ${String((q.options || [])[i] || '').replace(/^[A-D][\.\)]\s*/i, '')}`));
-            if (q.solution) lines.push(`Lời giải: ${q.solution}`);
-            lines.push('');
-          });
-          qs.tf.forEach(q => {
-            lines.push(`Câu ${n++}. ${q.content}`);
-            ['a', 'b', 'c', 'd'].forEach((L, i) => {
-              const it = (q.tfItems || [])[i] || {};
-              lines.push(`${it.correct ? '*' : ''}${L}) ${String(it.text || '').replace(/^[a-d][\.\)]\s*/i, '')}`);
-            });
-            lines.push('');
-          });
-          qs.short.forEach(q => {
-            lines.push(`Câu ${n++}. ${q.content}`);
-            lines.push(`Đáp án: ${q.answer || ''}`);
-            lines.push('');
-          });
-          const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+          const header = `PHIẾU BÀI TẬP PHỤ ĐẠO – ${ExamApp.Presets.getSubjectFullName(profile.meta.subject).toUpperCase()} LỚP ${profile.meta.grade}\n\n`;
+          const bodyTxt = (ExamApp.PracticeExport && ExamApp.PracticeExport.buildAzotaText)
+            ? ExamApp.PracticeExport.buildAzotaText(profile, 'official', qs)
+            : '';
+          const blob = new Blob(['\uFEFF' + header + bodyTxt], { type: 'text/plain;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;

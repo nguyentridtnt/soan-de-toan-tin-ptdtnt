@@ -1380,7 +1380,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
           <div class="btn-group" style="margin-top:12px;">
             <button class="btn btn-success btn-sm" id="btnGenerateVariants">Trộn mã đề ${mixExamSet === 'backup' ? 'DỰ PHÒNG' : 'CHÍNH THỨC'} ngay</button>
-            <button class="btn btn-outline btn-sm" id="btnGoExport">Sang Bước 5: Xuất Word / Excel &amp; AI →</button>
+            <button class="btn btn-outline btn-sm" id="btnGoExport">Sang Bước 5: Xuất Word / Excel &amp; Ôn tập →</button>
           </div>
 
           <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
@@ -1450,7 +1450,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-outline btn-sm" id="btnPrintExamPreview">🖨️ In bản xem trước</button>
             <button class="btn btn-primary btn-sm" id="btnDownloadThisExamDocx">Tải Word Đề này – Không đáp án (.docx)</button>
             <button class="btn btn-outline btn-sm" id="btnDownloadThisKeyDocx">Tải Word Đáp án (.docx)</button>
-            <button class="btn btn-success btn-sm" id="btnPreviewGoExport">Sang Bước 5: Xuất Word / Excel &amp; AI →</button>
+            <button class="btn btn-success btn-sm" id="btnPreviewGoExport">Sang Bước 5: Xuất Word / Excel &amp; Ôn tập →</button>
           </div>
         </div>
         ${previewHtml}

@@ -44,7 +44,8 @@ window.ExamApp = window.ExamApp || {};
       ? ExamApp.Presets.getSubjectFullName(m.subject)
       : (m.subject || 'Toán');
     const orig = customQuestions || resolveExamPayload(profile, examSet);
-    const pCfg = (m.pointsPerQ) || { mcq: 0.25, tf: 1.0, short: 0.5, essay: 1.0 };
+    const w = (m.weights) || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
+    const tfScoringMode = m.tfScoringMode === 'per_item' ? 'per_item' : 'tnthpt_2026';
     const title = customTitle || `Đề luyện tập – ${m.examType || 'Kiểm tra'} – ${subjName} Lớp ${m.grade || 12}`;
     const durationMin = Math.max(5, Number(m.duration) || 45);
 
@@ -73,11 +74,12 @@ window.ExamApp = window.ExamApp || {};
       subject: subjName,
       grade: m.grade || 12,
       durationMin,
+      tfScoringMode,
       pointsPerQ: {
-        mcq: Number(pCfg.mcq) || 0.25,
-        tf: Number(pCfg.tf) || 1.0,
-        short: Number(pCfg.short) || 0.5,
-        essay: Number(pCfg.essay) || 1.0
+        mcq: Number(w.mcq) > 0 ? Number(w.mcq) : 0.25,
+        tf: Number(w.tf) > 0 ? Math.round(Number(w.tf) * 4 * 100) / 100 : 1.0,
+        short: Number(w.short) > 0 ? Number(w.short) : 0.5,
+        essay: Number(w.essayDefault) > 0 ? Number(w.essayDefault) : 1.0
       },
       mcq: (orig.mcq || []).map(serializeQ),
       tf: (orig.tf || []).map(serializeQ),
@@ -192,7 +194,10 @@ window.ExamApp = window.ExamApp || {};
       html += '</div>';
     }
     if (DATA.tf.length > 0) {
-      html += '<div class="card"><div class="sec-hdr">PHẦN II. Trắc nghiệm Đúng – Sai (' + DATA.tf.length + ' câu · Thang CV 7991: 1 ý=10%, 2 ý=25%, 3 ý=50%, 4 ý=100%)</div>';
+      const tfModeLbl = DATA.tfScoringMode === 'per_item'
+        ? 'Mỗi ý đúng 25% số điểm câu'
+        : 'Thang CV 7991: 1 ý=10%, 2 ý=25%, 3 ý=50%, 4 ý=100%';
+      html += '<div class="card"><div class="sec-hdr">PHẦN II. Trắc nghiệm Đúng – Sai (' + DATA.tf.length + ' câu · ' + tfModeLbl + ')</div>';
       DATA.tf.forEach((q, idx) => {
         const subLetters = ['a','b','c','d'];
         html += '<div class="q-item" id="tf_' + idx + '"><div class="q-stem"><strong>Câu ' + (idx+1) + '.</strong> ' + renderMath(q.content) + '</div>'
@@ -244,7 +249,7 @@ window.ExamApp = window.ExamApp || {};
       document.getElementById('sol_mcq_' + idx).style.display = 'block';
     });
 
-    const tfScale = [0, 0.1, 0.25, 0.5, 1.0];
+    const tfScale = DATA.tfScoringMode === 'per_item' ? [0, 0.25, 0.5, 0.75, 1.0] : [0, 0.1, 0.25, 0.5, 1.0];
     DATA.tf.forEach((q, idx) => {
       maxAuto += DATA.pointsPerQ.tf;
       const box = document.getElementById('tf_' + idx);
@@ -326,8 +331,8 @@ window.ExamApp = window.ExamApp || {};
   }
 
   // 2. Xuất file cú pháp chuẩn Azota (.txt — dán trực tiếp hoặc lưu Word tải lên Azota nhận diện tự động 100%)
-  function buildAzotaText(profile, examSet) {
-    const orig = resolveExamPayload(profile, examSet);
+  function buildAzotaText(profile, examSet, customQuestions) {
+    const orig = customQuestions || resolveExamPayload(profile, examSet);
     const lines = [];
     let qNo = 1;
     if (orig.mcq.length > 0) {

@@ -558,8 +558,8 @@ window.ExamApp = window.ExamApp || {};
     const html = wrapPdfSheet(`
       <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
         <tr>
-          <td style="width:47%;text-align:center;font-weight:700;vertical-align:top;">
-            ${esc(m.school)}<br>${esc(m.group)}
+          <td style="width:47%;text-align:center;vertical-align:top;">
+            <span style="font-weight:400;">${esc(m.school)}</span><br><strong style="font-weight:700;">${esc(m.group)}</strong>
           </td>
           <td style="width:53%;text-align:center;font-weight:700;vertical-align:top;">
             CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br>Độc lập - Tự do - Hạnh phúc

@@ -193,7 +193,7 @@ window.ExamApp = window.ExamApp || {};
     },
     {
       id: 'q_m10_s2', subject: 'math', grade: 10, chapterId: 'm10-c3', unitId: 'm10-b6',
-      type: 'short', level: 'hieu', competency: 'MH',
+      type: 'short', level: 'biet', competency: 'MH',
       content: 'Để đo khoảng cách giữa hai điểm $A$ và $B$ bị ngăn cách bởi một hồ nước, người ta chọn điểm $C$ sao cho đo được $CA = 50\\text{ m}$, $CB = 80\\text{ m}$ và $\\widehat{ACB} = 60^\\circ$. Khoảng cách $AB$ bằng bao nhiêu mét?',
       answer: '70',
       solution: 'Áp dụng định lí côsin: $AB^2 = 50^2 + 80^2 - 2\\cdot 50\\cdot 80\\cdot\\cos 60^\\circ = 2500 + 6400 - 4000 = 4900 \\Rightarrow AB = 70\\text{ m}$.'
@@ -207,7 +207,7 @@ window.ExamApp = window.ExamApp || {};
     },
     {
       id: 'q_m10_s4', subject: 'math', grade: 10, chapterId: 'm10-c4', unitId: 'm10-b11',
-      type: 'short', level: 'vd', competency: 'GQ',
+      type: 'short', level: 'hieu', competency: 'GQ',
       content: 'Cho hai vectơ $\\vec{a}, \\vec{b}$ có $|\\vec{a}| = 3$, $|\\vec{b}| = 4$ và góc giữa hai vectơ bằng $120^\\circ$. Tính giá trị của $|\\vec{a} + \\vec{b}|^2$.',
       answer: '13',
       solution: '$|\\vec{a}+\\vec{b}|^2 = |\\vec{a}|^2 + |\\vec{b}|^2 + 2\\vec{a}\\cdot\\vec{b} = 9 + 16 + 2\\cdot 3\\cdot 4\\cdot(-0,5) = 13$.'
@@ -585,8 +585,8 @@ window.ExamApp = window.ExamApp || {};
         assignedQuestions: {
           mcq: ['q_m10_1', 'q_m10_2', 'q_m10_3', 'q_m10_4', 'q_m10_5', 'q_m10_6', 'q_m10_7', 'q_m10_8', 'q_m10_9', 'q_m10_10', 'q_m10_11', 'q_m10_12'],
           tf: ['q_m10_tf1', 'q_m10_tf2'],
-          short: ['q_m10_s3', 'q_m10_s2', 'q_m10_s1', 'q_m10_s4'],
-          essay: ['q_m10_e2', 'q_m10_e1', 'q_m10_e3']
+          short: ['q_m10_s1', 'q_m10_s2', 'q_m10_s4', 'q_m10_s3'],
+          essay: ['q_m10_e1', 'q_m10_e3', 'q_m10_e2']
         },
         mixedVariants: []
       },

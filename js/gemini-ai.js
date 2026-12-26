@@ -610,7 +610,7 @@ window.ExamApp = window.ExamApp || {};
     if (activeProvider === 'claude') {
       const claudeKey = keyFor('claude');
       if (!claudeKey) {
-        throw new Error('Chưa nhập API Key. Thầy vui lòng dán API Key tại Tab 5 (Xuất Word / Excel & AI).');
+        throw new Error('Chưa nhập API Key. Thầy vui lòng dán API Key tại Tab ⚙️ Tài khoản & Cài đặt.');
       }
       const candidates = [model, ...(FALLBACK_MODELS_BY_PROVIDER.claude || []).filter(m => m !== model)];
       let res = null;
@@ -640,7 +640,7 @@ window.ExamApp = window.ExamApp || {};
     if (OPENAI_COMPAT_ENDPOINTS[activeProvider]) {
       const compatKey = keyFor(activeProvider);
       if (!compatKey) {
-        throw new Error(`Chưa nhập API Key cho ${PROVIDER_LABEL_MAP[activeProvider]}. Thầy vui lòng dán API Key tại Tab 5.`);
+        throw new Error(`Chưa nhập API Key cho ${PROVIDER_LABEL_MAP[activeProvider]}. Thầy vui lòng dán API Key tại Tab ⚙️ Tài khoản & Cài đặt.`);
       }
       const candidates = [model, ...(FALLBACK_MODELS_BY_PROVIDER[activeProvider] || []).filter(m => m !== model)];
       let res = null;
@@ -671,7 +671,7 @@ window.ExamApp = window.ExamApp || {};
 
     const apiKey = keyFor('gemini');
     if (!apiKey) {
-      throw new Error('Chưa nhập API Key. Thầy vui lòng dán API Key (nút 🔑 trên thanh tiêu đề hoặc tại Tab 5).');
+      throw new Error('Chưa nhập API Key. Thầy vui lòng dán API Key tại Tab ⚙️ Tài khoản & Cài đặt (nút ⚙️ trên thanh tiêu đề).');
     }
     model = normalizeGeminiModel(model);
     const candidates = [model, ...FALLBACK_MODELS_BY_PROVIDER.gemini.filter(m => m !== model && !/^gemini-2\./i.test(m))];
