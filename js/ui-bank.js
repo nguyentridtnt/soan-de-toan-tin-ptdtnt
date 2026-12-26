@@ -248,8 +248,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const isSubjOk = (s) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function')
       ? true
       : ExamApp.CloudBank.isSubjectAllowed(s);
+    const isGradeOk = (g) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isGradeAllowed !== 'function')
+      ? true
+      : ExamApp.CloudBank.isGradeAllowed(g);
     const res = (bank || []).filter(q => {
-      if (!isSubjOk(q.subject)) return false;
+      if (!isSubjOk(q.subject) || !isGradeOk(q.grade)) return false;
       if (flt.subject && flt.subject !== 'all' && q.subject !== flt.subject) return false;
       if (flt.grade && flt.grade !== 'all' && Number(q.grade) !== Number(flt.grade)) return false;
       if (flt.chapter && flt.chapter !== 'all' && resolveChId(q) !== flt.chapter) return false;
@@ -829,7 +832,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="form-group">
           <label>Khối lớp</label>
           <select class="form-control" id="qeGrade">
-            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+            ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
@@ -1510,7 +1513,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </td>
               <td>
                 <select class="form-control bk-inline-grade" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
-                  ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+                  ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
                 </select>
               </td>
               <td>
@@ -1624,7 +1627,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               Lớp:
               <select class="form-control" id="autoPdfGrade" style="width:auto;padding:3px 6px;font-size:12px;">
                 <option value="auto" selected>Tự nhận diện</option>
-                ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
+                ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
               </select>
             </label>
             <label class="auto-pdf-opt-item" style="cursor:pointer;">
@@ -1764,7 +1767,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </select>
           <select class="form-control bank-flt-compact" id="fltGrade">
             <option value="all" ${filters.grade === 'all' ? 'selected' : ''}>Tất cả lớp</option>
-            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(filters.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+            ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${Number(filters.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
           <select class="form-control bank-flt-compact" id="fltType">
             <option value="all" ${filters.type === 'all' ? 'selected' : ''}>Tất cả dạng</option>
@@ -2049,7 +2052,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </select>
           <select class="form-control" id="bulkGrade" style="width:auto;font-size:12px;padding:3px 6px;">
             <option value="">-- Giữ Lớp --</option>
-            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
+            ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
           </select>
           <select class="form-control" id="bulkUnit" style="max-width:220px;font-size:12px;padding:3px 6px;">
             ${buildUnitOptionsForPair(bulkSubjVal, bulkGradeVal, '', { val: '', text: '-- Giữ Bài học --' })}
@@ -2996,7 +2999,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Khối lớp</label>
             <select class="form-control" id="tplGrade">
-              ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${selGrade === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+              ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${selGrade === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -3135,7 +3138,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Khối lớp</label>
             <select class="form-control" id="biGrade">
-              ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${selGrade === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+              ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${selGrade === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -4087,7 +4090,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <label>Khối lớp</label>
             <select class="form-control" id="exGrade">
               <option value="all" ${sc.grade === 'all' ? 'selected' : ''}>Tất cả Khối 6–12</option>
-              ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(sc.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+              ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${Number(sc.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">
@@ -4747,7 +4750,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ${ExamApp.Presets.renderSubjectOptionsHtml(curSubj)}
           </select>
           <select class="form-control" id="covGrade" style="width:auto;">
-            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${g === curGrade ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+            ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${g === curGrade ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
           <select class="form-control" id="covSem" style="width:auto;">
             <option value="all" ${curSem === 'all' ? 'selected' : ''}>Cả năm (HK1 + HK2)</option>

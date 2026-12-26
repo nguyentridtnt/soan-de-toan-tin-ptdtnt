@@ -2,7 +2,7 @@ window.ExamApp = window.ExamApp || {};
 window.ExamApp.UI = window.ExamApp.UI || {};
 
 (function () {
-  let adminTabFilter = 'pending'; // 'pending' | 'approved' | 'rejected' | 'all'
+  let adminTabFilter = 'all'; // 'all' | 'approved' | 'rejected' | 'incomplete'
   let adminSearchKw = '';
 
   function formatTsVn(ts) {
@@ -25,19 +25,34 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     }
   }
 
-  function buildSubjectPickerForUserHtml(u, esc) {
+  function buildPermissionsPickerForUserHtml(u, esc) {
     const allowed = Array.isArray(u.allowedSubjects) ? u.allowedSubjects : [];
     const req = Array.isArray(u.requestedSubjects) ? u.requestedSubjects : [];
     const preSelected = allowed.length > 0 ? allowed : req;
     const isAll = preSelected.includes('*');
     const selectedSet = new Set(preSelected);
+    const levels = Array.isArray(u.allowedLevels) && u.allowedLevels.length > 0 ? u.allowedLevels : ['THPT'];
+    const lvlSet = new Set(levels);
     const subjects = (ExamApp.Presets && ExamApp.Presets.SUBJECTS) ? ExamApp.Presets.SUBJECTS : [];
 
     return `
       <div class="admin-subj-picker" data-uid="${esc(u.uid)}">
+        <div class="admin-subj-picker-head" style="margin-bottom:6px;">
+          <span>🏫 <strong>Khối dạy (THCS / THPT):</strong></span>
+          <div style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px;">
+            <label class="admin-subj-pill ${lvlSet.has('THCS') ? 'is-checked' : ''}" style="border-color:#0284c7;">
+              <input type="checkbox" class="chk-adm-level" data-uid="${esc(u.uid)}" value="THCS" ${lvlSet.has('THCS') ? 'checked' : ''}>
+              <span>🏫 THCS (Lớp 6–9)</span>
+            </label>
+            <label class="admin-subj-pill ${lvlSet.has('THPT') ? 'is-checked' : ''}" style="border-color:#0284c7;">
+              <input type="checkbox" class="chk-adm-level" data-uid="${esc(u.uid)}" value="THPT" ${lvlSet.has('THPT') ? 'checked' : ''}>
+              <span>🎓 THPT (Lớp 10–12)</span>
+            </label>
+          </div>
+        </div>
         <div class="admin-subj-picker-head">
-          <span>📚 <strong>Phân quyền môn được soạn đề:</strong></span>
-          ${req.length > 0 ? `<span class="admin-subj-req-tag">GV đăng ký: <strong>${esc(ExamApp.CloudBank.getAllowedSubjectsLabel(req))}</strong></span>` : ''}
+          <span>📚 <strong>Môn giảng dạy được phép soạn đề:</strong></span>
+          ${req.length > 0 ? `<span class="admin-subj-req-tag">GV tự chọn: <strong>${esc(ExamApp.CloudBank.getAllowedSubjectsLabel(req))}</strong></span>` : ''}
         </div>
         <div class="admin-subj-pills">
           <label class="admin-subj-pill is-all ${isAll ? 'is-checked' : ''}">
@@ -62,68 +77,70 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       : []
     ).filter(u => u && String(u.email || '').toLowerCase() !== String(cst.adminEmail || '').toLowerCase());
 
-    const needsAction = (u) => u.status === 'pending' || (u.status === 'approved' && (!Array.isArray(u.allowedSubjects) || u.allowedSubjects.length === 0));
+    const isIncomplete = (u) => u.status === 'pending' || (u.status === 'approved' && (!Array.isArray(u.allowedSubjects) || u.allowedSubjects.length === 0 || !Array.isArray(u.allowedLevels) || u.allowedLevels.length === 0));
 
     const kw = adminSearchKw.trim().toLowerCase();
     const filtered = all.filter(u => {
-      if (adminTabFilter === 'pending' && !needsAction(u)) return false;
-      else if (adminTabFilter === 'approved' && (u.status !== 'approved' || needsAction(u))) return false;
+      if (adminTabFilter === 'incomplete' && !isIncomplete(u)) return false;
+      else if (adminTabFilter === 'approved' && (u.status !== 'approved' || isIncomplete(u))) return false;
       else if (adminTabFilter === 'rejected' && u.status !== 'rejected') return false;
       if (!kw) return true;
       const reqStr = Array.isArray(u.requestedSubjects) ? ExamApp.CloudBank.getAllowedSubjectsLabel(u.requestedSubjects).toLowerCase() : '';
       const allStr = Array.isArray(u.allowedSubjects) ? ExamApp.CloudBank.getAllowedSubjectsLabel(u.allowedSubjects).toLowerCase() : '';
+      const lvlStr = Array.isArray(u.allowedLevels) ? ExamApp.CloudBank.getAllowedLevelsLabel(u.allowedLevels).toLowerCase() : '';
       return String(u.displayName || '').toLowerCase().includes(kw)
         || String(u.email || '').toLowerCase().includes(kw)
         || reqStr.includes(kw)
-        || allStr.includes(kw);
+        || allStr.includes(kw)
+        || lvlStr.includes(kw);
     });
 
     const statusBadge = (u) => {
-      if (u.status === 'approved' && (!Array.isArray(u.allowedSubjects) || u.allowedSubjects.length === 0)) {
-        return '<span class="badge badge-vd">⚠️ Chưa gán môn</span>';
-      }
-      if (u.status === 'approved') return '<span class="badge badge-biet">✓ Đã duyệt</span>';
-      if (u.status === 'rejected') return '<span class="badge badge-vd">🚫 Đã từ chối</span>';
-      return '<span class="badge badge-hieu">⏳ Chờ duyệt lần đầu</span>';
+      if (u.status === 'rejected') return '<span class="badge badge-vd">🚫 Đang khóa</span>';
+      if (isIncomplete(u)) return '<span class="badge badge-hieu">⏳ Chưa đủ môn/khối</span>';
+      return '<span class="badge badge-biet">✓ Đang hoạt động</span>';
     };
 
     if (filtered.length === 0) {
       return `<div style="padding:20px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
-        ${adminTabFilter === 'pending' ? 'Hiện không có tài khoản Gmail nào đang chờ duyệt hoặc chưa gán môn.' : 'Không có tài khoản nào trong mục này.'}
+        ${adminTabFilter === 'all' ? 'Chưa có giáo viên nào đăng nhập Gmail vào hệ thống.' : 'Không có tài khoản nào trong mục này.'}
       </div>`;
     }
 
-    return `<div style="display:flex;flex-direction:column;gap:10px;max-height:520px;overflow-y:auto;padding-right:4px;">
+    return `<div style="display:flex;flex-direction:column;gap:10px;max-height:540px;overflow-y:auto;padding-right:4px;">
       ${filtered.map(u => {
         const hasSubjects = Array.isArray(u.allowedSubjects) && u.allowedSubjects.length > 0;
-        const isFullyApproved = u.status === 'approved' && hasSubjects;
-        const rowCls = isFullyApproved ? 'is-approved' : (u.status === 'rejected' ? 'is-rejected' : 'is-pending');
+        const hasLevels = Array.isArray(u.allowedLevels) && u.allowedLevels.length > 0;
+        const isFullyActive = u.status === 'approved' && hasSubjects && hasLevels;
+        const rowCls = isFullyActive ? 'is-approved' : (u.status === 'rejected' ? 'is-rejected' : 'is-pending');
         const currentSubjLabel = hasSubjects ? ExamApp.CloudBank.getAllowedSubjectsLabel(u.allowedSubjects) : '';
+        const currentLvlLabel = hasLevels ? ExamApp.CloudBank.getAllowedLevelsLabel(u.allowedLevels) : '';
         return `<div class="admin-user-row ${rowCls}" style="flex-direction:column;align-items:stretch;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <strong style="font-size:13.5px;">${esc(u.displayName || 'Giáo viên')}</strong>
                 ${statusBadge(u)}
+                ${currentLvlLabel ? `<span class="badge badge-type">🏫 ${esc(currentLvlLabel)}</span>` : ''}
                 ${currentSubjLabel ? `<span class="badge badge-cloud">📚 ${esc(currentSubjLabel)}</span>` : ''}
               </div>
               <div style="font-size:12.5px;color:#334155;margin-top:2px;"><code>${esc(u.email || '')}</code></div>
               <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
-                Gửi yêu cầu: ${esc(formatTsVn(u.createdAt))}
-                ${u.reviewedAt ? ` · Cập nhật: ${esc(formatTsVn(u.reviewedAt))}` : ''}
-                ${u.note ? ` · Lời nhắn GV: <em>"${esc(u.note)}"</em>` : ''}
+                Tham gia: ${esc(formatTsVn(u.createdAt))}
+                ${u.reviewedAt ? ` · Admin chỉnh sửa: ${esc(formatTsVn(u.reviewedAt))}` : ''}
+                ${u.note ? ` · Ghi chú GV: <em>"${esc(u.note)}"</em>` : ''}
                 ${u.reviewNote ? ` · Ghi chú Admin: ${esc(u.reviewNote)}` : ''}
               </div>
             </div>
             <div class="btn-group" style="gap:5px;">
-              ${!isFullyApproved
-                ? `<button type="button" class="btn btn-xs btn-success btn-acc-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">✅ Duyệt &amp; Gán môn</button>`
-                : `<button type="button" class="btn btn-xs btn-primary btn-acc-adm-save-subj" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">💾 Lưu môn</button>`}
-              ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-acc-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
-              <button type="button" class="btn btn-xs btn-danger btn-acc-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống (khóa truy cập ngay)">🗑️ Xóa</button>
+              ${!isFullyActive
+                ? `<button type="button" class="btn btn-xs btn-success btn-acc-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'rejected' ? '🔓 Mở khóa & Lưu' : '✅ Kích hoạt & Lưu'}</button>`
+                : `<button type="button" class="btn btn-xs btn-primary btn-acc-adm-save-subj" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">💾 Lưu môn &amp; khối</button>`}
+              ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-acc-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">🚫 Khóa tài khoản</button>` : ''}
+              <button type="button" class="btn btn-xs btn-danger btn-acc-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống">🗑️ Xóa</button>
             </div>
           </div>
-          ${buildSubjectPickerForUserHtml(u, esc)}
+          ${buildPermissionsPickerForUserHtml(u, esc)}
         </div>`;
       }).join('')}
     </div>`;
@@ -136,29 +153,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       : []
     ).filter(u => u && String(u.email || '').toLowerCase() !== String(cst.adminEmail || '').toLowerCase());
 
-    const needsAction = (u) => u.status === 'pending' || (u.status === 'approved' && (!Array.isArray(u.allowedSubjects) || u.allowedSubjects.length === 0));
-    const cPending = all.filter(needsAction).length;
-    const cApproved = all.filter(u => u.status === 'approved' && !needsAction(u)).length;
+    const isIncomplete = (u) => u.status === 'pending' || (u.status === 'approved' && (!Array.isArray(u.allowedSubjects) || u.allowedSubjects.length === 0 || !Array.isArray(u.allowedLevels) || u.allowedLevels.length === 0));
+    const cIncomplete = all.filter(isIncomplete).length;
+    const cActive = all.filter(u => u.status === 'approved' && !isIncomplete(u)).length;
     const cRejected = all.filter(u => u.status === 'rejected').length;
 
     return `
       <div class="card" id="adminUsersCard" style="border-top:3px solid #2563eb;">
         <div class="card-header">
           <div>
-            <h3>👑 Quản trị: Duyệt &amp; Phân quyền môn học người dùng (${all.length} tài khoản)</h3>
-            <p class="card-subtitle">Tài khoản Quản trị viên: <code>Nguyentridtnt01@gmail.com</code> · Chọn đúng môn giảng dạy cho từng thầy/cô (VD: Thầy A chỉ soạn Toán, Cô B chỉ soạn Ngữ văn) rồi bấm Duyệt hoặc Lưu môn.</p>
+            <h3>👑 Quản trị người dùng: Xem, Đổi khối dạy / Môn dạy &amp; Xóa tài khoản (${all.length} GV)</h3>
+            <p class="card-subtitle">Quản trị viên: <code>Nguyentridtnt01@gmail.com</code> · Giáo viên đăng nhập Gmail &amp; tự chọn khối THCS/THPT, môn dạy để sử dụng ngay; Admin xem đầy đủ danh sách và có quyền <strong>đổi khối dạy</strong>, <strong>đổi môn dạy</strong>, <strong>khóa</strong> hoặc <strong>xóa tài khoản</strong> bất cứ lúc nào.</p>
           </div>
-          ${cPending > 0 ? `<span class="badge badge-vd" style="font-size:12.5px;">⏳ ${cPending} tài khoản cần duyệt / gán môn</span>` : '<span class="badge badge-biet">✓ Không có yêu cầu tồn đọng</span>'}
+          <span class="badge badge-biet" style="font-size:12.5px;">👥 ${cActive} đang hoạt động${cRejected > 0 ? ` · ${cRejected} đã khóa` : ''}</span>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <div class="btn-group" style="gap:6px;">
-            <button type="button" class="btn btn-xs ${adminTabFilter === 'pending' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="pending">⏳ Chờ duyệt (${cPending})</button>
-            <button type="button" class="btn btn-xs ${adminTabFilter === 'approved' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="approved">✅ Đã phân quyền (${cApproved})</button>
-            <button type="button" class="btn btn-xs ${adminTabFilter === 'rejected' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="rejected">🚫 Từ chối (${cRejected})</button>
             <button type="button" class="btn btn-xs ${adminTabFilter === 'all' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="all">Tất cả (${all.length})</button>
+            <button type="button" class="btn btn-xs ${adminTabFilter === 'approved' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="approved">✅ Đang hoạt động (${cActive})</button>
+            <button type="button" class="btn btn-xs ${adminTabFilter === 'rejected' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="rejected">🚫 Đã khóa (${cRejected})</button>
+            ${cIncomplete > 0 ? `<button type="button" class="btn btn-xs ${adminTabFilter === 'incomplete' ? 'btn-primary' : 'btn-outline'} btn-acc-adm-tab" data-tab="incomplete">⏳ Chưa đủ môn/khối (${cIncomplete})</button>` : ''}
           </div>
-          <input type="text" class="form-control" id="inpAccAdminSearch" placeholder="Tìm theo tên, Gmail hoặc môn..." value="${esc(adminSearchKw)}" style="max-width:260px;padding:5px 10px;font-size:12.5px;">
+          <input type="text" class="form-control" id="inpAccAdminSearch" placeholder="Tìm theo tên, Gmail, môn hoặc THCS/THPT..." value="${esc(adminSearchKw)}" style="max-width:290px;padding:5px 10px;font-size:12.5px;">
         </div>
 
         <div id="accAdminUsersList">${buildAdminUsersListHtml(cst, esc)}</div>
@@ -304,7 +321,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <p class="card-subtitle">Đăng nhập, đăng xuất và đồng bộ Ngân hàng câu hỏi Đám mây dùng chung.</p>
             </div>
             ${cst.signedIn && u
-              ? `<span class="badge ${u.isAdmin ? 'badge-cloud' : 'badge-biet'}">${u.isAdmin ? '👑 Quản trị viên' : '✓ Đã duyệt'}</span>`
+              ? `<span class="badge ${u.isAdmin ? 'badge-cloud' : 'badge-biet'}">${u.isAdmin ? '👑 Quản trị viên' : '✓ Đang hoạt động'}</span>`
               : `<span class="badge badge-type">${cst.isHttp ? 'Chưa đăng nhập' : 'Chế độ Offline'}</span>`}
           </div>
 
@@ -316,8 +333,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <div style="min-width:0;flex:1;">
                 <div style="font-weight:700;font-size:14.5px;color:#0f172a;">${esc(u.displayName || 'Giáo viên')}</div>
                 <div style="font-size:12.5px;color:#475569;word-break:break-all;">${esc(u.email || '')}</div>
-                <div style="margin-top:4px;font-size:12px;color:#0369a1;">
-                  📚 Phân quyền môn: <strong>${esc(cst.allowedSubjectsLabel || (u.isAdmin ? 'Tất cả 14 môn (Quản trị viên)' : 'Đang kiểm tra...'))}</strong>
+                <div style="margin-top:4px;font-size:12px;color:#0369a1;display:flex;gap:10px;flex-wrap:wrap;">
+                  <span>🏫 Khối: <strong>${esc(cst.allowedLevelsLabel || (u.isAdmin ? 'THCS & THPT (Lớp 6–12)' : 'Đang kiểm tra...'))}</strong></span>
+                  <span>📚 Môn: <strong>${esc(cst.allowedSubjectsLabel || (u.isAdmin ? 'Tất cả 14 môn (Quản trị viên)' : 'Đang kiểm tra...'))}</strong></span>
                 </div>
               </div>
             </div>
@@ -570,13 +588,31 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const bindAdminListButtons = (rootEl) => {
       if (!rootEl) return;
 
+      const findPickerByUid = (uid) => {
+        const escUid = (typeof CSS !== 'undefined' && CSS && CSS.escape) ? CSS.escape(uid) : uid;
+        return rootEl.querySelector(`.admin-subj-picker[data-uid="${escUid}"]`);
+      };
+
       const getSelectedSubjectsForUid = (uid) => {
-        const picker = rootEl.querySelector(`.admin-subj-picker[data-uid="${CSS && CSS.escape ? CSS.escape(uid) : uid}"]`);
+        const picker = findPickerByUid(uid);
         if (!picker) return [];
         const checked = Array.from(picker.querySelectorAll('.chk-adm-subj:checked')).map(el => el.value);
         if (checked.includes('*')) return ['*'];
         return checked;
       };
+
+      const getSelectedLevelsForUid = (uid) => {
+        const picker = findPickerByUid(uid);
+        if (!picker) return [];
+        return Array.from(picker.querySelectorAll('.chk-adm-level:checked')).map(el => el.value);
+      };
+
+      rootEl.querySelectorAll('.chk-adm-level').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const lbl = chk.closest('.admin-subj-pill');
+          if (lbl) lbl.classList.toggle('is-checked', chk.checked);
+        });
+      });
 
       rootEl.querySelectorAll('.chk-adm-subj').forEach(chk => {
         chk.addEventListener('change', () => {
@@ -607,21 +643,28 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          const picked = getSelectedSubjectsForUid(uid);
-          if (picked.length === 0) {
-            ExamApp.App.showToast(`Vui lòng tích chọn ít nhất 1 môn giảng dạy (hoặc "Tất cả 14 môn") cho ${mail} trước khi duyệt!`, 'warn');
+          const pickedSubjs = getSelectedSubjectsForUid(uid);
+          const pickedLvls = getSelectedLevelsForUid(uid);
+          if (pickedLvls.length === 0) {
+            ExamApp.App.showToast(`Vui lòng chọn ít nhất 1 khối dạy (THCS hoặc THPT) cho ${mail}!`, 'warn');
             return;
           }
+          if (pickedSubjs.length === 0) {
+            ExamApp.App.showToast(`Vui lòng tích chọn ít nhất 1 môn giảng dạy (hoặc "Tất cả 14 môn") cho ${mail}!`, 'warn');
+            return;
+          }
+          const origLabel = btn.textContent;
           btn.disabled = true;
-          btn.textContent = 'Đang duyệt...';
+          btn.textContent = 'Đang lưu...';
           try {
-            await ExamApp.CloudBank.approveUserAccess(uid, '', picked);
-            const lbl = ExamApp.CloudBank.getAllowedSubjectsLabel(picked);
-            ExamApp.App.showToast(`Đã duyệt tài khoản ${mail} với quyền soạn đề môn: ${lbl}!`, 'success');
+            await ExamApp.CloudBank.approveUserAccess(uid, '', pickedSubjs, pickedLvls);
+            const subjLbl = ExamApp.CloudBank.getAllowedSubjectsLabel(pickedSubjs);
+            const lvlLbl = ExamApp.CloudBank.getAllowedLevelsLabel(pickedLvls);
+            ExamApp.App.showToast(`Đã kích hoạt ${mail}: ${subjLbl} (${lvlLbl})!`, 'success');
           } catch (err) {
-            ExamApp.App.showToast('Lỗi duyệt tài khoản: ' + err.message, 'error');
+            ExamApp.App.showToast('Lỗi cập nhật tài khoản: ' + err.message, 'error');
             btn.disabled = false;
-            btn.textContent = '✅ Duyệt & Gán môn';
+            btn.textContent = origLabel;
           }
         });
       });
@@ -630,21 +673,28 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          const picked = getSelectedSubjectsForUid(uid);
-          if (picked.length === 0) {
+          const pickedSubjs = getSelectedSubjectsForUid(uid);
+          const pickedLvls = getSelectedLevelsForUid(uid);
+          if (pickedLvls.length === 0) {
+            ExamApp.App.showToast(`Phải chọn ít nhất 1 khối dạy (THCS hoặc THPT) cho ${mail}!`, 'warn');
+            return;
+          }
+          if (pickedSubjs.length === 0) {
             ExamApp.App.showToast(`Phải chọn ít nhất 1 môn giảng dạy (hoặc "Tất cả 14 môn") cho ${mail}!`, 'warn');
             return;
           }
           btn.disabled = true;
           btn.textContent = 'Đang lưu...';
           try {
-            await ExamApp.CloudBank.updateUserAllowedSubjects(uid, picked);
-            const lbl = ExamApp.CloudBank.getAllowedSubjectsLabel(picked);
-            ExamApp.App.showToast(`Đã cập nhật phân quyền môn cho ${mail}: ${lbl}!`, 'success');
+            const fn = ExamApp.CloudBank.updateUserPermissions || ExamApp.CloudBank.updateUserAllowedSubjects;
+            await fn(uid, pickedSubjs, pickedLvls);
+            const subjLbl = ExamApp.CloudBank.getAllowedSubjectsLabel(pickedSubjs);
+            const lvlLbl = ExamApp.CloudBank.getAllowedLevelsLabel(pickedLvls);
+            ExamApp.App.showToast(`Đã đổi phân quyền cho ${mail}: ${subjLbl} (${lvlLbl})!`, 'success');
           } catch (err) {
-            ExamApp.App.showToast('Lỗi cập nhật môn: ' + err.message, 'error');
+            ExamApp.App.showToast('Lỗi cập nhật phân quyền: ' + err.message, 'error');
             btn.disabled = false;
-            btn.textContent = '💾 Lưu môn';
+            btn.textContent = '💾 Lưu môn & khối';
           }
         });
       });
@@ -653,14 +703,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          const reason = prompt(`Nhập lý do từ chối / thu hồi quyền cho ${mail} (có thể để trống):`, '');
+          const reason = prompt(`Nhập lý do khóa tài khoản ${mail} (có thể để trống):`, '');
           if (reason === null) return;
           btn.disabled = true;
           try {
             await ExamApp.CloudBank.rejectUserAccess(uid, reason);
-            ExamApp.App.showToast(`Đã từ chối / thu hồi quyền của ${mail}.`, 'info');
+            ExamApp.App.showToast(`Đã tạm khóa tài khoản ${mail}.`, 'info');
           } catch (err) {
-            ExamApp.App.showToast('Lỗi cập nhật quyền: ' + err.message, 'error');
+            ExamApp.App.showToast('Lỗi khóa tài khoản: ' + err.message, 'error');
             btn.disabled = false;
           }
         });
@@ -670,7 +720,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNgười dùng này sẽ lập tức bị khóa truy cập web và ngân hàng câu hỏi.`)) return;
+          if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNếu muốn ngăn đăng nhập lại vĩnh viễn, hãy dùng nút "🚫 Khóa tài khoản".`)) return;
           btn.disabled = true;
           btn.textContent = 'Đang xóa...';
           try {
@@ -697,7 +747,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelectorAll('.btn-acc-adm-tab').forEach(btn => {
       btn.addEventListener('click', () => {
-        adminTabFilter = btn.getAttribute('data-tab') || 'pending';
+        adminTabFilter = btn.getAttribute('data-tab') || 'all';
         container.querySelectorAll('.btn-acc-adm-tab').forEach(b => {
           const active = (b.getAttribute('data-tab') || '') === adminTabFilter;
           b.classList.toggle('btn-primary', active);

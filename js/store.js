@@ -601,11 +601,14 @@ window.ExamApp = window.ExamApp || {};
       const isSubjOk = (s) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function')
         ? true
         : ExamApp.CloudBank.isSubjectAllowed(s);
+      const isGradeOk = (g) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isGradeAllowed !== 'function')
+        ? true
+        : ExamApp.CloudBank.isGradeAllowed(g);
       items.forEach(raw => {
         if (!raw || !raw.content) return;
         const norm = sanitizeQuestionLatex(normalizeImportedJsonQuestion(raw));
         if (!norm) return;
-        if (!isSubjOk(norm.subject)) return;
+        if (!isSubjOk(norm.subject) || !isGradeOk(norm.grade)) return;
         delete norm._needsClassify;
         const sig = computeQuestionSig(norm);
         // Tôn trọng các câu hỏi người dùng đã chủ động xóa ở lần sử dụng trước
@@ -708,12 +711,21 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function getVisibleProfiles() {
-    const allowed = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjects === 'function')
-      ? ExamApp.CloudBank.getAllowedSubjects()
-      : null;
-    if (allowed === null) return state.profiles.slice();
-    if (!Array.isArray(allowed) || allowed.length === 0) return [];
-    return state.profiles.filter(p => p && p.meta && allowed.includes(p.meta.subject));
+    const cb = ExamApp.CloudBank;
+    const allowedSubjs = (cb && typeof cb.getAllowedSubjects === 'function') ? cb.getAllowedSubjects() : null;
+    const allowedLvls = (cb && typeof cb.getAllowedLevels === 'function') ? cb.getAllowedLevels() : null;
+    if (allowedSubjs === null && allowedLvls === null) return state.profiles.slice();
+    if (Array.isArray(allowedSubjs) && allowedSubjs.length === 0) return [];
+    if (Array.isArray(allowedLvls) && allowedLvls.length === 0) return [];
+    return state.profiles.filter(p => {
+      if (!p || !p.meta) return false;
+      const subjOk = allowedSubjs === null || allowedSubjs.includes(p.meta.subject);
+      const gr = parseInt(p.meta.grade, 10);
+      const gradeOk = allowedLvls === null
+        || (gr >= 6 && gr <= 9 && allowedLvls.includes('THCS'))
+        || (gr >= 10 && gr <= 12 && allowedLvls.includes('THPT'));
+      return subjOk && gradeOk;
+    });
   }
 
   function getActiveProfile() {
@@ -727,8 +739,13 @@ window.ExamApp = window.ExamApp || {};
   function setActiveProfile(id) {
     const hit = state.profiles.find(p => p.id === id);
     if (!hit) return;
-    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.isSubjectAllowed === 'function' && hit.meta && !ExamApp.CloudBank.isSubjectAllowed(hit.meta.subject)) {
-      return;
+    if (hit.meta && ExamApp.CloudBank) {
+      if (typeof ExamApp.CloudBank.isSubjectAllowed === 'function' && !ExamApp.CloudBank.isSubjectAllowed(hit.meta.subject)) {
+        return;
+      }
+      if (typeof ExamApp.CloudBank.isGradeAllowed === 'function' && !ExamApp.CloudBank.isGradeAllowed(hit.meta.grade)) {
+        return;
+      }
     }
     state.activeProfileId = id;
     save();
@@ -741,9 +758,18 @@ window.ExamApp = window.ExamApp || {};
       subject = ExamApp.CloudBank.getFirstAllowedSubject ? ExamApp.CloudBank.getFirstAllowedSubject() : 'math';
     }
     const subjInfo = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(subject) : null;
-    const validGrades = (subjInfo && Array.isArray(subjInfo.grades) && subjInfo.grades.length > 0) ? subjInfo.grades : [10, 11, 12];
-    let grade = Number(o.grade || (subjInfo && subjInfo.defaultGrade) || 10);
-    if (!validGrades.includes(grade)) grade = (subjInfo && subjInfo.defaultGrade) || validGrades[0];
+    const validGrades = (ExamApp.Presets && typeof ExamApp.Presets.getGradesForSubject === 'function')
+      ? ExamApp.Presets.getGradesForSubject(subject)
+      : ((subjInfo && Array.isArray(subjInfo.grades) && subjInfo.grades.length > 0) ? subjInfo.grades : [10, 11, 12]);
+    let grade = Number(o.grade || (subjInfo && subjInfo.defaultGrade) || validGrades[0] || 10);
+    if (!validGrades.includes(grade)) {
+      const defGr = subjInfo && subjInfo.defaultGrade;
+      grade = (defGr && validGrades.includes(defGr))
+        ? defGr
+        : (validGrades.includes(8) && validGrades[validGrades.length - 1] <= 9
+            ? 8
+            : (validGrades.includes(11) ? 11 : validGrades[validGrades.length - 1]));
+    }
     const levelSchool = grade <= 9 ? 'THCS' : 'THPT';
     const preset = (ExamApp.Presets && ExamApp.Presets.getDefaultPresetForSubject)
       ? ExamApp.Presets.getDefaultPresetForSubject(subject, grade)
@@ -826,30 +852,67 @@ window.ExamApp = window.ExamApp || {};
     return prof;
   }
 
-  function enforceAllowedSubjects(allowedSubjects) {
-    if (allowedSubjects === null) return false;
-    if (!Array.isArray(allowedSubjects) || allowedSubjects.length === 0) return false;
+  function enforceAllowedScope(allowedSubjects, allowedLevels) {
+    const lvls = (allowedLevels === undefined && ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedLevels === 'function')
+      ? ExamApp.CloudBank.getAllowedLevels()
+      : allowedLevels;
+    if (allowedSubjects === null && (lvls === null || lvls === undefined)) return false;
+    if (Array.isArray(allowedSubjects) && allowedSubjects.length === 0) return false;
+    if (Array.isArray(lvls) && lvls.length === 0) return false;
+
+    const isSubjOk = (s) => allowedSubjects === null || (Array.isArray(allowedSubjects) && allowedSubjects.includes(s));
+    const isGradeOk = (g) => {
+      if (lvls === null || lvls === undefined) return true;
+      const n = parseInt(g, 10);
+      return (n >= 6 && n <= 9 && lvls.includes('THCS')) || (n >= 10 && n <= 12 && lvls.includes('THPT'));
+    };
+
     let changed = false;
-    const allowedProfiles = state.profiles.filter(p => p && p.meta && allowedSubjects.includes(p.meta.subject));
+    const allowedProfiles = state.profiles.filter(p => p && p.meta && isSubjOk(p.meta.subject) && isGradeOk(p.meta.grade));
     if (allowedProfiles.length === 0) {
-      const primarySubj = allowedSubjects[0];
-      const info = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(primarySubj) : null;
+      const candidateSubjs = allowedSubjects === null
+        ? ((ExamApp.Presets && ExamApp.Presets.SUBJECTS) ? ExamApp.Presets.SUBJECTS.map(s => s.id) : ['math'])
+        : allowedSubjects;
+      let primarySubj = candidateSubjs[0] || 'math';
+      let primaryGrade = 11;
+      for (const sId of candidateSubjs) {
+        const info = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(sId) : null;
+        const allGrs = (info && Array.isArray(info.grades)) ? info.grades : [10, 11, 12];
+        const okGrs = allGrs.filter(isGradeOk);
+        if (okGrs.length > 0) {
+          primarySubj = sId;
+          if (info && info.defaultGrade && okGrs.includes(info.defaultGrade)) {
+            primaryGrade = info.defaultGrade;
+          } else if (okGrs.includes(8) && okGrs[okGrs.length - 1] <= 9) {
+            primaryGrade = 8;
+          } else if (okGrs.includes(11)) {
+            primaryGrade = 11;
+          } else {
+            primaryGrade = okGrs[okGrs.length - 1];
+          }
+          break;
+        }
+      }
       createNewProfile({
         subject: primarySubj,
-        grade: (info && info.defaultGrade) || 11,
+        grade: primaryGrade,
         semester: 'hk1',
         autoPopulateRows: true
       });
       changed = true;
     } else {
       const cur = state.profiles.find(p => p.id === state.activeProfileId);
-      if (!cur || !cur.meta || !allowedSubjects.includes(cur.meta.subject)) {
+      if (!cur || !cur.meta || !isSubjOk(cur.meta.subject) || !isGradeOk(cur.meta.grade)) {
         state.activeProfileId = allowedProfiles[0].id;
         save();
         changed = true;
       }
     }
     return changed;
+  }
+
+  function enforceAllowedSubjects(allowedSubjects) {
+    return enforceAllowedScope(allowedSubjects, undefined);
   }
 
   function duplicateActiveProfile() {
@@ -3845,6 +3908,7 @@ window.ExamApp = window.ExamApp || {};
     getActiveProfile,
     setActiveProfile,
     createNewProfile,
+    enforceAllowedScope,
     enforceAllowedSubjects,
     duplicateActiveProfile,
     deleteProfile,

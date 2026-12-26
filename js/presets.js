@@ -112,26 +112,48 @@ window.ExamApp = window.ExamApp || {};
     return getSubjectInfo(subjectId).bookName;
   }
 
-  function getGradesForSubject(subjectId) {
-    return getSubjectInfo(subjectId).grades.slice();
+  function getGradesForSubject(subjectId, opts) {
+    const o = opts || {};
+    const all = getSubjectInfo(subjectId).grades.slice();
+    if (!o.ignorePermissions && window.ExamApp && window.ExamApp.CloudBank && typeof window.ExamApp.CloudBank.isGradeAllowed === 'function') {
+      const filtered = all.filter(g => window.ExamApp.CloudBank.isGradeAllowed(g));
+      if (filtered.length > 0) return filtered;
+    }
+    return all;
+  }
+
+  function getAllowedGrades(subjectId, opts) {
+    const o = opts || {};
+    const base = (subjectId && subjectId !== 'all' && subjectId !== 'auto' && SUBJECT_MAP[subjectId])
+      ? SUBJECT_MAP[subjectId].grades.slice()
+      : [6, 7, 8, 9, 10, 11, 12];
+    if (!o.ignorePermissions && window.ExamApp && window.ExamApp.CloudBank && typeof window.ExamApp.CloudBank.isGradeAllowed === 'function') {
+      const filtered = base.filter(g => window.ExamApp.CloudBank.isGradeAllowed(g));
+      if (filtered.length > 0) return filtered;
+    }
+    return base;
   }
 
   function renderSubjectOptionsHtml(selectedId, opts) {
     const o = opts || {};
-    const allowed = (!o.ignorePermissions && window.ExamApp && window.ExamApp.CloudBank && typeof window.ExamApp.CloudBank.getAllowedSubjects === 'function')
-      ? window.ExamApp.CloudBank.getAllowedSubjects()
-      : null;
+    const cb = (!o.ignorePermissions && window.ExamApp && window.ExamApp.CloudBank) ? window.ExamApp.CloudBank : null;
+    const allowed = (cb && typeof cb.getAllowedSubjects === 'function') ? cb.getAllowedSubjects() : null;
     const allowedList = Array.isArray(allowed) && allowed.length > 0 ? allowed : null;
-    const pool = allowedList ? SUBJECTS.filter(s => allowedList.includes(s.id)) : SUBJECTS;
+    const hasGradeFilter = Boolean(cb && typeof cb.isGradeAllowed === 'function');
+    let pool = allowedList ? SUBJECTS.filter(s => allowedList.includes(s.id)) : SUBJECTS.slice();
+    if (hasGradeFilter) {
+      const levelCompatible = pool.filter(s => s.grades.some(g => cb.isGradeAllowed(g)));
+      if (levelCompatible.length > 0) pool = levelCompatible;
+    }
     const effectivePool = pool.length > 0 ? pool : SUBJECTS;
     const effectiveSelected = (selectedId === 'all' || selectedId === 'auto')
-      ? (allowedList && allowedList.length === 1 ? allowedList[0] : selectedId)
+      ? (allowedList && effectivePool.length === 1 ? effectivePool[0].id : selectedId)
       : (effectivePool.some(s => s.id === selectedId) ? selectedId : effectivePool[0].id);
 
     const parts = [];
-    if (o.includeAll && (!allowedList || allowedList.length > 1)) {
+    if (o.includeAll && (!allowedList || effectivePool.length > 1)) {
       const lbl = allowedList
-        ? (o.allLabel ? `${o.allLabel} (${allowedList.length} môn)` : `Tất cả môn được giao (${allowedList.length} môn)`)
+        ? (o.allLabel ? `${o.allLabel} (${effectivePool.length} môn)` : `Tất cả môn được giao (${effectivePool.length} môn)`)
         : (o.allLabel || 'Tất cả các môn GDPT 2018');
       parts.push(`<option value="${selectedId === 'auto' ? 'auto' : 'all'}" ${(effectiveSelected === 'all' || effectiveSelected === 'auto') ? 'selected' : ''}>${lbl}</option>`);
     }
@@ -141,11 +163,13 @@ window.ExamApp = window.ExamApp || {};
     ].filter(g => g.items.length > 0);
     groups.forEach(g => {
       const optsHtml = g.items.map(s => {
-        const gradeSpan = s.grades.length === 7 ? '6–12' : `${s.grades[0]}–${s.grades[s.grades.length - 1]}`;
+        const effGrs = hasGradeFilter ? s.grades.filter(gr => cb.isGradeAllowed(gr)) : s.grades;
+        const grList = effGrs.length > 0 ? effGrs : s.grades;
+        const gradeSpan = grList.length === 1 ? `${grList[0]}` : `${grList[0]}–${grList[grList.length - 1]}`;
         const lbl = o.withGradeHint ? `${s.name} (Lớp ${gradeSpan})` : s.name;
         return `<option value="${s.id}" ${effectiveSelected === s.id ? 'selected' : ''}>${lbl}</option>`;
       }).join('');
-      if (groups.length === 1 && allowedList && allowedList.length <= 2) {
+      if (groups.length === 1 && allowedList && effectivePool.length <= 2) {
         parts.push(optsHtml);
       } else {
         parts.push(`<optgroup label="${g.label}">${optsHtml}</optgroup>`);
@@ -609,6 +633,7 @@ window.ExamApp = window.ExamApp || {};
     getSubjectSlug,
     getSubjectBookName,
     getGradesForSubject,
+    getAllowedGrades,
     renderSubjectOptionsHtml,
     getDefaultPresetForSubject,
     getTfScoringMode,

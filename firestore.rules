@@ -2,18 +2,19 @@ rules_version = '2';
 
 // Assumed Data Model:
 // 1. Collection /user_access/{userId} (ID == Firebase Auth uid, 1..128 chars)
-//    - Stores private teacher access requests, approval state & per-subject permissions (contains email PII — NEVER readable by other users)
+//    - Stores private teacher profile, active/locked status, assigned subjects & school levels (contains email PII — NEVER readable by other users)
 //    - Required: uid (string 1..128, == userId, immutable),
 //      email (valid email string <= 320, == verified token email lowercase on create, immutable),
 //      displayName (string 1..100, no control chars),
-//      status (enum: 'pending' | 'approved' | 'rejected'; MUST be 'pending' on non-admin create),
+//      status (enum: 'pending' | 'approved' | 'rejected'; teacher self-onboarding creates 'approved' with >= 1 allowedSubjects (no '*') and >= 1 allowedLevels),
 //      role (enum: 'teacher' | 'admin'; MUST be 'teacher' on non-admin create),
 //      createdAt (timestamp == request.time on create, immutable),
 //      updatedAt (timestamp == request.time on create/update)
 //    - Optional: photoURL ('' or http/https URL <= 2048),
 //      note (string <= 300),
-//      requestedSubjects (list 0..14 unique valid subject IDs, no '*'; teacher self-selected subjects on first login),
-//      allowedSubjects (list 0..14 unique valid subject IDs OR ['*'] for all subjects; MUST be absent/empty on non-admin create, >= 1 when status == 'approved', admin-only mutable),
+//      requestedSubjects (list 0..14 unique valid subject IDs, no '*'),
+//      allowedSubjects (list 0..14 unique valid subject IDs OR ['*'] for all subjects; >= 1 required when status == 'approved'; non-admin cannot set '*' and cannot edit after onboarding is complete),
+//      allowedLevels (list 1..2 unique enum 'THCS' | 'THPT'; required when status == 'approved'; non-admin cannot edit after onboarding is complete),
 //      reviewNote (string <= 300; '' on non-admin create),
 //      reviewedBy (string <= 100; '' on non-admin create),
 //      reviewedAt (timestamp; absent on non-admin create, set by admin on update)
@@ -74,28 +75,28 @@ rules_version = '2';
 // - /user_access/{userId} (contains user email PII):
 //     get: single verified admin OR owner (request.auth.uid == userId)
 //     list: single verified admin ONLY (request.query.limit <= 200)
-//     create: verified Google user creating OWN pending teacher request (uid == userId, email == token email, status == 'pending', role == 'teacher', empty allowedSubjects) OR admin (if status == 'approved', allowedSubjects.size() >= 1)
-//     update: single verified admin (approve with >= 1 allowedSubjects / reject / update allowedSubjects; uid/email/createdAt immutable)
-//             OR owner while pending (or approved with empty allowedSubjects list) updating ONLY ['requestedSubjects', 'note', 'updatedAt']
+//     create: verified Google user self-onboarding OWN teacher profile (uid == userId, email == token email, status == 'approved', role == 'teacher', >= 1 allowedSubjects without '*', >= 1 allowedLevels in ['THCS','THPT']) OR admin
+//     update: single verified admin (can change allowedSubjects, allowedLevels, status='approved'/'rejected', reviewNote; uid/email/createdAt immutable)
+//             OR owner ONCE ONLY if legacy doc is pending or missing allowedSubjects/allowedLevels (already-assigned scope fields are strictly immutable, preserving legacy ['*']; NEVER if status == 'rejected'; cannot change role or set '*')
 //     delete: single verified admin ONLY
-// - /shared_questions/{questionId} (no PII stored; scoped per assigned subject):
-//     get: admin OR approved user whose allowedSubjects covers resource.data.subject (or ['*'])
-//     list: admin OR approved user whose allowedSubjects covers resource.data.subject (or ['*']), request.query.limit <= 200
-//     create: admin OR approved user allowed for d.subject with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema (non-admin MUST explicitly send approvalStatus == 'draft')
-//     update: admin OR (approved owner allowed for BOTH old.subject and d.subject), immutable id/ownerId/authorName/createdAt/batchId/sourceFile (usage-only updates validate only the 4 usage fields; content edits validate full schema and non-admin keeps/demotes approvalStatus to 'draft')
-//     delete: admin OR (approved owner allowed for resource.data.subject)
-// - /import_batches/{batchId} (no PII stored; scoped per assigned subject; 'mixed' restricted to admin/['*']):
-//     get: admin OR approved user allowed for resource.data.subject (or ['*'])
-//     list: admin OR approved user allowed for resource.data.subject (or ['*']), request.query.limit <= 20
-//     create: admin OR approved user allowed for request.resource.data.subject with ownerId == request.auth.uid, id == batchId, normalized authorName, valid schema
+// - /shared_questions/{questionId} (no PII stored; all reads & writes scoped per subject AND THCS/THPT grade using (subject, grade) composite index):
+//     get: admin OR active user whose allowedSubjects covers resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade
+//     list: admin OR active user whose allowedSubjects covers resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade, request.query.limit <= 200
+//     create: admin OR active user allowed for d.subject AND d.grade with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema (non-admin MUST explicitly send approvalStatus == 'draft' and zero usage counters)
+//     update: admin OR (active owner allowed for BOTH old/new subject AND old/new grade), immutable id/ownerId/authorName/createdAt/batchId/sourceFile (usage-only bounded +1 increment; content edits cannot forge usage counters)
+//     delete: admin OR (active owner allowed for resource.data.subject AND resource.data.grade)
+// - /import_batches/{batchId} (no PII stored; scoped per assigned subject & THCS/THPT grade using (subject, grade) composite index; 'mixed' restricted to admin/['*']; grade 0 restricted to admin/dual-level):
+//     get: admin OR active user allowed for resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade (grade 0 for dual-level)
+//     list: admin OR active user allowed for resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade, request.query.limit <= 20
+//     create: admin OR active user allowed for request.resource.data.subject AND allowedLevels covers request.resource.data.grade with ownerId == request.auth.uid, id == batchId, normalized authorName, valid schema
 //     update: denied (immutable audit log)
-//     delete: admin OR (approved owner allowed for resource.data.subject)
-// - /exam_profiles/{profileId} (no PII stored; teacher exam drafts are private to owner + admin, writes scoped per assigned subject):
-//     get: admin OR (admin-approved owner: resource.data.ownerId == request.auth.uid)
-//     list: (admin OR admin-approved owner: resource.data.ownerId == request.auth.uid) with request.query.limit <= 100
-//     create: admin OR approved owner allowed for request.resource.data.subject (reviewStatus in [draft, pending_review], empty reviewNote/reviewedBy, no reviewedAt)
-//     update: admin (any valid reviewStatus/reviewNote/reviewedBy/reviewedAt) OR approved owner allowed for BOTH resource.data.subject and request.resource.data.subject (reviewStatus in [draft, pending_review]; reviewNote/reviewedBy/reviewedAt immutable)
-//     delete: admin OR (admin-approved owner)
+//     delete: admin OR (active owner allowed for resource.data.subject AND allowedLevels covers resource.data.grade)
+// - /exam_profiles/{profileId} (no PII stored; private to owner + admin, writes/deletes scoped per assigned subject AND THCS/THPT grade; approved profiles locked for non-admin):
+//     get: admin OR (active owner: resource.data.ownerId == request.auth.uid)
+//     list: (admin OR active owner: resource.data.ownerId == request.auth.uid) with request.query.limit <= 100
+//     create: admin OR active owner allowed for request.resource.data.subject AND request.resource.data.grade (reviewStatus in [draft, pending_review], empty reviewNote/reviewedBy, no reviewedAt)
+//     update: admin (any valid reviewStatus/reviewNote/reviewedBy/reviewedAt) OR active owner allowed for BOTH old/new subject AND old/new grade AND resource.data.reviewStatus != 'approved' (reviewStatus in [draft, pending_review]; reviewNote/reviewedBy/reviewedAt immutable)
+//     delete: admin OR (active owner allowed for resource.data.subject AND resource.data.grade AND reviewStatus != 'approved')
 // - All other paths: denied
 
 service cloud.firestore {
@@ -125,29 +126,62 @@ service cloud.firestore {
       );
     }
 
-    function canUserUseSubject(userData, subj) {
+    function isGradeAllowedByLevels(levels, grade) {
+      return (grade >= 6 && grade <= 9 && 'THCS' in levels)
+        || (grade >= 10 && grade <= 12 && 'THPT' in levels);
+    }
+
+    function canUserUseSubjectAndGrade(userData, subj, grade) {
       let allowed = userData.get('allowedSubjects', []);
+      let levels = userData.get('allowedLevels', []);
       return userData.get('status', '') == 'approved'
         && allowed is list
-        && ('*' in allowed || subj in allowed);
+        && levels is list && levels.size() >= 1
+        && ('*' in allowed || subj in allowed)
+        && isGradeAllowedByLevels(levels, grade);
     }
 
-    // No-arg reader helper: short-circuits '*' before touching resource.data.subject,
-    // and keeps direct resource.data.subject so Firestore's list query analyzer can prove where('subject', '=='/'in', ...).
-    function canReadResourceSubject() {
-      let u = get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data;
-      let allowed = u.get('allowedSubjects', []);
-      return u.get('status', '') == 'approved'
+    function canUserUseBatch(userData, subj, grade) {
+      let allowed = userData.get('allowedSubjects', []);
+      let levels = userData.get('allowedLevels', []);
+      return userData.get('status', '') == 'approved'
         && allowed is list
-        && ('*' in allowed || resource.data.subject in allowed);
+        && levels is list && levels.size() >= 1
+        && ('*' in allowed || subj in allowed)
+        && (
+          ('THCS' in levels && 'THPT' in levels && (grade == 0 || (grade >= 6 && grade <= 12)))
+          || isGradeAllowedByLevels(levels, grade)
+        );
     }
 
-    function canCallerUseTwoSubjects(subj1, subj2) {
+    // No-arg reader helper: short-circuits '*' and dual-level ['THCS','THPT'] cleanly,
+    // and keeps direct resource.data.subject / resource.data.grade so Firestore's list query analyzer
+    // proves where('subject', '=='/'in', ...) + where('grade', '>=', ...).where('grade', '<=', ...) via (subject, grade) composite index.
+    function canReadResourceSubjectAndGrade() {
       let u = get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data;
       let allowed = u.get('allowedSubjects', []);
+      let levels = u.get('allowedLevels', []);
       return u.get('status', '') == 'approved'
         && allowed is list
-        && ('*' in allowed || (subj1 in allowed && subj2 in allowed));
+        && levels is list && levels.size() >= 1
+        && ('*' in allowed || resource.data.subject in allowed)
+        && (
+          ('THCS' in levels && 'THPT' in levels)
+          || ('THCS' in levels && resource.data.grade >= 6 && resource.data.grade <= 9)
+          || ('THPT' in levels && resource.data.grade >= 10 && resource.data.grade <= 12)
+        );
+    }
+
+    function canCallerUseTwoSubjectGrades(subj1, grade1, subj2, grade2) {
+      let u = get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data;
+      let allowed = u.get('allowedSubjects', []);
+      let levels = u.get('allowedLevels', []);
+      return u.get('status', '') == 'approved'
+        && allowed is list
+        && levels is list && levels.size() >= 1
+        && ('*' in allowed || (subj1 in allowed && subj2 in allowed))
+        && isGradeAllowedByLevels(levels, grade1)
+        && isGradeAllowedByLevels(levels, grade2);
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -199,6 +233,13 @@ service cloud.firestore {
         && rawList.toSet().size() == rawList.size()
         && rawList.toSet().hasOnly(['math', 'it', 'lit', 'eng', 'khtn', 'phy', 'chem', 'bio', 'lsdl', 'hist', 'geo', 'gdcd', 'ktpl', 'tech', '*'].toSet())
         && (!('*' in rawList) || rawList.size() == 1);
+    }
+
+    function isValidAllowedLevels(rawList) {
+      return rawList is list
+        && rawList.size() >= 1 && rawList.size() <= 2
+        && rawList.toSet().size() == rawList.size()
+        && rawList.toSet().hasOnly(['THCS', 'THPT'].toSet());
     }
 
     function isValidImageDataUrl(url) {
@@ -291,7 +332,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'email', 'displayName', 'photoURL', 'status', 'role',
-          'note', 'requestedSubjects', 'allowedSubjects',
+          'note', 'requestedSubjects', 'allowedSubjects', 'allowedLevels',
           'reviewNote', 'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
@@ -307,6 +348,7 @@ service cloud.firestore {
         && (!('note' in data) || (data.note is string && data.note.size() <= 300))
         && (!('requestedSubjects' in data) || isValidRequestedSubjects(data.requestedSubjects))
         && (!('allowedSubjects' in data) || isValidAllowedSubjects(data.allowedSubjects))
+        && (!('allowedLevels' in data) || isValidAllowedLevels(data.allowedLevels))
         && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300))
         && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 100))
         && (!('reviewedAt' in data) || data.reviewedAt is timestamp);
@@ -418,13 +460,14 @@ service cloud.firestore {
       let adm = isAdminToken();
       let uid = request.auth.uid;
       return isValidSharedQuestion(d)
-        && (adm || canUserUseSubject(get(/databases/$(database)/documents/user_access/$(uid)).data, d.subject))
+        && (adm || canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(uid)).data, d.subject, d.grade))
         && d.ownerId == uid
         && d.id == questionId
         && d.createdAt == request.time
         && d.updatedAt == request.time
         && isValidAuthorNameOnCreate(d.authorName)
         && (adm || (('approvalStatus' in d) && d.approvalStatus == 'draft'))
+        && (adm || (d.get('usedCount', 0) == 0 && d.get('lastUsedAt', 0) == 0 && d.get('lastUsedLabel', '') == ''))
         && (
           !('batchId' in d) || d.batchId == ''
           || get(/databases/$(database)/documents/import_batches/$(d.batchId)).data.get('ownerId', '') == uid
@@ -438,19 +481,77 @@ service cloud.firestore {
       let uid = request.auth.uid;
       let changed = d.diff(old).affectedKeys();
       return d.updatedAt == request.time
-        && (adm || (old.get('ownerId', '') == uid && canCallerUseTwoSubjects(old.get('subject', ''), d.get('subject', ''))))
+        && (adm || (old.get('ownerId', '') == uid && canCallerUseTwoSubjectGrades(old.get('subject', ''), old.get('grade', 0), d.get('subject', ''), d.get('grade', 0))))
         && (
           (
             changed.hasOnly(['lastUsedLabel', 'lastUsedAt', 'usedCount', 'updatedAt'])
             && isValidUsageFields(d)
+            && (
+              adm
+              || (
+                d.get('usedCount', 0) >= old.get('usedCount', 0)
+                && d.get('usedCount', 0) <= old.get('usedCount', 0) + 1
+                && d.get('lastUsedAt', 0) >= old.get('lastUsedAt', 0)
+              )
+            )
           )
           || (
             isValidSharedQuestion(d)
             && !changed.hasAny(['id', 'ownerId', 'authorName', 'createdAt', 'batchId', 'sourceFile'])
             && (
               adm
-              || (('approvalStatus' in d) && d.approvalStatus == 'draft')
+              || (
+                ('approvalStatus' in d) && d.approvalStatus == 'draft'
+                && !changed.hasAny(['usedCount', 'lastUsedAt', 'lastUsedLabel'])
+              )
             )
+          )
+        );
+    }
+
+    function canSelfCompleteLegacyUserAccess() {
+      let old = resource.data;
+      let d = request.resource.data;
+      let changed = d.diff(old).affectedKeys();
+      let oldStatus = old.get('status', '');
+      let hasOldSubjs = old.get('allowedSubjects', []) is list && old.get('allowedSubjects', []).size() >= 1;
+      let hasOldLvls = old.get('allowedLevels', []) is list && old.get('allowedLevels', []).size() >= 1;
+      return oldStatus in ['pending', 'approved']
+        && d.status == 'approved'
+        && (
+          // Case 1: Legacy user who already has Admin-assigned allowedSubjects (including ['*']), missing ONLY allowedLevels
+          (
+            hasOldSubjs
+            && !hasOldLvls
+            && ('allowedLevels' in d)
+            && isValidAllowedLevels(d.allowedLevels)
+            && (
+              (oldStatus == 'approved' && changed.hasOnly(['allowedLevels', 'note', 'updatedAt']))
+              || (oldStatus == 'pending' && changed.hasOnly(['status', 'allowedLevels', 'note', 'updatedAt']))
+            )
+          )
+          // Case 2: Legacy user who already has allowedLevels, missing ONLY allowedSubjects
+          || (
+            !hasOldSubjs
+            && hasOldLvls
+            && ('allowedSubjects' in d)
+            && isValidRequestedSubjects(d.allowedSubjects)
+            && d.allowedSubjects.size() >= 1
+            && (
+              (oldStatus == 'approved' && changed.hasOnly(['allowedSubjects', 'requestedSubjects', 'note', 'updatedAt']))
+              || (oldStatus == 'pending' && changed.hasOnly(['status', 'allowedSubjects', 'requestedSubjects', 'note', 'updatedAt']))
+            )
+          )
+          // Case 3: Legacy pending or approved user missing BOTH allowedSubjects and allowedLevels
+          || (
+            !hasOldSubjs
+            && !hasOldLvls
+            && ('allowedSubjects' in d)
+            && isValidRequestedSubjects(d.allowedSubjects)
+            && d.allowedSubjects.size() >= 1
+            && ('allowedLevels' in d)
+            && isValidAllowedLevels(d.allowedLevels)
+            && changed.hasOnly(['status', 'allowedSubjects', 'allowedLevels', 'requestedSubjects', 'note', 'updatedAt'])
           )
         );
     }
@@ -465,7 +566,7 @@ service cloud.firestore {
         && (
           (
             isAdmin()
-            && (request.resource.data.status != 'approved' || request.resource.data.get('allowedSubjects', []).size() >= 1)
+            && (request.resource.data.status != 'approved' || (request.resource.data.get('allowedSubjects', []).size() >= 1 && ('allowedLevels' in request.resource.data)))
           )
           || (
             isAuthenticated()
@@ -473,9 +574,13 @@ service cloud.firestore {
             && request.auth.token.get('email', '') is string
             && request.resource.data.email == request.auth.token.get('email', '').lower()
             && isValidAuthorNameOnCreate(request.resource.data.displayName)
-            && request.resource.data.status == 'pending'
+            && request.resource.data.status == 'approved'
             && request.resource.data.role == 'teacher'
-            && request.resource.data.get('allowedSubjects', []).size() == 0
+            && ('allowedSubjects' in request.resource.data)
+            && isValidRequestedSubjects(request.resource.data.allowedSubjects)
+            && request.resource.data.allowedSubjects.size() >= 1
+            && ('allowedLevels' in request.resource.data)
+            && isValidAllowedLevels(request.resource.data.allowedLevels)
             && request.resource.data.get('reviewNote', '') == ''
             && request.resource.data.get('reviewedBy', '') == ''
             && !('reviewedAt' in request.resource.data)
@@ -487,46 +592,46 @@ service cloud.firestore {
           (
             isAdmin()
             && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
-            && (request.resource.data.status != 'approved' || request.resource.data.get('allowedSubjects', []).size() >= 1)
+            && (request.resource.data.status != 'approved' || (request.resource.data.get('allowedSubjects', []).size() >= 1 && ('allowedLevels' in request.resource.data)))
           )
           || (
             isAuthenticated()
             && request.auth.uid == userId
-            && (
-              resource.data.get('status', '') == 'pending'
-              || (
-                resource.data.get('status', '') == 'approved'
-                && resource.data.get('allowedSubjects', []) is list
-                && resource.data.get('allowedSubjects', []).size() == 0
-              )
-            )
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['requestedSubjects', 'note', 'updatedAt'])
+            && canSelfCompleteLegacyUserAccess()
           )
         );
       allow delete: if isAdmin();
     }
 
     match /shared_questions/{questionId} {
-      allow get: if isAdmin() || (isAuthenticated() && canReadResourceSubject());
+      allow get: if isAdmin()
+        || (
+          isAuthenticated()
+          && canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
+        );
       allow list: if request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 200
-        && (isAdmin() || (isAuthenticated() && canReadResourceSubject()));
+        && (isAdmin() || (isAuthenticated() && canReadResourceSubjectAndGrade()));
       allow create: if isAuthenticated() && canCreateSharedQuestion(questionId);
       allow update: if isAuthenticated() && canUpdateSharedQuestion();
       allow delete: if isAdmin()
         || (
           isAuthenticated()
           && resource.data.get('ownerId', '') == request.auth.uid
-          && canUserUseSubject(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''))
+          && canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
         );
     }
 
     match /import_batches/{batchId} {
-      allow get: if isAdmin() || (isAuthenticated() && canReadResourceSubject());
+      allow get: if isAdmin()
+        || (
+          isAuthenticated()
+          && canUserUseBatch(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
+        );
       allow list: if request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 20
-        && (isAdmin() || (isAuthenticated() && canReadResourceSubject()));
+        && (isAdmin() || (isAuthenticated() && canReadResourceSubjectAndGrade()));
       allow create: if isAuthenticated()
         && isValidImportBatch(request.resource.data)
-        && (isAdminToken() || canUserUseSubject(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, request.resource.data.subject))
+        && (isAdminToken() || canUserUseBatch(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, request.resource.data.subject, request.resource.data.grade))
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.id == batchId
         && request.resource.data.createdAt == request.time
@@ -536,7 +641,7 @@ service cloud.firestore {
         || (
           isAuthenticated()
           && resource.data.get('ownerId', '') == request.auth.uid
-          && canUserUseSubject(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''))
+          && canUserUseBatch(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
         );
     }
 
@@ -548,7 +653,7 @@ service cloud.firestore {
         && (isAdminToken() || resource.data.ownerId == request.auth.uid);
       allow create: if isAuthenticated()
         && isValidExamProfile(request.resource.data)
-        && (isAdminToken() || canUserUseSubject(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, request.resource.data.subject))
+        && (isAdminToken() || canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, request.resource.data.subject, request.resource.data.grade))
         && request.resource.data.id == profileId
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.createdAt == request.time
@@ -571,13 +676,19 @@ service cloud.firestore {
           || (
             isAuthenticated()
             && resource.data.get('ownerId', '') == request.auth.uid
-            && canCallerUseTwoSubjects(resource.data.get('subject', ''), request.resource.data.subject)
+            && resource.data.get('reviewStatus', '') != 'approved'
+            && canCallerUseTwoSubjectGrades(resource.data.get('subject', ''), resource.data.get('grade', 0), request.resource.data.subject, request.resource.data.grade)
             && request.resource.data.reviewStatus in ['draft', 'pending_review']
             && areImmutableFieldsUnchanged(['reviewNote', 'reviewedBy', 'reviewedAt'])
           )
         );
-      allow delete: if isApprovedUser()
-        && (isAdminToken() || resource.data.get('ownerId', '') == request.auth.uid);
+      allow delete: if isAdmin()
+        || (
+          isAuthenticated()
+          && resource.data.get('ownerId', '') == request.auth.uid
+          && resource.data.get('reviewStatus', '') != 'approved'
+          && canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
+        );
     }
 
     match /{document=**} {

@@ -36,7 +36,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="form-group">
             <label>Khối lớp</label>
             <select class="form-control" id="impGrade">
-              ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(m.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+              ${ExamApp.Presets.getAllowedGrades(m.subject).map(g => `<option value="${g}" ${Number(m.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
             </select>
           </div>
           <div class="form-group">

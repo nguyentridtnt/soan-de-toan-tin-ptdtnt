@@ -7,7 +7,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     account: {
       title: '⚙️ Tài khoản & Cài đặt',
       desc: 'Đăng nhập/đăng xuất Gmail, dán 1 API Key AI dùng chung toàn web, đồng bộ Hồ sơ đề lên Đám mây & duyệt Tổ chuyên môn, sao lưu dữ liệu.',
-      tip: 'Admin Nguyentridtnt01@gmail.com duyệt và xóa tài khoản người dùng tại tab này.'
+      tip: 'Admin Nguyentridtnt01@gmail.com theo dõi, đổi khối dạy THCS/THPT, đổi môn dạy, khóa hoặc xóa tài khoản tại tab này.'
     },
     setup: {
       title: '1. Thiết lập & Thang điểm',
@@ -749,43 +749,43 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     {
       selector: '.btn-acc-adm-approve',
       help: {
-        title: 'Phê duyệt tài khoản & Gán môn giảng dạy',
-        desc: 'Tích chọn đúng môn thầy/cô phụ trách ở khung bên dưới rồi bấm nút này để mở khóa truy cập ngay lập tức vào đúng môn được giao.'
+        title: 'Mở khóa / Kích hoạt tài khoản & Lưu môn, khối',
+        desc: 'Tích chọn khối dạy (THCS/THPT) và môn giảng dạy ở khung bên dưới rồi bấm để mở khóa hoặc kích hoạt lại tài khoản ngay lập tức.'
       }
     },
     {
       selector: '.btn-acc-adm-save-subj',
       help: {
-        title: 'Cập nhật phân quyền môn học',
-        desc: 'Lưu thay đổi danh sách môn giảng dạy của giáo viên (hệ thống trên máy giáo viên sẽ tự đồng bộ phạm vi môn mới ngay lập tức).'
+        title: 'Lưu đổi môn dạy & khối THCS/THPT',
+        desc: 'Lưu thay đổi khối dạy (THCS/THPT) và danh sách môn của giáo viên — hệ thống trên máy giáo viên sẽ tự đồng bộ phạm vi mới ngay lập tức.'
       }
     },
     {
       selector: '.admin-subj-picker',
       help: {
-        title: 'Chọn môn học được phép soạn đề',
-        desc: 'Tích 1 môn (VD: chỉ Toán hoặc chỉ Ngữ văn), nhiều môn (VD: Toán + Tin), hoặc "Tất cả 14 môn" cho Ban Giám hiệu / Tổ trưởng.'
+        title: 'Chọn khối dạy (THCS / THPT) & môn được soạn đề',
+        desc: 'Admin có thể đổi khối dạy (THCS Lớp 6–9, THPT Lớp 10–12, hoặc cả 2) và đổi môn giảng dạy (1 môn, nhiều môn hoặc Tất cả 14 môn) cho từng giáo viên.'
       }
     },
     {
       selector: '.btn-acc-adm-reject',
       help: {
-        title: 'Từ chối / Thu hồi quyền sử dụng',
-        desc: 'Tạm khóa truy cập của tài khoản Gmail này kèm ghi chú lý do (có thể duyệt mở lại sau nếu cần).'
+        title: 'Tạm khóa quyền truy cập tài khoản',
+        desc: 'Khóa truy cập của tài khoản Gmail này kèm ghi chú lý do (người dùng sẽ không vào được web cho đến khi Admin mở khóa lại).'
       }
     },
     {
       selector: '.btn-acc-adm-delete',
       help: {
-        title: 'Xóa vĩnh viễn tài khoản khỏi danh sách',
-        desc: 'Xóa hồ sơ tài khoản Gmail này và khóa quyền truy cập hệ thống ngay lập tức.'
+        title: 'Xóa tài khoản khỏi danh sách người dùng',
+        desc: 'Xóa hồ sơ tài khoản Gmail này khỏi hệ thống (người dùng đang mở web sẽ bị đăng xuất/yêu cầu đăng ký lại).'
       }
     },
     {
       selector: '.btn-acc-adm-tab',
       help: {
-        title: 'Lọc danh sách giáo viên theo trạng thái duyệt',
-        desc: 'Chuyển nhanh giữa các nhóm: Chờ duyệt / Chưa gán môn, Đã phân quyền, Từ chối hoặc Tất cả.'
+        title: 'Lọc danh sách giáo viên theo trạng thái',
+        desc: 'Chuyển nhanh giữa các nhóm: Tất cả, Đang hoạt động, Đã khóa hoặc Chưa đủ môn/khối.'
       }
     },
     {
@@ -1107,8 +1107,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="guide-step-grid">
           <div class="guide-step-card">
             <div class="guide-step-num">Bước 1</div>
-            <h4>Đăng nhập Gmail &amp; Chờ phê duyệt</h4>
-            <p>Khi mở web tại địa chỉ <code>nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt</code>, bấm <strong>Đăng nhập bằng tài khoản Gmail</strong>. Tài khoản mới sẽ tự gửi yêu cầu tới Tổ trưởng (<code>Nguyentridtnt01@gmail.com</code>). Ngay khi Tổ trưởng bấm <strong>Duyệt</strong>, màn hình sẽ tự mở khóa.</p>
+            <h4>Đăng nhập Gmail &amp; Chọn môn, khối THCS/THPT</h4>
+            <p>Khi mở web tại địa chỉ <code>nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt</code>, bấm <strong>Đăng nhập bằng tài khoản Gmail</strong>, tích chọn <strong>Khối dạy (THCS 6–9 / THPT 10–12)</strong> và <strong>Môn giảng dạy</strong> rồi bấm xác nhận để <strong>vào sử dụng ngay lập tức</strong> (không cần chờ duyệt). Quản trị viên (<code>Nguyentridtnt01@gmail.com</code>) vẫn nắm danh sách và có thể hỗ trợ đổi khối dạy, đổi môn dạy, khóa hoặc xóa tài khoản khi cần.</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Bước 2</div>
@@ -1118,7 +1118,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="guide-step-card">
             <div class="guide-step-num">Bước 3</div>
             <h4>Chọn hoặc Tạo Hồ sơ đề kiểm tra</h4>
-            <p>Ở thanh menu bên trái, mục <strong>Hồ sơ đề đang soạn</strong> cho phép chọn đề có sẵn hoặc bấm <strong>+ Tạo mới</strong> (chọn Môn Toán/Tin, Khối 6–12, Giữa kì/Cuối kì). Mọi thay đổi được tự động lưu ngay trên trình duyệt.</p>
+            <p>Ở thanh menu bên trái, mục <strong>Hồ sơ đề đang soạn</strong> cho phép chọn đề có sẵn hoặc bấm <strong>+ Tạo mới</strong> đúng môn học và khối THCS/THPT đã chọn. Mọi thay đổi được tự động lưu ngay trên trình duyệt.</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Mẹo hay</div>

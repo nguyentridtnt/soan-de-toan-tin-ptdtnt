@@ -137,7 +137,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const validGrades = ExamApp.Presets.getGradesForSubject(m.subject);
     if (!validGrades.includes(Number(m.grade))) {
-      m.grade = ExamApp.Presets.getSubjectInfo(m.subject).defaultGrade || validGrades[0] || 10;
+      const defGr = ExamApp.Presets.getSubjectInfo(m.subject).defaultGrade;
+      m.grade = (defGr && validGrades.includes(defGr))
+        ? defGr
+        : (validGrades.includes(8) && validGrades[validGrades.length - 1] <= 9 ? 8 : validGrades[validGrades.length - 1]);
       m.levelSchool = m.grade <= 9 ? 'THCS' : 'THPT';
     }
     const gradeOptions = validGrades.map(g => {
@@ -175,12 +178,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               ${ExamApp.Presets.renderSubjectOptionsHtml(m.subject, { withGradeHint: true })}
             </select>
             ${(ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjects === 'function' && Array.isArray(ExamApp.CloudBank.getAllowedSubjects()))
-              ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;">🔒 Phân quyền môn của tài khoản: <strong>${esc(ExamApp.CloudBank.getAllowedSubjectsLabel())}</strong></div>`
+              ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;">🔒 Phân quyền môn: <strong>${esc(ExamApp.CloudBank.getAllowedSubjectsLabel())}</strong></div>`
               : ''}
           </div>
           <div class="form-group">
             <label>Khối lớp</label>
             <select class="form-control" id="metaGrade">${gradeOptions}</select>
+            ${(ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedLevels === 'function' && Array.isArray(ExamApp.CloudBank.getAllowedLevels()))
+              ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;">🏫 Khối dạy: <strong>${esc(ExamApp.CloudBank.getAllowedLevelsLabel())}</strong></div>`
+              : ''}
           </div>
           <div class="form-group">
             <label>Học kì / Kì kiểm tra</label>
@@ -594,7 +600,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const sInfo = ExamApp.Presets.getSubjectInfo(m.subject);
           const validGrs = ExamApp.Presets.getGradesForSubject(m.subject);
           if (!validGrs.includes(Number(m.grade))) {
-            m.grade = sInfo.defaultGrade || validGrs[0] || 10;
+            const defGr = sInfo.defaultGrade;
+            m.grade = (defGr && validGrs.includes(defGr))
+              ? defGr
+              : (validGrs.includes(8) && validGrs[validGrs.length - 1] <= 9 ? 8 : validGrs[validGrs.length - 1]);
             m.levelSchool = m.grade <= 9 ? 'THCS' : 'THPT';
           }
           m.duration = sInfo.defaultDuration || m.duration;
