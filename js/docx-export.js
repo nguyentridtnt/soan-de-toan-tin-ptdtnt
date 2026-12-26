@@ -1285,7 +1285,7 @@ window.ExamApp = window.ExamApp || {};
         {
           align: 'center',
           lines: [
-            { text: m.department, bold: true, sizePt: 11 },
+            { text: m.department, bold: false, sizePt: 11 },
             { text: m.school, bold: true, sizePt: 11 },
             { text: examStatusTitle, bold: true, sizePt: 11 },
             { text: `(Đề thi có ${pageStr} trang)`, italic: true, sizePt: 11, rawRunsXml: buildWordDynamicPageCountRuns(22, pageStr) }
@@ -1416,7 +1416,7 @@ window.ExamApp = window.ExamApp || {};
       ? ExamApp.Presets.getActivePartRomans(baseExam)
       : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
 
-    doc.p(m.department, { bold: true, align: 'center', sizePt: 12, before: 0, after: 15 });
+    doc.p(m.department, { bold: false, align: 'center', sizePt: 12, before: 0, after: 15 });
     doc.p(m.school, { bold: true, align: 'center', sizePt: 12, before: 0, after: 20 });
     doc.p(`ĐÁP ÁN ${m.examType.toUpperCase()} - NĂM HỌC ${m.schoolYear}`, { bold: true, align: 'center', sizePt: 12.5, before: 10, after: 15 });
     doc.p(`Môn : ${subjName} ${m.grade}`, { bold: true, align: 'center', sizePt: 12, before: 0, after: 15 });
@@ -2084,7 +2084,7 @@ window.ExamApp = window.ExamApp || {};
       {
         align: 'center',
         lines: [
-          { text: 'SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', bold: true, sizePt: 11, align: 'center' },
+          { text: 'SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', bold: false, sizePt: 11, align: 'center' },
           { text: 'TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH', bold: true, sizePt: 10.5, align: 'center' }
         ]
       },

@@ -670,6 +670,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     },
     {
+      selector: '.btn-slot-ai-fix',
+      help: {
+        title: 'AI tạo & thay câu khớp 100% Ma trận – Đặc tả',
+        desc: 'Nhờ AI đề xuất ngay 1 câu mới khớp đúng Bài học, Mức độ nhận thức và YCCĐ của ô này, thay vào Đề và tự động cập nhật vào Ngân hàng câu hỏi.'
+      }
+    },
+    {
       selector: '.btn-approve-q',
       help: {
         title: 'Duyệt Chuẩn Tổ / Chuyển về Bản nháp',

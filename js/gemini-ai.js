@@ -1633,8 +1633,9 @@ ${JSON.stringify(batch)}`;
       ? `\nNGỮ CẢNH ĐẶC BIỆT – ĐÂY LÀ ĐỀ KIỂM TRA GỐC (${ExamApp.Presets.getSubjectName(o.subject)} Lớp ${o.grade || 12}${o.examTitle ? ` – ${o.examTitle}` : ''}) CHUẨN BỊ ĐEM TRỘN & IN ẤN CHÍNH THỨC:
 - PHẢI tự giải lại từng câu hỏi từ đầu như một giáo viên chấm thẩm định độc lập.
 - Kiểm tra chặt chẽ điều kiện xác định, giả thiết bài toán (không thiếu điều kiện, không mâu thuẫn dữ kiện, không vượt quá YCCĐ lớp ${o.grade || 12}).
+- **ĐỐI CHIẾU CHẶT MA TRẬN – ĐẶC TẢ**: Nếu phần tử có trường \`matrixSpec\` (gồm \`unitName\`, \`level\`, \`competency\`, \`yccd\`, \`tfLevels\`, \`mismatchReason\`), PHẢI kiểm tra câu hỏi có khớp đúng Bài học, Mức độ nhận thức (Biết/Hiểu/Vận dụng) và YCCĐ yêu cầu hay không. Nếu câu hiện tại bị lệch Bài học / sai Mức độ / lệch YCCĐ (\`mismatchReason\` không rỗng hoặc nội dung không thuộc \`matrixSpec.unitName\`), PHẢI viết lại / đề xuất câu hỏi thay thế trong \`fixed\` sao cho **100% chuẩn xác về chuyên môn VÀ khớp chặt \`matrixSpec\`** (đúng bài học, đúng mức độ, đúng YCCĐ và đúng phân tầng 4 ý Đ/S nếu có).
 - Với câu Nhiều lựa chọn: xác minh tồn tại DUY NHẤT 1 phương án đúng khớp hoàn toàn với trường "answer", 3 phương án còn lại đều khác đáp án đúng và hợp lí (nếu đề bị 0 phương án đúng hoặc 2 phương án cùng đúng thì sửa ngay phương án nhiễu / đáp án và báo mức "major").
-- Với câu Đúng – Sai: tự giải lại từng mệnh đề a), b), c), d) để kiểm chứng đúng/sai 100%.
+- Với câu Đúng – Sai: tự giải lại từng mệnh đề a), b), c), d) để kiểm chứng đúng/sai 100%, giữ đúng mức độ 4 ý theo \`matrixSpec.tfLevels\` (nếu có).
 - Với câu Trả lời ngắn: tự tính kết quả cuối cùng, kiểm tra quy tắc làm tròn và đơn vị.
 - Với câu Tự luận: kiểm tra biểu điểm từng bước (bội số 0,25đ) khớp tổng điểm và lời giải chặt chẽ.\n`
       : '';
@@ -1645,6 +1646,16 @@ ${JSON.stringify(batch)}`;
       const slice = list.slice(start, start + batchSize);
       const payload = slice.map(q => {
         const hint = offlineHints.get(q.id);
+        const sReq = q._slotReq || q.matrixSpec || null;
+        const matrixSpec = sReq ? {
+          unitId: sReq.unitId || (sReq.unitIds ? Array.from(sReq.unitIds)[0] : ''),
+          unitName: sReq.unitName || (sReq.unitNames ? Array.from(sReq.unitNames).join(' · ') : ''),
+          level: sReq.level || undefined,
+          competency: sReq.competency || (Array.isArray(sReq.tfCompetencies) ? sReq.tfCompetencies.join('/') : ''),
+          yccd: String(sReq.yccd || '').slice(0, 260) || undefined,
+          tfLevels: Array.isArray(sReq.tfLevels) && sReq.tfLevels.length === 4 ? sReq.tfLevels : undefined,
+          mismatchReason: q._matrixMismatchReason || undefined
+        } : undefined;
         return {
           id: q.id,
           slotLabel: q.slotLabel || undefined,
@@ -1652,6 +1663,8 @@ ${JSON.stringify(batch)}`;
           grade: Number(q.grade) || 12,
           type: q.type,
           level: q.level || 'hieu',
+          unitId: q.unitId || '',
+          matrixSpec,
           content: String(q.content || ''),
           options: q.type === 'mcq' ? (q.options || []) : undefined,
           answer: (q.type === 'mcq' || q.type === 'short') ? q.answer : undefined,
@@ -1666,10 +1679,10 @@ ${JSON.stringify(batch)}`;
       });
 
       const prompt = `Bạn là Tổ trưởng chuyên môn Toán – Tin phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống).${origExamCtx}
-Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (về tính đúng/sai chuyên môn, đáp án, lời giải, chuẩn công thức toán học và hình vẽ SVG theo SGK):
+Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (về tính đúng/sai chuyên môn, độ khớp Ma trận – Đặc tả, đáp án, lời giải, chuẩn công thức toán học và hình vẽ SVG theo SGK):
 
 YÊU CẦU RÀ SOÁT & ĐIỀU CHỈNH:
-1. **Kiểm tra tính đúng/sai Toán học / Tin học**: Tự giải lại cẩn thận từng câu. Kiểm tra đề bài có đủ điều kiện và chặt chẽ chưa, phép tính đúng chưa, đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp phép giải không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không. Nếu sai đáp án hoặc lời giải mâu thuẫn (như lời giải tự sửa ý d nhưng gán sai Đúng/Sai) thì PHẢI sửa chuẩn xác cả đáp án lẫn lời giải sạch sẽ, ngắn gọn.
+1. **Kiểm tra tính đúng/sai Toán học / Tin học & độ khớp Ma trận – Đặc tả**: Tự giải lại cẩn thận từng câu. Kiểm tra đề bài có đủ điều kiện và chặt chẽ chưa, phép tính đúng chưa, đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp phép giải không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không. Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` và nêu rõ lý do trong \`issues\`. Nếu sai đáp án hoặc lời giải mâu thuẫn thì PHẢI sửa chuẩn xác cả đáp án lẫn lời giải sạch sẽ, ngắn gọn.
 2. **Chuẩn hóa công thức Toán học & trình bày chuẩn SGK Việt Nam**:
    - Mọi biểu thức toán bọc chuẩn trong cặp \`$...$\` (trong JSON escape \`\\\\\` trước lệnh LaTeX; KHÔNG dùng \`\\(...\\)\` hay \`\\[...\\]\`, KHÔNG để chuỗi \`\\n\` literal hay tiếng Việt trần dính trong \`$...$\`).
    - Dùng dấu chấm phẩy \`;\` phân cách tọa độ điểm/vectơ/khoảng/đoạn chuẩn SGK Việt Nam (VD: \`$A(1; 2; 3)$\`, \`$\\vec{a} = (1; -2; 0)$\`, \`$(-\\infty; 1)$\`, \`$[0; 2]$\`).
@@ -1681,7 +1694,7 @@ YÊU CẦU RÀ SOÁT & ĐIỀU CHỈNH:
    - Nếu câu hỏi có/cần **Đồ thị hàm số** (như có \`[Đồ thị ...]\` nhưng \`hasSvg: false\` hoặc hình sai): trả về \`"graphSpec": {"expr":"JS math expr","expr2":"","xmin":-4,"xmax":4,"ymin":-4,"ymax":5,"label":"..."}\`.
    - Nếu câu hỏi Hình học không gian cần vẽ hình minh họa chuẩn SGK: trả về \`"solidSpec": {"shape":"pyramid_tri|pyramid_tri_sa|pyramid_quad|pyramid_quad_sa|frustum_quad|prism_tri|prism_tri_oblique|box|cone|frustum_cone|cylinder|sphere","vertices":"S,A,B,C,D","showHeight":true,"showRightAngle":true,"showDiagonals":true,"dimH":"h","dimBase":"a"}\`.
    - Nếu câu đã có ảnh tải lên (\`hasImage: true\`) hoặc \`hasSvg: true\` và hình đã đúng chuẩn thì để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\`.
-4. Nếu câu hỏi đã hoàn toàn chính xác, công thức và hình vẽ chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
+4. Nếu câu hỏi đã hoàn toàn chính xác, khớp Ma trận – Đặc tả, công thức và hình vẽ chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
 
 Danh sách câu hỏi cần rà soát:
 ${JSON.stringify(payload)}
@@ -1885,21 +1898,27 @@ Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm v
       return `${idx + 1}. [${(aq && aq.type) || 'mcq'}] ${txt}`;
     }).join('\n');
 
+    const strictSpec = Boolean(c.strictMatrixSpec);
     const slotLines = slots.map((s, idx) => {
       const tfInfo = Array.isArray(s.tfLevels) && s.tfLevels.length === 4
         ? ` | Mức độ 4 ý (a,b,c,d): [${s.tfLevels.join(', ')}]`
         : '';
-      const dupOf = s.duplicateOfLabel ? ` | Đang trùng với: ${s.duplicateOfLabel}` : '';
+      const dupOf = s.duplicateOfLabel ? ` | Lý do cần thay: ${s.reason || ('Đang trùng với ' + s.duplicateOfLabel)}` : (s.reason ? ` | Lý do cần thay: ${s.reason}` : '');
+      const yccdTxt = s.yccd ? ` | YCCĐ Đặc tả: "${String(s.yccd).replace(/\s+/g, ' ').trim().slice(0, 220)}"` : '';
       const oldTxt = String(s.originalContent || '').replace(/\s+/g, ' ').trim().slice(0, 180);
-      return `${idx + 1}. slotKey="${s.slotKey || ('slot_' + idx)}" | Vị trí: ${s.slotLabel || ('Câu ' + (idx + 1))} | Dạng: ${typeDesc[s.type] || s.type} | type="${s.type}" | chapterId="${s.chapterId || ''}" | unitId="${s.unitId || ''}" (${s.unitName || 'Cùng chủ đề'}) | level="${s.level || 'hieu'}" (${levelDesc[s.level] || 'Thông hiểu'}) | competency="${s.competency || defComp}"${tfInfo}${dupOf}\n   Nội dung câu trùng cần bỏ: "${oldTxt}"`;
+      return `${idx + 1}. slotKey="${s.slotKey || ('slot_' + idx)}" | Vị trí: ${s.slotLabel || ('Câu ' + (idx + 1))} | Dạng: ${typeDesc[s.type] || s.type} | type="${s.type}" | chapterId="${s.chapterId || ''}" | unitId="${s.unitId || ''}" (${s.unitName || 'Cùng chủ đề'}) | level="${s.level || 'hieu'}" (${levelDesc[s.level] || 'Thông hiểu'}) | competency="${s.competency || defComp}"${tfInfo}${yccdTxt}${dupOf}\n   Nội dung câu cũ cần thay: "${oldTxt}"`;
     }).join('\n');
 
+    const matrixRule = strictSpec
+      ? `2. **BẮT BUỘC KHỚP CHẶT 100% MA TRẬN – BẢNG ĐẶC TẢ**: PHẢI giữ nguyên chính xác "type", "chapterId", "unitId", "level", "competency" (và đúng mức độ 4 ý Đ/S nếu có) của vị trí gốc; nội dung câu hỏi phải kiểm tra đúng Bài học (\`unitName\`) và Yêu cầu cần đạt (\`YCCĐ Đặc tả\`) đã nêu. KHÔNG tự ý đổi sang bài học hoặc mức độ khác.`
+      : `2. Giữ đúng dạng câu hỏi ("type": mcq|tf|short|essay). Ưu tiên giữ đúng "unitId", "chapterId", "level", "competency" và YCCĐ của vị trí gốc; chỉ đổi sang "unitId"/"chapterId" khác trong khung CT 2018 bên dưới nếu cần đa dạng hóa bài học (khi đó ghi rõ lý do trong "matrixNote").`;
+
     const prompt = `Bạn là tổ trưởng chuyên môn giỏi môn ${subjLabel} lớp ${grade}, đang soạn & thẩm định đề kiểm tra theo Công văn 7991/BGDĐT-GDTrH cho Trường PTDTNT tỉnh Tây Ninh.
-Trong đề/ngân hàng vừa phát hiện các câu hỏi bị TRÙNG hoặc RẤT GIỐNG NỘI DUNG. Hãy sáng tạo câu hỏi MỚI HOÀN TOÀN để thay thế cho từng vị trí bên dưới:
+Trong đề/ngân hàng vừa phát hiện các câu hỏi cần thay thế (do TRÙNG nội dung hoặc LỆCH MA TRẬN – ĐẶC TẢ). Hãy sáng tạo câu hỏi MỚI HOÀN TOÀN, chuẩn xác chuyên môn để thay thế cho từng vị trí bên dưới:
 
 YÊU CẦU BẮT BUỘC:
-1. Mỗi câu thay thế PHẢI khác hẳn ý tưởng, biểu thức, số liệu, ngữ cảnh so với "Nội dung câu trùng cần bỏ" và KHÔNG trùng với bất kỳ câu nào trong danh sách "CÁC CÂU ĐÃ CÓ" bên dưới.
-2. Giữ đúng dạng câu hỏi ("type": mcq|tf|short|essay). Ưu tiên giữ đúng "unitId", "chapterId", "level", "competency" của vị trí gốc; chỉ đổi sang "unitId"/"chapterId" khác trong khung CT 2018 bên dưới nếu cần đa dạng hóa bài học (khi đó ghi rõ lý do trong "matrixNote").
+1. Mỗi câu thay thế PHẢI khác hẳn ý tưởng, biểu thức, số liệu, ngữ cảnh so với "Nội dung câu cũ cần thay" và KHÔNG trùng với bất kỳ câu nào trong danh sách "CÁC CÂU ĐÃ CÓ" bên dưới.
+${matrixRule}
 3. Với môn Toán: mọi công thức, kí hiệu toán học PHẢI bọc chuẩn trong cặp $...$ (trong chuỗi JSON dùng hai dấu gạch chéo ngược \`\\\\\`, không dùng \\(...\\) hay \\[...\\]). Nếu có bảng số liệu thì dùng bảng Markdown chuẩn.
 4. KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong "options"; KHÔNG lặp "a)", "b)", "c)", "d)" trong "tfItems[i].text".
 5. Mọi câu BẮT BUỘC có "solution" (lời giải chi tiết, chính xác) và đáp án kiểm chứng kỹ. Câu Đúng-Sai bắt buộc đủ 4 ý có "text", "correct" (true/false), "level" (biet|hieu|vd). Câu Tự luận bắt buộc có "rubric" tổng điểm đúng bằng ${essayPt}.
@@ -1924,7 +1943,7 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     "unitId": "...",
     "level": "biet|hieu|vd",
     "competency": "${defComp}",
-    "matrixNote": "Ghi chú ngắn gọn nếu điều chỉnh bài/mức độ hoặc giữ nguyên Ma trận – Đặc tả",
+    "matrixNote": "Ghi chú ngắn gọn xác nhận khớp Ma trận – Đặc tả",
     "content": "Nội dung câu hỏi mới hoàn toàn",
     "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
     "answer": "A (hoặc đáp số ngắn cho short)",
@@ -1951,11 +1970,13 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
       q.slotKey = slot.slotKey || q.slotKey || `slot_${idx}`;
       q.subject = subject;
       q.grade = grade;
-      q.type = ['mcq', 'tf', 'short', 'essay'].includes(q.type) ? q.type : (slot.type || 'mcq');
-      q.chapterId = q.chapterId || slot.chapterId || '';
-      q.unitId = q.unitId || slot.unitId || '';
-      q.level = ['biet', 'hieu', 'vd'].includes(q.level) ? q.level : (slot.level || 'hieu');
-      q.competency = q.competency || slot.competency || defComp;
+      q.type = strictSpec ? (slot.type || q.type || 'mcq') : (['mcq', 'tf', 'short', 'essay'].includes(q.type) ? q.type : (slot.type || 'mcq'));
+      q.chapterId = strictSpec ? (slot.chapterId || q.chapterId || '') : (q.chapterId || slot.chapterId || '');
+      q.unitId = strictSpec ? (slot.unitId || q.unitId || '') : (q.unitId || slot.unitId || '');
+      q.level = strictSpec
+        ? (['biet', 'hieu', 'vd'].includes(slot.level) ? slot.level : (q.level || 'hieu'))
+        : (['biet', 'hieu', 'vd'].includes(q.level) ? q.level : (slot.level || 'hieu'));
+      q.competency = strictSpec ? (slot.competency || q.competency || defComp) : (q.competency || slot.competency || defComp);
       q.content = normalizeAiLatex(q.content || '');
       if (q.type === 'mcq') {
         q.options = Array.isArray(q.options) && q.options.length === 4

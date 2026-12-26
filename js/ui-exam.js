@@ -27,6 +27,66 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     return String(text || '').replace(/^\s*[a-d][\.\)\:]\s+/i, '').trim();
   }
 
+  function isSlotMatchingMatrix(q, slotReq, type) {
+    if (!q || !slotReq) return true;
+    if (type === 'tf') {
+      return Boolean(!slotReq.unitIds || slotReq.unitIds.size === 0 || slotReq.unitIds.has(q.unitId));
+    }
+    return Boolean((!slotReq.unitId || q.unitId === slotReq.unitId) && (!slotReq.level || q.level === slotReq.level));
+  }
+
+  function alignQuestionWithSlotSpec(q, slotSpec, profile) {
+    if (!q) return q;
+    const m = (profile && profile.meta) || {};
+    q.subject = m.subject || q.subject || 'math';
+    q.grade = Number(m.grade || q.grade || 12);
+    if (slotSpec) {
+      if (slotSpec.type) q.type = slotSpec.type;
+      const targetUnit = slotSpec.unitId || (slotSpec.unitIds && slotSpec.unitIds.size > 0 ? Array.from(slotSpec.unitIds)[0] : '');
+      if (targetUnit) q.unitId = targetUnit;
+      if (slotSpec.chapterId) q.chapterId = slotSpec.chapterId;
+      if (slotSpec.type !== 'tf' && slotSpec.level && ['biet', 'hieu', 'vd'].includes(slotSpec.level)) {
+        q.level = slotSpec.level;
+      }
+      const targetComp = slotSpec.competency || (Array.isArray(slotSpec.tfCompetencies) && slotSpec.tfCompetencies[0]) || '';
+      if (targetComp) q.competency = targetComp;
+      if (q.type === 'tf' && Array.isArray(q.tfItems) && q.tfItems.length === 4 && Array.isArray(slotSpec.tfLevels) && slotSpec.tfLevels.length === 4) {
+        q.tfItems = q.tfItems.map((it, idx) => Object.assign({}, it, {
+          text: cleanTfText(it.text || ''),
+          level: ['biet', 'hieu', 'vd'].includes(slotSpec.tfLevels[idx]) ? slotSpec.tfLevels[idx] : (it.level || 'hieu')
+        }));
+      }
+    }
+    if (Array.isArray(q.options)) q.options = q.options.map(o => cleanOptText(o));
+    if (Array.isArray(q.tfItems)) {
+      q.tfItems = q.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+    }
+    return q;
+  }
+
+  function persistExamQuestionsToBank(qs) {
+    const list = (Array.isArray(qs) ? qs : [qs]).filter(Boolean);
+    const saved = [];
+    list.forEach(q => {
+      const stored = ExamApp.Store.upsertQuestion(q, { skipSave: true, skipEmit: true });
+      if (stored) {
+        if (typeof ExamApp.Store.markQuestionModified === 'function') {
+          ExamApp.Store.markQuestionModified(stored);
+        }
+        saved.push(stored);
+      }
+    });
+    ExamApp.Store.save();
+    if (saved.length > 0 && ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function' && ExamApp.CloudBank.getStatus().signedIn) {
+      if (typeof ExamApp.CloudBank.syncModifiedQuestions === 'function') {
+        ExamApp.CloudBank.syncModifiedQuestions(saved, []).catch(() => {});
+      } else if (typeof ExamApp.CloudBank.flushPendingLocalChanges === 'function') {
+        ExamApp.CloudBank.flushPendingLocalChanges().catch(() => {});
+      }
+    }
+    return saved;
+  }
+
   function copyTextToClipboard(text) {
     const str = String(text || '');
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -170,19 +230,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             progBox.textContent = `Đang sinh ${label} (${step}/${total})...`;
           });
 
+          const matrixReqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+            ? ExamApp.Mixer.getMatrixRequirements(profile)
+            : { mcq: [], tf: [], short: [], essay: [] };
           const newAssigned = { mcq: [], tf: [], short: [], essay: [] };
+          const newlyGeneratedQs = [];
           let countSaved = 0;
           ['mcq', 'tf', 'short', 'essay'].forEach(t => {
             (gen[t] || []).forEach((q, idx) => {
               const sourceQ = q || (origData[t] || [])[idx];
               if (!sourceQ) return;
               if (q) {
-                const cleanQ = ExamApp.Store.clone(q);
-                if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
-                if (Array.isArray(cleanQ.tfItems)) {
-                  cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
-                }
-                const saved = ExamApp.Store.upsertQuestion(cleanQ);
+                const slotReq = (matrixReqs[t] || [])[idx] || null;
+                const cleanQ = alignQuestionWithSlotSpec(ExamApp.Store.clone(q), slotReq ? Object.assign({ type: t }, slotReq) : { type: t }, profile);
+                const saved = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
+                newlyGeneratedQs.push(saved);
                 newAssigned[t].push(saved.id);
                 countSaved++;
               } else {
@@ -194,6 +256,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (countSaved === 0) {
             throw new Error('AI chưa trả về câu hỏi mới nào. Thầy vui lòng kiểm tra API Key hoặc thử lại.');
           }
+          persistExamQuestionsToBank(newlyGeneratedQs);
 
           if (mode === 'save_backup') {
             ExamApp.Mixer.setAssignedObj(profile, 'backup', newAssigned);
@@ -324,7 +387,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <table class="exam-header-tbl official-header">
         <tr>
           <td style="width:49%;text-align:center;font-weight:700;font-size:11pt;">
-            ${esc(m.department)}<br>
+            <span style="font-weight:400;">${esc(m.department)}</span><br>
             ${esc(m.school)}<br>
             ${examStatusLabel}<br>
             <span style="font-weight:400;font-style:italic;">(Đề thi có <span class="exam-page-count">${pageStr}</span> trang)</span>
@@ -435,7 +498,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     return `<div class="a4-paper ans-key-paper" data-footer-left="Đáp án &amp; Hướng dẫn chấm">
       <div class="ans-key-header">
-        ${esc(m.department)}<br>
+        <span style="font-weight:400;">${esc(m.department)}</span><br>
         ${esc(m.school)}<br>
         ĐÁP ÁN ${esc(m.examType.toUpperCase())} - NĂM HỌC ${esc(m.schoolYear)}<br>
         Môn : ${subjName} ${m.grade}<br>
@@ -828,30 +891,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             if (!Array.isArray(generated) || generated.length === 0) {
               throw new Error('AI chưa trả về câu hỏi hợp lệ. Vui lòng thử lại.');
             }
-            const cleanQ = Object.assign({
-              subject: profile.meta.subject,
-              grade: Number(profile.meta.grade),
-              unitId: slotSpec.unitId,
-              chapterId: slotSpec.chapterId,
-              type,
-              level: slotSpec.level,
-              competency: slotSpec.competency
-            }, generated[0]);
-            cleanQ.type = type;
-            cleanQ.unitId = slotSpec.unitId;
-            cleanQ.level = slotSpec.level;
-            if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
-            if (Array.isArray(cleanQ.tfItems)) {
-              cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
-            }
-            const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
+            const cleanQ = alignQuestionWithSlotSpec(
+              Object.assign({ sourceFile: 'AI_khop_ma_tran' }, generated[0]),
+              Object.assign({ type }, slotSpec),
+              profile
+            );
+            const [savedQ] = persistExamQuestionsToBank([cleanQ]);
             const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
             targetAssigned[type][slotIdx] = savedQ.id;
             ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
             ExamApp.Mixer.setVariantsArr(profile, setKey, []);
             ExamApp.Store.save();
             ExamApp.App.closeModal();
-            ExamApp.App.showToast('AI đã sinh câu hỏi mới khớp đúng Ma trận – Đặc tả và thay vào đề!', 'success');
+            ExamApp.App.showToast('AI đã sinh câu hỏi mới khớp đúng Ma trận – Đặc tả, thay vào đề & cập nhật Ngân hàng!', 'success');
             onPicked();
           } catch (err) {
             ExamApp.App.showToast(err.message, 'error');
@@ -1105,10 +1157,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           continue;
         }
         let matchBadgeHtml = '';
+        let isMismatchedSlot = false;
         if (slotReq) {
-          const isUnitLvOk = type === 'tf'
-            ? (slotReq.unitIds && slotReq.unitIds.has(q.unitId))
-            : (q.unitId === slotReq.unitId && q.level === slotReq.level);
+          const isUnitLvOk = isSlotMatchingMatrix(q, slotReq, type);
+          isMismatchedSlot = !isUnitLvOk;
           const isCompOk = type === 'tf'
             ? ((slotReq.tfCompetencies || []).length === 0 || slotReq.tfCompetencies.includes(q.competency))
             : (!slotReq.competency || q.competency === slotReq.competency);
@@ -1141,6 +1193,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <div><strong>Câu ${i + 1}.</strong> ${renderRich(q.content)}</div>
             </div>
             <div class="btn-group" style="flex-shrink:0;">
+              ${isMismatchedSlot ? `<button class="btn btn-xs btn-warning btn-slot-ai-fix" data-type="${type}" data-idx="${i}">✨ AI sửa khớp Ma trận</button>` : ''}
               <button class="btn btn-xs btn-soft btn-slot-copy" data-type="${type}" data-idx="${i}">📋 Copy</button>
               <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
             </div>
@@ -1536,39 +1589,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         try {
           const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, gaps);
           let addedCount = 0;
+          const savedList = [];
           const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
           generated.forEach((gq, gIdx) => {
-            const cleanQ = Object.assign({
-              subject: profile.meta.subject,
-              grade: Number(profile.meta.grade)
-            }, gq);
-            if (Array.isArray(cleanQ.options)) {
-              cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
-            }
-            if (Array.isArray(cleanQ.tfItems)) {
-              cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
-            }
-            const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
+            const arrType = (gq && gq.type) || (gaps[gIdx] && gaps[gIdx].type) || 'mcq';
+            const arr = targetAssigned[arrType] || [];
+            const matchingGap = gaps.find(g => g.type === arrType && arr[g.slotIdx] == null) || gaps[gIdx];
+            const cleanQ = alignQuestionWithSlotSpec(
+              Object.assign({ sourceFile: 'AI_dien_lo_hong' }, gq),
+              matchingGap || { type: arrType },
+              profile
+            );
+            const savedQ = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
+            savedList.push(savedQ);
             addedCount++;
-            const arr = targetAssigned[savedQ.type] || [];
-            const matchingGap = gaps.find(g => g.type === savedQ.type && arr[g.slotIdx] == null) || gaps[gIdx];
+            const targetArr = targetAssigned[savedQ.type] || [];
             if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
-              arr[matchingGap.slotIdx] = savedQ.id;
+              targetArr[matchingGap.slotIdx] = savedQ.id;
             } else {
-              const emptyIdx = arr.indexOf(null);
-              if (emptyIdx >= 0) arr[emptyIdx] = savedQ.id;
-              else arr.push(savedQ.id);
+              const emptyIdx = targetArr.indexOf(null);
+              if (emptyIdx >= 0) targetArr[emptyIdx] = savedQ.id;
+              else targetArr.push(savedQ.id);
             }
-            targetAssigned[savedQ.type] = arr;
+            targetAssigned[savedQ.type] = targetArr;
           });
           ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
           ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
-          ExamApp.Store.save();
-          if (ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn && ExamApp.CloudBank.flushPendingLocalChanges) {
-            ExamApp.CloudBank.flushPendingLocalChanges().catch(() => {});
-          }
+          persistExamQuestionsToBank(savedList);
           ExamApp.App.refreshHeader();
-          ExamApp.App.showToast(`AI đã sinh và nạp ${addedCount} câu hỏi mới vào Ngân hàng & Đề kiểm tra!`, 'success');
+          ExamApp.App.showToast(`AI đã sinh ${addedCount} câu hỏi khớp Ma trận – Đặc tả, nạp vào Đề & đồng bộ Ngân hàng!`, 'success');
           render(container);
         } catch (err) {
           ExamApp.App.showToast(err.message, 'error');
@@ -1630,15 +1679,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 cur.rubric = fx.rubric;
               }
               if (fx.solution !== undefined) cur.solution = fx.solution;
-              ExamApp.Store.upsertQuestion(cur, { skipSave: true, skipEmit: true });
               updatedObjs.push(cur);
             });
             ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
-            ExamApp.Store.save();
-            if (updatedObjs.length > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn && ExamApp.CloudBank.syncModifiedQuestions) {
-              ExamApp.CloudBank.syncModifiedQuestions(updatedObjs, []).catch(() => {});
-            }
-            ExamApp.App.showToast(`AI đã rà soát & chuẩn hóa công thức cho ${updatedObjs.length} câu hỏi (${activeSetLabel}) và tự động lưu!`, 'success');
+            persistExamQuestionsToBank(updatedObjs);
+            ExamApp.App.showToast(`AI đã rà soát & chuẩn hóa công thức cho ${updatedObjs.length} câu hỏi (${activeSetLabel}) và cập nhật vào Ngân hàng!`, 'success');
             render(container);
           } catch (err) {
             ExamApp.App.showToast(err.message, 'error');
@@ -1692,6 +1737,64 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.refreshHeader();
           render(container);
         }, activeExamSet);
+      });
+    });
+
+    container.querySelectorAll('.btn-slot-ai-fix').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const type = btn.getAttribute('data-type');
+        const idx = Number(btn.getAttribute('data-idx'));
+        const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+          ? ExamApp.Mixer.getMatrixRequirements(profile)
+          : { mcq: [], tf: [], short: [], essay: [] };
+        const slotReq = (reqs[type] || [])[idx];
+        if (!slotReq) return;
+        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+          const oldTxt = btn.textContent;
+          btn.disabled = true;
+          btn.textContent = '⏳ AI đang tạo câu chuẩn...';
+          try {
+            const curQ = (origData[type] || [])[idx];
+            const firstUnitId = slotReq.unitId || (slotReq.unitIds ? Array.from(slotReq.unitIds)[0] : '');
+            const firstUnitName = slotReq.unitName || (slotReq.unitNames ? Array.from(slotReq.unitNames).join(' · ') : '');
+            const slotSpec = {
+              type,
+              slotIdx: idx,
+              number: idx + 1,
+              unitId: firstUnitId,
+              chapterId: slotReq.chapterId || '',
+              unitName: firstUnitName,
+              level: slotReq.level || 'hieu',
+              competency: slotReq.competency || (Array.isArray(slotReq.tfCompetencies) ? slotReq.tfCompetencies[0] : '') || ExamApp.Presets.getDefaultCompCode(profile.meta.subject),
+              yccd: slotReq.yccd || '',
+              tfLevels: slotReq.tfLevels,
+              tfCompetencies: slotReq.tfCompetencies,
+              avoidContent: curQ ? curQ.content : ''
+            };
+            const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, [slotSpec]);
+            if (!Array.isArray(generated) || generated.length === 0) {
+              throw new Error('AI chưa trả về câu hỏi hợp lệ. Vui lòng thử lại.');
+            }
+            const cleanQ = alignQuestionWithSlotSpec(
+              Object.assign({ sourceFile: 'AI_khop_ma_tran' }, generated[0]),
+              slotSpec,
+              profile
+            );
+            const [savedQ] = persistExamQuestionsToBank([cleanQ]);
+            const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+            targetAssigned[type][idx] = savedQ.id;
+            ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+            ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+            ExamApp.Store.save();
+            ExamApp.App.refreshHeader();
+            ExamApp.App.showToast(`✨ AI đã thay Câu ${idx + 1} (${activeSetLabel}) khớp 100% Ma trận – Đặc tả và cập nhật vào Ngân hàng!`, 'success');
+            render(container);
+          } catch (err) {
+            ExamApp.App.showToast(err.message || 'Lỗi AI sửa câu hỏi.', 'error');
+            btn.disabled = false;
+            btn.textContent = oldTxt;
+          }
+        });
       });
     });
 
@@ -1882,24 +1985,55 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             aiSpecErrMsg = aiErr.message || 'Không kết nối được AI ở bước tra cứu Đặc tả.';
           }
 
-          // BƯỚC 3/4: Đồng bộ Đề gốc khớp Ma trận, AI sinh bổ sung câu thiếu & sửa lỗi Đề gốc
-          setBusy('Bước 3/4: Đồng bộ Đề gốc khớp Ma trận & sửa lỗi câu hỏi...');
-          const needsSyncExam = r1.matrixChanged ||
-            beforeAudit.findings.some(f => (f.category === 'Bộ ba thống nhất' || f.category === 'Độ chính xác Đề gốc') && f.level !== 'ok');
+          // BƯỚC 3/4: Đồng bộ Đề gốc (cả Chính thức & Dự phòng) khớp chặt Ma trận – Đặc tả, AI sinh/thay câu lệch & lưu vào Ngân hàng
+          setBusy('Bước 3/4: Đồng bộ Đề gốc khớp Ma trận – Đặc tả & sửa lỗi câu hỏi...');
+          const allBankModifiedQs = [];
+          const hasBackupAny = ['mcq', 'tf', 'short', 'essay'].some(t =>
+            (ExamApp.Mixer.getAssignedObj(profile, 'backup')[t] || []).some(Boolean)
+          );
+          const setsToFix = ['official'];
+          if (activeExamSet === 'backup' || hasBackupAny) setsToFix.push('backup');
 
-          if (needsSyncExam) {
+          const countMismatchedInSet = (setKey) => {
+            const reqsNow = ExamApp.Mixer.getMatrixRequirements(profile);
+            const asgNow = ExamApp.Mixer.getAssignedObj(profile, setKey);
+            let bad = 0;
+            ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+              (reqsNow[t] || []).forEach((sReq, idx) => {
+                const qid = (asgNow[t] || [])[idx];
+                const q = qid ? ExamApp.Store.getQuestionById(qid) : null;
+                if (!q || !isSlotMatchingMatrix(q, sReq, t)) bad++;
+              });
+            });
+            return bad;
+          };
+
+          const hasAuditExamIssue = beforeAudit.findings.some(f => (f.category === 'Bộ ba thống nhất' || f.category === 'Độ chính xác Đề gốc') && f.level !== 'ok');
+
+          for (let sIdx = 0; sIdx < setsToFix.length; sIdx++) {
+            const setKey = setsToFix[sIdx];
+            const setLbl = setKey === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức';
+            const badCnt = countMismatchedInSet(setKey);
+            if (!r1.matrixChanged && !hasAuditExamIssue && badCnt === 0) continue;
+
             const syncRes = ExamApp.Mixer.syncAssignedWithMatrix(
               profile,
               ExamApp.Store.getState().questionBank,
-              { strictMatchUnitLevel: r1.matrixChanged }
+              {
+                examSet: setKey,
+                strictMatchUnitLevel: true,
+                avoidOtherSet: true,
+                avoidUsedMonths: avoidUsed12m ? 12 : 0,
+                approvedOnly: approvedBankOnly
+              }
             );
             if (syncRes.removed > 0 || syncRes.picked > 0) {
               ExamApp.Store.save();
               const parts = [];
               if (syncRes.kept > 0) parts.push(`giữ ${syncRes.kept} câu hợp lệ`);
-              if (syncRes.picked > 0) parts.push(`bốc bổ sung ${syncRes.picked} câu khớp Ma trận từ Ngân hàng`);
-              if (syncRes.removed > 0) parts.push(`loại ${syncRes.removed} vị trí lệch/trùng/thừa`);
-              logs.exam.push(`Đồng bộ Đề gốc theo Ma trận: ${parts.join(', ')}.`);
+              if (syncRes.picked > 0) parts.push(`đổi/bốc ${syncRes.picked} câu khớp Ma trận từ Ngân hàng`);
+              if (syncRes.removed > 0) parts.push(`gỡ ${syncRes.removed} vị trí lệch Ma trận/trùng/thừa`);
+              logs.exam.push(`[${setLbl}] Đồng bộ khớp Ma trận – Đặc tả: ${parts.join(', ')}.`);
             }
 
             if (syncRes.missing.length > 0) {
@@ -1909,45 +2043,47 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               while (remainingGaps.length > 0 && guard < 4) {
                 guard++;
                 const batch = remainingGaps.slice(0, 8);
-                setBusy(`Bước 3/4: AI đang sinh ${batch.length} câu còn thiếu cho Đề gốc (lượt ${guard})...`);
+                setBusy(`Bước 3/4: AI đang đề xuất ${batch.length} câu chuẩn Ma trận – Đặc tả cho ${setLbl} (lượt ${guard})...`);
                 try {
                   const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, batch);
                   let addedThisRound = 0;
+                  const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
                   (generated || []).forEach((gq, gIdx) => {
-                    const cleanQ = Object.assign({
-                      subject: profile.meta.subject,
-                      grade: Number(profile.meta.grade)
-                    }, gq);
-                    if (Array.isArray(cleanQ.options)) cleanQ.options = cleanQ.options.map(o => cleanOptText(o));
-                    if (Array.isArray(cleanQ.tfItems)) {
-                      cleanQ.tfItems = cleanQ.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
-                    }
-                    const savedQ = ExamApp.Store.upsertQuestion(cleanQ);
-                    profile.assignedQuestions = profile.assignedQuestions || { mcq: [], tf: [], short: [], essay: [] };
-                    const arr = profile.assignedQuestions[savedQ.type] || [];
-                    const matchingGap = remainingGaps.find(g => g.type === savedQ.type && g.unitId === savedQ.unitId && g.level === savedQ.level && arr[g.slotIdx] == null)
-                      || remainingGaps.find(g => g.type === savedQ.type && arr[g.slotIdx] == null)
+                    const arrType = (gq && gq.type) || (batch[gIdx] && batch[gIdx].type) || 'mcq';
+                    const arr = targetAssigned[arrType] || [];
+                    const matchingGap = remainingGaps.find(g => g.type === arrType && g.unitId === gq.unitId && g.level === gq.level && arr[g.slotIdx] == null)
+                      || remainingGaps.find(g => g.type === arrType && arr[g.slotIdx] == null)
                       || batch[gIdx];
+                    const cleanQ = alignQuestionWithSlotSpec(
+                      Object.assign({ sourceFile: 'AI_dieu_chinh_ma_tran' }, gq),
+                      matchingGap || { type: arrType },
+                      profile
+                    );
+                    const savedQ = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
+                    allBankModifiedQs.push(savedQ);
+                    const targetArr = targetAssigned[savedQ.type] || [];
                     if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
-                      arr[matchingGap.slotIdx] = savedQ.id;
+                      targetArr[matchingGap.slotIdx] = savedQ.id;
                     } else {
-                      const emptyIdx = arr.indexOf(null);
-                      if (emptyIdx >= 0) arr[emptyIdx] = savedQ.id;
-                      else arr.push(savedQ.id);
+                      const emptyIdx = targetArr.indexOf(null);
+                      if (emptyIdx >= 0) targetArr[emptyIdx] = savedQ.id;
+                      else targetArr.push(savedQ.id);
                     }
+                    targetAssigned[savedQ.type] = targetArr;
                     addedThisRound++;
                     totalGenerated++;
                   });
+                  ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
                   ExamApp.Store.save();
                   if (addedThisRound === 0) break;
-                  remainingGaps = ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank);
+                  remainingGaps = ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank, setKey);
                 } catch (gapErr) {
-                  aiExamErrMsg = gapErr.message || 'Lỗi AI khi sinh câu hỏi còn thiếu.';
+                  aiExamErrMsg = gapErr.message || 'Lỗi AI khi sinh câu hỏi phù hợp Ma trận – Đặc tả.';
                   break;
                 }
               }
               if (totalGenerated > 0) {
-                logs.exam.push(`AI đã sinh mới và gán ${totalGenerated} câu hỏi chuẩn Ma trận – Đặc tả vào Đề gốc.`);
+                logs.exam.push(`[${setLbl}] AI đã đề xuất & thay thế ${totalGenerated} câu mới chuẩn 100% Ma trận – Đặc tả và cập nhật vào Ngân hàng.`);
               }
             }
           }
@@ -1956,16 +2092,39 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const repOff = ExamApp.Store.repairOriginalExamOffline(profile);
           if (repOff.actions.length) logs.exam.push(...repOff.actions);
 
-          // Nếu còn câu hỏi lỗi trên Đề gốc -> nhờ AI tự giải & sửa lại cho chính xác
+          // Thu thập các câu hỏi lỗi trên cả Đề Chính thức & Dự phòng kèm yêu cầu Ma trận – Đặc tả của từng vị trí
+          const reqsForFix = ExamApp.Mixer.getMatrixRequirements(profile);
+          const slotReqByQid = new Map();
+          setsToFix.forEach(sk => {
+            const asg = ExamApp.Mixer.getAssignedObj(profile, sk);
+            ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+              (asg[t] || []).forEach((qid, idx) => {
+                if (qid && !slotReqByQid.has(qid) && reqsForFix[t] && reqsForFix[t][idx]) {
+                  slotReqByQid.set(qid, Object.assign({ type: t }, reqsForFix[t][idx]));
+                }
+              });
+            });
+          });
+
           if (repOff.unresolvedIds.length > 0) {
             const bankNow = ExamApp.Store.getState().questionBank || [];
             const flaggedQs = repOff.unresolvedIds
               .map(id => bankNow.find(q => q.id === id))
               .filter(Boolean)
-              .map((q, idx) => Object.assign({}, q, { slotLabel: `Câu lỗi #${idx + 1}` }));
+              .map((q, idx) => {
+                const sReq = slotReqByQid.get(q.id) || null;
+                const mismatch = sReq && !isSlotMatchingMatrix(q, sReq, q.type)
+                  ? `Câu hiện lệch Ma trận – Đặc tả (cần khớp bài "${sReq.unitName || ''}", mức "${sReq.level || ''}").`
+                  : '';
+                return Object.assign({}, q, {
+                  slotLabel: `Câu lỗi #${idx + 1}`,
+                  _slotReq: sReq,
+                  _matrixMismatchReason: mismatch || undefined
+                });
+              });
 
             if (flaggedQs.length > 0) {
-              setBusy(`Bước 3/4: AI đang tự giải & sửa ${flaggedQs.length} câu hỏi lỗi trên Đề gốc...`);
+              setBusy(`Bước 3/4: AI đang tự giải & sửa ${flaggedQs.length} câu hỏi lỗi khớp Ma trận – Đặc tả...`);
               try {
                 const aiFixed = await ExamApp.GeminiAI.auditAndFixBankQuestions(
                   flaggedQs,
@@ -1981,15 +2140,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 (aiFixed || []).forEach(r => {
                   if (r && r.fixed) {
                     const storeQ = ExamApp.Store.getQuestionById(r.id);
-                    if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed)) {
+                    const sReq = slotReqByQid.get(r.id) || null;
+                    if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed, sReq, profile)) {
+                      allBankModifiedQs.push(storeQ);
                       aiOrigApplied++;
                     }
                   }
                 });
                 if (aiOrigApplied > 0) {
-                  ExamApp.Store.save();
                   ExamApp.Store.repairOriginalExamOffline(profile);
-                  logs.exam.push(`AI đã tự giải kiểm chứng và sửa chính xác ${aiOrigApplied} câu hỏi lỗi trên Đề gốc.`);
+                  logs.exam.push(`AI đã tự giải kiểm chứng, điều chỉnh ${aiOrigApplied} câu hỏi chuẩn Ma trận – Đặc tả và cập nhật vào Ngân hàng.`);
                 }
               } catch (fixErr) {
                 aiExamErrMsg = aiExamErrMsg || fixErr.message || 'Lỗi AI khi sửa câu hỏi Đề gốc.';
@@ -1997,37 +2157,48 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           }
 
-          // BƯỚC 4/4: Đồng bộ Trộn lại các mã đề & Kiểm định lại toàn bộ Hồ sơ bộ ba
+          if (allBankModifiedQs.length > 0) {
+            persistExamQuestionsToBank(allBankModifiedQs);
+          }
+
+          // BƯỚC 4/4: Đồng bộ Trộn lại các mã đề (Chính thức & Dự phòng nếu có) & Kiểm định lại toàn bộ Hồ sơ bộ ba
           setBusy('Bước 4/4: Đồng bộ Đề trộn & kiểm định lại toàn bộ quy trình...');
+          const hadBackupVariantsBefore = Array.isArray(profile.backupMixedVariants) && profile.backupMixedVariants.length > 0;
+          const prevBackupCodes = hadBackupVariantsBefore ? profile.backupMixedVariants.map(v => v.code).filter(Boolean) : [];
+          const mixOptsBase = {
+            shuffleMcqOrder: container.querySelector('#chkMixMcqOrd') ? container.querySelector('#chkMixMcqOrd').checked : true,
+            shuffleMcqOptions: container.querySelector('#chkMixMcqOpt') ? container.querySelector('#chkMixMcqOpt').checked : true,
+            shuffleTfOrder: container.querySelector('#chkMixTfOrd') ? container.querySelector('#chkMixTfOrd').checked : true,
+            shuffleTfStatements: container.querySelector('#chkMixTfStmt') ? container.querySelector('#chkMixTfStmt').checked : false,
+            shuffleShortOrder: container.querySelector('#chkMixShortOrd') ? container.querySelector('#chkMixShortOrd').checked : true,
+            shuffleEssayOrder: container.querySelector('#chkMixEssayOrd') ? container.querySelector('#chkMixEssayOrd').checked : false
+          };
+
           const hasOrigNow = ['mcq', 'tf', 'short', 'essay'].some(t =>
             (profile.assignedQuestions && profile.assignedQuestions[t] || []).some(Boolean)
           );
-          const needsRemix = hasOrigNow && (
+          const needsRemixOfficial = hasOrigNow && (
             hadVariantsBefore ||
             r1.changed ||
             logs.exam.length > 0 ||
             beforeAudit.findings.some(f => f.category === 'Đề trộn & Đáp án sau trộn' && f.level !== 'ok')
           );
 
-          if (needsRemix) {
+          if (needsRemixOfficial) {
             const mixInp = container.querySelector('#mixCodes');
             const inputCodes = mixInp ? mixInp.value.split(',').map(s => s.trim()).filter(Boolean) : [];
             const codes = prevVariantCodes.length > 0
               ? prevVariantCodes
-              : (inputCodes.length > 0 ? inputCodes : ExamApp.Mixer.getDefaultCodes(profile));
-            ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, {
-              codes,
-              shuffleMcqOrder: container.querySelector('#chkMixMcqOrd') ? container.querySelector('#chkMixMcqOrd').checked : true,
-              shuffleMcqOptions: container.querySelector('#chkMixMcqOpt') ? container.querySelector('#chkMixMcqOpt').checked : true,
-              shuffleTfOrder: container.querySelector('#chkMixTfOrd') ? container.querySelector('#chkMixTfOrd').checked : true,
-              shuffleTfStatements: container.querySelector('#chkMixTfStmt') ? container.querySelector('#chkMixTfStmt').checked : false,
-              shuffleShortOrder: container.querySelector('#chkMixShortOrd') ? container.querySelector('#chkMixShortOrd').checked : true,
-              shuffleEssayOrder: container.querySelector('#chkMixEssayOrd') ? container.querySelector('#chkMixEssayOrd').checked : false
-            });
-            logs.exam.push(`Đã tự động trộn lại ${codes.length} mã đề (${codes.join(', ')}) đồng bộ 100% với Đề gốc.`);
-          } else {
-            ExamApp.Store.save();
+              : (inputCodes.length > 0 && mixExamSet === 'official' ? inputCodes : ExamApp.Mixer.getDefaultCodes(profile, 'official'));
+            ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, Object.assign({ examSet: 'official', codes }, mixOptsBase));
+            logs.exam.push(`Đã tự động trộn lại ${codes.length} mã đề Chính thức (${codes.join(', ')}) đồng bộ 100% với Đề gốc.`);
           }
+          if (hadBackupVariantsBefore && hasBackupAny) {
+            const bCodes = prevBackupCodes.length > 0 ? prevBackupCodes : ExamApp.Mixer.getDefaultCodes(profile, 'backup');
+            ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, Object.assign({ examSet: 'backup', codes: bCodes }, mixOptsBase));
+            logs.exam.push(`Đã tự động trộn lại ${bCodes.length} mã đề Dự phòng (${bCodes.join(', ')}) đồng bộ 100% với Đề gốc.`);
+          }
+          ExamApp.Store.save();
 
           const afterAudit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
           const afterCnt = countIssues(afterAudit);
@@ -2130,17 +2301,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     return `<div>${renderRich(q.content || '')}</div>${vis}${ansHtml}${solHtml}`;
   }
 
-  function applyOrigAccuracyFixToQuestion(origQ, fixed) {
+  function applyOrigAccuracyFixToQuestion(origQ, fixed, slotReq, profile) {
     if (!origQ || !fixed) return false;
     if (fixed.content !== undefined && String(fixed.content).trim()) origQ.content = fixed.content;
     if (fixed.solution !== undefined) origQ.solution = fixed.solution;
     if (origQ.type === 'mcq') {
-      if (Array.isArray(fixed.options) && fixed.options.length === 4) origQ.options = fixed.options;
+      if (Array.isArray(fixed.options) && fixed.options.length === 4) origQ.options = fixed.options.map(o => cleanOptText(o));
       if (fixed.answer && ['A', 'B', 'C', 'D'].includes(String(fixed.answer).toUpperCase())) {
         origQ.answer = String(fixed.answer).toUpperCase();
       }
     } else if (origQ.type === 'tf') {
-      if (Array.isArray(fixed.tfItems) && fixed.tfItems.length === 4) origQ.tfItems = fixed.tfItems;
+      if (Array.isArray(fixed.tfItems) && fixed.tfItems.length === 4) {
+        origQ.tfItems = fixed.tfItems.map(it => Object.assign({}, it, { text: cleanTfText(it.text || '') }));
+      }
     } else if (origQ.type === 'short') {
       if (fixed.answer !== undefined) origQ.answer = String(fixed.answer);
     } else if (origQ.type === 'essay') {
@@ -2149,6 +2322,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (fixed.svg) {
       origQ.svg = fixed.svg;
       origQ.imageDataUrl = '';
+    }
+    if (slotReq && !isSlotMatchingMatrix(origQ, slotReq, origQ.type)) {
+      alignQuestionWithSlotSpec(origQ, Object.assign({ type: origQ.type }, slotReq), profile);
     }
     return true;
   }
@@ -2182,12 +2358,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     let taggedList = [];
     let byKey = new Map();
     let preStructureIssuesById = new Map();
-    let duplicateEntries = new Map(); // slotKey -> { item, duplicateOfLabel, similarity, reason }
+    let duplicateEntries = new Map(); // slotKey -> { item, duplicateOfLabel, similarity, reason, kind }
 
     const makeKey = (item) => `${item._slotType}|${item._slotIdx}|${item.id}`;
 
     const recomputeExamStructure = () => {
       const liveOrig = getCurOrigData();
+      const rawAssigned = (ExamApp.Mixer && typeof ExamApp.Mixer.getAssignedObj === 'function')
+        ? ExamApp.Mixer.getAssignedObj(profile, examSet)
+        : { mcq: [], tf: [], short: [], essay: [] };
       const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
         ? ExamApp.Presets.getActivePartRomans(liveOrig)
         : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
@@ -2196,23 +2375,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         : { mcq: [], tf: [], short: [], essay: [] };
 
       taggedList = [];
-      const pushGroup = (arr, typeKey, romLbl) => {
-        (arr || []).forEach((q, idx) => {
+      const pushGroup = (idArr, typeKey, romLbl) => {
+        (idArr || []).forEach((qid, idx) => {
+          if (!qid) return;
+          const q = ExamApp.Store.getQuestionById(qid);
           if (!q) return;
           const slotReq = (matrixReqs[typeKey] || [])[idx] || null;
-          taggedList.push(Object.assign({}, q, {
+          let mismatchReason = '';
+          if (slotReq && !isSlotMatchingMatrix(q, slotReq, typeKey)) {
+            const wantU = slotReq.unitName || (slotReq.unitNames ? Array.from(slotReq.unitNames).join(' · ') : 'bài học theo Ma trận');
+            const wantLv = slotReq.level ? (lvNameMap[slotReq.level] || slotReq.level) : '4 ý Đ/S';
+            mismatchReason = `Lệch Ma trận – Đặc tả (yêu cầu: ${wantU} · mức ${wantLv}).`;
+          }
+          taggedList.push(Object.assign({}, ExamApp.Store.clone(q), {
             _origRef: q,
             slotLabel: `Phần ${romLbl} – Câu ${idx + 1}`,
             _slotType: typeKey,
             _slotIdx: idx,
-            _slotReq: slotReq
+            _slotReq: slotReq,
+            _matrixMismatchReason: mismatchReason || undefined
           }));
         });
       };
-      pushGroup(liveOrig.mcq, 'mcq', partRom.mcq || 'I');
-      pushGroup(liveOrig.tf, 'tf', partRom.tf || 'II');
-      pushGroup(liveOrig.short, 'short', partRom.short || 'III');
-      pushGroup(liveOrig.essay, 'essay', partRom.essay || 'IV');
+      pushGroup(rawAssigned.mcq, 'mcq', partRom.mcq || 'I');
+      pushGroup(rawAssigned.tf, 'tf', partRom.tf || 'II');
+      pushGroup(rawAssigned.short, 'short', partRom.short || 'III');
+      pushGroup(rawAssigned.essay, 'essay', partRom.essay || 'IV');
 
       byKey = new Map(taggedList.map(it => [makeKey(it), it]));
       preStructureIssuesById = new Map();
@@ -2256,6 +2444,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           msgs.push(dupMatch.msg);
           duplicateEntries.set(key, {
             key,
+            kind: 'duplicate',
             item,
             duplicateOfLabel: dupMatch.label,
             similarity: dupMatch.sim,
@@ -2266,10 +2455,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           msgs.push(overlapMsg);
           duplicateEntries.set(key, {
             key,
+            kind: 'duplicate',
             item,
             duplicateOfLabel: otherSetLabel,
             similarity: 1,
             reason: overlapMsg
+          });
+        } else if (item._matrixMismatchReason) {
+          msgs.push(item._matrixMismatchReason);
+          duplicateEntries.set(key, {
+            key,
+            kind: 'mismatch',
+            item,
+            duplicateOfLabel: 'Ma trận – Đặc tả',
+            similarity: 0,
+            reason: item._matrixMismatchReason
           });
         }
 
@@ -2367,22 +2567,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
 
       const proposedCnt = dupList.filter(d => proposedReplacements.has(d.key)).length;
+      const misCnt = dupList.filter(d => d.kind === 'mismatch').length;
+      const onlyDupCnt = dupList.length - misCnt;
+      const sectionTitle = misCnt > 0 && onlyDupCnt > 0
+        ? `🔁 Câu trùng (${onlyDupCnt}) & Lệch Ma trận – Đặc tả (${misCnt}) — AI đề xuất câu thay thế chuẩn Ma trận`
+        : (misCnt > 0
+          ? `🎯 Các câu lệch Ma trận – Đặc tả (${misCnt} câu) — AI đề xuất câu thay thế phù hợp`
+          : `🔁 Mục các câu bị trùng nội dung (${dupList.length} câu) — AI đề xuất câu thay thế chuẩn Ma trận`);
       return `
         <div style="border:1.5px solid #c4b5fd;background:#faf5ff;border-radius:8px;padding:10px 12px;margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <div>
-              <strong style="color:#5b21b6;font-size:13.5px;">🔁 Mục các câu bị trùng nội dung (${dupList.length} câu) — AI đề xuất câu thay thế</strong>
+              <strong style="color:#5b21b6;font-size:13.5px;">${sectionTitle}</strong>
               ${proposedCnt > 0 ? `<span class="badge badge-biet" style="margin-left:6px;">Đã có ${proposedCnt}/${dupList.length} câu đề xuất thay thế</span>` : ''}
             </div>
             <div class="btn-group" style="gap:6px;">
-              <button type="button" class="btn btn-xs" id="btnDupExamAiAll" style="background:#7c3aed;color:#fff;border-color:#7c3aed;" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>🤖 AI đề xuất câu hỏi khác (${dupList.length} câu)</button>
+              <button type="button" class="btn btn-xs" id="btnDupExamAiAll" style="background:#7c3aed;color:#fff;border-color:#7c3aed;" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>🤖 AI đề xuất câu chuẩn Ma trận (${dupList.length} câu)</button>
               <button type="button" class="btn btn-xs btn-soft" id="btnDupExamBankAll" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>📚 Đổi nhanh từ Ngân hàng</button>
             </div>
           </div>
 
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:#1e3a8a;font-weight:600;margin-bottom:8px;">
             <input type="checkbox" id="chkDupSyncMatrixSpec" ${autoSyncMatrixSpec ? 'checked' : ''} ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>
-            🔄 Tự động điều chỉnh Ma trận (Tab 2) &amp; Bảng đặc tả (Tab 3) phù hợp sau khi thay câu hỏi
+            🔄 Đồng bộ Ma trận – Đặc tả &amp; tự động lưu câu thay thế vào Ngân hàng đề
           </label>
 
           ${dupStatusText ? `<div style="margin-bottom:8px;padding:7px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">${esc(dupStatusText)}</div>` : ''}
@@ -2396,12 +2603,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const newUnit = hasProp ? resolveUnitName(prop.question) : '';
               const unitChanged = hasProp && ((prop.question.unitId || '') !== (dup.item.unitId || '') || (prop.question.level || '') !== (dup.item.level || ''));
               const pct = Math.round((dup.similarity || 1) * 100);
+              const tagLabel = dup.kind === 'mismatch' ? '⚠️ Lệch Ma trận' : (pct >= 99 ? 'Trùng 100%' : `Giống ~${pct}%`);
               return `<div style="border:1px solid ${hasProp ? '#86efac' : '#fca5a5'};border-left:4px solid ${hasProp ? '#16a34a' : '#dc2626'};border-radius:6px;background:#fff;padding:8px 10px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     ${hasProp ? `<input type="checkbox" class="chk-dup-exam-apply" data-key="${esc(dup.key)}" ${isChecked ? 'checked' : ''}>` : '⚠️'}
                     <strong>${esc(dup.item.slotLabel)}</strong>
-                    <span class="badge badge-vd">${pct >= 99 ? 'Trùng 100%' : `Giống ~${pct}%`}</span>
+                    <span class="badge badge-vd">${tagLabel}</span>
                     <span style="font-size:12px;color:#991b1b;">${esc(dup.reason)}</span>
                   </div>
                   <div class="btn-group" style="gap:4px;">
@@ -2549,19 +2757,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         if (!dup || !prop || !prop.question) return;
         let finalQ = prop.question;
         if (prop.source === 'ai') {
+          const req = dup.item._slotReq || null;
           const cleanNew = Object.assign({
             id: ExamApp.Store.uid('q_ai_rep'),
             subject: m.subject || dup.item.subject || 'math',
             grade: Number(m.grade || dup.item.grade || 12),
-            chapterId: prop.question.chapterId || dup.item.chapterId || '',
-            unitId: prop.question.unitId || dup.item.unitId || '',
+            chapterId: (req && req.chapterId) || prop.question.chapterId || dup.item.chapterId || '',
+            unitId: (req && (req.unitId || (req.unitIds ? Array.from(req.unitIds)[0] : ''))) || prop.question.unitId || dup.item.unitId || '',
             type: dup.item._slotType,
-            level: prop.question.level || dup.item.level || 'hieu',
-            competency: prop.question.competency || dup.item.competency || ExamApp.Presets.getDefaultCompCode(m.subject || 'math'),
-            sourceFile: 'AI_thay_cau_trung'
+            level: (req && req.level) || prop.question.level || dup.item.level || 'hieu',
+            competency: (req && (req.competency || (Array.isArray(req.tfCompetencies) ? req.tfCompetencies[0] : ''))) || prop.question.competency || dup.item.competency || ExamApp.Presets.getDefaultCompCode(m.subject || 'math'),
+            sourceFile: dup.kind === 'mismatch' ? 'AI_khop_ma_tran' : 'AI_thay_cau_trung'
           }, prop.question);
           delete cleanNew.slotKey;
           delete cleanNew.matrixNote;
+          alignQuestionWithSlotSpec(cleanNew, req ? Object.assign({ type: dup.item._slotType }, req) : { type: dup.item._slotType }, profile);
           finalQ = ExamApp.Store.upsertQuestion(cleanNew, { skipSave: true, skipEmit: true });
           newlySavedQs.push(finalQ);
         }
@@ -2596,20 +2806,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
 
       const mods = Array.isArray(modifiedQs) ? modifiedQs.filter(Boolean) : [];
-      mods.forEach(q => {
-        if (ExamApp.Store.markQuestionModified) ExamApp.Store.markQuestionModified(q);
-      });
-      ExamApp.Store.save();
-
-      if (mods.length > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn && ExamApp.CloudBank.syncModifiedQuestions) {
-        ExamApp.CloudBank.syncModifiedQuestions(mods, []).catch(() => {});
-      }
+      persistExamQuestionsToBank(mods);
 
       const parts = [];
-      if (replacedCount > 0) parts.push(`thay thế ${replacedCount} câu trùng`);
+      if (replacedCount > 0) parts.push(`thay thế ${replacedCount} câu`);
       if (fixedCount > 0) parts.push(`sửa ${fixedCount} câu`);
       ExamApp.App.showToast(
-        `Đã ${parts.join(' & ')} trên Đề gốc và tự động lưu!${matrixSyncMsg}${hadVariants ? ' (Hãy bấm lại "Trộn mã đề" để đồng bộ các mã đề.)' : ''}`,
+        `Đã ${parts.join(' & ')} trên Đề gốc & cập nhật vào Ngân hàng đề!${matrixSyncMsg}${hadVariants ? ' (Hãy bấm lại "Trộn mã đề" để đồng bộ các mã đề.)' : ''}`,
         'success'
       );
     };
@@ -2628,7 +2831,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const total = fixCnt + repCnt;
         applyBtn.disabled = total === 0 || isRunning || isDupAiRunning;
         applyBtn.textContent = total > 0
-          ? `✅ Áp dụng ${total} chỉnh sửa / thay thế vào Đề gốc`
+          ? `✅ Áp dụng ${total} chỉnh sửa vào Đề & Ngân hàng`
           : '✅ Áp dụng các chỉnh sửa vào Đề gốc';
       };
       syncApplyBtn();
@@ -2671,11 +2874,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         if (entries.length === 0) return;
         ExamApp.App.ensureAiKeyOrPrompt(async () => {
           isDupAiRunning = true;
-          dupStatusText = `AI đang sáng tạo ${entries.length} câu hỏi mới hoàn toàn (không trùng với bất kỳ câu nào trên Đề gốc)...`;
+          dupStatusText = `AI đang sáng tạo ${entries.length} câu hỏi mới hoàn toàn khớp chặt Ma trận – Đặc tả...`;
           refresh(modal);
           try {
             const slots = entries.map(dup => {
               const req = dup.item._slotReq || {};
+              const reqUnitId = req.unitId || (req.unitIds ? Array.from(req.unitIds)[0] : '') || dup.item.unitId || '';
+              const reqUnitName = req.unitName || (req.unitNames ? Array.from(req.unitNames).join(' · ') : '') || resolveUnitName(dup.item);
               return {
                 slotKey: dup.key,
                 slotLabel: dup.item.slotLabel,
@@ -2683,10 +2888,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 grade: Number(m.grade || dup.item.grade || 12),
                 type: dup.item._slotType,
                 chapterId: req.chapterId || dup.item.chapterId || '',
-                unitId: req.unitId || dup.item.unitId || '',
-                unitName: req.unitName || resolveUnitName(dup.item),
+                unitId: reqUnitId,
+                unitName: reqUnitName,
                 level: req.level || dup.item.level || 'hieu',
-                competency: req.competency || dup.item.competency || '',
+                competency: req.competency || (Array.isArray(req.tfCompetencies) ? req.tfCompetencies[0] : '') || dup.item.competency || '',
+                yccd: req.yccd || '',
+                reason: dup.reason || '',
                 tfLevels: Array.isArray(req.tfLevels) && req.tfLevels.length === 4
                   ? req.tfLevels
                   : (dup.item.type === 'tf' && Array.isArray(dup.item.tfItems) ? dup.item.tfItems.map(x => x.level || 'hieu') : undefined),
@@ -2695,7 +2902,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               };
             });
             const generated = await ExamApp.GeminiAI.suggestReplacementQuestionsForDuplicates(
-              { subject: m.subject || 'math', grade: Number(m.grade || 12), essayDefaultPoint: expectedEssayUnitPt },
+              { subject: m.subject || 'math', grade: Number(m.grade || 12), essayDefaultPoint: expectedEssayUnitPt, strictMatrixSpec: true },
               slots,
               taggedList
             );
@@ -2705,13 +2912,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               proposedReplacements.set(gq.slotKey, {
                 question: gq,
                 source: 'ai',
-                matrixNote: gq.matrixNote || ''
+                matrixNote: gq.matrixNote || 'Khớp chặt Ma trận – Đặc tả'
               });
               checkedReplaceKeys.add(gq.slotKey);
               okN++;
             });
             dupStatusText = okN > 0
-              ? `✓ AI đã đề xuất ${okN} câu hỏi thay thế mới! Hãy xem đối chiếu bên dưới rồi bấm "Áp dụng" để thay câu & đồng bộ Ma trận – Bảng đặc tả.`
+              ? `✓ AI đã đề xuất ${okN} câu hỏi thay thế chuẩn 100% Ma trận – Đặc tả! Bấm "Thay câu này" hoặc "Áp dụng" để cập nhật cả Đề gốc & Ngân hàng.`
               : 'AI chưa trả về câu thay thế hợp lệ. Thầy thử bấm lại.';
           } catch (err) {
             dupStatusText = '';
@@ -2745,8 +2952,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           });
           dupStatusText = found > 0
-            ? `✓ Đã tìm thấy ${found}/${duplicateEntries.size} câu không trùng từ Ngân hàng. ${found < duplicateEntries.size ? 'Các câu còn lại hãy bấm "AI đề xuất câu hỏi khác".' : 'Bấm "Áp dụng" để thay thế & đồng bộ Ma trận – Đặc tả.'}`
-            : 'Ngân hàng hiện chưa còn câu phù hợp chưa dùng — thầy hãy bấm "AI đề xuất câu hỏi khác" để AI tạo câu mới ngay!';
+            ? `✓ Đã tìm thấy ${found}/${duplicateEntries.size} câu phù hợp từ Ngân hàng. ${found < duplicateEntries.size ? 'Các câu còn lại hãy bấm "AI đề xuất câu chuẩn Ma trận".' : 'Bấm "Áp dụng" để thay thế & cập nhật.'}`
+            : 'Ngân hàng hiện chưa còn câu phù hợp chưa dùng — thầy hãy bấm "AI đề xuất câu chuẩn Ma trận" để AI tạo câu mới ngay!';
           refresh(modal);
         });
       }
@@ -2786,7 +2993,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             if (checkResults.length > 0) {
               checkResults = checkResults.filter(r => r._key !== k);
             }
-            dupStatusText = '✓ Đã thay thế câu trùng & cập nhật Đề gốc – Ma trận – Bảng đặc tả.';
+            dupStatusText = '✓ Đã thay thế câu chuẩn Ma trận – Đặc tả & cập nhật vào Đề gốc + Ngân hàng.';
             if (typeof onApplied === 'function') onApplied();
             refresh(modal);
           }
@@ -2799,8 +3006,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const res = checkResults.find(r => r._key === k && r.fixed);
           const item = byKey.get(k);
           const storeQ = item ? ExamApp.Store.getQuestionById(item.id) : null;
-          if (res && storeQ && applyOrigAccuracyFixToQuestion(storeQ, res.fixed)) {
-            if (item._origRef) applyOrigAccuracyFixToQuestion(item._origRef, res.fixed);
+          if (res && storeQ && applyOrigAccuracyFixToQuestion(storeQ, res.fixed, item._slotReq, profile)) {
+            if (item._origRef) applyOrigAccuracyFixToQuestion(item._origRef, res.fixed, item._slotReq, profile);
             commitUpdatedData(1, 0, [storeQ]);
             res.status = 'ok';
             res.severity = 'none';
@@ -2829,7 +3036,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           checkMode = 'ai';
           checkResults = [];
           checkedFixKeys.clear();
-          progressText = `AI đang tự giải và kiểm tra 0 / ${taggedList.length} câu trên Đề gốc...`;
+          progressText = `AI đang tự giải và kiểm tra 0 / ${taggedList.length} câu trên Đề gốc theo Ma trận – Đặc tả...`;
           refresh(modal);
           try {
             const raw = await ExamApp.GeminiAI.auditAndFixBankQuestions(
@@ -2866,7 +3073,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             if (r.fixed && checkedFixKeys.has(r._key)) {
               const item = byKey.get(r._key);
               const storeQ = item ? ExamApp.Store.getQuestionById(item.id) : null;
-              if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed)) {
+              if (storeQ && applyOrigAccuracyFixToQuestion(storeQ, r.fixed, item._slotReq, profile)) {
                 modifiedQs.push(storeQ);
                 appliedFix++;
               }

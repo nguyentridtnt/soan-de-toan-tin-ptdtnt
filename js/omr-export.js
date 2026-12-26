@@ -209,7 +209,8 @@ window.ExamApp = window.ExamApp || {};
   <div class="sheet">
     <span class="fid tl"></span><span class="fid tr"></span><span class="fid bl"></span><span class="fid br"></span>
     <div class="hdr">
-      <div class="school">${escHtml(m.department || 'SỞ GD&ĐT TÂY NINH')} · ${escHtml(m.school || 'TRƯỜNG PTDTNT TỈNH TÂY NINH')}</div>
+      <div class="dept" style="font-size:10.5pt;font-weight:400;text-transform:uppercase;">${escHtml(m.department || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH')}</div>
+      <div class="school">${escHtml(m.school || 'TRƯỜNG PTDTNT TỈNH TÂY NINH')}</div>
       <h1>PHIẾU TRẢ LỜI TRẮC NGHIỆM</h1>
       <div class="sub">${escHtml(m.examType || 'KIỂM TRA ĐỊNH KÌ')} · Môn: ${escHtml(subj)} · Lớp ${escHtml(m.grade || 12)} · Năm học ${escHtml(m.schoolYear || '')}</div>
     </div>
