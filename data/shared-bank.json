@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.26.1",
-  "updatedAt": "2026-12-26T02:00:00Z",
+  "version": "2026.12.26.2",
+  "updatedAt": "2026-12-26T03:34:52Z",
   "source": "built-in-ptdtnt",
   "questions": [
     {
@@ -856,6 +856,592 @@
       "answer": "A",
       "solution": "Dùng `SELECT HoTen, DiemTB` kết hợp điều kiện `AND` trong mệnh đề `WHERE`. Chọn A.",
       "contentHash": "5aefceb234f418802436676b9c496de3221d0f7c94052897d184d8a0df5426c8"
+    },
+    {
+      "id": "q_m12_iexam228_1",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Nguyên hàm của hàm số $f(x) = 2025^x$ là",
+      "solution": "Ta có $\\int 2025^x\\,\\mathrm{d}x = \\frac{2025^x}{\\ln 2025} + C$. Chọn C.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$\\frac{x \\cdot 2025^{x-1}}{\\ln 2025} + C$",
+        "$\\frac{2025^{x+1}}{x+1} + C$",
+        "$\\frac{2025^x}{\\ln 2025} + C$",
+        "$x \\cdot 2025^{x-1} + C$"
+      ],
+      "answer": "C",
+      "contentHash": "476d336bb5454afdeecfc5179f0dbac9c6024508f3e81702235df6d5118a5336"
+    },
+    {
+      "id": "q_m12_iexam228_2",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Cho $F(x)$ là một nguyên hàm của hàm số $f(x) = \\sin x + 2x$ thỏa mãn $F(0) = 3$. Khẳng định nào sau đây là đúng?",
+      "solution": "Ta có $F(x) = \\int (\\sin x + 2x)\\,\\mathrm{d}x = -\\cos x + x^2 + C$. Vì $F(0) = 3 \\Rightarrow -1 + 0 + C = 3 \\Rightarrow C = 4$. Vậy $F(x) = -\\cos x + x^2 + 4$. Chọn B.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$F(x) = \\cos x + x^2 + 2$",
+        "$F(x) = -\\cos x + x^2 + 4$",
+        "$F(x) = \\cos x + x^2 + 3$",
+        "$F(x) = -\\cos x + x^2 + 3$"
+      ],
+      "answer": "B",
+      "contentHash": "077231345eb935890cdc70ea3351c919c15b8e302f5f534e9e6e11876fb6ed58"
+    },
+    {
+      "id": "q_m12_iexam228_3",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Hàm số nào dưới đây có một nguyên hàm là $F(x) = \\ln\\left(x + \\sqrt{1+x^2}\\right)$?",
+      "solution": "Ta có $F'(x) = \\frac{\\left(x + \\sqrt{1+x^2}\\right)'}{x + \\sqrt{1+x^2}} = \\frac{1 + \\frac{x}{\\sqrt{1+x^2}}}{x + \\sqrt{1+x^2}} = \\frac{1}{\\sqrt{1+x^2}}$. Chọn A.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$f(x) = \\frac{1}{\\sqrt{1+x^2}}$",
+        "$f(x) = \\frac{x}{\\sqrt{1+x^2}}$",
+        "$f(x) = x\\sqrt{1+x^2}$",
+        "$f(x) = \\sqrt{1+x^2}$"
+      ],
+      "answer": "A",
+      "contentHash": "4667441ece7e56f8926fe9d4b62886fb05b0541886ab84f5decbfe85702872e1"
+    },
+    {
+      "id": "q_m12_iexam228_4",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Họ tất cả các nguyên hàm của hàm số $f(x) = x^4 - 3e^x$ là",
+      "solution": "Ta có $\\int (x^4 - 3e^x)\\,\\mathrm{d}x = \\frac{x^5}{5} - 3e^x + C$. Chọn C.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$\\frac{x^5}{5} + 3e^x + C$",
+        "$5x^5 - 3e^x + C$",
+        "$\\frac{x^5}{5} - 3e^x + C$",
+        "$4x^3 - 3e^x + C$"
+      ],
+      "answer": "C",
+      "contentHash": "dd37952e545867a08f566988f3cd3daef00cb8556db160ab01d6860116a9b38b"
+    },
+    {
+      "id": "q_m12_iexam228_5",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho $F(x)$ là một nguyên hàm của hàm số $f(x) = \\sin 2x + 2x$ trên $\\mathbb{R}$ thỏa mãn $F(0) = \\frac{1}{2}$. Giá trị của $F\\left(\\frac{\\pi}{2}\\right)$ bằng",
+      "solution": "Ta có $F(x) = \\int (\\sin 2x + 2x)\\,\\mathrm{d}x = -\\frac{1}{2}\\cos 2x + x^2 + C$. Vì $F(0) = \\frac{1}{2} \\Rightarrow -\\frac{1}{2} + C = \\frac{1}{2} \\Rightarrow C = 1$. Do đó $F\\left(\\frac{\\pi}{2}\\right) = -\\frac{1}{2}\\cos\\pi + \\frac{\\pi^2}{4} + 1 = \\frac{\\pi^2}{4} + \\frac{3}{2}$. Chọn A.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$\\frac{\\pi^2}{4} + \\frac{3}{2}$",
+        "$\\frac{\\pi^2}{4} + \\frac{1}{2}$",
+        "$\\frac{\\pi^2}{4} + 2$",
+        "$\\frac{\\pi^2}{4} - \\frac{1}{2}$"
+      ],
+      "answer": "A",
+      "contentHash": "306ffb3002e72fa4b79688f372ee635a99b457f7f447e578ebcbdd2ea2557365"
+    },
+    {
+      "id": "q_m12_iexam228_6",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Họ tất cả các nguyên hàm của hàm số $f(x) = 3^x + 6x^2$ trên $\\mathbb{R}$ là",
+      "solution": "Ta có $\\int (3^x + 6x^2)\\,\\mathrm{d}x = \\frac{3^x}{\\ln 3} + 2x^3 + C$. Chọn A.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$\\frac{3^x}{\\ln 3} + 2x^3 + C$",
+        "$3^x \\ln 3 + 2x^3 + C$",
+        "$3^x + 2x^3 + C$",
+        "$\\frac{3^x}{\\ln 3} + 12x + C$"
+      ],
+      "answer": "A",
+      "contentHash": "c123b82c5e1863abc5882d4836f596a2c2ea9fcd5837ac7203001c197010e62e"
+    },
+    {
+      "id": "q_m12_iexam228_7",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Họ tất cả các nguyên hàm của hàm số $f(x) = e^{2x}$ trên $\\mathbb{R}$ là",
+      "solution": "Ta có $\\int e^{2x}\\,\\mathrm{d}x = \\frac{1}{2}e^{2x} + C$. Chọn C.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$e^{2x} + C$",
+        "$2e^{2x} + C$",
+        "$\\frac{1}{2}e^{2x} + C$",
+        "$\\frac{1}{2}e^x + C$"
+      ],
+      "answer": "C",
+      "contentHash": "a2bf6ff05c805275a5fb09b91c12779883ac8877e477fc6218e6265b910da830"
+    },
+    {
+      "id": "q_m12_iexam228_8",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cho hai hàm số $f(x)$ và $g(x)$ liên tục trên $\\mathbb{R}$ có các nguyên hàm tương ứng là $F(x)$ và $G(x)$. Họ tất cả các nguyên hàm của hàm số $2f(x) - 3g(x)$ là",
+      "solution": "Theo tính chất tuyến tính của nguyên hàm: $\\int [2f(x) - 3g(x)]\\,\\mathrm{d}x = 2\\int f(x)\\,\\mathrm{d}x - 3\\int g(x)\\,\\mathrm{d}x = 2F(x) - 3G(x) + C$. Chọn C.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$2F'(x) - 3G'(x) + C$",
+        "$2F(x) + 3G(x) + C$",
+        "$2F(x) - 3G(x) + C$",
+        "$F(x) - G(x) + C$"
+      ],
+      "answer": "C",
+      "contentHash": "944c4e9762791a8e77d819c7dc233cf6321645f5092afc7a1d349259abc131aa"
+    },
+    {
+      "id": "q_m12_iexam228_9",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Số lượng cá thể của một mẻ nuôi cấy vi khuẩn thí nghiệm tăng trưởng với tốc độ $N'(t) = 12t^2 + 20t$ (cá thể/giờ), trong đó $t$ là thời gian nuôi cấy tính bằng giờ. Biết số lượng vi khuẩn ban đầu lúc $t = 0$ là $N(0) = 500$ cá thể. Hàm số $N(t)$ biểu thị số lượng vi khuẩn sau $t$ giờ là",
+      "solution": "Ta có $N(t) = \\int (12t^2 + 20t)\\,\\mathrm{d}t = 4t^3 + 10t^2 + C$. Vì $N(0) = 500 \\Rightarrow C = 500$, nên $N(t) = 4t^3 + 10t^2 + 500$. Chọn B.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$N(t) = 4t^3 + 10t^2$",
+        "$N(t) = 4t^3 + 10t^2 + 500$",
+        "$N(t) = 6t^3 + 10t^2 + 500$",
+        "$N(t) = 12t^3 + 20t^2 + 500$"
+      ],
+      "answer": "B",
+      "contentHash": "16bde7f25071ecc1379ea211f638e6a416581d17aa089de1859b637cbc166e45"
+    },
+    {
+      "id": "q_m12_iexam228_10",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Họ tất cả các nguyên hàm của hàm số $f(x) = \\frac{1}{\\sin^2 x} - 4e^x$ trên khoảng $(0; \\pi)$ là",
+      "solution": "Trên khoảng $(0; \\pi)$, ta có $\\int \\left(\\frac{1}{\\sin^2 x} - 4e^x\\right)\\,\\mathrm{d}x = -\\cot x - 4e^x + C$. Chọn D.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$-\\tan x - 4e^x + C$",
+        "$\\tan x - 4e^x + C$",
+        "$\\cot x - 4e^x + C$",
+        "$-\\cot x - 4e^x + C$"
+      ],
+      "answer": "D",
+      "contentHash": "7d2bb1358399fb5c1980434510b482d1dd8f07a3a03b9ba6a7f248f4d42bb9fd"
+    },
+    {
+      "id": "q_m12_iexam228_11",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "$\\int \\frac{1-x}{1+\\sqrt{x}}\\,\\mathrm{d}x$ bằng",
+      "solution": "Ta có $\\frac{1-x}{1+\\sqrt{x}} = \\frac{(1-\\sqrt{x})(1+\\sqrt{x})}{1+\\sqrt{x}} = 1 - \\sqrt{x} = 1 - x^{\\frac{1}{2}}$. Do đó $\\int (1 - x^{\\frac{1}{2}})\\,\\mathrm{d}x = x - \\frac{2}{3}x\\sqrt{x} + C$. Chọn D.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$x - \\frac{1}{2\\sqrt{x}} + C$",
+        "$x - \\frac{1}{\\sqrt{x}} + C$",
+        "$x - \\frac{3}{2}x\\sqrt{x} + C$",
+        "$x - \\frac{2}{3}x\\sqrt{x} + C$"
+      ],
+      "answer": "D",
+      "contentHash": "c1e603eead03b66649092a7a2dcea18743826305e31c5290e56150f15874bccc"
+    },
+    {
+      "id": "q_m12_iexam228_12",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Hàm số $F(x)$ là nguyên hàm của hàm số $f(x) = 3x^2$ và $F(0) = 5$. Khi đó, hàm số $F(x)$ là",
+      "solution": "Ta có $F(x) = \\int 3x^2\\,\\mathrm{d}x = x^3 + C$. Vì $F(0) = 5 \\Rightarrow C = 5$, nên $F(x) = x^3 + 5$. Chọn C.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "options": [
+        "$F(x) = x^3 - 5$",
+        "$F(x) = 6x + 5$",
+        "$F(x) = x^3 + 5$",
+        "$F(x) = 3x^3 + 5$"
+      ],
+      "answer": "C",
+      "contentHash": "75a07bcab072827b6c59555c80b4e2a5d719d4e2d5a465cfd089d04ec01eb436"
+    },
+    {
+      "id": "q_m12_iexam228_13",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Cho $F(x)$ là một nguyên hàm của hàm số $f(x) = e^x - \\frac{4}{x}$ trên $\\mathbb{R} \\setminus \\{0\\}$ thỏa mãn $F(2) = e^2$. Xét tính đúng/sai của các khẳng định sau:",
+      "solution": "a) Sai vì $f'(x) = e^x + \\frac{4}{x^2}$. b) Sai vì $F(x) = e^x - 4\\ln|x| + C$, $F(2) = e^2 \\Rightarrow C = 4\\ln 2 \\Rightarrow F(x) = e^x - 4\\ln|x| + 4\\ln 2$. c) Sai vì $F(x) = e^x \\Leftrightarrow \\ln|x| = \\ln 2 \\Leftrightarrow x = \\pm 2$ (có 2 nghiệm). d) Đúng vì $F'(x) = f(x) = e^x - \\frac{4}{x}$.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "tfItems": [
+        {
+          "text": "$f'(x) = e^x + \\ln|x|$",
+          "correct": false,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "$F(x) = e^x - 4\\ln|x| - e^2 + 4\\ln 2$",
+          "correct": false,
+          "level": "hieu",
+          "competency": "TD"
+        },
+        {
+          "text": "Phương trình $F(x) = e^x$ có nghiệm duy nhất.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "$F'(x) = e^x - \\frac{4}{x}$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        }
+      ],
+      "contentHash": "ad3489139940d32a44d98d9243f8ebbce07e3765fe6e9b7936ea79c3f71d1966"
+    },
+    {
+      "id": "q_m12_iexam228_14",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Xét hàm số $f(x) = \\frac{(x+2)^2}{x^2}$ xác định trên khoảng $(0; +\\infty)$. Xét tính đúng/sai của các khẳng định sau:",
+      "solution": "Ta có $f(x) = \\frac{x^2+4x+4}{x^2} = 1 + \\frac{4}{x} + \\frac{4}{x^2}$, suy ra $\\int f(x)\\,\\mathrm{d}x = x + 4\\ln x - \\frac{4}{x} + C$ trên $(0; +\\infty)$. a) Đúng vì $F(1) = 1 - 4 + C = 3 \\Rightarrow C = 6$. b) Sai vì $F(e) = e + 4 - \\frac{4}{e} + 6 = e + 10 - \\frac{4}{e}$. c) Đúng. d) Sai vì dấu trước $\\frac{4}{x}$ phải là dấu trừ.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "tfItems": [
+        {
+          "text": "Nếu $F(x)$ là một nguyên hàm của $f(x)$ trên $(0; +\\infty)$ thỏa mãn $F(1) = 3$ thì $F(x) = x + 4\\ln x - \\frac{4}{x} + 6$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "TD"
+        },
+        {
+          "text": "Với nguyên hàm $F(x)$ ở ý a), giá trị $F(e)$ bằng $e + 6 - \\frac{4}{e}$.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Với mọi $x > 0$, ta có $f(x) = 1 + \\frac{4}{x} + \\frac{4}{x^2}$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "Trên $(0; +\\infty)$, $\\int f(x)\\,\\mathrm{d}x = x + 4\\ln x + \\frac{4}{x} + C$.",
+          "correct": false,
+          "level": "biet",
+          "competency": "TD"
+        }
+      ],
+      "contentHash": "d3c24d6e1195973898b551e024307c3a7cbd5aa65753ff710ba8065681f3a59c"
+    },
+    {
+      "id": "q_m12_iexam228_15",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "tf",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một quốc gia có $60$ triệu dân. Tốc độ tăng trưởng tại thời điểm đầu là $1$ triệu người/năm và sau $5$ năm là $0{,}951$ triệu người/năm. Giả sử rằng tốc độ tăng trưởng được cho bởi hàm $N'(t) = a \\cdot e^{-bt}$. Xét tính đúng/sai của các khẳng định sau:",
+      "solution": "Từ $N'(0) = 1 \\Rightarrow a = 1$; $N'(5) = e^{-5b} = 0{,}951 \\Rightarrow b = -\\frac{\\ln(0{,}951)}{5} \\approx 0{,}01$. Khi đó $N(t) = 60 + \\int_0^t e^{-0{,}01u}\\,\\mathrm{d}u = 160 - 100e^{-0{,}01t}$ (triệu dân). a) Sai vì $N(10) \\approx 69{,}5 > 69$. b) Sai vì $b \\approx 0{,}01$. c) Đúng vì $\\lim_{t \\to +\\infty} N(t) = 160$ (triệu dân). d) Sai vì $N(t) = 120 \\Leftrightarrow e^{-0{,}01t} = 0{,}4 \\Leftrightarrow t \\approx 91{,}63$ năm.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "tfItems": [
+        {
+          "text": "Vào năm thứ $10$ thì dân số của quốc gia đó nhỏ hơn $69$ triệu dân.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "MH"
+        },
+        {
+          "text": "Xác định được $a = 1$ và $b = 0{,}02$ (làm tròn kết quả đến hàng phần trăm).",
+          "correct": false,
+          "level": "biet",
+          "competency": "MH"
+        },
+        {
+          "text": "Về lâu dài dân số tiến gần đến giới hạn bão hòa là $160$ triệu dân.",
+          "correct": true,
+          "level": "vd",
+          "competency": "MH"
+        },
+        {
+          "text": "$80$ năm sau thì dân số tăng gấp đôi.",
+          "correct": false,
+          "level": "vd",
+          "competency": "MH"
+        }
+      ],
+      "contentHash": "759128398da965fad050edf946046833cb472d6960f7279b2dbe95a60aceeb6c"
+    },
+    {
+      "id": "q_m12_iexam228_16",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "tf",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một công ty sản xuất tai nghe chống ồn có hàm chi phí cận biên (đơn vị: triệu đồng/trăm chiếc) được xác định bởi $C'(x) = 6x^2 - 24x + 30 \\ (x \\ge 0)$, trong đó $x$ là sản lượng sản xuất tính theo trăm chiếc tai nghe. Chi phí cố định ban đầu của xưởng sản xuất là $C(0) = 50$ triệu đồng. Xét tính đúng/sai của các khẳng định sau:",
+      "solution": "a) Đúng vì $C(x) = \\int (6x^2 - 24x + 30)\\,\\mathrm{d}x = 2x^3 - 12x^2 + 30x + C_0$ và $C(0) = 50 \\Rightarrow C(x) = 2x^3 - 12x^2 + 30x + 50$. b) Sai vì $C(2) - C(1) = 78 - 70 = 8$ triệu đồng. c) Đúng vì $C'(x) = 6(x - 2)^2 + 6 \\ge 6$, đạt GTNN khi $x = 2$. d) Đúng vì $C(2) = 16 - 48 + 60 + 50 = 78$ triệu đồng.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "tfItems": [
+        {
+          "text": "Hàm tổng chi phí sản xuất tai nghe là $C(x) = 2x^3 - 12x^2 + 30x + 50$ (triệu đồng).",
+          "correct": true,
+          "level": "hieu",
+          "competency": "MH"
+        },
+        {
+          "text": "Chi phí gia tăng để sản xuất thêm $1$ trăm chiếc tai nghe từ mức $1$ trăm chiếc lên $2$ trăm chiếc là $15$ triệu đồng.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "MH"
+        },
+        {
+          "text": "Chi phí cận biên đạt giá trị nhỏ nhất khi sản xuất $2$ trăm chiếc tai nghe.",
+          "correct": true,
+          "level": "vd",
+          "competency": "MH"
+        },
+        {
+          "text": "Tổng chi phí khi sản xuất $2$ trăm chiếc tai nghe là $78$ triệu đồng.",
+          "correct": true,
+          "level": "biet",
+          "competency": "MH"
+        }
+      ],
+      "contentHash": "c36f3547c5ebd6c0974f067a21e4f89fa41b2a62cd99824fe753e64db88159cc"
+    },
+    {
+      "id": "q_m12_iexam228_17",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "short",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Một vật chuyển động thẳng có vận tốc tức thời biến thiên theo thời gian $t$ (giây) là $v(t) = 3t^2 + 2$ (m/s). Biết tại thời điểm $t = 0$, vật ở vị trí ban đầu $s(0) = 0$. Tính quãng đường (đơn vị: mét) vật đi được sau $2$ giây đầu tiên.",
+      "solution": "Ta có $s(t) = \\int v(t)\\,\\mathrm{d}t = t^3 + 2t + C$. Vì $s(0) = 0 \\Rightarrow C = 0$. Do $v(t) > 0$ với mọi $t \\ge 0$, quãng đường sau $2$ giây đầu tiên là $s(2) = 2^3 + 2 \\cdot 2 = 12$ (m). Đáp án: 12.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "12",
+      "contentHash": "84ac7fb9a558bbecc036f91af317b9b0f59b1cdb6e319d6d7de9b0426d0d7dae"
+    },
+    {
+      "id": "q_m12_iexam228_18",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một vật chuyển động với gia tốc được cho bởi hàm số $a(t) = 5\\cos t$ ($\\text{m/s}^2$). Lúc bắt đầu chuyển động vật có vận tốc $2{,}5\\text{ m/s}$. Tính gia tốc của vật (đơn vị: $\\text{m/s}^2$) tại thời điểm vận tốc đạt giá trị lớn nhất trong $\\pi$ (s) đầu tiên.",
+      "solution": "Ta có $v(t) = \\int 5\\cos t\\,\\mathrm{d}t = 5\\sin t + C$. Vì $v(0) = 2{,}5 \\Rightarrow C = 2{,}5 \\Rightarrow v(t) = 5\\sin t + 2{,}5$. Trên $[0; \\pi]$, vận tốc đạt giá trị lớn nhất khi $\\sin t = 1 \\Leftrightarrow t = \\frac{\\pi}{2}$. Khi đó $a\\left(\\frac{\\pi}{2}\\right) = 5\\cos\\frac{\\pi}{2} = 0$ ($\\text{m/s}^2$). Đáp án: 0.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "0",
+      "contentHash": "ba31f0d78fe57505b32289e576aaa7bc8f6bd3fc1ea0233eab7d726415676af2"
+    },
+    {
+      "id": "q_m12_iexam228_19",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "short",
+      "level": "vd",
+      "competency": "GQ",
+      "content": "Gọi $F(x)$ là một nguyên hàm của hàm số $f(x) = \\frac{e^{2x} - 6}{e^x}$, biết $F(0) = 7$. Tính tổng các nghiệm của phương trình $F(x) = 5$ (làm tròn đến hàng phần trăm).",
+      "solution": "Ta có $f(x) = e^x - 6e^{-x} \\Rightarrow F(x) = e^x + 6e^{-x} + C$. Vì $F(0) = 7 \\Rightarrow 1 + 6 + C = 7 \\Rightarrow C = 0$. Phương trình $F(x) = 5 \\Leftrightarrow e^x + 6e^{-x} = 5 \\Leftrightarrow e^{2x} - 5e^x + 6 = 0 \\Leftrightarrow e^x = 2$ hoặc $e^x = 3 \\Leftrightarrow x = \\ln 2$ hoặc $x = \\ln 3$. Tổng các nghiệm là $\\ln 2 + \\ln 3 = \\ln 6 \\approx 1{,}79$. Đáp án: 1,79.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "1,79",
+      "contentHash": "e7567eb0ae4a0ab82472953d342f967813654c769cd9549f2170a1f763f341f7"
+    },
+    {
+      "id": "q_m12_iexam228_20",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b12",
+      "type": "short",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Một chất điểm chuyển động thẳng với vận tốc biến thiên theo thời gian là $v(t) = 4 + 2\\sin t$ (m/s), trong đó $t$ tính bằng giây. Tính quãng đường chất điểm đi được trong khoảng thời gian từ $t = 0$ đến $t = \\pi$ giây (đơn vị: mét, kết quả làm tròn đến hàng phần mười).",
+      "solution": "Vì $v(t) = 4 + 2\\sin t > 0$ với mọi $t \\in [0; \\pi]$, quãng đường là $S = \\int_0^\\pi (4 + 2\\sin t)\\,\\mathrm{d}t = \\left[4t - 2\\cos t\\right]_0^\\pi = (4\\pi + 2) - (-2) = 4\\pi + 4 \\approx 16{,}6$ (m). Đáp án: 16,6.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "16,6",
+      "contentHash": "1e049646d8df4008c425c95cb72722b6f05c9d0984cb065f11da8123ad809ccb"
+    },
+    {
+      "id": "q_m12_iexam228_21",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b12",
+      "type": "short",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Cho hàm số $F(x)$ là một nguyên hàm của hàm số $f(x) = 4x^3 - 6x^2 + 2$ trên $\\mathbb{R}$. Biết rằng hiệu số $F(2) - F(1) = n$. Tìm giá trị của số thực $n$.",
+      "solution": "Ta có $n = F(2) - F(1) = \\int_1^2 (4x^3 - 6x^2 + 2)\\,\\mathrm{d}x = \\left[x^4 - 2x^3 + 2x\\right]_1^2 = (16 - 16 + 4) - (1 - 2 + 2) = 4 - 1 = 3$. Đáp án: 3.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "3",
+      "contentHash": "2560fdff7ebe90ed3e6422ec1660ec95f15403e9be51a2ae791cbefdfe73cef2"
+    },
+    {
+      "id": "q_m12_iexam228_22",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "short",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Cường độ dòng điện chạy qua một dây dẫn tại thời điểm $t$ (giây) được cho bởi công thức $I(t) = Q'(t) = 3t^2 - 6t + 5$ (Ampe), với $Q(t)$ là điện lượng truyền qua tiết diện dây dẫn tại thời điểm $t$. Biết khi $t = 1$ giây, điện lượng là $Q(1) = 4$ C. Tính điện lượng truyền trong dây dẫn tại thời điểm $t = 3$ giây (đơn vị: Culông).",
+      "solution": "Ta có $Q(t) = \\int (3t^2 - 6t + 5)\\,\\mathrm{d}t = t^3 - 3t^2 + 5t + C$. Vì $Q(1) = 4 \\Rightarrow 1 - 3 + 5 + C = 4 \\Rightarrow C = 1$. Do đó $Q(3) = 27 - 27 + 15 + 1 = 16$ (C). Đáp án: 16.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "answer": "16",
+      "contentHash": "1891e305760ec34ed26e1415a646245ec1b4b4938614e10400d6da7211d97831"
+    },
+    {
+      "id": "q_m12_iexam228_23",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "essay",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Cho hàm số $f(x) = e^{2x} + x^2$. Tìm họ các nguyên hàm của hàm số $g(x) = 2f(x)$.",
+      "solution": "Ta có $g(x) = 2f(x) = 2e^{2x} + 2x^2$. Khi đó $\\int g(x)\\,\\mathrm{d}x = \\int (2e^{2x} + 2x^2)\\,\\mathrm{d}x = e^{2x} + \\frac{2}{3}x^3 + C$.",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "rubric": [
+        {
+          "step": "Biến đổi $g(x) = 2e^{2x} + 2x^2$.",
+          "point": 0.25
+        },
+        {
+          "step": "Tính đúng nguyên hàm $\\int 2e^{2x}\\,\\mathrm{d}x = e^{2x} + C_1$ và $\\int 2x^2\\,\\mathrm{d}x = \\frac{2}{3}x^3 + C_2$.",
+          "point": 0.5
+        },
+        {
+          "step": "Kết luận họ nguyên hàm $e^{2x} + \\frac{2}{3}x^3 + C$.",
+          "point": 0.25
+        }
+      ],
+      "contentHash": "d07a4294605f14ec6f33fefd2cbc35ab789d3ff5dcba07c7e703f2ad1d2e9cf7"
+    },
+    {
+      "id": "q_m12_iexam228_24",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "essay",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Tại một nhà máy, gọi $C(x)$ là tổng chi phí (tính theo triệu đồng) để sản xuất $x$ tấn sản phẩm A trong một tháng. Khi đó, đạo hàm $C'(x)$ gọi là chi phí cận biên, cho biết tốc độ tăng tổng chi phí theo lượng sản phẩm được sản xuất. Giả sử chi phí cận biên (tính theo triệu đồng trên tấn) của nhà máy được ước lượng bởi công thức $C'(x) = 5 - 0{,}06x + 0{,}00072x^2$ với $0 \\le x \\le 150$. Biết rằng $C(0) = 30$ triệu đồng, gọi là chi phí cố định. Tính tổng chi phí khi nhà máy sản xuất $100$ tấn sản phẩm A trong tháng.",
+      "solution": "Ta có $C(x) = \\int (5 - 0{,}06x + 0{,}00072x^2)\\,\\mathrm{d}x = 5x - 0{,}03x^2 + 0{,}00024x^3 + C_0$. Vì $C(0) = 30 \\Rightarrow C_0 = 30$, nên $C(x) = 5x - 0{,}03x^2 + 0{,}00024x^3 + 30$. Khi $x = 100$: $C(100) = 5 \\cdot 100 - 0{,}03 \\cdot 100^2 + 0{,}00024 \\cdot 100^3 + 30 = 500 - 300 + 240 + 30 = 470$ (triệu đồng).",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "rubric": [
+        {
+          "step": "Tìm đúng nguyên hàm $C(x) = 5x - 0{,}03x^2 + 0{,}00024x^3 + C_0$.",
+          "point": 0.5
+        },
+        {
+          "step": "Dùng điều kiện $C(0) = 30$ tìm được $C_0 = 30$.",
+          "point": 0.25
+        },
+        {
+          "step": "Tính đúng $C(100) = 470$ triệu đồng.",
+          "point": 0.25
+        }
+      ],
+      "contentHash": "17cafed041fff082a612957657e3622379b3f7170b39091241e55544006a9f93"
+    },
+    {
+      "id": "q_m12_iexam228_25",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c4",
+      "unitId": "m12-b11",
+      "type": "essay",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Tốc độ tăng dân số của một thành phố trong một số năm được ước lượng bởi công thức $P'(t) = 20 \\cdot (1{,}106)^t$ với $0 \\le t \\le 7$, trong đó $t$ là thời gian tính theo năm và $t = 0$ ứng với đầu năm $2021$, $P(t)$ là dân số của thành phố tính theo nghìn người. Cho biết dân số của thành phố đầu năm $2021$ là $1008$ nghìn người.\\na) Tính dân số của thành phố ở thời điểm đầu năm $2026$ (làm tròn kết quả đến hàng nghìn người).\\nb) Tính tốc độ tăng dân số trung bình hằng năm của thành phố trong giai đoạn từ đầu năm $2021$ đến đầu năm $2026$.",
+      "solution": "a) Ta có $P(t) = \\int 20 \\cdot (1{,}106)^t\\,\\mathrm{d}t = 20 \\cdot \\frac{(1{,}106)^t}{\\ln 1{,}106} + C$. Vì $P(0) = 1008 \\Rightarrow C = 1008 - \\frac{20}{\\ln 1{,}106}$. Đầu năm $2026$ ứng với $t = 5$: $P(5) = 20 \\cdot \\frac{(1{,}106)^5 - 1}{\\ln 1{,}106} + 1008 \\approx 1138$ (nghìn người).\\nb) Tốc độ tăng dân số trung bình hằng năm từ đầu năm $2021$ đến đầu năm $2026$ là $\\frac{P(5) - P(0)}{5} \\approx \\frac{1138 - 1008}{5} = 26$ (nghìn người/năm).",
+      "sourceFile": "TongHop_LoiGiai-otu6op.pdf",
+      "rubric": [
+        {
+          "step": "Tìm được $P(t) = 20 \\cdot \\frac{(1{,}106)^t}{\\ln 1{,}106} + 1008 - \\frac{20}{\\ln 1{,}106}$.",
+          "point": 0.5
+        },
+        {
+          "step": "a) Tính đúng $P(5) \\approx 1138$ nghìn người.",
+          "point": 0.25
+        },
+        {
+          "step": "b) Tính đúng tốc độ tăng trung bình $\\frac{P(5) - P(0)}{5} \\approx 26$ nghìn người/năm.",
+          "point": 0.25
+        }
+      ],
+      "contentHash": "33ab451e6ab6b5079bcc69f7aafb618a3f924de62d95d37e928b928c9e2451ad"
     }
   ]
 }

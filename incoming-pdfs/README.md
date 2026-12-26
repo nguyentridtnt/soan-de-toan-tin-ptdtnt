@@ -9,4 +9,10 @@ Ngay sau khi tệp được đẩy lên GitHub:
 4. Mọi giáo viên (kể cả người từng mở web trước đó) khi tải lại trang đều tự động nhận được các câu hỏi mới mà không mất câu hỏi cục bộ tự soạn.
 
 > **Gợi ý đặt tên tệp:** Đặt rõ môn và lớp (ví dụ: `Toan_12_DeGK1.pdf`, `Tin_11_HK2.docx`) để bộ đọc tự nhận diện chính xác 100%.
-> Nếu PDF là **bản scan/ảnh hoặc công thức MathType phức tạp**, thầy cô nên kéo thả trực tiếp vào **Tab 6 trên web** và bật tùy chọn **AI OCR** để đạt độ chính xác cao nhất.
+
+## Xử lý PDF xuất từ iExam (dạng ảnh nguyên trang)
+
+Các tệp PDF tải từ **iExam** (ví dụ `TongHop_LoiGiai-*.pdf`) được lưu dạng ảnh chụp từng trang (không có lớp văn bản).
+- **Cách 1 (tự động trên GitHub Actions):** Vào **Settings → Secrets and variables → Actions → New repository secret**, tạo secret tên `GEMINI_API_KEY` (dán API Key Google Gemini miễn phí). Khi đó, mỗi lần tải PDF iExam vào `incoming-pdfs/`, `scripts/ingest_pdf_bank.py` sẽ tự gọi Gemini Vision OCR để trích xuất toàn bộ câu hỏi, đáp án bảng đầu trang, lời giải và công thức LaTeX vào `data/shared-bank.json`.
+- **Cách 2 (trực tiếp trên web):** Kéo thả PDF vào **Tab 6** trên trang web, dán `GEMINI_API_KEY` vào thanh nhập khóa ngay trong khung kéo thả và bật **Tự dùng AI OCR**.
+

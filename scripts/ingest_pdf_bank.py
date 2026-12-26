@@ -6,12 +6,16 @@ va cap nhat (gop, chong trung lap) vao data/shared-bank.json.
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import sys
 import unicodedata
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -80,12 +84,18 @@ def is_page_footer_line(line: str) -> bool:
         return True
     if re.match(r"^mã\s*đề(?:\s*thi)?\s*[:\-]?\s*\d{2,5}$", ln, re.I):
         return True
+    if re.match(r"^iexam(?:\s*[·•\-–—|]\s*iexam\.vn)?$", ln, re.I):
+        return True
+    if re.match(r"^https?://(?:www\.)?iexam\.vn\b", ln, re.I):
+        return True
+    if re.match(r"^iexam\.vn$", ln, re.I):
+        return True
     return False
 
 
-def detect_subject_grade(text: str, filename: str) -> tuple[str, int]:
+def detect_subject_grade(text: str, filename: str, extra_meta: str = "") -> tuple[str, int]:
     head_lines = "\n".join(str(text or "").splitlines()[:30])
-    combined = f"{filename}\n{head_lines}"
+    combined = f"{extra_meta}\n{filename}\n{head_lines}".strip()
     combined_no_acc = strip_accents(combined)
 
     subject = "math"
@@ -114,7 +124,7 @@ def detect_subject_grade(text: str, filename: str) -> tuple[str, int]:
     return subject, grade
 
 
-def extract_text_from_pdf(path: Path) -> str:
+def extract_pdf_with_meta(path: Path) -> tuple[str, dict[str, str]]:
     try:
         from pypdf import PdfReader
     except ImportError:
@@ -124,12 +134,35 @@ def extract_text_from_pdf(path: Path) -> str:
             raise RuntimeError("Missing PDF library. Install with: pip install pypdf") from exc
 
     reader = PdfReader(str(path))
+    meta_obj = reader.metadata or {}
+    meta_title = str(getattr(meta_obj, "title", None) or meta_obj.get("/Title") or "").strip()
+    meta_creator = str(getattr(meta_obj, "creator", None) or meta_obj.get("/Creator") or "").strip()
+    meta_producer = str(getattr(meta_obj, "producer", None) or meta_obj.get("/Producer") or "").strip()
+    is_iexam = bool(re.search(r"iexam", f"{meta_creator} {meta_producer}", re.I))
+
     pages = []
-    for page in reader.pages:
+    for p_idx, page in enumerate(reader.pages, start=1):
         txt = page.extract_text() or ""
-        lines = [ln.strip() for ln in txt.splitlines() if ln.strip() and not is_page_footer_line(ln)]
+        raw_lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+        saw_iexam_footer = any(re.search(r"iexam", ln, re.I) for ln in raw_lines)
+        lines = [ln for ln in raw_lines if not is_page_footer_line(ln)]
+        if lines:
+            last_ln = lines[-1]
+            if last_ln == str(p_idx) or ((is_iexam or saw_iexam_footer) and re.match(r"^\d{1,3}$", last_ln)):
+                lines.pop()
         pages.append("\n".join(lines))
-    return "\n".join(pages).strip()
+    return "\n".join(pages).strip(), {
+        "title": meta_title,
+        "creator": meta_creator,
+        "producer": meta_producer,
+        "is_iexam": "1" if is_iexam else "0",
+        "num_pages": str(len(reader.pages)),
+    }
+
+
+def extract_text_from_pdf(path: Path) -> str:
+    txt, _ = extract_pdf_with_meta(path)
+    return txt
 
 
 def extract_text_from_docx(path: Path) -> str:
@@ -286,22 +319,53 @@ def parse_answer_table_section(ans_text: str) -> tuple[dict[int, str], dict[int,
     if not ans_text:
         return mcq_map, tf_map, short_map
 
+    # Merge wrapped "Đáp" / "án ..." lines from iExam tables
+    raw_lines = [ln.strip() for ln in ans_text.splitlines() if ln.strip()]
+    lines: list[str] = []
+    idx_ln = 0
+    while idx_ln < len(raw_lines):
+        if re.match(r"^Đáp$", raw_lines[idx_ln], re.I) and idx_ln + 1 < len(raw_lines) and re.match(r"^án\b", raw_lines[idx_ln + 1], re.I):
+            lines.append(f"Đáp {raw_lines[idx_ln + 1]}")
+            idx_ln += 2
+        else:
+            lines.append(raw_lines[idx_ln])
+            idx_ln += 1
+
     # Track current section inside answer key
     sec = "auto"
-    lines = [ln.strip() for ln in ans_text.splitlines() if ln.strip()]
-    for i, ln in enumerate(lines):
+
+    def _assign_cell(qnum: int, raw_val: str) -> None:
+        val = str(raw_val or "").strip()
+        if not qnum or not val:
+            return
+        compact_tf = re.sub(r"[\s,\-\/;]+", "", val)
+        if re.match(r"^[A-Da-d]$", val) and sec in ("auto", "mcq"):
+            mcq_map.setdefault(qnum, val.upper())
+        elif re.match(r"^[ĐSđsDd]{4}$", compact_tf) and sec in ("auto", "tf"):
+            chars = re.findall(r"[ĐSđsDd]", val)[:4]
+            tf_map.setdefault(qnum, [c.upper() in ("Đ", "D") for c in chars])
+        elif sec == "short":
+            short_map.setdefault(qnum, val)
+
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
         low = ln.lower()
         if re.search(r"phần\s*i\b|nhiều (?:phương án )?lựa chọn", low) and not re.search(r"phần\s*(?:ii|iii|iv)", low):
             sec = "mcq"
+            i += 1
             continue
         if re.search(r"phần\s*ii\b|đúng[\s\-–]*sai", low):
             sec = "tf"
+            i += 1
             continue
         if re.search(r"phần\s*iii\b|trả lời ngắn", low):
             sec = "short"
+            i += 1
             continue
         if re.search(r"phần\s*iv\b|tự luận", low):
             sec = "essay"
+            i += 1
             continue
 
         # Pipe table rows: | Câu | 1 | 2 | ... / | Chọn | A | B | ...
@@ -309,25 +373,30 @@ def parse_answer_table_section(ans_text: str) -> tuple[dict[int, str], dict[int,
             r1 = [c.strip() for c in ln.split("|") if c.strip()]
             r2 = [c.strip() for c in lines[i + 1].split("|") if c.strip()]
             if r1 and re.search(r"câu", r1[0], re.I):
-                for idx in range(1, min(len(r1), len(r2))):
-                    nm = re.match(r"(\d+)", r1[idx])
-                    if not nm:
-                        continue
-                    qnum = int(nm.group(1))
-                    val = r2[idx].strip()
-                    if re.match(r"^[A-Da-d]$", val) and sec in ("auto", "mcq"):
-                        mcq_map.setdefault(qnum, val.upper())
-                    elif re.match(r"^[ĐSĐđsDd]{4}$", re.sub(r"[\s,\-\/;]+", "", val)) and sec in ("auto", "tf"):
-                        chars = re.findall(r"[ĐSđsDd]", val)[:4]
-                        tf_map.setdefault(qnum, [c.upper() in ("Đ", "D") for c in chars])
-                    elif sec == "short" and val:
-                        short_map.setdefault(qnum, val)
+                for col_idx in range(1, min(len(r1), len(r2))):
+                    nm = re.match(r"(\d+)", r1[col_idx])
+                    if nm:
+                        _assign_cell(int(nm.group(1)), r2[col_idx])
+                i += 2
+                continue
+
+        # Space/tab-separated iExam table rows: "Câu 1 2 3 ..." / "Đáp án C B A ..."
+        if re.match(r"^Câu\s+\d+(?:\s+\d+)+$", ln, re.I) and i + 1 < len(lines):
+            nums = [int(x) for x in re.findall(r"\d+", ln)]
+            val_line = re.sub(r"^(?:Đáp\s*án|Chọn|Trả\s*lời|Kết\s*quả)\s*[:\|]?\s*", "", lines[i + 1], flags=re.I).strip()
+            vals = [c.strip() for c in val_line.split("|") if c.strip()] if "|" in val_line else val_line.split()
+            if nums and vals:
+                for col_idx in range(min(len(nums), len(vals))):
+                    _assign_cell(nums[col_idx], vals[col_idx])
+                i += 2
+                continue
 
         # Inline TF: "Câu 1: Đ S Đ S" or "1. Đ - S - Đ - S" or "1a-Đ 1b-S 1c-Đ 1d-S"
         m_tf_seq = re.match(r"^(?:Câu\s*)?(\d+)\s*[:\.\-\)]\s*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])\b", ln)
         if m_tf_seq and sec in ("auto", "tf"):
             qnum = int(m_tf_seq.group(1))
             tf_map[qnum] = [m_tf_seq.group(k).upper() in ("Đ", "D") for k in range(2, 6)]
+            i += 1
             continue
 
         m_tf_pairs = list(re.finditer(r"(?:Câu\s*)?(\d+)\s*([a-d])\s*[-–:\)\.]\s*(đúng|sai|đ|s|d)\b", ln, re.I))
@@ -337,18 +406,22 @@ def parse_answer_table_section(ans_text: str) -> tuple[dict[int, str], dict[int,
                 pos = ord(pm.group(2).lower()) - ord("a")
                 if 0 <= pos < 4:
                     tf_map.setdefault(qnum, [True, True, False, False])[pos] = pm.group(3).lower() in ("đúng", "đ", "d")
+            i += 1
             continue
 
         # Short answer line inside section III: "Câu 1: 12,5" or "1. -3"
         if sec == "short":
             for sm in re.finditer(r"(?:Câu\s*)?(\d+)\s*[:\.\-\)]\s*(-?\d+(?:[.,/]\d+)?)", ln, re.I):
                 short_map.setdefault(int(sm.group(1)), sm.group(2))
+            i += 1
             continue
 
         # MCQ pairs: "1.A 2.B 3.C" or "Câu 1: A"
         if sec in ("auto", "mcq"):
             for pm in re.finditer(r"(?:Câu\s*)?(\d+)\s*[\.\:\-\)]\s*([A-D])\b", ln, re.I):
                 mcq_map.setdefault(int(pm.group(1)), pm.group(2).upper())
+
+        i += 1
 
     return mcq_map, tf_map, short_map
 
@@ -370,16 +443,36 @@ def classify_level(text: str, qtype: str, hint: str) -> str:
 
 def parse_plain_text_exam(raw: str) -> list[dict[str, Any]]:
     main_text = raw
+    top_mcq: dict[int, str] = {}
+    top_tf: dict[int, list[bool]] = {}
+    top_short: dict[int, str] = {}
+
+    # 1) Top-of-document answer key tables (iExam "ĐÁP ÁN VÀ LỜI GIẢI")
+    m_first_q = re.search(r"(?:^|\n)\s*(?:Câu|Bài)\s+\d+\s*[\.\:\)]\s+\S", raw, re.I)
+    if m_first_q and m_first_q.start() > 0:
+        prefix = raw[:m_first_q.start()]
+        if re.search(r"(?:ĐÁP\s*ÁN|BẢNG\s*ĐÁP\s*ÁN)", prefix, re.I) and re.search(r"(?:^|\n)\s*Câu\s+(?:\|\s*)?\d+", prefix, re.I | re.M):
+            top_mcq, top_tf, top_short = parse_answer_table_section(prefix)
+            sec_matches = list(re.finditer(r"(?:^|\n)\s*PHẦN\s*(?:I|II|III|IV)\b[^\n]*", prefix, re.I))
+            if sec_matches:
+                main_text = raw[sec_matches[-1].start():]
+            else:
+                main_text = raw[m_first_q.start():]
+
+    # 2) Bottom-of-document answer key tables
     ans_text = ""
     m_split = re.search(
         r"\n\s*(?:BẢNG ĐÁP ÁN|HƯỚNG DẪN CHẤM|ĐÁP ÁN(?:\s+(?:VÀ|&)\s+HƯỚNG DẪN CHẤM|\s+CHI TIẾT|\s+TRẮC NGHIỆM|\s+THAM KHẢO)?)\s*(?:\n|$)",
-        raw,
+        main_text,
     )
-    if m_split and m_split.start() > len(raw) * 0.35:
-        main_text = raw[:m_split.start()]
-        ans_text = raw[m_split.start():]
+    if m_split and m_split.start() > len(main_text) * 0.35:
+        ans_text = main_text[m_split.start():]
+        main_text = main_text[:m_split.start()]
 
-    mcq_map, tf_map, short_map = parse_answer_table_section(ans_text)
+    bot_mcq, bot_tf, bot_short = parse_answer_table_section(ans_text)
+    mcq_map = {**top_mcq, **bot_mcq}
+    tf_map = {**top_tf, **bot_tf}
+    short_map = {**top_short, **bot_short}
 
     blocks: list[dict[str, Any]] = []
     cur: dict[str, Any] | None = None
@@ -530,10 +623,15 @@ def parse_plain_text_exam(raw: str) -> list[dict[str, Any]]:
         # True / False a) b) c) d)
         tf_matches = list(re.finditer(r"(?:^|\n)\s*([a-d])\s*[\)\.]\s+([\s\S]*?)(?=(?:\n\s*[a-d]\s*[\)\.]\s+)|$)", body, re.I))
         if b["sec"] == "tf" or (
-            len(tf_matches) >= 4
+            b["sec"] != "essay"
+            and len(tf_matches) >= 4
             and (
                 re.search(r"đúng[\s\/\-–]*sai|mệnh đề sau|khẳng định sau", body, re.I)
-                or any(re.match(r"^\s*[\[\(]\s*(?:Đúng|Sai|Đ|S)\s*[\]\)]", m.group(2), re.I) for m in tf_matches)
+                or any(
+                    re.match(r"^\s*[\[\(]\s*(?:Đúng|Sai|Đ|S)\s*[\]\)]", m.group(2), re.I)
+                    or re.search(r"\s*[\[\(]\s*(?:Đúng|Sai|Đ|S)\s*[\]\)]\s*\.?\s*$", m.group(2), re.I)
+                    for m in tf_matches
+                )
             )
         ):
             tf_counter += 1
@@ -556,6 +654,10 @@ def parse_plain_text_exam(raw: str) -> list[dict[str, Any]]:
                 if m_tag:
                     is_corr = m_tag.group(1).lower() in ("đúng", "đ")
                     txt = txt[m_tag.end():].strip()
+                m_trail = re.search(r"\s*[\[\(]\s*(Đúng|Sai|Đ|S)\s*[\]\)]\s*\.?\s*$", txt, re.I)
+                if m_trail:
+                    is_corr = m_trail.group(1).lower() in ("đúng", "đ")
+                    txt = txt[:m_trail.start()].strip()
                 tf_items.append({
                     "text": txt,
                     "correct": bool(is_corr),
@@ -575,6 +677,10 @@ def parse_plain_text_exam(raw: str) -> list[dict[str, Any]]:
         if b["sec"] == "short" or (m_sa and b["sec"] != "essay"):
             short_counter += 1
             ans = m_sa.group(1).strip().strip("$").rstrip(".").strip() if m_sa else ""
+            if not ans and solution:
+                sol_matches = list(re.finditer(r"(?:^|\n)\s*(?:Đáp số|Đáp án|Kết quả)\s*[:\.]?\s*([^\n]+)", solution, re.I))
+                if sol_matches:
+                    ans = sol_matches[-1].group(1).strip().strip("$").rstrip(".").strip()
             if not ans:
                 ans = short_map.get(b["num"]) or short_map.get(short_counter) or ""
             stem = body.replace(m_sa.group(0), "").strip() if m_sa else body
@@ -600,11 +706,217 @@ def parse_plain_text_exam(raw: str) -> list[dict[str, Any]]:
     return results
 
 
+def _strip_tf_tags(text: str) -> tuple[str, bool | None]:
+    txt = re.sub(r"^\s*[a-d][\.\)\:]\s+", "", str(text or "").strip(), flags=re.I)
+    inferred: bool | None = None
+    m_lead = re.match(r"^\s*[\(\[]\s*(Đúng|Sai|Đ|S)\s*[\)\]]\s*", txt, re.I)
+    if m_lead:
+        inferred = m_lead.group(1).lower() in ("đúng", "đ")
+        txt = txt[m_lead.end():].strip()
+    m_trail = re.search(r"\s*[\(\[]\s*(Đúng|Sai|Đ|S)\s*[\)\]]\s*\.?\s*$", txt, re.I)
+    if m_trail:
+        inferred = m_trail.group(1).lower() in ("đúng", "đ")
+        txt = txt[:m_trail.start()].strip()
+    return txt, inferred
+
+
+def extract_questions_via_gemini_pdf(path: Path, subject: str, grade: int) -> list[dict[str, Any]]:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print(
+            f"  NOTICE: {path.name} is an image-only PDF (e.g. exported from iExam) with no text layer. "
+            "Add repository secret GEMINI_API_KEY in GitHub Settings -> Secrets and variables -> Actions "
+            "to enable automatic Gemini Vision OCR, or upload it via Tab 6 on the web app.",
+            file=sys.stderr,
+        )
+        return []
+
+    pdf_b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+    prompt = f"""Bạn là chuyên gia khảo thí Việt Nam (môn {subject}, lớp {grade}, chương trình GDPT 2018 sách Kết nối tri thức).
+Hãy đọc toàn bộ tệp PDF đề kiểm tra (bao gồm cả PDF iExam "Tổng hợp / Đáp án và Lời giải" dạng ảnh nguyên trang), tách TẤT CẢ câu hỏi theo 4 dạng thức chuẩn CV 7991 và trả về DUY NHẤT một mảng JSON hợp lệ.
+
+QUY TẮC:
+1. Bỏ qua tiêu đề trang, chân trang ("iExam · iexam.vn", số trang...) và dòng "HẾT".
+   - Nếu đầu trang 1 có bảng tóm tắt "ĐÁP ÁN VÀ LỜI GIẢI" / "BẢNG ĐÁP ÁN", CHỈ dùng để đối chiếu đáp án, TUYỆT ĐỐI KHÔNG xuất bảng đáp án thành câu hỏi.
+2. Ghép nối liền các câu hỏi hoặc phần "Lời giải:" bị ngắt qua 2 trang.
+3. Đáp án:
+   - "mcq": kiểm tra phương án tô đỏ / dấu "*" / bảng đáp án / Lời giải. Không lặp lại tiền tố "A.", "B.", "C.", "D." trong "options".
+   - "tf": đủ 4 ý a), b), c), d) với "correct": true/false theo nhãn "(Đúng)"/"(Sai)", màu đỏ, bảng đáp án (SSSĐ, ĐSĐS...) hoặc Lời giải. PHẢI xóa "(Đúng)", "(Sai)", "[Đ]", "[S]" khỏi "tfItems[i].text" (giữ lại ngoặc toán học hoặc yêu cầu làm tròn).
+   - "short": "answer" là đáp số ngắn (giữ dấu phẩy thập phân tiếng Việt nếu có, ví dụ "1,79").
+   - "essay": giữ nguyên các câu "PHẦN IV. Tự luận" ở dạng "essay" kể cả khi có ý a), b); kèm mảng "rubric" hợp lí.
+4. Viết công thức toán bằng LaTeX chuẩn SGK bọc trong $...$ (trong JSON escape dấu \\\\ đầy đủ). Không dùng \\(...\\) hay \\[...\\].
+5. Cấu trúc mỗi phần tử JSON:
+{{
+  "type": "mcq|tf|short|essay",
+  "chapterId": "",
+  "unitId": "",
+  "level": "biet|hieu|vd",
+  "competency": "",
+  "content": "...",
+  "options": ["...", "...", "...", "..."],
+  "answer": "A|B|C|D hoặc đáp số ngắn",
+  "tfItems": [{{"text": "...", "correct": true, "level": "biet|hieu|vd"}}],
+  "rubric": [{{"step": "...", "point": 0.5}}],
+  "solution": "..."
+}}"""
+
+    payload = {
+        "contents": [{
+            "role": "user",
+            "parts": [
+                {"text": prompt},
+                {"inlineData": {"mimeType": "application/pdf", "data": pdf_b64}},
+            ],
+        }],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 65536,
+            "responseMimeType": "application/json",
+        },
+    }
+    body_bytes = json.dumps(payload).encode("utf-8")
+
+    raw_candidates = [
+        os.environ.get("GEMINI_MODEL", "").strip(),
+        "gemini-2.5-flash",
+        "gemini-flash-latest",
+        "gemini-2.5-flash-lite",
+        "gemini-flash-lite-latest",
+    ]
+    models: list[str] = []
+    for m in raw_candidates:
+        if m and m not in models:
+            models.append(m)
+
+    raw_resp_text = ""
+    last_err = ""
+    for mdl in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=body_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            cands = data.get("candidates") or []
+            if cands:
+                parts = (cands[0].get("content") or {}).get("parts") or []
+                raw_resp_text = "".join(str(p.get("text") or "") for p in parts).strip()
+            if raw_resp_text:
+                print(f"  -> Gemini Vision OCR succeeded with model {mdl}")
+                break
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:240]
+            last_err = f"HTTP {exc.code} ({mdl}): {err_body}"
+            if exc.code == 404:
+                continue
+            print(f"  WARN: {last_err}", file=sys.stderr)
+            if exc.code in (400, 401, 403):
+                break
+        except Exception as exc:
+            last_err = f"{mdl}: {exc}"
+            print(f"  WARN: Gemini request failed ({last_err})", file=sys.stderr)
+
+    if not raw_resp_text:
+        if last_err:
+            print(f"  ERROR: Gemini Vision OCR failed for {path.name}: {last_err}", file=sys.stderr)
+        return []
+
+    cleaned_json = raw_resp_text
+    if cleaned_json.startswith("```"):
+        cleaned_json = re.sub(r"^```(?:json)?\s*", "", cleaned_json, flags=re.I)
+        cleaned_json = re.sub(r"\s*```$", "", cleaned_json).strip()
+    try:
+        arr = json.loads(cleaned_json)
+    except json.JSONDecodeError as exc:
+        print(f"  ERROR: Failed to parse Gemini JSON for {path.name}: {exc}", file=sys.stderr)
+        return []
+    if not isinstance(arr, list):
+        return []
+
+    out: list[dict[str, Any]] = []
+    for raw_item in arr:
+        if not isinstance(raw_item, dict):
+            continue
+        qtype = str(raw_item.get("type") or "").strip().lower()
+        content = str(raw_item.get("content") or "").strip()
+        if qtype not in ("mcq", "tf", "short", "essay") or not content:
+            continue
+        level = str(raw_item.get("level") or "hieu").strip().lower()
+        if level not in ("biet", "hieu", "vd"):
+            level = classify_level(content, qtype, "")
+        rec: dict[str, Any] = {
+            "type": qtype,
+            "chapterId": str(raw_item.get("chapterId") or "").strip()[:80],
+            "unitId": str(raw_item.get("unitId") or "").strip()[:80],
+            "level": level,
+            "competency": str(raw_item.get("competency") or "").strip()[:30],
+            "content": content,
+            "solution": str(raw_item.get("solution") or "").strip(),
+        }
+        if qtype == "mcq":
+            opts_raw = raw_item.get("options") if isinstance(raw_item.get("options"), list) else []
+            opts = [re.sub(r"^\s*(?:\*\s*)?[A-D][\.\)\:]\s+", "", str(o or "").strip(), flags=re.I) for o in opts_raw[:4]]
+            while len(opts) < 4:
+                opts.append("")
+            ans = re.sub(r"^([A-D]).*$", r"\1", str(raw_item.get("answer") or "A").strip().upper())
+            rec["options"] = opts
+            rec["answer"] = ans if ans in ("A", "B", "C", "D") else "A"
+        elif qtype == "tf":
+            tf_raw = raw_item.get("tfItems") if isinstance(raw_item.get("tfItems"), list) else []
+            tf_items = []
+            for k in range(4):
+                src = tf_raw[k] if k < len(tf_raw) and isinstance(tf_raw[k], dict) else {}
+                clean_txt, inferred = _strip_tf_tags(str(src.get("text") or f"Ý {'abcd'[k]})"))
+                corr = src.get("correct")
+                if not isinstance(corr, bool):
+                    corr = inferred if inferred is not None else (k < 2)
+                lv_k = str(src.get("level") or ["biet", "hieu", "hieu", "vd"][k]).strip().lower()
+                if lv_k not in ("biet", "hieu", "vd"):
+                    lv_k = ["biet", "hieu", "hieu", "vd"][k]
+                tf_items.append({"text": clean_txt, "correct": bool(corr), "level": lv_k})
+            rec["tfItems"] = tf_items
+        elif qtype == "short":
+            rec["answer"] = str(raw_item.get("answer") or "").strip()
+        elif qtype == "essay":
+            rub_raw = raw_item.get("rubric") if isinstance(raw_item.get("rubric"), list) else []
+            rub = []
+            for r_item in rub_raw[:10]:
+                if not isinstance(r_item, dict):
+                    continue
+                step = str(r_item.get("step") or "").strip()[:2000]
+                if not step:
+                    continue
+                try:
+                    pt = float(r_item.get("point", 0))
+                except (TypeError, ValueError):
+                    pt = 0.0
+                pt = max(0.0, min(10.0, pt))
+                rub.append({"step": step, "point": pt})
+            if rub:
+                rec["rubric"] = rub
+        out.append(rec)
+    return out
+
+
 def parse_file(path: Path) -> tuple[str, int, list[dict[str, Any]]]:
-    raw_text = extract_text(path)
+    meta_title = ""
+    if path.suffix.lower() == ".pdf":
+        raw_text, meta = extract_pdf_with_meta(path)
+        meta_title = meta.get("title", "")
+    else:
+        raw_text = extract_text(path)
+
+    subject, grade = detect_subject_grade(raw_text, path.name, extra_meta=meta_title)
+    if path.suffix.lower() == ".pdf" and len(raw_text.strip()) < 40:
+        parsed = extract_questions_via_gemini_pdf(path, subject, grade)
+        return subject, grade, parsed
+
     if not raw_text.strip():
-        return "math", 12, []
-    subject, grade = detect_subject_grade(raw_text, path.name)
+        return subject, grade, []
     if re.search(r"\\begin\{(ex|bt)\}", raw_text):
         parsed = parse_latex_ex_test(raw_text)
     else:
@@ -676,11 +988,11 @@ def main() -> int:
                 "contentHash": h,
                 "subject": subject,
                 "grade": grade,
-                "chapterId": "",
-                "unitId": "",
+                "chapterId": str(item.get("chapterId") or "").strip()[:80],
+                "unitId": str(item.get("unitId") or "").strip()[:80],
                 "type": qtype,
                 "level": item.get("level") or "hieu",
-                "competency": DEFAULT_COMP_MAP.get(subject, "TD"),
+                "competency": str(item.get("competency") or "").strip()[:30] or DEFAULT_COMP_MAP.get(subject, "TD"),
                 "content": content,
                 "solution": str(item.get("solution") or "").strip(),
                 "sourceFile": fp.name,
@@ -692,6 +1004,8 @@ def main() -> int:
                 rec["tfItems"] = (item.get("tfItems") or [])[:4]
             elif qtype == "short":
                 rec["answer"] = str(item.get("answer") or "").strip()
+            elif qtype == "essay" and isinstance(item.get("rubric"), list) and item["rubric"]:
+                rec["rubric"] = item["rubric"][:10]
 
             questions.append(rec)
             file_added += 1

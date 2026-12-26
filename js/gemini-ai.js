@@ -586,7 +586,9 @@ window.ExamApp = window.ExamApp || {};
       const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(mdl)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const parts = Array.isArray(promptOrParts) ? promptOrParts : [{ text: promptOrParts }];
       const doReq = async (url, useSearch) => {
-        const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.3 } };
+        const genCfg = { temperature: 0.3 };
+        if (o.maxOutputTokens) genCfg.maxOutputTokens = Number(o.maxOutputTokens);
+        const body = { contents: [{ role: 'user', parts }], generationConfig: genCfg };
         if (useSearch) body.tools = [{ google_search: {} }];
         else if (expectJson) body.generationConfig.responseMimeType = 'application/json';
         return fetch(url, {
@@ -955,18 +957,19 @@ Hãy kiểm tra 4 điểm:
     const prompt = `Bạn là chuyên gia khảo thí môn ${subjLabel} lớp ${m.grade} (sách Kết nối tri thức với cuộc sống) theo Công văn 7991/BGDĐT-GDTrH.
 Hãy đọc toàn bộ đề kiểm tra / tài liệu câu hỏi được cung cấp (từ tệp PDF/Word/LaTeX hoặc văn bản, kể cả đề xuất từ SmartTest/McMix có công thức MathType và bảng phương án), tách từng câu hỏi theo 4 dạng thức chuẩn CV 7991 và ánh xạ chính xác vào Chương/Đơn vị kiến thức KNTT, Mức độ (chỉ dùng 3 mức: biet, hieu, vd) và Mã năng lực.
 
-QUY TẮC QUAN TRỌNG KHI ĐỌC ĐỀ WORD / PDF:
-1. Bỏ qua hoàn toàn tiêu đề trang (SỞ GD&ĐT..., ĐỀ ÔN TẬP, Họ tên HS, Số báo danh, Mã đề...), chân trang ("1/3 - Mã đề 001", "2/3 - Mã đề 001", "Trang 1/3"...) và dòng "------HẾT------".
+QUY TẮC QUAN TRỌNG KHI ĐỌC ĐỀ WORD / PDF (bao gồm PDF iExam "Tổng hợp / Đáp án và Lời giải"):
+1. Bỏ qua hoàn toàn tiêu đề trang (SỞ GD&ĐT..., ĐỀ ÔN TẬP, Họ tên HS, Số báo danh, Mã đề...), chân trang ("1/3 - Mã đề 001", "2/3 - Mã đề 001", "Trang 1/3", "iExam · iexam.vn", số trang đứng riêng cuối trang...) và dòng "------HẾT------".
+   - Nếu đầu trang 1 có bảng tóm tắt "ĐÁP ÁN VÀ LỜI GIẢI" / "BẢNG ĐÁP ÁN" (PHẦN I, PHẦN II, PHẦN III dạng bảng "Câu 1 2 ... / Đáp án ..."), CHỈ dùng bảng đó để đối chiếu đáp án chính xác, TUYỆT ĐỐI KHÔNG xuất bảng đáp án thành câu hỏi.
 2. Nếu một câu hỏi hoặc phần "Lời giải:" bị ngắt qua trang (nửa đầu ở cuối trang trước, phần tiếp theo hoặc "Chọn D..." ở đầu trang sau), PHẢI ghép nối liền thành 1 câu hỏi hoàn chỉnh.
 3. Nhận diện đúng đáp án:
-   - Nhiều lựa chọn ("mcq"): ưu tiên phương án có dấu "*", hoặc chữ cái A./B./C./D. được TÔ ĐỎ / GẠCH CHÂN trên PDF, hoặc dòng "Chọn A/B/C/D" / "Đáp án: ..." trong phần "Lời giải:".
-   - Đúng - Sai ("tf"): đủ 4 ý a), b), c), d) kèm "correct": true/false theo nhãn [Đ]/[S] hoặc theo lời giải.
-   - Trả lời ngắn ("short"): điền "answer" là đáp số ngắn (chỉ ghi giá trị số/biểu thức kết quả).
-   - Tự luận ("essay"): kèm mảng "rubric" chia ý điểm hợp lí (nếu có).
+   - Nhiều lựa chọn ("mcq"): ưu tiên phương án có dấu "*", chữ cái A./B./C./D. được TÔ ĐỎ / GẠCH CHÂN trên PDF, đối chiếu bảng đáp án đầu/cuối đề và dòng "Chọn A/B/C/D" / "Đáp án: ..." trong phần "Lời giải:".
+   - Đúng - Sai ("tf"): đủ 4 ý a), b), c), d) kèm "correct": true/false theo nhãn "(Đúng)"/"(Sai)" cuối ý, màu đỏ, bảng đáp án (dạng SSSĐ, ĐSĐS...) hoặc theo lời giải. PHẢI xóa bỏ nhãn "(Đúng)", "(Sai)", "[Đ]", "[S]" khỏi nội dung "tfItems[i].text" (giữ nguyên các ngoặc đơn toán học hoặc yêu cầu làm tròn như "(làm tròn kết quả đến hàng phần trăm)").
+   - Trả lời ngắn ("short"): điền "answer" là đáp số ngắn từ bảng đáp án đầu/cuối đề hoặc dòng "Đáp án:" trong phần "Lời giải:" (giữ dấu phẩy thập phân tiếng Việt nếu đề in, ví dụ "1,79", "16,6").
+   - Tự luận ("essay"): giữ các câu thuộc "PHẦN IV. Tự luận" ở dạng "type": "essay" ngay cả khi câu có ý nhỏ a), b); kèm mảng "rubric" gồm 2–4 ý chấm hợp lí với điểm số (number).
 4. CHUẨN HÓA CÔNG THỨC SÁCH GIÁO KHOA (môn Toán):
    - Chuyển TOÀN BỘ công thức MathType / công thức dạng ảnh / kí hiệu bị rời dòng trên PDF (vectơ $\\\\overrightarrow{BB_1}$, góc $\\\\widehat{ABC}$, phân số $\\\\frac{\\\\sqrt{3}}{2}$, tọa độ $Oxyz$ dùng dấu ";" như $E(5; -2; 9)$) sang LaTeX chuẩn SGK bọc trong $...$ (trong JSON nhớ viết \`\\\\\` trước lệnh LaTeX). Không dùng \\(...\\) hay \\[...\\].
    - Với môn Tin học: khối code bọc trong \`\`\`lang\\n...\\n\`\`\`.
-5. KHÔNG viết lặp lại tiền tố "A.", "B.", "C.", "D." trong các phần tử của mảng "options"; KHÔNG viết lặp "a)", "b)", "c)", "d)" trong "tfItems[i].text".
+5. KHÔNG viết lặp lại tiền tố "A.", "B.", "C.", "D." trong các phần tử của mảng "options"; KHÔNG viết lặp "a)", "b)", "c)", "d)" hoặc "(Đúng)"/"(Sai)" trong "tfItems[i].text".
 6. Nếu câu hỏi trên PDF có hình minh họa không gian 3D (hình hộp, hình chóp, lăng trụ, nón, trụ, cầu), đồ thị hàm số hoặc bảng biến thiên, trả thêm một trong các trường "solidSpec" / "graphSpec" / "variationSpec" để hệ thống dựng lại hình vẽ SVG chuẩn SGK (hoặc giữ nguyên mã [[IMG:img_k]] nếu có trong văn bản).
 
 Danh sách đơn vị kiến thức hợp lệ (chapterId | unitId | Tên):
@@ -1002,7 +1005,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     if (payload && payload.textContent) {
       parts.push({ text: 'NỘI DUNG ĐỀ THI:\n' + payload.textContent });
     }
-    const arr = await callGemini(parts, true);
+    const arr = await callGemini(parts, true, { maxOutputTokens: 65536 });
     if (!Array.isArray(arr)) return [];
 
     const imgLookup = (payload && payload.docxImages) || {};
@@ -1028,9 +1031,24 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
         q.options = q.options.map(o => normSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, '').trim()));
       }
       if (Array.isArray(q.tfItems)) {
-        q.tfItems = q.tfItems.map(it => Object.assign({}, it, {
-          text: normSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, '').trim())
-        }));
+        q.tfItems = q.tfItems.map(it => {
+          let txt = String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, '').trim();
+          let isCorrect = it && it.correct;
+          const leadTag = txt.match(/^\s*[\(\[]\s*(Đúng|Sai|Đ|S)\s*[\)\]]\s*/i);
+          if (leadTag) {
+            if (isCorrect === undefined || isCorrect === null) isCorrect = /^(?:đúng|đ)$/i.test(leadTag[1]);
+            txt = txt.slice(leadTag[0].length).trim();
+          }
+          const trailTag = txt.match(/\s*[\(\[]\s*(Đúng|Sai|Đ|S)\s*[\)\]]\s*\.?\s*$/i);
+          if (trailTag) {
+            if (isCorrect === undefined || isCorrect === null) isCorrect = /^(?:đúng|đ)$/i.test(trailTag[1]);
+            txt = txt.slice(0, trailTag.index).trim();
+          }
+          return Object.assign({}, it, {
+            text: normSgk(txt),
+            correct: Boolean(isCorrect)
+          });
+        });
       }
       if (q.answer !== undefined && q.answer !== null) {
         q.answer = q.type === 'mcq'

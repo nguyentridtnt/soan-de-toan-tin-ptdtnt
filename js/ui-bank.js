@@ -1469,6 +1469,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <span>🤖 Tự dùng AI OCR khi PDF scan / lỗi MathType</span>
             </label>
           </div>
+          <div style="margin-top:8px;">
+            ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('autoPdfAiKeyBar') : ''}
+            <div style="font-size:11.5px;color:#64748b;margin-top:-6px;">💡 PDF xuất từ <strong>iExam</strong> là dạng ảnh nguyên trang (không có lớp văn bản). Thầy cô dán API Key Gemini miễn phí 1 lần ở ô trên để hệ thống tự đọc OCR chính xác cả công thức LaTeX.</div>
+          </div>
           <div id="autoPdfProgress" class="auto-pdf-progress" style="display:none;">
             <div class="auto-pdf-progress-bar"><div class="auto-pdf-progress-fill" id="autoPdfProgressFill"></div></div>
             <div id="autoPdfProgressText" style="font-size:12px;color:#1e3a8a;margin-top:4px;"></div>
@@ -2070,6 +2074,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
 
+    if (ExamApp.GeminiAI && typeof ExamApp.GeminiAI.bindInlineKeyBar === 'function') {
+      ExamApp.GeminiAI.bindInlineKeyBar(container, 'autoPdfAiKeyBar');
+      const keyBarEl = container.querySelector('#autoPdfAiKeyBar');
+      if (keyBarEl) {
+        keyBarEl.addEventListener('input', () => {
+          const chk = container.querySelector('#chkAutoAiOcr');
+          if (chk && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey()) {
+            chk.checked = true;
+          }
+        });
+      }
+    }
+
     const processMultiAutoFiles = async (fileList) => {
       const files = Array.from(fileList || []).filter(f => /\.(pdf|docx|tex|txt)$/i.test(f.name || ''));
       if (files.length === 0) {
@@ -2186,9 +2203,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (sumSignInBtn) {
         sumSignInBtn.addEventListener('click', async () => {
           try {
+            const firstLower = files.length === 1 ? files[0].name.toLowerCase() : '';
+            const detectedType = firstLower.endsWith('.docx') ? 'docx'
+              : (firstLower.endsWith('.tex') ? 'tex'
+                : (firstLower.endsWith('.txt') ? 'txt' : 'pdf'));
             const cRes = await ExamApp.CloudBank.uploadQuestions(allExtracted, {
               fileName: files.length === 1 ? files[0].name : `${files.length}_tep_PDF`,
-              fileType: files.length === 1 && files[0].name.toLowerCase().endsWith('.docx') ? 'docx' : 'pdf',
+              fileType: detectedType,
               subject: subjOverride !== 'auto' ? subjOverride : (allExtracted[0] && allExtracted[0].subject) || 'mixed',
               grade: gradeOverride !== 'auto' ? gradeOverride : 0
             });
