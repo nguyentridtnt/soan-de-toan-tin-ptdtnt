@@ -96,6 +96,27 @@ window.ExamApp = window.ExamApp || {};
         aiKeyBtn.title = 'Cấu hình 1 API Key duy nhất dùng chung cho mọi tính năng AI trong ứng dụng';
       }
     }
+
+    const cloudBtn = document.getElementById('btnTopbarCloudAuth');
+    if (cloudBtn && ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function') {
+      const cst = ExamApp.CloudBank.getStatus();
+      cloudBtn.style.background = '';
+      cloudBtn.style.color = '';
+      cloudBtn.style.borderColor = '';
+      if (!cst.isHttp) {
+        cloudBtn.textContent = '☁️ Đám mây (Offline)';
+        cloudBtn.title = 'Mở trên web HTTPS để đồng bộ Ngân hàng Đám mây dùng chung.';
+      } else if (cst.signedIn && cst.user) {
+        cloudBtn.textContent = `☁️ ${cst.user.displayName || 'Đã kết nối'} (${cst.cloudCount} câu)`;
+        cloudBtn.style.background = '#e0f2fe';
+        cloudBtn.style.color = '#0369a1';
+        cloudBtn.style.borderColor = '#7dd3fc';
+        cloudBtn.title = `Đang đồng bộ Ngân hàng Đám mây (${cst.databaseId}). Bấm để xem chi tiết hoặc đăng xuất.`;
+      } else {
+        cloudBtn.textContent = '☁️ Đăng nhập Đám mây';
+        cloudBtn.title = 'Đăng nhập Google để đồng bộ & cập nhật Ngân hàng câu hỏi Đám mây dùng chung.';
+      }
+    }
   }
 
   function switchTab(tabKey) {
@@ -368,12 +389,79 @@ window.ExamApp = window.ExamApp || {};
       topAiBtn.addEventListener('click', () => openSharedAiKeyModal());
     }
 
+    const topCloudBtn = document.getElementById('btnTopbarCloudAuth');
+    if (topCloudBtn && ExamApp.CloudBank) {
+      topCloudBtn.addEventListener('click', async () => {
+        const cst = ExamApp.CloudBank.getStatus();
+        if (!cst.isHttp) {
+          showToast('Ngân hàng Đám mây cần mở qua trang web HTTPS (ví dụ GitHub Pages) để đồng bộ.', 'warn');
+          return;
+        }
+        if (!cst.signedIn) {
+          try {
+            const u = await ExamApp.CloudBank.signIn();
+            if (u) {
+              showToast(`Đã đăng nhập ${u.displayName || 'Google'} — đang đồng bộ Ngân hàng Đám mây!`, 'success');
+              refreshHeader();
+            }
+          } catch (err) {
+            showToast('Lỗi đăng nhập Google: ' + err.message, 'error');
+          }
+          return;
+        }
+        const esc = ExamApp.MathRenderer.escapeHtml;
+        const bank = ExamApp.Store.getState().questionBank || [];
+        const localCnt = bank.filter(q => q && q._source !== 'cloud').length;
+        openModal(
+          '☁️ Tài khoản Ngân hàng Đám mây',
+          `<div style="font-size:13.5px;line-height:1.6;">
+            <div><strong>Giáo viên:</strong> ${esc(cst.user.displayName)}${cst.user.isAdmin ? ' <span class="badge badge-cloud">Quản trị</span>' : ''}</div>
+            <div><strong>Cơ sở dữ liệu:</strong> <code>${esc(cst.databaseId)}</code></div>
+            <div><strong>Câu hỏi trên Đám mây:</strong> <strong>${cst.cloudCount}</strong> câu</div>
+            <div><strong>Câu hỏi cục bộ/có sẵn chưa đẩy:</strong> <strong>${localCnt}</strong> câu</div>
+            <p style="font-size:12px;color:#475569;margin-top:8px;">Mọi đề PDF/Word thầy cô thả vào Tab 6 sẽ tự động đồng bộ lên ngân hàng dùng chung này cho tất cả giáo viên.</p>
+          </div>`,
+          `<button type="button" class="btn btn-soft btn-sm" id="mdlGoTab6Cloud">Mở Tab 6 (Thả PDF)</button>
+           <button type="button" class="btn btn-outline btn-sm" id="mdlCloudSignOut">Đăng xuất</button>
+           <button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>`,
+          (modal) => {
+            modal.querySelector('#mdlGoTab6Cloud').addEventListener('click', () => {
+              closeModal();
+              switchTab('bank');
+            });
+            modal.querySelector('#mdlCloudSignOut').addEventListener('click', async () => {
+              await ExamApp.CloudBank.signOut();
+              closeModal();
+              refreshHeader();
+              showToast('Đã đăng xuất khỏi Ngân hàng Đám mây.', 'info');
+            });
+          }
+        );
+      });
+    }
+
     document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
     document.getElementById('modalBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'modalBackdrop') closeModal();
     });
 
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.onStateChange === 'function') {
+      ExamApp.CloudBank.onStateChange(() => refreshHeader());
+    }
+
     renderAll();
+
+    // Tải ngân hàng có sẵn trên web (tự gộp câu mới cho người dùng cũ) & khởi tạo Firebase Đám mây
+    if (ExamApp.Store && typeof ExamApp.Store.loadStaticSeedBank === 'function') {
+      ExamApp.Store.loadStaticSeedBank().then(res => {
+        if (res && res.added > 0) {
+          showToast(`Đã tự động cập nhật +${res.added} câu hỏi mới có sẵn từ trang web!`, 'success');
+        }
+      }).catch(() => {});
+    }
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
+      ExamApp.CloudBank.init().catch(() => {});
+    }
   }
 
   ExamApp.App = {

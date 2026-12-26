@@ -8,6 +8,36 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let page = 1;
   let pageSize = 25;
 
+  function renderSafeVisualHtml(q, maxHeightPx) {
+    if (!q) return '';
+    const mh = Number(maxHeightPx) || 220;
+    const style = `max-height:${mh}px;max-width:100%;height:auto;`;
+    if (q.svg) {
+      if (ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
+        const html = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+        if (html) return html;
+      }
+      const s = String(q.svg || '').trim();
+      if (
+        s.length <= 30000
+        && /^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s)
+        && !/<\/svg[\s\S]*</i.test(s)
+        && !/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i.test(s)
+        && !/url\s*\(\s*("[^#]|"\s|[^#"\s)])/i.test(s.replace(/'/g, '"'))
+      ) {
+        const withNs = /\bxmlns\s*=/i.test(s) ? s : s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs)}" alt="Hình minh họa" style="${style}" />`;
+      }
+    }
+    if (q.imageDataUrl) {
+      const url = String(q.imageDataUrl || '').trim();
+      if (url.length >= 40 && url.length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(url)) {
+        return `<img src="${url}" alt="Hình minh họa" style="${style}" />`;
+      }
+    }
+    return '';
+  }
+
   function getCurriculumChapters(subject, grade) {
     const subj = (subject && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
     return ExamApp.Store.getCurriculumBySubjectGrade(subj, Number(grade));
@@ -199,7 +229,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>`;
     }
 
-    const visual = q.svg ? `<div class="svg-holder">${q.svg}</div>` : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:240px;"></div>` : '');
+    const visInner = renderSafeVisualHtml(q, 240);
+    const visual = visInner ? `<div class="svg-holder">${visInner}</div>` : '';
     const solHtml = q.solution
       ? `<div style="margin-top:12px;padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-left:3px solid #16a34a;border-radius:6px;font-size:13px;">
           <strong style="color:#166534;">Lời giải chi tiết:</strong>
@@ -220,10 +251,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ${detailHtml}
       ${solHtml}
     `;
+    const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
     const footer = `
       <button type="button" class="btn btn-soft btn-sm" id="btnViewCopy">📋 Copy câu hỏi</button>
       <button type="button" class="btn btn-success btn-sm" id="btnViewAiReview">🛡️ AI rà soát câu này</button>
-      <button type="button" class="btn btn-primary btn-sm" id="btnViewEdit">✏️ Chỉnh sửa câu này</button>
+      ${canMod ? '<button type="button" class="btn btn-primary btn-sm" id="btnViewEdit">✏️ Chỉnh sửa câu này</button>' : ''}
       <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
     `;
     ExamApp.App.openModal('Xem chi tiết câu hỏi trong Ngân hàng', html, footer, (modal) => {
@@ -235,7 +267,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ExamApp.App.closeModal();
         openAiReviewBankModal([q], onEditSaved);
       });
-      modal.querySelector('#btnViewEdit').addEventListener('click', () => {
+      const editBtn = modal.querySelector('#btnViewEdit');
+      if (editBtn) editBtn.addEventListener('click', () => {
         ExamApp.App.closeModal();
         openQuestionEditor(q, onEditSaved);
       });
@@ -598,6 +631,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   }
 
   function openQuestionEditor(existingQ, onSaved) {
+    if (existingQ && existingQ._source === 'cloud' && ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function' && !ExamApp.CloudBank.canModifyQuestion(existingQ)) {
+      ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể chỉnh sửa câu hỏi Đám mây này.', 'warn');
+      return;
+    }
     const profile = ExamApp.Store.getActiveProfile();
     const isEdit = Boolean(existingQ && existingQ.id);
     const q = existingQ ? ExamApp.Store.clone(existingQ) : {
@@ -692,7 +729,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>
 
       <div id="qeVisualPreview" class="svg-holder" style="display:${(q.svg || q.imageDataUrl) ? 'block' : 'none'};">
-        ${q.svg || (q.imageDataUrl ? `<img src="${q.imageDataUrl}" style="max-height:220px;">` : '')}
+        ${renderSafeVisualHtml(q, 220)}
         <div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>
       </div>
 
@@ -1064,7 +1101,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           q.svg = '';
           const box = modal.querySelector('#qeVisualPreview');
           box.style.display = 'block';
-          box.innerHTML = `<img src="${q.imageDataUrl}" style="max-height:220px;"><div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ</button></div>`;
+          box.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ</button></div>`;
           box.querySelector('#btnClearVisual').addEventListener('click', () => {
             q.svg = ''; q.imageDataUrl = ''; box.style.display = 'none';
           });
@@ -1117,8 +1154,22 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           })).filter(r => r.step);
         }
 
+        if (isEdit && q._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(q)) {
+          ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể sửa câu hỏi Đám mây này.', 'warn');
+          ExamApp.App.closeModal();
+          return;
+        }
         ExamApp.Store.upsertQuestion(q);
         ExamApp.App.closeModal();
+        if (ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
+          if (ExamApp.CloudBank.canModifyQuestion(q)) {
+            ExamApp.CloudBank.upsertCloudQuestion(q)
+              .then(ok => {
+                if (ok) ExamApp.App.showToast('Đã đồng bộ câu hỏi lên Ngân hàng Đám mây!', 'success');
+              })
+              .catch(err => console.warn('Cloud sync question failed:', err));
+          }
+        }
         ExamApp.App.showToast(isEdit ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi mới vào Ngân hàng.', 'success');
         onSaved();
       });
@@ -1152,7 +1203,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           return `<div class="tf-item">
             <span><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))}</span>
             <span style="white-space:nowrap;">
-              <span class="badge badge-${it.level === 'biet' ? 'biet' : (it.level === 'hieu' ? 'hieu' : 'vd')}">${it.level}</span>
+              ${it.level ? `<span class="badge badge-${it.level === 'biet' ? 'biet' : (it.level === 'hieu' ? 'hieu' : 'vd')}">${esc(it.level)}</span>` : ''}
               <strong style="margin-left:6px;color:${it.correct ? '#15803d' : '#b91c1c'};">${it.correct ? 'Đúng' : 'Sai'}</strong>
             </span>
           </div>`;
@@ -1177,9 +1228,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       bodyHtml = `<div style="margin-top:6px;font-size:12.5px;color:#334155;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
     }
 
-    const visual = q.svg ? `<div class="svg-holder">${q.svg}</div>` : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:180px;"></div>` : '');
+    const visInner = renderSafeVisualHtml(q, 180);
+    const visual = visInner ? `<div class="svg-holder">${visInner}</div>` : '';
     const unitInfo = getUnitDisplay(q.subject, q.grade, q.unitId);
     const isChecked = selectedIds.has(q.id);
+    const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
+    const srcBadge = q._source === 'cloud'
+      ? `<span class="badge badge-cloud" title="Đồng bộ từ Ngân hàng Đám mây${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️ Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`
+      : (q._source === 'seed'
+        ? '<span class="badge badge-seed" title="Ngân hàng mặc định có sẵn trên web">📦 Có sẵn trên web</span>'
+        : '<span class="badge badge-local" title="Lưu cục bộ trên trình duyệt này">💻 Cục bộ</span>');
 
     return `<div class="q-card" data-qid="${esc(q.id)}">
       <div class="q-card-head">
@@ -1189,14 +1247,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <span class="badge badge-type">${typeLabel}</span>
           <span class="badge ${lvCls}">${lvLabel}</span>
           <span class="badge badge-comp">${esc(q.competency || '')}</span>
+          ${srcBadge}
           ${q.unitId ? `<span class="badge q-unit-badge" title="${esc(unitInfo.full)}">📚 ${esc(unitInfo.short)}</span>` : ''}
         </div>
         <div class="btn-group">
           ${o.showActions !== false ? `
             <button class="btn btn-xs btn-outline btn-view-q" data-id="${esc(q.id)}">👁️ Xem</button>
             <button class="btn btn-xs btn-soft btn-copy-q" data-id="${esc(q.id)}">📋 Copy</button>
-            <button class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}">✏️ Sửa</button>
-            <button class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}">Xóa</button>
+            ${canMod ? `<button class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}">✏️ Sửa</button>` : ''}
+            ${canMod ? `<button class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}">Xóa</button>` : ''}
           ` : ''}
         </div>
       </div>
@@ -1232,6 +1291,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const comps = ExamApp.Presets.getCompetenciesBySubject(q.subject);
             const previewRaw = String(q.content || '');
             const previewShort = previewRaw.length > 180 ? previewRaw.slice(0, 178) + '…' : previewRaw;
+            const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
+            const srcHint = q._source === 'cloud'
+              ? ` · <span class="badge badge-cloud" style="font-size:10px;padding:1px 5px;">☁️ ${esc(q.authorName || 'Đám mây')}</span>`
+              : (q._source === 'seed'
+                ? ' · <span class="badge badge-seed" style="font-size:10px;padding:1px 5px;">📦 Web</span>'
+                : ' · <span class="badge badge-local" style="font-size:10px;padding:1px 5px;">💻 Cục bộ</span>');
             const ansHint = q.type === 'mcq'
               ? `<span style="color:#15803d;font-weight:700;">ĐA: ${esc(q.answer || 'A')}</span>`
               : (q.type === 'tf'
@@ -1242,25 +1307,25 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <td style="text-align:center;font-weight:700;">${(page - 1) * pageSize + idx + 1}</td>
               <td style="font-size:12px;max-width:300px;">
                 <div>${renderRich(previewShort)}</div>
-                <div style="margin-top:3px;font-size:11px;">${ansHint}${q.imageDataUrl ? ' · <span style="color:#0369a1;">🖼️ Có hình ảnh</span>' : ''}${q.svg ? ' · <span style="color:#0369a1;">📈 SVG</span>' : ''}</div>
+                <div style="margin-top:3px;font-size:11px;">${ansHint}${srcHint}${q.imageDataUrl ? ' · <span style="color:#0369a1;">🖼️ Có hình ảnh</span>' : ''}${q.svg ? ' · <span style="color:#0369a1;">📈 SVG</span>' : ''}</div>
               </td>
               <td>
-                <select class="form-control bk-inline-subj" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-subj" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   ${ExamApp.Presets.renderSubjectOptionsHtml(q.subject)}
                 </select>
               </td>
               <td>
-                <select class="form-control bk-inline-grade" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-grade" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
                 </select>
               </td>
               <td>
-                <select class="form-control bk-inline-unit" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-unit" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   ${buildUnitOptionsForPair(q.subject, q.grade, q.unitId, { val: '', text: '-- Chưa gắn bài học --' })}
                 </select>
               </td>
               <td>
-                <select class="form-control bk-inline-type" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-type" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   <option value="mcq" ${q.type === 'mcq' ? 'selected' : ''}>Nhiều lựa chọn</option>
                   <option value="tf" ${q.type === 'tf' ? 'selected' : ''}>Đúng – Sai</option>
                   <option value="short" ${q.type === 'short' ? 'selected' : ''}>Trả lời ngắn</option>
@@ -1268,21 +1333,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 </select>
               </td>
               <td>
-                <select class="form-control bk-inline-level" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-level" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   <option value="biet" ${q.level === 'biet' ? 'selected' : ''}>Biết</option>
                   <option value="hieu" ${q.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
                   <option value="vd" ${q.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
                 </select>
               </td>
               <td>
-                <select class="form-control bk-inline-comp" data-id="${esc(q.id)}">
+                <select class="form-control bk-inline-comp" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
                   ${comps.map(c => `<option value="${c.code}" ${q.competency === c.code ? 'selected' : ''}>${c.code}</option>`).join('')}
                 </select>
               </td>
               <td style="white-space:nowrap;text-align:center;">
                 <button type="button" class="btn btn-xs btn-outline btn-view-q" data-id="${esc(q.id)}" title="Xem chi tiết">👁️</button>
-                <button type="button" class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}" title="Sửa chi tiết">✏️</button>
-                <button type="button" class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}" title="Xóa">🗑️</button>
+                ${canMod ? `<button type="button" class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}" title="Sửa chi tiết">✏️</button>` : ''}
+                ${canMod ? `<button type="button" class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}" title="Xóa">🗑️</button>` : ''}
               </td>
             </tr>`;
           }).join('')}
@@ -1291,11 +1356,139 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     </div>`;
   }
 
+  let unsubBankChange = null;
+  let unsubCloudChange = null;
+  let autoPdfLastSummaryHtml = '';
+
+  function renderCloudStatusPanelHtml(bank) {
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const list = Array.isArray(bank) ? bank : [];
+    const cloudCnt = list.filter(q => q && q._source === 'cloud').length;
+    const seedCnt = list.filter(q => q && q._source === 'seed').length;
+    const localCnt = list.filter(q => q && q._source !== 'cloud' && q._source !== 'seed').length;
+    const st = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus)
+      ? ExamApp.CloudBank.getStatus()
+      : { status: 'offline_file', signedIn: false, user: null, isHttp: false };
+    const batches = (ExamApp.CloudBank && ExamApp.CloudBank.getRecentBatches)
+      ? ExamApp.CloudBank.getRecentBatches()
+      : [];
+    const hasAiKey = Boolean(ExamApp.GeminiAI && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey());
+
+    let authBlock = '';
+    if (!st.isHttp) {
+      authBlock = '<span class="badge badge-seed">Đang mở tệp offline (chưa kết nối Đám mây)</span>';
+    } else if (st.signedIn && st.user) {
+      authBlock = `
+        <span class="badge badge-cloud">✓ ${esc(st.user.displayName)}${st.user.isAdmin ? ' (Quản trị)' : ''}</span>
+        ${(localCnt > 0 || seedCnt > 0) ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đẩy ${localCnt + seedCnt} câu lên Đám mây</button>` : ''}
+        <button type="button" class="btn btn-xs btn-outline" id="btnCloudSignOut">Đăng xuất</button>
+      `;
+    } else {
+      authBlock = `<button type="button" class="btn btn-xs btn-primary" id="btnCloudSignIn">☁️ Đăng nhập Google để đồng bộ &amp; cập nhật chung</button>`;
+    }
+
+    const fmtBatchTime = (b) => {
+      try {
+        if (b.createdAt && typeof b.createdAt.toDate === 'function') {
+          return b.createdAt.toDate().toLocaleString('vi-VN');
+        }
+      } catch (e) {}
+      return 'Vừa xong';
+    };
+
+    const batchesHtml = batches.length > 0
+      ? `<details class="cloud-batches-details">
+          <summary>🕒 Lịch sử cập nhật PDF / Đề gần đây (${batches.length} đợt)</summary>
+          <div class="cloud-batches-list">
+            ${batches.map(b => {
+              const sName = b.subject === 'mixed' ? 'Nhiều môn' : (ExamApp.Presets.getSubjectName(b.subject) || b.subject);
+              const grTxt = Number(b.grade) > 0 ? ` ${b.grade}` : '';
+              return `<div class="cloud-batch-row">
+                <strong>${esc(b.fileName || 'Tệp')}</strong>
+                <span class="badge badge-type">${esc(b.fileType || 'pdf')}</span>
+                <span>${esc(sName)}${grTxt}</span>
+                <span style="color:#15803d;font-weight:600;">+${Number(b.addedCount || 0)} câu</span>
+                ${Number(b.skippedCount || 0) > 0 ? `<span style="color:#64748b;">(bỏ qua ${Number(b.skippedCount)} trùng)</span>` : ''}
+                <span style="color:#64748b;">bởi ${esc(b.authorName || 'Giáo viên')} · ${esc(fmtBatchTime(b))}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </details>`
+      : '';
+
+    return `
+      <div class="card cloud-bank-panel" id="cloudBankPanel">
+        <div class="cloud-bank-header">
+          <div>
+            <strong>☁️ Ngân hàng Đám mây dùng chung &amp; Tự động cập nhật từ PDF</strong>
+            <div class="cloud-bank-stats">
+              <span>Tổng: <strong>${list.length}</strong> câu</span>
+              <span>· 📦 Có sẵn trên web: <strong>${seedCnt}</strong></span>
+              <span>· ☁️ Đám mây: <strong>${cloudCnt}</strong></span>
+              <span>· 💻 Cục bộ: <strong>${localCnt}</strong></span>
+              ${st.error ? `<span style="color:#b91c1c;">· ⚠ ${esc(st.error)}</span>` : ''}
+            </div>
+          </div>
+          <div class="btn-group">${authBlock}</div>
+        </div>
+
+        <div class="auto-pdf-dropzone" id="autoPdfDropZone">
+          <div class="auto-pdf-drop-top">
+            <div class="auto-pdf-prompt">
+              <div class="auto-pdf-icon">📄</div>
+              <div>
+                <strong>Kéo thả 1 hoặc nhiều file PDF / Word (.docx) / TeX vào đây</strong>
+                <div style="font-size:12px;color:#475569;">Hệ thống tự nhận diện môn/lớp, tách 4 dạng câu hỏi + đáp án, lọc trùng lặp, lưu cục bộ và tự động đồng bộ lên Ngân hàng Đám mây dùng chung.</div>
+              </div>
+            </div>
+            <label class="btn btn-primary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
+              📂 Chọn nhiều tệp PDF / Word
+              <input type="file" id="inpAutoMultiPdf" accept=".pdf,.docx,.tex,.txt" multiple style="display:none;">
+            </label>
+          </div>
+          <div class="auto-pdf-options">
+            <label class="auto-pdf-opt-item">
+              Môn:
+              <select class="form-control" id="autoPdfSubject" style="width:auto;padding:3px 6px;font-size:12px;">
+                ${ExamApp.Presets.renderSubjectOptionsHtml('auto', { includeAll: true, allLabel: 'Tự nhận diện từ PDF' })}
+              </select>
+            </label>
+            <label class="auto-pdf-opt-item">
+              Lớp:
+              <select class="form-control" id="autoPdfGrade" style="width:auto;padding:3px 6px;font-size:12px;">
+                <option value="auto" selected>Tự nhận diện</option>
+                ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
+              </select>
+            </label>
+            <label class="auto-pdf-opt-item" style="cursor:pointer;">
+              <input type="checkbox" id="chkAutoSaveCloud" checked>
+              <span>⚡ Tự động lưu &amp; đồng bộ Đám mây ngay khi thả file</span>
+            </label>
+            <label class="auto-pdf-opt-item" style="cursor:pointer;">
+              <input type="checkbox" id="chkAutoAiOcr" ${hasAiKey ? 'checked' : ''}>
+              <span>🤖 Tự dùng AI OCR khi PDF scan / lỗi MathType</span>
+            </label>
+          </div>
+          <div id="autoPdfProgress" class="auto-pdf-progress" style="display:none;">
+            <div class="auto-pdf-progress-bar"><div class="auto-pdf-progress-fill" id="autoPdfProgressFill"></div></div>
+            <div id="autoPdfProgressText" style="font-size:12px;color:#1e3a8a;margin-top:4px;"></div>
+          </div>
+          <div id="autoPdfSummary" class="auto-pdf-summary" style="${autoPdfLastSummaryHtml ? '' : 'display:none;'}">${autoPdfLastSummaryHtml}</div>
+        </div>
+        ${batchesHtml}
+      </div>
+    `;
+  }
+
   function render(container) {
     const bank = ExamApp.Store.getState().questionBank || [];
     const esc = ExamApp.MathRenderer.escapeHtml;
 
+    if (unsubBankChange) { try { unsubBankChange(); } catch (e) {} unsubBankChange = null; }
+    if (unsubCloudChange) { try { unsubCloudChange(); } catch (e) {} unsubCloudChange = null; }
+
     container.innerHTML = `
+      ${renderCloudStatusPanelHtml(bank)}
       <div class="card">
         <div class="card-header">
           <div>
@@ -1616,9 +1809,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       area.querySelectorAll('.btn-del-q').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (!confirm('Thầy có chắc chắn muốn xóa câu hỏi này khỏi Ngân hàng (và gỡ khỏi các đề đang dùng)?')) return;
           const id = btn.getAttribute('data-id');
+          const targetQ = ExamApp.Store.getQuestionById(id);
+          if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(targetQ)) {
+            ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể xóa câu hỏi Đám mây này.', 'warn');
+            return;
+          }
+          if (!confirm('Thầy có chắc chắn muốn xóa câu hỏi này khỏi Ngân hàng (và gỡ khỏi các đề đang dùng)?')) return;
           selectedIds.delete(id);
+          if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && ExamApp.CloudBank.getStatus().signedIn) {
+            ExamApp.CloudBank.deleteCloudQuestion(targetQ).catch(err => {
+              ExamApp.App.showToast('Lỗi xóa trên Đám mây: ' + err.message, 'error');
+            });
+          }
           ExamApp.Store.deleteQuestion(id);
           ExamApp.App.showToast('Đã xóa câu hỏi khỏi ngân hàng.', 'success');
           ExamApp.App.refreshHeader();
@@ -1821,6 +2024,268 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       };
       reader.readAsText(file);
     });
+
+    // ================= CLOUD BANK & AUTO MULTI-PDF DROPZONE =================
+    const btnCloudSignIn = container.querySelector('#btnCloudSignIn');
+    if (btnCloudSignIn) {
+      btnCloudSignIn.addEventListener('click', async () => {
+        try {
+          const user = await ExamApp.CloudBank.signIn();
+          if (user) {
+            ExamApp.App.showToast(`Đã đăng nhập ${user.displayName || 'Google'}. Đang đồng bộ Ngân hàng Đám mây...`, 'success');
+            if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
+            render(container);
+          }
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi đăng nhập Google: ' + err.message, 'error');
+        }
+      });
+    }
+
+    const btnCloudSignOut = container.querySelector('#btnCloudSignOut');
+    if (btnCloudSignOut) {
+      btnCloudSignOut.addEventListener('click', async () => {
+        await ExamApp.CloudBank.signOut();
+        ExamApp.App.showToast('Đã đăng xuất Ngân hàng Đám mây.', 'info');
+        if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
+        render(container);
+      });
+    }
+
+    const btnSyncLocal = container.querySelector('#btnSyncLocalToCloud');
+    if (btnSyncLocal) {
+      btnSyncLocal.addEventListener('click', async () => {
+        const oldTxt = btnSyncLocal.textContent;
+        btnSyncLocal.disabled = true;
+        btnSyncLocal.textContent = 'Đang đồng bộ...';
+        try {
+          const res = await ExamApp.CloudBank.syncUnsyncedLocalQuestions();
+          ExamApp.App.showToast(`Đã đẩy ${res.uploaded} câu lên Ngân hàng Đám mây${res.skipped > 0 ? ` (bỏ qua ${res.skipped} câu trùng)` : ''}!`, 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast(err.message || 'Lỗi đồng bộ Đám mây.', 'error');
+          btnSyncLocal.disabled = false;
+          btnSyncLocal.textContent = oldTxt;
+        }
+      });
+    }
+
+    const processMultiAutoFiles = async (fileList) => {
+      const files = Array.from(fileList || []).filter(f => /\.(pdf|docx|tex|txt)$/i.test(f.name || ''));
+      if (files.length === 0) {
+        ExamApp.App.showToast('Vui lòng chọn tệp .pdf, .docx, .tex hoặc .txt hợp lệ.', 'warn');
+        return;
+      }
+
+      const subjSel = container.querySelector('#autoPdfSubject');
+      const gradeSel = container.querySelector('#autoPdfGrade');
+      const chkAutoSave = container.querySelector('#chkAutoSaveCloud');
+      const chkAiOcr = container.querySelector('#chkAutoAiOcr');
+      const progWrap = container.querySelector('#autoPdfProgress');
+      const progFill = container.querySelector('#autoPdfProgressFill');
+      const progTxt = container.querySelector('#autoPdfProgressText');
+      const sumBox = container.querySelector('#autoPdfSummary');
+
+      const subjOverride = (!subjSel || subjSel.value === 'all' || subjSel.value === 'auto') ? 'auto' : subjSel.value;
+      const gradeOverride = (!gradeSel || gradeSel.value === 'auto') ? 'auto' : Number(gradeSel.value);
+      const autoSave = !chkAutoSave || chkAutoSave.checked;
+      const autoAiOnScan = Boolean(chkAiOcr && chkAiOcr.checked);
+
+      if (progWrap) progWrap.style.display = 'block';
+      if (sumBox) sumBox.style.display = 'none';
+
+      let totalParsed = 0;
+      let totalLocalAdded = 0;
+      let totalLocalSkipped = 0;
+      let totalCloudAdded = 0;
+      let totalCloudSkipped = 0;
+      let cloudNotSignedIn = false;
+      const allExtracted = [];
+      const logs = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const pct = Math.round(((i) / files.length) * 100);
+        if (progFill) progFill.style.width = `${pct}%`;
+        if (progTxt) progTxt.textContent = `(${i + 1}/${files.length}) Đang đọc & phân loại ${f.name}...`;
+        try {
+          const res = await ExamApp.ExamImporter.autoIngestFile(f, {
+            subject: subjOverride,
+            grade: gradeOverride,
+            autoAiOnScan
+          });
+          totalParsed += res.questions.length;
+          allExtracted.push(...res.questions);
+
+          if (autoSave && res.questions.length > 0) {
+            const det = ExamApp.Store.importBankItemsDetailed(res.questions, {
+              subject: res.subject,
+              grade: res.grade,
+              semester: 'all',
+              source: 'local',
+              sourceFile: res.fileName
+            });
+            totalLocalAdded += det.added;
+            totalLocalSkipped += det.skipped;
+
+            const cloudSt = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus) ? ExamApp.CloudBank.getStatus() : { signedIn: false };
+            if (cloudSt.signedIn) {
+              try {
+                if (progTxt) progTxt.textContent = `(${i + 1}/${files.length}) Đang đẩy ${res.questions.length} câu từ ${f.name} lên Đám mây...`;
+                const cRes = await ExamApp.CloudBank.uploadQuestions(res.questions, {
+                  fileName: res.fileName,
+                  fileType: res.fileType,
+                  subject: res.subject,
+                  grade: res.grade
+                });
+                totalCloudAdded += cRes.uploaded;
+                totalCloudSkipped += cRes.skipped;
+                logs.push(`✅ ${esc(res.statusMsg)} Lưu cục bộ +${det.added}, Đám mây +${cRes.uploaded}${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}.`);
+              } catch (cErr) {
+                logs.push(`⚠️ ${esc(res.statusMsg)} Đã lưu cục bộ +${det.added} nhưng lỗi Đám mây: ${esc(cErr.message)}.`);
+              }
+            } else {
+              cloudNotSignedIn = true;
+              logs.push(`✅ ${esc(res.statusMsg)} Đã lưu cục bộ +${det.added}${det.skipped ? ` (bỏ qua ${det.skipped} trùng)` : ''}.`);
+            }
+          } else {
+            logs.push(`📄 ${esc(res.statusMsg)}`);
+          }
+        } catch (err) {
+          logs.push(`❌ ${esc(f.name)}: ${esc(err.message)}`);
+        }
+      }
+
+      if (progFill) progFill.style.width = '100%';
+      if (progTxt) progTxt.textContent = `Hoàn tất xử lý ${files.length} tệp (${totalParsed} câu nhận diện).`;
+
+      if (!autoSave) {
+        if (allExtracted.length > 0) {
+          openBankFileImporterModal(() => render(container), {
+            items: allExtracted,
+            subject: subjOverride !== 'auto' ? subjOverride : allExtracted[0].subject,
+            grade: gradeOverride !== 'auto' ? gradeOverride : allExtracted[0].grade,
+            statusMsg: `Đã đọc trước ${allExtracted.length} câu từ ${files.length} tệp. Thầy cô rà soát rồi bấm Lưu vào Ngân hàng.`
+          });
+        } else {
+          autoPdfLastSummaryHtml = `<div>${logs.join('<br>')}</div>`;
+          if (sumBox) { sumBox.innerHTML = autoPdfLastSummaryHtml; sumBox.style.display = 'block'; }
+        }
+        return;
+      }
+
+      const cloudHintBtn = (cloudNotSignedIn && totalParsed > 0)
+        ? `<div style="margin-top:8px;"><button type="button" class="btn btn-xs btn-primary" id="btnAutoSumSignInUpload">☁️ Đăng nhập Google để đẩy ${totalParsed} câu lên Ngân hàng Đám mây chung</button></div>`
+        : '';
+      const headLine = `<strong>Hoàn tất ${files.length} tệp:</strong> Nhận diện <strong>${totalParsed}</strong> câu · Thêm mới cục bộ <strong>+${totalLocalAdded}</strong>${totalLocalSkipped ? ` (bỏ qua ${totalLocalSkipped} trùng)` : ''}${!cloudNotSignedIn ? ` · Đồng bộ Đám mây <strong>+${totalCloudAdded}</strong>${totalCloudSkipped ? ` (bỏ qua ${totalCloudSkipped} trùng)` : ''}` : ''}.`;
+      autoPdfLastSummaryHtml = `<div>${headLine}</div><div style="margin-top:4px;font-size:12px;color:#334155;">${logs.join('<br>')}</div>${cloudHintBtn}`;
+      ExamApp.App.showToast(`Đã cập nhật +${totalLocalAdded} câu vào Ngân hàng${totalCloudAdded > 0 ? ` (Đám mây +${totalCloudAdded})` : ''}.`, totalLocalAdded > 0 || totalCloudAdded > 0 ? 'success' : 'info');
+      render(container);
+
+      const sumSignInBtn = container.querySelector('#btnAutoSumSignInUpload');
+      if (sumSignInBtn) {
+        sumSignInBtn.addEventListener('click', async () => {
+          try {
+            const cRes = await ExamApp.CloudBank.uploadQuestions(allExtracted, {
+              fileName: files.length === 1 ? files[0].name : `${files.length}_tep_PDF`,
+              fileType: files.length === 1 && files[0].name.toLowerCase().endsWith('.docx') ? 'docx' : 'pdf',
+              subject: subjOverride !== 'auto' ? subjOverride : (allExtracted[0] && allExtracted[0].subject) || 'mixed',
+              grade: gradeOverride !== 'auto' ? gradeOverride : 0
+            });
+            autoPdfLastSummaryHtml = `<div style="color:#15803d;"><strong>☁️ Đã đẩy thành công +${cRes.uploaded} câu lên Ngân hàng Đám mây chung</strong>${cRes.skipped > 0 ? ` (bỏ qua ${cRes.skipped} câu trùng)` : ''}!</div>`;
+            ExamApp.App.showToast(`Đã đồng bộ +${cRes.uploaded} câu lên Đám mây!`, 'success');
+            if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
+            render(container);
+          } catch (err) {
+            ExamApp.App.showToast(err.message || 'Không đẩy được lên Đám mây.', 'error');
+          }
+        });
+      }
+    };
+
+    const inpAutoMulti = container.querySelector('#inpAutoMultiPdf');
+    if (inpAutoMulti) {
+      inpAutoMulti.addEventListener('change', (e) => {
+        const list = e.target.files;
+        processMultiAutoFiles(list);
+        e.target.value = '';
+      });
+    }
+
+    const autoDrop = container.querySelector('#autoPdfDropZone');
+    if (autoDrop) {
+      let dragCnt = 0;
+      const stopEv = (e) => { e.preventDefault(); e.stopPropagation(); };
+      autoDrop.addEventListener('dragenter', (e) => { stopEv(e); dragCnt++; autoDrop.classList.add('drag-over'); });
+      autoDrop.addEventListener('dragover', (e) => { stopEv(e); autoDrop.classList.add('drag-over'); });
+      autoDrop.addEventListener('dragleave', (e) => { stopEv(e); dragCnt = Math.max(0, dragCnt - 1); if (dragCnt === 0) autoDrop.classList.remove('drag-over'); });
+      autoDrop.addEventListener('drop', (e) => {
+        stopEv(e);
+        dragCnt = 0;
+        autoDrop.classList.remove('drag-over');
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length > 0) processMultiAutoFiles(files);
+      });
+    }
+
+    // Tự động làm mới danh sách khi Seed Bank / Cloud Bank cập nhật thời gian thực
+    const rerenderIfActive = () => {
+      if (ExamApp.Store.getState().activeTab !== 'bank') return;
+      if (!document.body.contains(container)) return;
+      const activeEl = document.activeElement;
+      if (activeEl && container.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) && activeEl.id === 'fltSearch') {
+        renderBankList();
+        return;
+      }
+      render(container);
+    };
+    if (ExamApp.Store && typeof ExamApp.Store.onBankChange === 'function') {
+      unsubBankChange = ExamApp.Store.onBankChange(rerenderIfActive);
+    }
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.onStateChange === 'function') {
+      unsubCloudChange = ExamApp.CloudBank.onStateChange(() => {
+        if (ExamApp.App && ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
+        if (ExamApp.Store.getState().activeTab === 'bank' && document.body.contains(container)) {
+          const panelEl = container.querySelector('#cloudBankPanel');
+          if (panelEl) {
+            const st = ExamApp.CloudBank.getStatus();
+            if (!st.loading && !(document.getElementById('autoPdfProgress') && document.getElementById('autoPdfProgress').style.display === 'block')) {
+              const tmp = document.createElement('div');
+              tmp.innerHTML = renderCloudStatusPanelHtml(ExamApp.Store.getState().questionBank || []);
+              if (tmp.firstElementChild && panelEl.parentNode) {
+                panelEl.querySelector('.cloud-bank-header').innerHTML = tmp.firstElementChild.querySelector('.cloud-bank-header').innerHTML;
+                const oldHist = panelEl.querySelector('.cloud-batches-details');
+                const newHist = tmp.firstElementChild.querySelector('.cloud-batches-details');
+                if (newHist && oldHist) oldHist.replaceWith(newHist);
+                else if (newHist) panelEl.appendChild(newHist);
+                // Rebind header auth buttons only
+                const si = panelEl.querySelector('#btnCloudSignIn');
+                if (si) si.addEventListener('click', () => ExamApp.CloudBank.signIn().then(u => { if (u) render(container); }).catch(e => ExamApp.App.showToast(e.message, 'error')));
+                const so = panelEl.querySelector('#btnCloudSignOut');
+                if (so) so.addEventListener('click', () => ExamApp.CloudBank.signOut().then(() => render(container)));
+                const sy = panelEl.querySelector('#btnSyncLocalToCloud');
+                if (sy) {
+                  sy.addEventListener('click', async () => {
+                    const oldTxt = sy.textContent;
+                    sy.disabled = true;
+                    sy.textContent = 'Đang đồng bộ...';
+                    try {
+                      const res = await ExamApp.CloudBank.syncUnsyncedLocalQuestions();
+                      ExamApp.App.showToast(`Đã đẩy ${res.uploaded} câu lên Ngân hàng Đám mây${res.skipped > 0 ? ` (bỏ qua ${res.skipped} câu trùng)` : ''}!`, 'success');
+                      render(container);
+                    } catch (err) {
+                      ExamApp.App.showToast(err.message || 'Lỗi đồng bộ Đám mây.', 'error');
+                      sy.disabled = false;
+                      sy.textContent = oldTxt;
+                    }
+                  });
+                }
+              }
+            }
+          }
+        }
+      });
+    }
   }
 
   function buildSampleImportText(subject, grade) {
@@ -1977,18 +2442,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     );
   }
 
-  function openBankFileImporterModal(onImported) {
+  function openBankFileImporterModal(onImported, prefill) {
     const profile = ExamApp.Store.getActiveProfile();
     const esc = ExamApp.MathRenderer.escapeHtml;
+    const pre = prefill || {};
 
-    let selSubject = profile ? profile.meta.subject : 'math';
-    let selGrade = profile ? Number(profile.meta.grade) : 10;
+    let selSubject = pre.subject || (profile ? profile.meta.subject : 'math');
+    let selGrade = Number(pre.grade || (profile ? profile.meta.grade : 10));
     let defaultUnitVal = '__auto__';
-    let rawText = '';
-    let statusMsg = '';
+    let rawText = pre.rawText || '';
+    let statusMsg = pre.statusMsg || '';
     let pdfBase64 = '';
     let docxImages = {};
-    let classifiedItems = [];
+    let classifiedItems = Array.isArray(pre.items) ? pre.items.slice() : [];
 
     const getChapters = () => {
       return getCurriculumChapters(selSubject, selGrade);
@@ -2120,8 +2586,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     </td>
                     <td style="font-size:12px;">
                       <div>${ExamApp.MathRenderer.renderRichContent(String(q.content || ''))}</div>
-                      ${q.svg ? `<div class="svg-holder" style="margin-top:4px;max-width:240px;">${q.svg}</div>` : ''}
-                      ${q.imageDataUrl ? `<div style="margin-top:4px;"><img src="${q.imageDataUrl}" style="max-height:70px;border-radius:4px;border:1px solid #cbd5e1;"></div>` : ''}
+                      ${(q.svg || q.imageDataUrl) ? `<div class="svg-holder" style="margin-top:4px;max-width:240px;">${renderSafeVisualHtml(q, 70)}</div>` : ''}
                       ${ansPreview}
                     </td>
                     <td>
@@ -2470,13 +2935,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       modal.querySelector('#btnBiSaveToBank').addEventListener('click', () => {
         const readyItems = classifiedItems.map(q => ({
-          subject: selSubject,
-          grade: selGrade,
+          subject: q.subject || selSubject,
+          grade: Number(q.grade || selGrade),
           chapterId: q.chapterId || '',
           unitId: q.unitId || '',
           type: q.type,
           level: q.level || 'hieu',
-          competency: q.competency || ExamApp.Presets.getDefaultCompCode(selSubject),
+          competency: q.competency || ExamApp.Presets.getDefaultCompCode(q.subject || selSubject),
           content: q.content,
           options: q.options,
           answer: q.answer,
@@ -2484,11 +2949,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           rubric: q.rubric,
           solution: q.solution || '',
           svg: q.svg || '',
-          imageDataUrl: q.imageDataUrl || ''
+          imageDataUrl: q.imageDataUrl || '',
+          sourceFile: q.sourceFile || ''
         }));
         const added = ExamApp.Store.importBankJson(readyItems);
         const dup = readyItems.length - added;
         ExamApp.App.closeModal();
+        if (ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn && readyItems.length > 0) {
+          ExamApp.CloudBank.uploadQuestions(readyItems, {
+            fileName: readyItems[0].sourceFile || 'Nhap_de_tu_hop_thoai',
+            fileType: 'pdf',
+            subject: selSubject,
+            grade: selGrade
+          }).then(cRes => {
+            ExamApp.App.showToast(`Đã đẩy +${cRes.uploaded} câu lên Ngân hàng Đám mây${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}!`, 'success');
+          }).catch(err => {
+            console.warn('Cloud upload from importer modal failed:', err);
+          });
+        }
         ExamApp.App.showToast(`Đã nhập thêm ${added} câu hỏi mới vào Ngân hàng${dup > 0 ? ` (bỏ qua ${dup} câu trùng)` : ''}.`, 'success');
         if (typeof onImported === 'function') onImported();
       });
@@ -2511,9 +2989,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (!q) return '';
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
-    const vis = q.svg
-      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}" style="margin:6px 0;">${q.svg}</div>`
-      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:130px;"></div>` : '');
+    const visInner = renderSafeVisualHtml(q, 130);
+    const vis = visInner
+      ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}" style="margin:6px 0;">${visInner}</div>`
+      : '';
     let ansHtml = '';
     if (q.type === 'mcq') {
       const letters = ['A', 'B', 'C', 'D'];

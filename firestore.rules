@@ -1,0 +1,328 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection /shared_questions/{questionId} (ID: ^[a-zA-Z0-9_-]{3,100}$)
+//    - Required: id (string 3..100), contentHash (string 64 lowercase hex SHA-256),
+//      subject (enum 14 subjects), grade (int 6..12), type (mcq|tf|short|essay),
+//      level (biet|hieu|vd), content (string 1..15000),
+//      ownerId (string 1..128, immutable),
+//      authorName (string 1..100, immutable, displayName only, no '@'/email/PII),
+//      createdAt (timestamp == request.time on create, immutable),
+//      updatedAt (timestamp == request.time on create/update)
+//    - Optional: chapterId (string <= 80), unitId (string <= 80), competency (string <= 30),
+//      options (list[4] of string <= 4000, required when type == mcq),
+//      answer (string <= 2000; [A-D] when type == mcq; '' or absent when type in tf/essay),
+//      tfItems (list[4] of map{text, correct, level, competency}, required when type == tf),
+//      rubric (list <= 10 of map{step (1..2000), point (0..10)}, allowed when type == essay; all indices 0..9 validated),
+//      solution (string <= 15000),
+//      svg (string <= 30000, empty or strict single <svg>...</svg> fragment; client also renders via <img data-uri>),
+//      imageDataUrl (string <= 150000, empty or base64 png/jpeg/webp/gif data URI length >= 40),
+//      sourceFile (string <= 255, no '@'/whitespace-only, immutable),
+//      batchId ('' or valid import_batches doc ID owned by caller on create, immutable)
+//
+// 2. Collection /import_batches/{batchId} (ID: ^[a-zA-Z0-9_-]{3,100}$)
+//    - Required: id (string 3..100), fileName (string 1..255, no '@'/whitespace-only),
+//      fileType (pdf|docx|tex|txt|json|manual|sync),
+//      subject (enum 14 subjects or mixed), grade (0 or 6..12),
+//      addedCount (int 1..5000, client-reported metadata),
+//      skippedCount (int 0..5000, client-reported metadata),
+//      ownerId (string 1..128, immutable),
+//      authorName (string 1..100, displayName only, no '@'/email/PII),
+//      createdAt (timestamp == request.time on create, immutable)
+//
+// Access Matrix (no PII stored in either collection):
+// - /shared_questions/{questionId}:
+//     get: verified non-anonymous authenticated users (shared teacher bank)
+//     list: verified non-anonymous authenticated users with request.query.limit <= 200
+//     create: verified non-anonymous authenticated users with ownerId == request.auth.uid,
+//       id == questionId, normalized authorName, batchId ownership verified if non-empty, valid schema
+//     update: single verified admin OR owner (resource.data.get('ownerId', '') == request.auth.uid),
+//       immutable id/ownerId/authorName/createdAt/batchId/sourceFile
+//     delete: single verified admin OR owner
+// - /import_batches/{batchId}:
+//     get: verified non-anonymous authenticated users
+//     list: verified non-anonymous authenticated users with request.query.limit <= 20
+//     create: verified non-anonymous authenticated users with ownerId == request.auth.uid,
+//       id == batchId, normalized authorName, valid schema
+//     update: denied (immutable audit log)
+//     delete: single verified admin OR owner
+// - All other paths: denied
+//
+// Security trade-off note:
+// Because personal @gmail.com teachers sign in directly without a fixed Workspace domain,
+// any verified non-anonymous Google account can contribute to the shared bank.
+// Enable Firebase App Check and/or add an approved-teacher allowlist if abuse arises.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null
+        && request.auth.token.get('email_verified', false) == true
+        && ('firebase' in request.auth.token)
+        && request.auth.token.firebase.get('sign_in_provider', '') == 'google.com';
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') is string
+        && request.auth.token.get('email', '').lower() == 'nguyentridtnt01@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 100 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidFileName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 255
+        && !name.matches('(?s).*@.*')
+        && !name.matches('(?s).*[[:cntrl:]].*')
+        && !name.matches('^\\s+$');
+    }
+
+    function isValidAuthorNameOnCreate(name) {
+      return name is string && name.size() >= 1 && name.size() <= 100
+        && !name.matches('(?s).*@.*')
+        && !name.matches('(?s).*[[:cntrl:]].*')
+        && (
+          name == 'Giáo viên'
+          || (
+            request.auth.token.get('name', '') is string
+            && request.auth.token.get('name', '').trim().size() >= 1
+            && request.auth.token.get('name', '').trim().size() <= 100
+            && name == request.auth.token.get('name', '').trim()
+          )
+        );
+    }
+
+    function isValidSubject(subj) {
+      return subj in [
+        'math', 'it', 'lit', 'eng', 'khtn', 'phy', 'chem', 'bio',
+        'lsdl', 'hist', 'geo', 'gdcd', 'ktpl', 'tech'
+      ];
+    }
+
+    function isValidQuestionType(t) {
+      return t in ['mcq', 'tf', 'short', 'essay'];
+    }
+
+    function isValidLevel(lv) {
+      return lv in ['biet', 'hieu', 'vd'];
+    }
+
+    function isValidImageDataUrl(url) {
+      return url is string && (
+        url == ''
+        || (url.size() >= 40 && url.size() <= 150000
+          && url.matches('^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$'))
+      );
+    }
+
+    function isValidSvg(svg) {
+      return svg is string && (
+        svg == ''
+        || (svg.size() <= 30000
+          && svg.matches('(?is)^\\s*<svg[\\s>].*</svg>\\s*$')
+          && !svg.lower().matches('(?s).*</svg.*<.*')
+          && !svg.lower().matches('(?s).*(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\\s>/]|<[a-z0-9._-]+:|</[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\\bhref\\b|\\bsrc\\s*=|\\baction\\s*=|\\bformaction\\s*=|\\bposter\\s*=|&#|data:|javascript:|vbscript:|\\bon[a-z]+\\s*=).*')
+          && !svg.lower().replace("'", '"').matches('(?s).*url\\s*\\(\\s*("[^#]|"\\s|[^#"\\s\\)]).*')
+          && !svg.replace('[\\t\\n\\r]', '').matches('(?s).*[[:cntrl:]].*'))
+      );
+    }
+
+    function isValidTfItem(item) {
+      return item is map
+        && item.keys().hasAll(['text', 'correct'])
+        && item.keys().hasOnly(['text', 'correct', 'level', 'competency'])
+        && item.text is string && item.text.size() <= 4000
+        && item.correct is bool
+        && (!('level' in item) || isValidLevel(item.level))
+        && (!('competency' in item) || (item.competency is string && item.competency.size() <= 30));
+    }
+
+    function isValidRubricItem(item) {
+      return item is map
+        && item.keys().hasAll(['step', 'point'])
+        && item.keys().hasOnly(['step', 'point'])
+        && item.step is string && item.step.size() >= 1 && item.step.size() <= 2000 && item.step.matches('(?s).*\\S.*')
+        && item.point is number && item.point >= 0 && item.point <= 10;
+    }
+
+    function isValidRubricList(r) {
+      return r is list && r.size() <= 10
+        && (r.size() <= 0 || isValidRubricItem(r[0]))
+        && (r.size() <= 1 || isValidRubricItem(r[1]))
+        && (r.size() <= 2 || isValidRubricItem(r[2]))
+        && (r.size() <= 3 || isValidRubricItem(r[3]))
+        && (r.size() <= 4 || isValidRubricItem(r[4]))
+        && (r.size() <= 5 || isValidRubricItem(r[5]))
+        && (r.size() <= 6 || isValidRubricItem(r[6]))
+        && (r.size() <= 7 || isValidRubricItem(r[7]))
+        && (r.size() <= 8 || isValidRubricItem(r[8]))
+        && (r.size() <= 9 || isValidRubricItem(r[9]));
+    }
+
+    function isValidMcqFields(data) {
+      return data.type != 'mcq' || (
+        ('options' in data)
+        && data.options is list && data.options.size() == 4
+        && data.options[0] is string && data.options[0].size() <= 4000
+        && data.options[1] is string && data.options[1].size() <= 4000
+        && data.options[2] is string && data.options[2].size() <= 4000
+        && data.options[3] is string && data.options[3].size() <= 4000
+        && ('answer' in data) && data.answer is string && data.answer.matches('^[A-D]$')
+        && !('tfItems' in data)
+        && !('rubric' in data)
+      );
+    }
+
+    function isValidTfFields(data) {
+      return data.type != 'tf' || (
+        ('tfItems' in data)
+        && data.tfItems is list && data.tfItems.size() == 4
+        && isValidTfItem(data.tfItems[0])
+        && isValidTfItem(data.tfItems[1])
+        && isValidTfItem(data.tfItems[2])
+        && isValidTfItem(data.tfItems[3])
+        && (!('answer' in data) || data.answer == '')
+        && !('options' in data)
+        && !('rubric' in data)
+      );
+    }
+
+    function isValidShortFields(data) {
+      return data.type != 'short' || (
+        (!('options' in data))
+        && (!('tfItems' in data))
+        && (!('rubric' in data))
+      );
+    }
+
+    function isValidEssayFields(data) {
+      return data.type != 'essay' || (
+        (!('answer' in data) || data.answer == '')
+        && (!('options' in data))
+        && (!('tfItems' in data))
+        && (!('rubric' in data) || isValidRubricList(data.rubric))
+      );
+    }
+
+    function isValidBatchOwnershipOnCreate(data) {
+      return !('batchId' in data)
+        || data.batchId == ''
+        || (
+          isValidId(data.batchId)
+          && exists(/databases/$(database)/documents/import_batches/$(data.batchId))
+          && get(/databases/$(database)/documents/import_batches/$(data.batchId)).data.get('ownerId', '') == request.auth.uid
+        );
+    }
+
+    function isValidSharedQuestion(data) {
+      return hasRequiredFields(data, [
+          'id', 'contentHash', 'subject', 'grade', 'type', 'level',
+          'content', 'ownerId', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'id', 'contentHash', 'subject', 'grade', 'chapterId', 'unitId',
+          'type', 'level', 'competency', 'content', 'options', 'answer',
+          'tfItems', 'rubric', 'solution', 'svg', 'imageDataUrl',
+          'sourceFile', 'batchId', 'ownerId', 'authorName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.contentHash is string && data.contentHash.matches('^[a-f0-9]{64}$')
+        && isValidSubject(data.subject)
+        && data.grade is int && data.grade >= 6 && data.grade <= 12
+        && isValidQuestionType(data.type)
+        && isValidLevel(data.level)
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 15000 && data.content.matches('(?s).*\\S.*')
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('chapterId' in data) || (data.chapterId is string && data.chapterId.size() <= 80))
+        && (!('unitId' in data) || (data.unitId is string && data.unitId.size() <= 80))
+        && (!('competency' in data) || (data.competency is string && data.competency.size() <= 30))
+        && (!('answer' in data) || (data.answer is string && data.answer.size() <= 2000))
+        && (!('solution' in data) || (data.solution is string && data.solution.size() <= 15000))
+        && (!('svg' in data) || isValidSvg(data.svg))
+        && (!('imageDataUrl' in data) || isValidImageDataUrl(data.imageDataUrl))
+        && (!('sourceFile' in data) || data.sourceFile == '' || isValidFileName(data.sourceFile))
+        && (!('batchId' in data) || data.batchId == '' || isValidId(data.batchId))
+        && isValidMcqFields(data)
+        && isValidTfFields(data)
+        && isValidShortFields(data)
+        && isValidEssayFields(data);
+    }
+
+    function isValidImportBatch(data) {
+      return hasRequiredFields(data, [
+          'id', 'fileName', 'fileType', 'subject', 'grade',
+          'addedCount', 'skippedCount', 'ownerId', 'authorName', 'createdAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'id', 'fileName', 'fileType', 'subject', 'grade',
+          'addedCount', 'skippedCount', 'ownerId', 'authorName', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidFileName(data.fileName)
+        && data.fileType in ['pdf', 'docx', 'tex', 'txt', 'json', 'manual', 'sync']
+        && (isValidSubject(data.subject) || data.subject == 'mixed')
+        && data.grade is int && (data.grade == 0 || (data.grade >= 6 && data.grade <= 12))
+        && data.addedCount is int && data.addedCount >= 1 && data.addedCount <= 5000
+        && data.skippedCount is int && data.skippedCount >= 0 && data.skippedCount <= 5000
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    match /shared_questions/{questionId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 200;
+      allow create: if isAuthenticated()
+        && isValidSharedQuestion(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.id == questionId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidAuthorNameOnCreate(request.resource.data.authorName)
+        && isValidBatchOwnershipOnCreate(request.resource.data);
+      allow update: if isAuthenticated()
+        && (isAdmin() || resource.data.get('ownerId', '') == request.auth.uid)
+        && isValidSharedQuestion(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'authorName', 'createdAt', 'batchId', 'sourceFile'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated()
+        && (isAdmin() || resource.data.get('ownerId', '') == request.auth.uid);
+    }
+
+    match /import_batches/{batchId} {
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 20;
+      allow create: if isAuthenticated()
+        && isValidImportBatch(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.id == batchId
+        && request.resource.data.createdAt == request.time
+        && isValidAuthorNameOnCreate(request.resource.data.authorName);
+      allow update: if false;
+      allow delete: if isAuthenticated()
+        && (isAdmin() || resource.data.get('ownerId', '') == request.auth.uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

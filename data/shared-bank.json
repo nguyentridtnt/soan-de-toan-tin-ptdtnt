@@ -1,0 +1,861 @@
+{
+  "version": "2026.12.26.1",
+  "updatedAt": "2026-12-26T02:00:00Z",
+  "source": "built-in-ptdtnt",
+  "questions": [
+    {
+      "id": "q_m10_1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Phủ định của mệnh đề \"$\\forall x \\in \\mathbb{R}, x^2 + 1 > 0$\" là",
+      "options": [
+        "$\\exists x \\in \\mathbb{R}, x^2 + 1 \\le 0$",
+        "$\\exists x \\in \\mathbb{R}, x^2 + 1 < 0$",
+        "$\\forall x \\in \\mathbb{R}, x^2 + 1 \\le 0$",
+        "$\\exists x \\in \\mathbb{R}, x^2 + 1 \\ne 0$"
+      ],
+      "answer": "A",
+      "solution": "Phủ định của $\\forall$ là $\\exists$ và phủ định của $>$ là $\\le$. Chọn A.",
+      "contentHash": "7000960dcc31c9992c46fea793d478cd2ef47d145efdd41221f5780db7b6e900"
+    },
+    {
+      "id": "q_m10_2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong các phát biểu sau, phát biểu nào là một mệnh đề toán học?",
+      "options": [
+        "Hôm nay trời mát quá!",
+        "Số 15 là số nguyên tố.",
+        "Bạn đã làm bài tập chưa?",
+        "$x + 3 > 5$"
+      ],
+      "answer": "B",
+      "solution": "\"Số 15 là số nguyên tố\" là câu khẳng định có tính đúng/sai xác định (sai). Chọn B.",
+      "contentHash": "9c18a114f17ad8c859342ec811eedf38941a37ad566d10a1038efe7e7c5d03e0"
+    },
+    {
+      "id": "q_m10_3",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b2",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cho hai tập hợp $A = \\{1; 2; 3; 5\\}$ và $B = \\{2; 4; 5; 6\\}$. Tập hợp $A \\cap B$ là",
+      "options": [
+        "$\\{1; 2; 3; 4; 5; 6\\}$",
+        "$\\{2; 5\\}$",
+        "$\\{1; 3\\}$",
+        "$\\{4; 6\\}$"
+      ],
+      "answer": "B",
+      "solution": "Giao của hai tập hợp gồm các phần tử thuộc cả A và B là $\\{2; 5\\}$. Chọn B.",
+      "contentHash": "05faf3c986a24280e87cd3e7fbf348945f0939b211ce846920f7e60432c2230a"
+    },
+    {
+      "id": "q_m10_4",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho tập hợp $A = (-2; 4]$ và $B = [1; 6)$. Khi đó $A \\cup B$ là",
+      "options": [
+        "$[1; 4]$",
+        "$(-2; 6)$",
+        "$(-2; 1)$",
+        "$(4; 6)$"
+      ],
+      "answer": "B",
+      "solution": "$A \\cup B = (-2; 4] \\cup [1; 6) = (-2; 6)$. Chọn B.",
+      "contentHash": "8a340221afd48bfae22e4fbd41a2d8ccaec69964d851200b1187c9ed63021adc"
+    },
+    {
+      "id": "q_m10_5",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Bất phương trình nào sau đây là bất phương trình bậc nhất hai ẩn?",
+      "options": [
+        "$2x^2 + y \\le 3$",
+        "$3x - 2y > 5$",
+        "$x + yz \\ge 1$",
+        "$\\frac{1}{x} + y < 2$"
+      ],
+      "answer": "B",
+      "solution": "Dạng $ax + by > c$ với $a, b$ không đồng thời bằng $0$ là BPT bậc nhất hai ẩn. Chọn B.",
+      "contentHash": "93fb737b50fcfa53c6c6e0e88a2f9859e6b38de6cada5723784ce8c0b780dd0c"
+    },
+    {
+      "id": "q_m10_6",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "GQ",
+      "content": "Cặp số $(x; y)$ nào sau đây là một nghiệm của bất phương trình $2x - y \\ge 3$?",
+      "options": [
+        "$(1; 0)$",
+        "$(0; 1)$",
+        "$(2; 1)$",
+        "$(1; 2)$"
+      ],
+      "answer": "C",
+      "solution": "Thay $(2; 1)$ vào vế trái: $2(2) - 1 = 3 \\ge 3$ (đúng). Chọn C.",
+      "contentHash": "6272ce2e673c109a72601ca87f090dad567abdae6ab53257b58f8527f62f7a49"
+    },
+    {
+      "id": "q_m10_7",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c3",
+      "unitId": "m10-b6",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cho tam giác $ABC$ có các cạnh $a, b, c$ và $R$ là bán kính đường tròn ngoại tiếp. Hệ thức nào sau đây đúng?",
+      "options": [
+        "$\\frac{a}{\\sin A} = R$",
+        "$\\frac{a}{\\sin A} = 2R$",
+        "$a^2 = b^2 + c^2 + 2bc\\cos A$",
+        "$S = ab\\sin C$"
+      ],
+      "answer": "B",
+      "solution": "Theo định lí sin trong tam giác $ABC$: $\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R$. Chọn B.",
+      "contentHash": "7a21a3a75638ead8972d16732837102a66d949024432fa1858eff4c39b86df8e"
+    },
+    {
+      "id": "q_m10_8",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c3",
+      "unitId": "m10-b6",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$ có $AB = 4$, $AC = 6$ và $\\widehat{BAC} = 60^\\circ$. Độ dài cạnh $BC$ bằng",
+      "options": [
+        "$2\\sqrt{7}$",
+        "$2\\sqrt{13}$",
+        "$\\sqrt{28}$",
+        "$5$"
+      ],
+      "answer": "A",
+      "solution": "Áp dụng định lí côsin: $BC^2 = 4^2 + 6^2 - 2\\cdot 4\\cdot 6\\cdot\\cos 60^\\circ = 16 + 36 - 24 = 28 \\Rightarrow BC = 2\\sqrt{7}$. Chọn A.",
+      "contentHash": "97bd06c16a59ad92132da36eb3a90be0295b6b75972948104f70d426360f8b84"
+    },
+    {
+      "id": "q_m10_9",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b7",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cho hình bình hành $ABCD$. Vectơ nào sau đây bằng $\\overrightarrow{AB}$?",
+      "options": [
+        "$\\overrightarrow{CD}$",
+        "$\\overrightarrow{DC}$",
+        "$\\overrightarrow{DA}$",
+        "$\\overrightarrow{BC}$"
+      ],
+      "answer": "B",
+      "solution": "Trong hình bình hành $ABCD$, hai cạnh $AB$ và $DC$ song song, bằng nhau và cùng hướng từ trái sang phải nên $\\overrightarrow{AB} = \\overrightarrow{DC}$. Chọn B.",
+      "contentHash": "4626e06eff9e92b1ddde35df0a4f92750b10e9acba184f4b6397090320b350e3"
+    },
+    {
+      "id": "q_m10_10",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b8",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Với ba điểm bất kì $A, B, C$, đẳng thức nào sau đây đúng?",
+      "options": [
+        "$\\overrightarrow{AB} + \\overrightarrow{BC} = \\overrightarrow{AC}$",
+        "$\\overrightarrow{AB} + \\overrightarrow{AC} = \\overrightarrow{BC}$",
+        "$\\overrightarrow{AB} - \\overrightarrow{AC} = \\overrightarrow{BC}$",
+        "$\\overrightarrow{BA} + \\overrightarrow{BC} = \\overrightarrow{AC}$"
+      ],
+      "answer": "A",
+      "solution": "Theo quy tắc ba điểm: $\\overrightarrow{AB} + \\overrightarrow{BC} = \\overrightarrow{AC}$. Chọn A.",
+      "contentHash": "46dd3cc4aedc034aeec8decead3032bf8e05cb9f01209ec445e60788e526efff"
+    },
+    {
+      "id": "q_m10_11",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b11",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho tam giác đều $ABC$ có cạnh bằng $a$. Tích vô hướng $\\overrightarrow{AB} \\cdot \\overrightarrow{AC}$ bằng",
+      "options": [
+        "$a^2$",
+        "$\\frac{a^2\\sqrt{3}}{2}$",
+        "$\\frac{a^2}{2}$",
+        "$-\\frac{a^2}{2}$"
+      ],
+      "answer": "C",
+      "solution": "$\\overrightarrow{AB} \\cdot \\overrightarrow{AC} = AB\\cdot AC\\cdot\\cos 60^\\circ = a\\cdot a\\cdot\\frac{1}{2} = \\frac{a^2}{2}$. Chọn C.",
+      "contentHash": "cdc6a83f317d85bfb0791487c718a4872f88bdd90d7adefad40b4ffdee82ce84"
+    },
+    {
+      "id": "q_m10_12",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c5",
+      "unitId": "m10-b13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Điểm kiểm tra Toán của một nhóm 6 học sinh là: $7; 8; 8; 9; 7; 9$. Số trung bình cộng của mẫu số liệu trên là",
+      "options": [
+        "$7,5$",
+        "$8,0$",
+        "$8,5$",
+        "$7,8$"
+      ],
+      "answer": "B",
+      "solution": "$\\bar{x} = \\frac{7+8+8+9+7+9}{6} = \\frac{48}{6} = 8,0$. Chọn B.",
+      "contentHash": "24cff7ffad4b66dfcace8a5e65cb076ce17cbb40c3cf55d2ec3ee04fed133d41"
+    },
+    {
+      "id": "q_m10_tf1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b8",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho hình vuông $ABCD$ tâm $O$ có cạnh bằng $a$. Gọi $M$ là trung điểm của cạnh $AB$. Xét tính đúng sai của các mệnh đề sau:",
+      "tfItems": [
+        {
+          "text": "Độ dài vectơ $\\overrightarrow{AB}$ bằng $a$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "$\\overrightarrow{OA} + \\overrightarrow{OC} = \\overrightarrow{0}$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "$\\overrightarrow{AB} + \\overrightarrow{AD} = 2\\overrightarrow{AO}$.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "$\\left|\\overrightarrow{MA} + \\overrightarrow{MD}\\right| = \\frac{a\\sqrt{5}}{2}$? (Biết $\\overrightarrow{MA}+\\overrightarrow{MD}=2\\overrightarrow{MI}$ với $I$ là trung điểm $AD$).",
+          "correct": false,
+          "level": "vd",
+          "competency": "GQ"
+        }
+      ],
+      "solution": "a) Đúng ($|\\overrightarrow{AB}| = AB = a$). b) Đúng ($O$ là trung điểm $AC$). c) Sai ($\\overrightarrow{AB}+\\overrightarrow{AD}=\\overrightarrow{AC}=2\\overrightarrow{OC} = -2\\overrightarrow{AO}$). d) Sai ($MI = \\frac{1}{2}BD = \\frac{a\\sqrt{2}}{2} \\Rightarrow 2MI = a\\sqrt{2}$).",
+      "contentHash": "b32f419c237710dad81d28aef7bfc9bbab3313e3047c212eb56346b67e013837"
+    },
+    {
+      "id": "q_m10_tf2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c5",
+      "unitId": "m10-b13",
+      "type": "tf",
+      "level": "vd",
+      "competency": "GQ",
+      "content": "Số điểm ghi được trong 9 trận đấu của một đội bóng chuyền học sinh Trường PTDTNT Tây Ninh là: $5; 10; 7; 5; 19; 8; 12; 7; 6$. Các khẳng định sau đúng hay sai?",
+      "tfItems": [
+        {
+          "text": "Mốt của mẫu số liệu trên là $5$ và $7$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "Trung vị của mẫu số liệu trên là $7$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Khoảng biến thiên của mẫu số liệu trên là $13$.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Tứ phân vị thứ nhất $Q_1$ bằng $5,5$.",
+          "correct": true,
+          "level": "vd",
+          "competency": "GQ"
+        }
+      ],
+      "solution": "Sắp xếp tăng dần: $5; 5; 6; 7; 7; 8; 10; 12; 19$. a) Đúng (5 và 7 đều xuất hiện 2 lần). b) Đúng ($Q_2 = 7$). c) Sai ($R = 19 - 5 = 14$). d) Đúng ($Q_1 = \\frac{5+6}{2} = 5,5$).",
+      "contentHash": "5d36f653e7fdb202767b95006acc5dc8c2e568092a9c1d64513f1dcbaee482a8"
+    },
+    {
+      "id": "q_m10_s1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b4",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một xưởng sản xuất bàn ghế dự định làm $x$ chiếc bàn và $y$ chiếc ghế thỏa mãn hệ bất phương trình $\\begin{cases} x \\ge 0 \\\\ y \\ge 0 \\\\ x + y \\le 5 \\\\ x + 2y \\le 8 \\end{cases}$. Tìm giá trị lớn nhất của biểu thức lợi nhuận $F = 3x + 4y$ (triệu đồng).",
+      "answer": "18",
+      "solution": "Miền nghiệm có các đỉnh $(0;0), (5;0), (2;3), (0;4)$. Giá trị $F$ tại các đỉnh lần lượt là $0, 15, 18, 16$. Vậy giá trị lớn nhất là $18$.",
+      "contentHash": "6499e3fbf3999eb58d4bd6cc08d68a26c51a77bdfa6805515eba4d7668acddec"
+    },
+    {
+      "id": "q_m10_s2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c3",
+      "unitId": "m10-b6",
+      "type": "short",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Để đo khoảng cách giữa hai điểm $A$ và $B$ bị ngăn cách bởi một hồ nước, người ta chọn điểm $C$ sao cho đo được $CA = 50\\text{ m}$, $CB = 80\\text{ m}$ và $\\widehat{ACB} = 60^\\circ$. Khoảng cách $AB$ bằng bao nhiêu mét?",
+      "answer": "70",
+      "solution": "Áp dụng định lí côsin: $AB^2 = 50^2 + 80^2 - 2\\cdot 50\\cdot 80\\cdot\\cos 60^\\circ = 2500 + 6400 - 4000 = 4900 \\Rightarrow AB = 70\\text{ m}$.",
+      "contentHash": "c794216c365abec8500c296a918bd582bce28af1adf5ee9d574fdf70257d8a0b"
+    },
+    {
+      "id": "q_m10_s3",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c5",
+      "unitId": "m10-b12",
+      "type": "short",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cho số gần đúng $a = 2841275$ với độ chính xác $d = 300$. Viết số quy tròn của số $a$.",
+      "answer": "2841000",
+      "solution": "Vì độ chính xác $d = 300$ (hàng trăm) nên ta quy tròn số $a$ đến hàng nghìn, thu được $2841000$.",
+      "contentHash": "7ffc49b04e606208803b7fd6246b9b4315c7c1b28b422ef8c4487636b739a244"
+    },
+    {
+      "id": "q_m10_s4",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b11",
+      "type": "short",
+      "level": "vd",
+      "competency": "GQ",
+      "content": "Cho hai vectơ $\\vec{a}, \\vec{b}$ có $|\\vec{a}| = 3$, $|\\vec{b}| = 4$ và góc giữa hai vectơ bằng $120^\\circ$. Tính giá trị của $|\\vec{a} + \\vec{b}|^2$.",
+      "answer": "13",
+      "solution": "$|\\vec{a}+\\vec{b}|^2 = |\\vec{a}|^2 + |\\vec{b}|^2 + 2\\vec{a}\\cdot\\vec{b} = 9 + 16 + 2\\cdot 3\\cdot 4\\cdot(-0,5) = 13$.",
+      "contentHash": "2c1d15192d3cd220f42cb3e07acbfa5314f778f82e041487b95df7a685865eb6"
+    },
+    {
+      "id": "q_m10_e1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một trang trại cần thuê xe vận chuyển ít nhất $140$ tấn hàng và ít nhất $9$ tấn thiết bị. Nơi cho thuê xe có hai loại xe $A$ và $B$. Xe loại $A$ có thể chở tối đa $20$ tấn hàng và $0,6$ tấn thiết bị với giá thuê $4$ triệu đồng/chiếc. Xe loại $B$ có thể chở tối đa $10$ tấn hàng và $1,5$ tấn thiết bị với giá thuê $3$ triệu đồng/chiếc. Biết nơi cho thuê chỉ có tối đa $10$ xe loại $A$ và $9$ xe loại $B$. Hỏi cần thuê mỗi loại bao nhiêu xe để chi phí vận chuyển là thấp nhất?",
+      "rubric": [
+        {
+          "step": "Gọi $x, y$ là số xe loại $A, B$ ($x, y \\in \\mathbb{N}$) và lập hệ bất phương trình ràng buộc đúng.",
+          "point": 0.25
+        },
+        {
+          "step": "Viết hàm chi phí $F(x;y) = 4x + 3y$ và vẽ/xác định đúng các đỉnh miền nghiệm: $(10;2), (10;9), (5;4), (\\frac{15}{2};3)$...",
+          "point": 0.5
+        },
+        {
+          "step": "Tính giá trị $F$ tại các đỉnh, kết luận thuê $5$ xe loại $A$ và $4$ xe loại $B$ với chi phí thấp nhất $32$ triệu đồng.",
+          "point": 0.25
+        }
+      ],
+      "solution": "Lập hệ: $0\\le x\\le 10$, $0\\le y\\le 9$, $20x+10y\\ge 140 \\Leftrightarrow 2x+y\\ge 14$, $0,6x+1,5y\\ge 9 \\Leftrightarrow 2x+5y\\ge 30$. Đỉnh tối ưu là $(5;4)$ cho $F = 4(5)+3(4)=32$ triệu đồng.",
+      "contentHash": "ba962772058cae5e99a9e9a0d0dc26e075aeb5d1c643fd0b7045e0b260c86628"
+    },
+    {
+      "id": "q_m10_e2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b8",
+      "type": "essay",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$ có trọng tâm $G$, gọi $M$ là trung điểm của cạnh $BC$ và điểm $N$ thỏa mãn $\\overrightarrow{AN} = 2\\overrightarrow{NC}$.\na) Chứng minh rằng $\\overrightarrow{AB} + \\overrightarrow{AC} = 2\\overrightarrow{AM}$.\nb) Biểu diễn vectơ $\\overrightarrow{MN}$ theo hai vectơ $\\overrightarrow{AB}$ và $\\overrightarrow{AC}$.",
+      "rubric": [
+        {
+          "step": "a) Sử dụng quy tắc trung điểm hoặc phân tích $\\overrightarrow{AB}+\\overrightarrow{AC} = (\\overrightarrow{AM}+\\overrightarrow{MB})+(\\overrightarrow{AM}+\\overrightarrow{MC}) = 2\\overrightarrow{AM}$.",
+          "point": 0.5
+        },
+        {
+          "step": "b) Tính $\\overrightarrow{MN} = \\overrightarrow{AN} - \\overrightarrow{AM} = \\frac{2}{3}\\overrightarrow{AC} - \\frac{1}{2}(\\overrightarrow{AB}+\\overrightarrow{AC}) = -\\frac{1}{2}\\overrightarrow{AB} + \\frac{1}{6}\\overrightarrow{AC}$.",
+          "point": 0.5
+        }
+      ],
+      "solution": "a) Vì $M$ là trung điểm $BC$ nên $\\overrightarrow{MB}+\\overrightarrow{MC}=\\overrightarrow{0} \\Rightarrow \\overrightarrow{AB}+\\overrightarrow{AC}=2\\overrightarrow{AM}$.\nb) $\\overrightarrow{MN} = -\\frac{1}{2}\\overrightarrow{AB} + \\frac{1}{6}\\overrightarrow{AC}$.",
+      "contentHash": "a388cb3aa8d6d5dc794bd539dfeee6f1351a94135f8fa83ce0236014727fe932"
+    },
+    {
+      "id": "q_m10_e3",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c3",
+      "unitId": "m10-b6",
+      "type": "essay",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một tàu đánh cá xuất phát từ cảng $A$ đi theo hướng $N30^\\circ E$ với vận tốc $20\\text{ km/h}$. Sau $1,5$ giờ tàu đến vị trí $B$ thì đổi hướng đi về phía Đông với vận tốc $25\\text{ km/h}$ trong $2$ giờ đến đảo $C$. Tính khoảng cách $AC$ (làm tròn đến hàng phần mười của km).",
+      "rubric": [
+        {
+          "step": "Tính đúng $AB = 30\\text{ km}$, $BC = 50\\text{ km}$ và xác định đúng góc $\\widehat{ABC} = 120^\\circ$.",
+          "point": 0.5
+        },
+        {
+          "step": "Áp dụng định lí côsin tính $AC = \\sqrt{30^2 + 50^2 - 2\\cdot 30\\cdot 50\\cdot\\cos 120^\\circ} = \\sqrt{4900} = 70,0\\text{ km}$.",
+          "point": 0.5
+        }
+      ],
+      "solution": "$AB = 20 \\times 1,5 = 30\\text{ km}$, $BC = 25 \\times 2 = 50\\text{ km}$. Góc tạo bởi hướng $N30^\\circ E$ và hướng Đông là $60^\\circ \\Rightarrow \\widehat{ABC} = 120^\\circ \\Rightarrow AC = 70,0\\text{ km}$.",
+      "contentHash": "736c40a3b6f0ee76ac9cc5bc86ba0edbd2690bc871adb08cd8d8c5c677e60dbb"
+    },
+    {
+      "id": "q_m12_1",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c1",
+      "unitId": "m12-b4",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Đường cong trong hình vẽ bên dưới là đồ thị của hàm số nào trong các hàm số sau?\n\n[Đồ thị hàm số bậc ba $y = x^3 - 3x + 1$]",
+      "svg": "",
+      "graphConfig": {
+        "expr": "x^3 - 3*x + 1",
+        "xmin": -3,
+        "xmax": 3,
+        "ymin": -3,
+        "ymax": 5,
+        "label": "Đồ thị (C)"
+      },
+      "options": [
+        "$y = x^3 - 3x + 1$",
+        "$y = -x^3 + 3x + 1$",
+        "$y = x^3 - 3x^2 + 1$",
+        "$y = x^4 - 2x^2 + 1$"
+      ],
+      "answer": "A",
+      "solution": "Nhánh cuối đi lên nên $a > 0$. Đồ thị đạt cực đại tại $(-1; 3)$ và cực tiểu tại $(1; -1)$, đi qua $(0;1)$. Chọn A.",
+      "contentHash": "08c19f0d7814a90baf8f93f2a387680de17c16044020fa5aeaf0ff3f8122aa59"
+    },
+    {
+      "id": "q_m12_2",
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c1",
+      "unitId": "m12-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Tiệm cận ngang của đồ thị hàm số $y = \\frac{2x - 1}{x + 1}$ là đường thẳng có phương trình",
+      "options": [
+        "$y = 2$",
+        "$x = -1$",
+        "$y = -1$",
+        "$x = 2$"
+      ],
+      "answer": "A",
+      "solution": "$\\lim_{x\\to \\pm\\infty} \\frac{2x-1}{x+1} = 2 \\Rightarrow$ Tiệm cận ngang $y = 2$. Chọn A.",
+      "contentHash": "4ae3065718aa96e264f96aa15bdeb471d364bd936ae91f790f8dd0d267f4520f"
+    },
+    {
+      "id": "q_it12_1",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c1",
+      "unitId": "it12-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Phát biểu nào sau đây đúng về Trí tuệ nhân tạo hẹp (ANI - Artificial Narrow Intelligence)?",
+      "options": [
+        "Có khả năng tự ý thức và tư duy mọi lĩnh vực như con người.",
+        "Được thiết kế để thực hiện xuất sắc một nhiệm vụ hoặc lĩnh vực cụ thể.",
+        "Có thể thay thế hoàn toàn mọi cảm xúc và đạo đức của con người.",
+        "Chỉ hoạt động được khi không có dữ liệu huấn luyện."
+      ],
+      "answer": "B",
+      "solution": "AI hẹp (ANI) chuyên giải quyết một tác vụ cụ thể như nhận dạng giọng nói, dịch máy, chơi cờ. Chọn B.",
+      "contentHash": "d74f0c248f24b181088e0990d28078748902b062fba395e8f89747f67533e615"
+    },
+    {
+      "id": "q_it12_2",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c1",
+      "unitId": "it12-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Đặc trưng nào của AI thể hiện khả năng thu nhận tri thức từ dữ liệu để tự cải thiện hiệu suất thực hiện nhiệm vụ?",
+      "options": [
+        "Khả năng học (Learning).",
+        "Khả năng nhận thức môi trường.",
+        "Khả năng giải quyết vấn đề phần cứng.",
+        "Khả năng lưu trữ đám mây."
+      ],
+      "answer": "A",
+      "solution": "Khả năng học cho phép hệ thống AI rút trích quy luật từ dữ liệu huấn luyện. Chọn A.",
+      "contentHash": "2573e014048b42e51c1d82f8a168f12e62e3abd382eb28f4967223f5715b0b4e"
+    },
+    {
+      "id": "q_it12_3",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c1",
+      "unitId": "it12-b1",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLb",
+      "content": "Nguy cơ nào sau đây liên quan trực tiếp đến công nghệ Deepfake dựa trên AI tạo sinh?",
+      "options": [
+        "Làm tăng tốc độ kết nối cáp quang biển.",
+        "Giả mạo hình ảnh, giọng nói người khác để lừa đảo hoặc bôi nhọ danh dự.",
+        "Tự động sửa lỗi cú pháp trong văn bản HTML.",
+        "Giảm dung lượng bộ nhớ RAM của máy tính."
+      ],
+      "answer": "B",
+      "solution": "Deepfake có thể bị lợi dụng tạo video/âm thanh giả mạo gây mất an toàn thông tin và lừa đảo. Chọn B.",
+      "contentHash": "fd6767815d9f3c9f6aa1cbd667bd51c6009f0a39bf5effd1271070cf0dd77666"
+    },
+    {
+      "id": "q_it12_4",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c2",
+      "unitId": "it12-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Thiết bị mạng nào có chức năng định tuyến, chuyển tiếp gói tin giữa các mạng khác nhau (ví dụ từ mạng LAN ra Internet)?",
+      "options": [
+        "Hub.",
+        "Repeater.",
+        "Router (Bộ định tuyến).",
+        "Cáp xoắn đôi UTP."
+      ],
+      "answer": "C",
+      "solution": "Router làm nhiệm vụ định tuyến gói tin giữa các mạng dựa trên địa chỉ IP. Chọn C.",
+      "contentHash": "9062bc1d5d279e1416b50b9ac458252243c98a34a695f7d0eeda136822d1d61a"
+    },
+    {
+      "id": "q_it12_5",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c2",
+      "unitId": "it12-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Hệ thống phân giải tên miền (DNS) có nhiệm vụ chính là gì?",
+      "options": [
+        "Mã hóa mật khẩu người dùng.",
+        "Chuyển đổi tên miền dễ nhớ (như moet.gov.vn) thành địa chỉ IP tương ứng.",
+        "Cung cấp sóng Wi-Fi cho thiết bị di động.",
+        "Diệt virus tự động trên trình duyệt."
+      ],
+      "answer": "B",
+      "solution": "DNS dịch tên miền sang địa chỉ IP để các thiết bị liên lạc được trên Internet. Chọn B.",
+      "contentHash": "24ee0c9ff0c593198d0332b80c9d99276029245122fc7b59d7a7063f06cf70a6"
+    },
+    {
+      "id": "q_it12_6",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c2",
+      "unitId": "it12-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Trong mạng nội bộ của phòng tin học trường PTDTNT Tây Ninh gồm 30 máy tính để bàn kết nối dây với nhau, thiết bị trung tâm phù hợp nhất để kết nối 30 máy này vào cùng một mạng LAN là",
+      "options": [
+        "Switch có số cổng phù hợp (ví dụ 32 hoặc 48 cổng).",
+        "Access Point chỉ phát sóng Bluetooth.",
+        "Chỉ dùng duy nhất dây USB nối tiếp giữa các máy.",
+        "Ổ cứng gắn ngoài."
+      ],
+      "answer": "A",
+      "solution": "Switch dùng để kết nối các máy tính có dây trong cùng mạng LAN hiệu quả, hạn chế xung đột gói tin. Chọn A.",
+      "contentHash": "3727ebbcd89e488699d825fa97b66b4057cf551b244301e94bd4c0fd9d4819e1"
+    },
+    {
+      "id": "q_it12_7",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c3",
+      "unitId": "it12-b6",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLb",
+      "content": "Hành vi nào sau đây thể hiện tính nhân văn khi giao tiếp trong không gian mạng?",
+      "options": [
+        "Chia sẻ thông tin chưa kiểm chứng để câu tương tác.",
+        "Tôn trọng quyền riêng tư, dùng ngôn từ lịch sự và sẵn sàng hỗ trợ, cảm thông với người khác.",
+        "Công kích ngoại hình của bạn học trong nhóm chat.",
+        "Đăng tải hình ảnh riêng tư của người khác khi chưa xin phép."
+      ],
+      "answer": "B",
+      "solution": "Ứng xử nhân văn trên mạng là tôn trọng, lịch sự, đồng cảm và bảo vệ quyền riêng tư. Chọn B.",
+      "contentHash": "b89b3f221ece37f5870f28843b08e3c38c6bc69dad28c19ef18ba5562b0b85b2"
+    },
+    {
+      "id": "q_it12_8",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b7",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLc",
+      "content": "Trong HTML, cặp thẻ nào dùng để tạo tiêu đề lớn nhất (cấp 1) của trang web?",
+      "options": [
+        "&lt;h6&gt;...&lt;/h6&gt;",
+        "&lt;h1&gt;...&lt;/h1&gt;",
+        "&lt;p&gt;...&lt;/p&gt;",
+        "&lt;title&gt;...&lt;/title&gt;"
+      ],
+      "answer": "B",
+      "solution": "Thẻ <h1> tạo đề mục lớn nhất trong phần nội dung <body>. Chọn B.",
+      "contentHash": "6275178f54aeb203d249187d10cd89273e0a6035495eb86c4bbf2afbde13f672"
+    },
+    {
+      "id": "q_it12_9",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b7",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLc",
+      "content": "Thuộc tính nào của thẻ `<a>` dùng để chỉ định địa chỉ trang web đích khi tạo siêu liên kết?",
+      "options": [
+        "src",
+        "href",
+        "alt",
+        "type"
+      ],
+      "answer": "B",
+      "solution": "Thẻ `<a href=\"url\">` dùng thuộc tính `href` chỉ định đường dẫn liên kết. Chọn B.",
+      "contentHash": "1258c48fa959db21608d4e0c47e41966a09c98bb30cc137c34c23d3fee5c6394"
+    },
+    {
+      "id": "q_it12_10",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b7",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Cho đoạn mã HTML sau:\n```html\n<table border=\"1\">\n  <tr><th>Môn</th><th>Điểm</th></tr>\n  <tr><td>Toán</td><td>9.0</td></tr>\n</table>\n```\nBảng trên hiển thị có mấy hàng và mấy cột?",
+      "options": [
+        "1 hàng, 2 cột.",
+        "2 hàng, 2 cột.",
+        "2 hàng, 4 cột.",
+        "4 hàng, 2 cột."
+      ],
+      "answer": "B",
+      "solution": "Có 2 thẻ `<tr>` (2 hàng), mỗi hàng chứa 2 ô `<th>` hoặc `<td>` (2 cột). Chọn B.",
+      "contentHash": "3765cc654f8f0ff13824329234ce695b797cbdf2e747adc690c9ccd49dd25ad5"
+    },
+    {
+      "id": "q_it12_11",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLc",
+      "content": "Trong CSS, kí hiệu nào đứng trước tên bộ chọn định danh (`id`)?",
+      "options": [
+        "Dấu chấm (.)",
+        "Dấu thăng (#)",
+        "Dấu sao (*)",
+        "Dấu hai chấm (:)"
+      ],
+      "answer": "B",
+      "solution": "Trong CSS, bộ chọn id bắt đầu bằng `#`, bộ chọn class bắt đầu bằng `.`. Chọn B.",
+      "contentHash": "e3beaf87bd2c4117cdeaac00094d07353958ca4f090efec6a304866f4f273d5f"
+    },
+    {
+      "id": "q_it12_12",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b13",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Cho quy tắc CSS:\n```css\np { color: blue; }\n.highlight { color: red; }\n```\nNếu có thẻ `<p class=\"highlight\">Tổ Toán - Tin</p>`, chữ sẽ hiển thị màu gì?",
+      "options": [
+        "Màu xanh dương (blue).",
+        "Màu đỏ (red).",
+        "Màu đen mặc định.",
+        "Báo lỗi CSS không hiển thị."
+      ],
+      "answer": "B",
+      "solution": "Bộ chọn lớp `.highlight` có độ ưu tiên cao hơn bộ chọn tên thẻ `p`, nên chữ có màu đỏ. Chọn B.",
+      "contentHash": "42c30387b343df06fd1d08b89a8729ec3891082dc1a12c2885bbe3d1ffc3644d"
+    },
+    {
+      "id": "q_it12_tf1",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b7",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Cho đoạn mã HTML tạo biểu mẫu đăng kí câu lạc bộ Tin học của trường:\n```html\n<form action=\"dangki.php\">\n  Họ tên: <input type=\"text\" name=\"hoten\"><br>\n  Khối: <input type=\"radio\" name=\"khoi\" value=\"12\"> 12\n        <input type=\"radio\" name=\"khoi\" value=\"11\"> 11<br>\n  <input type=\"submit\" value=\"Gửi đăng kí\">\n</form>\n```\nHãy xác định tính đúng/sai của các nhận xét sau:",
+      "tfItems": [
+        {
+          "text": "Thẻ `<form>` dùng để tạo biểu mẫu thu thập dữ liệu người dùng.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Ô nhập Họ tên có kiểu `type=\"text\"` cho phép nhập một dòng văn bản.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Do hai nút `radio` có cùng thuộc tính `name=\"khoi\"` nên người dùng có thể chọn đồng thời cả Khối 12 và Khối 11.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NLc"
+        },
+        {
+          "text": "Nếu muốn cho phép người dùng chọn nhiều sở thích cùng lúc (như Lập trình, Thiết kế web), ta nên thay `type=\"radio\"` bằng `type=\"checkbox\"`.",
+          "correct": true,
+          "level": "vd",
+          "competency": "NLc"
+        }
+      ],
+      "solution": "a) Đúng. b) Đúng. c) Sai (cùng `name` thì `radio` chỉ cho phép chọn tối đa 1 phương án). d) Đúng (`checkbox` cho phép chọn nhiều mục).",
+      "contentHash": "8bab240ed6dc76f504ca30c4e1651dcb3c18385a76253f3317b63dfad37610a2"
+    },
+    {
+      "id": "q_it12_tf2",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c6",
+      "unitId": "it12-b22",
+      "type": "tf",
+      "level": "vd",
+      "competency": "NLa",
+      "content": "Trong buổi sinh hoạt chuyên đề tại Trường PTDTNT tỉnh Tây Ninh, thầy giáo cần kết nối máy tính xách tay với máy chiếu qua cổng HDMI và kết nối máy tính với máy in dùng chung qua mạng LAN của tổ chuyên môn. Xét các nhận định sau:",
+      "tfItems": [
+        {
+          "text": "Cáp HDMI có khả năng truyền đồng thời cả tín hiệu hình ảnh độ nét cao và âm thanh.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLa"
+        },
+        {
+          "text": "Để chia sẻ máy in qua mạng LAN, máy tính cắm trực tiếp máy in phải được bật và mở quyền chia sẻ máy in (Share this printer).",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NLa"
+        },
+        {
+          "text": "Khi máy chiếu đã cắm cáp HDMI nhưng chưa lên hình, nhấn tổ hợp phím Windows + P trên Windows để chọn chế độ Duplicate hoặc Extend là thao tác đúng.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NLa"
+        },
+        {
+          "text": "Nếu máy tính khác không cùng mạng LAN và không có kết nối mạng vẫn có thể in trực tiếp qua máy in chia sẻ nội bộ đó.",
+          "correct": false,
+          "level": "vd",
+          "competency": "NLc"
+        }
+      ],
+      "solution": "a) Đúng. b) Đúng. c) Đúng. d) Sai (chia sẻ máy in LAN yêu cầu các máy phải kết nối chung mạng LAN/Wi-Fi nội bộ).",
+      "contentHash": "48db25ed293befac44f4bc1e806dbf8251f37ccc47100b72f168de144cee1738"
+    },
+    {
+      "id": "q_it10_1",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c5",
+      "unitId": "it10-b19",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Kết quả in ra màn hình của đoạn chương trình Python sau là gì?\n```python\ns = 0\nfor i in range(1, 6):\n    if i % 2 == 0:\n        s = s + i\nprint(s)\n```",
+      "options": [
+        "6",
+        "9",
+        "15",
+        "2"
+      ],
+      "answer": "A",
+      "solution": "`range(1, 6)` gồm 1, 2, 3, 4, 5. Các số chẵn là 2 và 4 nên `s = 2 + 4 = 6`. Chọn A.",
+      "contentHash": "0d3d37e72aac3f64dcd5a4fd47f40fe7de7e2cf8783eb9fdf769523907e858dd"
+    },
+    {
+      "id": "q_it11_1",
+      "subject": "it",
+      "grade": 11,
+      "chapterId": "it11-c4",
+      "unitId": "it11-b14",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Cho bảng `HOCSINH(MaHS, HoTen, Lop, DiemTB)`. Câu lệnh SQL nào sau đây lấy ra họ tên và điểm trung bình của các học sinh lớp `11A1` có `DiemTB >= 8.0`?",
+      "options": [
+        "```sql\nSELECT HoTen, DiemTB FROM HOCSINH WHERE Lop = \"11A1\" AND DiemTB >= 8.0;\n```",
+        "```sql\nSELECT * FROM HOCSINH WHERE Lop = \"11A1\" OR DiemTB >= 8.0;\n```",
+        "```sql\nINSERT INTO HOCSINH VALUES (\"11A1\", 8.0);\n```",
+        "```sql\nUPDATE HOCSINH SET DiemTB = 8.0 WHERE Lop = \"11A1\";\n```"
+      ],
+      "answer": "A",
+      "solution": "Dùng `SELECT HoTen, DiemTB` kết hợp điều kiện `AND` trong mệnh đề `WHERE`. Chọn A.",
+      "contentHash": "5aefceb234f418802436676b9c496de3221d0f7c94052897d184d8a0df5426c8"
+    }
+  ]
+}

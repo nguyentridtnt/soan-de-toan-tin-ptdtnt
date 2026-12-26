@@ -133,20 +133,163 @@ window.ExamApp = window.ExamApp || {};
     resetToSampleData(false);
   }
 
+  let bankChangeListeners = [];
+
+  function onBankChange(fn) {
+    if (typeof fn !== 'function') return () => {};
+    bankChangeListeners.push(fn);
+    return () => {
+      bankChangeListeners = bankChangeListeners.filter(x => x !== fn);
+    };
+  }
+
+  function emitBankChange(reason) {
+    const list = bankChangeListeners.slice();
+    list.forEach(fn => {
+      try { fn(reason || 'update'); } catch (e) { console.warn('Bank listener error:', e); }
+    });
+  }
+
+  function computeQuestionSig(q) {
+    if (!q || typeof q !== 'object') return '';
+    const norm = String(q.content || '').replace(/\s+/g, ' ').trim();
+    return `${q.subject || 'math'}|${Number(q.grade) || 12}|${q.type || 'mcq'}|${norm}`;
+  }
+
   function resetToSampleData(saveNow = true) {
     const sampleProfiles = ExamApp.SampleBank.createSampleProfiles();
     state.profiles = sampleProfiles;
     state.activeProfileId = sampleProfiles[0].id;
-    state.questionBank = clone(ExamApp.SampleBank.SAMPLE_QUESTIONS);
+    state.questionBank = clone(ExamApp.SampleBank.SAMPLE_QUESTIONS).map(q => Object.assign({}, q, { _source: 'seed' }));
     if (saveNow) save();
+  }
+
+  function buildCompactStateForStorage() {
+    const compact = Object.assign({}, state);
+    const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
+    // Giữ lại toàn bộ câu hỏi cục bộ; bỏ bản sao cloud/seed không sửa đổi để tránh tràn quota localStorage
+    compact.questionBank = bank
+      .filter(q => q && q._source !== 'cloud' && q._source !== 'seed')
+      .map(q => {
+        if (q.imageDataUrl && q.imageDataUrl.length > 50000) {
+          return Object.assign({}, q, { imageDataUrl: '' });
+        }
+        return q;
+      });
+    return compact;
   }
 
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      console.warn('Lỗi lưu localStorage:', e);
+      const isQuota = e && (e.name === 'QuotaExceededError' || e.code === 22 || /quota/i.test(String(e.message || '')));
+      if (isQuota) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(buildCompactStateForStorage()));
+          console.warn('localStorage gần đầy — đã lưu bản gọn (giữ nguyên Hồ sơ, Cài đặt & câu hỏi cục bộ; câu Đám mây/Web tự đồng bộ lại).');
+        } catch (e2) {
+          console.warn('Lỗi lưu localStorage (kể cả bản gọn):', e2);
+        }
+      } else {
+        console.warn('Lỗi lưu localStorage:', e);
+      }
     }
+  }
+
+  async function loadStaticSeedBank() {
+    if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+      return { added: 0, version: '' };
+    }
+    try {
+      const resp = await fetch('./data/shared-bank.json', { cache: 'no-cache' });
+      if (!resp.ok) return { added: 0, version: '' };
+      const data = await resp.json();
+      const items = data && Array.isArray(data.questions) ? data.questions : [];
+      if (items.length === 0) return { added: 0, version: String((data && data.version) || '') };
+
+      const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
+      const byId = new Map();
+      const sigSet = new Set();
+      bank.forEach(q => {
+        if (q.id) byId.set(q.id, q);
+        sigSet.add(computeQuestionSig(q));
+      });
+
+      let added = 0;
+      items.forEach(raw => {
+        if (!raw || !raw.content) return;
+        const norm = sanitizeQuestionLatex(normalizeImportedJsonQuestion(raw));
+        if (!norm) return;
+        delete norm._needsClassify;
+        const sig = computeQuestionSig(norm);
+        const existingById = norm.id ? byId.get(norm.id) : null;
+        if (existingById) {
+          if (!existingById._source) existingById._source = 'seed';
+          if (raw.contentHash && !existingById.contentHash) existingById.contentHash = raw.contentHash;
+          return;
+        }
+        if (sigSet.has(sig)) return;
+        sigSet.add(sig);
+        const newId = norm.id || uid('seed');
+        const rec = Object.assign({}, norm, {
+          id: newId,
+          contentHash: raw.contentHash || norm.contentHash || '',
+          sourceFile: raw.sourceFile || '',
+          _source: 'seed'
+        });
+        bank.push(rec);
+        byId.set(newId, rec);
+        added++;
+      });
+
+      state.questionBank = bank;
+      state.settings = state.settings || {};
+      const nextVer = String(data.version || '');
+      const verChanged = nextVer && state.settings.seedBankVersion !== nextVer;
+      if (nextVer) state.settings.seedBankVersion = nextVer;
+      if (added > 0 || verChanged) {
+        save();
+        emitBankChange('seed');
+      }
+      return { added, version: nextVer };
+    } catch (err) {
+      console.warn('Không tải được data/shared-bank.json:', err);
+      return { added: 0, version: '' };
+    }
+  }
+
+  function syncCloudQuestions(cloudList) {
+    const list = Array.isArray(cloudList) ? cloudList : [];
+    const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
+    const nonCloud = bank.filter(q => q && q._source !== 'cloud');
+    const nonCloudBySig = new Map();
+    nonCloud.forEach((q, idx) => {
+      nonCloudBySig.set(computeQuestionSig(q), idx);
+    });
+
+    const merged = nonCloud.slice();
+    const removedLocalIdxs = new Set();
+
+    list.forEach(cq => {
+      if (!cq || !cq.content) return;
+      const clean = sanitizeQuestionLatex(Object.assign({}, cq, { _source: 'cloud' }));
+      const sig = computeQuestionSig(clean);
+      if (nonCloudBySig.has(sig)) {
+        // Nếu câu cục bộ/seed trùng nội dung với câu đã có trên Đám mây thì nâng cấp bản ghi sang bản Đám mây
+        removedLocalIdxs.add(nonCloudBySig.get(sig));
+      }
+      merged.push(clean);
+    });
+
+    const finalBank = [];
+    for (let i = 0; i < merged.length; i++) {
+      if (i < nonCloud.length && removedLocalIdxs.has(i)) continue;
+      finalBank.push(merged[i]);
+    }
+    state.questionBank = finalBank;
+    save();
+    emitBankChange('cloud');
   }
 
   function getState() {
@@ -2514,14 +2657,14 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  function importBankJson(rawData, defaultCtx) {
+  function importBankItemsDetailed(rawData, defaultCtx) {
     const items = Array.isArray(rawData)
       ? rawData
       : (rawData && Array.isArray(rawData.questions) ? rawData.questions : null);
-    if (!Array.isArray(items)) return 0;
+    if (!Array.isArray(items)) return { added: 0, skipped: 0, addedItems: [] };
 
     const normalized = items.map(it => sanitizeQuestionLatex(normalizeImportedJsonQuestion(it, defaultCtx))).filter(Boolean);
-    if (normalized.length === 0) return 0;
+    if (normalized.length === 0) return { added: 0, skipped: 0, addedItems: [] };
 
     // Tự động phân loại bài học & mức độ đối với các câu nhập từ mẫu Questions.json (chưa có unitId/level)
     const needClassify = normalized.filter(q => q._needsClassify);
@@ -2556,16 +2699,19 @@ window.ExamApp = window.ExamApp || {};
     }
 
     const usedIds = new Set(state.questionBank.map(q => q.id));
-    const normKey = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-    const existingSig = new Set(
-      state.questionBank.map(q => `${q.subject}|${Number(q.grade)}|${q.type}|${normKey(q.content)}`)
-    );
+    const existingSig = new Set(state.questionBank.map(q => computeQuestionSig(q)));
 
     let added = 0;
+    let skipped = 0;
+    const addedItems = [];
+    const ctxObj = defaultCtx || {};
     normalized.forEach(item => {
       delete item._needsClassify;
-      const sig = `${item.subject}|${Number(item.grade)}|${item.type}|${normKey(item.content)}`;
-      if (existingSig.has(sig)) return;
+      const sig = computeQuestionSig(item);
+      if (existingSig.has(sig)) {
+        skipped++;
+        return;
+      }
       existingSig.add(sig);
 
       let newId = item.id;
@@ -2573,12 +2719,25 @@ window.ExamApp = window.ExamApp || {};
         newId = uid('q');
       }
       usedIds.add(newId);
-      state.questionBank.push(Object.assign({}, item, { id: newId }));
+      const record = Object.assign({}, item, {
+        id: newId,
+        _source: item._source || ctxObj.source || 'local',
+        sourceFile: item.sourceFile || ctxObj.sourceFile || ''
+      });
+      state.questionBank.push(record);
+      addedItems.push(record);
       added++;
     });
 
-    save();
-    return added;
+    if (added > 0) {
+      save();
+      emitBankChange('import');
+    }
+    return { added, skipped, addedItems };
+  }
+
+  function importBankJson(rawData, defaultCtx) {
+    return importBankItemsDetailed(rawData, defaultCtx).added;
   }
 
   function exportBankJson(questions) {
@@ -2740,6 +2899,11 @@ window.ExamApp = window.ExamApp || {};
     getQuestionById,
     upsertQuestion,
     deleteQuestion,
+    computeQuestionSig,
+    onBankChange,
+    loadStaticSeedBank,
+    syncCloudQuestions,
+    importBankItemsDetailed,
     importBankJson,
     exportBankJson,
     exportAllBackup,

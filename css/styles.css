@@ -1745,3 +1745,166 @@ pre.code-block {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ================= CLOUD BANK & AUTO MULTI-PDF INGESTION ================= */
+.cloud-bank-panel {
+  border: 1px solid #bfdbfe;
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+  margin-bottom: 14px;
+}
+
+.cloud-bank-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0f294a;
+}
+
+.cloud-bank-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.auto-pdf-dropzone {
+  margin-top: 12px;
+  padding: 14px;
+  border: 2px dashed #93c5fd;
+  border-radius: 10px;
+  background: #eff6ff;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auto-pdf-dropzone.drag-over {
+  border-color: #0f294a;
+  background: #dbeafe;
+  box-shadow: 0 0 0 3px rgba(15, 41, 74, 0.12);
+}
+
+.auto-pdf-drop-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.auto-pdf-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 240px;
+  color: #0f294a;
+}
+
+.auto-pdf-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.auto-pdf-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #dbeafe;
+  font-size: 12px;
+  color: #1e293b;
+}
+
+.auto-pdf-opt-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.auto-pdf-progress {
+  margin-top: 10px;
+}
+
+.auto-pdf-progress-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #dbeafe;
+  overflow: hidden;
+}
+
+.auto-pdf-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #0f294a, #2563eb);
+  transition: width 0.2s ease;
+}
+
+.auto-pdf-summary {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  font-size: 12.5px;
+  color: #14532d;
+  line-height: 1.5;
+}
+
+.cloud-batches-details {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+}
+
+.cloud-batches-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #0f294a;
+}
+
+.cloud-batches-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cloud-batch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.badge-cloud {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.badge-seed {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.badge-local {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}

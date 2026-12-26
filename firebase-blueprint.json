@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "SharedQuestion": {
+      "title": "Shared Question",
+      "description": "Câu hỏi dùng chung trong Ngân hàng Đám mây Tổ Toán – Tin PTDTNT Tây Ninh (không chứa thông tin cá nhân nhạy cảm như email/SĐT).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "contentHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "it", "lit", "eng", "khtn", "phy", "chem", "bio", "lsdl", "hist", "geo", "gdcd", "ktpl", "tech"]
+        },
+        "grade": { "type": "integer", "minimum": 6, "maximum": 12 },
+        "chapterId": { "type": "string", "maxLength": 80 },
+        "unitId": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["mcq", "tf", "short", "essay"] },
+        "level": { "type": "string", "enum": ["biet", "hieu", "vd"] },
+        "competency": { "type": "string", "maxLength": 30 },
+        "content": { "type": "string", "maxLength": 15000 },
+        "options": {
+          "type": "array",
+          "description": "4 phương án trả lời khi type == mcq",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "string", "maxLength": 4000 }
+        },
+        "answer": { "type": "string", "maxLength": 2000 },
+        "tfItems": {
+          "type": "array",
+          "description": "4 mệnh đề Đúng/Sai khi type == tf",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string", "maxLength": 4000 },
+              "correct": { "type": "boolean" },
+              "level": { "type": "string", "enum": ["biet", "hieu", "vd"] },
+              "competency": { "type": "string", "maxLength": 30 }
+            },
+            "required": ["text", "correct"]
+          }
+        },
+        "rubric": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "step": { "type": "string", "maxLength": 2000 },
+              "point": { "type": "number", "minimum": 0, "maximum": 10 }
+            },
+            "required": ["step", "point"]
+          }
+        },
+        "solution": { "type": "string", "maxLength": 15000 },
+        "svg": { "type": "string", "maxLength": 30000 },
+        "imageDataUrl": { "type": "string", "maxLength": 150000 },
+        "sourceFile": { "type": "string", "maxLength": 255 },
+        "batchId": { "type": "string", "maxLength": 100 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "description": "Firestore serverTimestamp" },
+        "updatedAt": { "type": "string", "description": "Firestore serverTimestamp" }
+      },
+      "required": ["id", "contentHash", "subject", "grade", "type", "level", "content", "ownerId", "authorName", "createdAt", "updatedAt"]
+    },
+    "ImportBatch": {
+      "title": "PDF Import Batch",
+      "description": "Nhật ký đợt tải đề PDF / Word / TeX lên Ngân hàng Đám mây (chỉ lưu tên hiển thị, không lưu email/SĐT).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "fileType": { "type": "string", "enum": ["pdf", "docx", "tex", "txt", "json", "manual", "sync"] },
+        "subject": {
+          "type": "string",
+          "enum": ["math", "it", "lit", "eng", "khtn", "phy", "chem", "bio", "lsdl", "hist", "geo", "gdcd", "ktpl", "tech", "mixed"]
+        },
+        "grade": { "type": "integer", "description": "0 (nhiều khối) hoặc 6..12", "minimum": 0, "maximum": 12 },
+        "addedCount": { "type": "integer", "minimum": 1, "maximum": 5000 },
+        "skippedCount": { "type": "integer", "minimum": 0, "maximum": 5000 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "description": "Firestore serverTimestamp" }
+      },
+      "required": ["id", "fileName", "fileType", "subject", "grade", "addedCount", "skippedCount", "ownerId", "authorName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/shared_questions/{questionId}": {
+      "schema": "SharedQuestion",
+      "description": "Bộ câu hỏi dùng chung của toàn bộ giáo viên đã đăng nhập; chủ sở hữu hoặc quản trị viên được sửa/xóa."
+    },
+    "/import_batches/{batchId}": {
+      "schema": "ImportBatch",
+      "description": "Lịch sử các đợt cập nhật ngân hàng từ tệp PDF/DOCX/TEX/JSON."
+    }
+  }
+}

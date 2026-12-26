@@ -464,20 +464,41 @@ window.ExamApp = window.ExamApp || {};
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
-        let lastY = null;
-        let line = '';
-        const lines = [];
-        for (const item of content.items) {
-          const y = item.transform ? Math.round(item.transform[5]) : 0;
-          if (lastY !== null && Math.abs(y - lastY) > 4) {
-            if (line.trim()) lines.push(line.trim());
-            line = '';
+        const items = (content.items || [])
+          .map(it => ({
+            str: String(it.str || ''),
+            hasEOL: Boolean(it.hasEOL),
+            x: it.transform ? Number(it.transform[4]) : 0,
+            y: it.transform ? Number(it.transform[5]) : 0
+          }))
+          .filter(it => it.str.trim() !== '' || it.hasEOL);
+
+        // Gom theo hàng (sai số Y <= 4px) rồi sắp xếp trái sang phải theo X
+        items.sort((a, b) => (Math.abs(b.y - a.y) > 4 ? b.y - a.y : a.x - b.x));
+        const rows = [];
+        for (const it of items) {
+          let row = rows.length > 0 ? rows[rows.length - 1] : null;
+          if (!row || Math.abs(it.y - row.y) > 4) {
+            row = { y: it.y, items: [] };
+            rows.push(row);
           }
-          line += (item.str || '') + (item.hasEOL ? '\n' : ' ');
-          lastY = y;
+          row.items.push(it);
         }
-        if (line.trim()) lines.push(line.trim());
-        pageTexts.push(lines.filter(ln => !isPageFooterLine(ln)).join('\n'));
+        const lines = rows.map(r => {
+          r.items.sort((a, b) => a.x - b.x);
+          let txt = '';
+          let prevEndX = null;
+          for (const it of r.items) {
+            if (prevEndX !== null && (it.x - prevEndX) > 25 && !txt.endsWith(' ')) {
+              txt += ' ';
+            }
+            txt += it.str;
+            if (!txt.endsWith(' ')) txt += ' ';
+            prevEndX = it.x + Math.max(4, it.str.length * 4);
+          }
+          return txt.replace(/\s+/g, ' ').trim();
+        }).filter(ln => ln && !isPageFooterLine(ln));
+        pageTexts.push(lines.join('\n'));
       }
       const fullText = pageTexts.join('\n').trim();
       if (!fullText) {
@@ -608,28 +629,89 @@ window.ExamApp = window.ExamApp || {};
     const shortMap = {};
     if (!ansText) return { mcqMap, tfMap, shortMap };
 
-    // Dạng bảng | Câu | 1 | 2 | ... / | Chọn | C | C | ...
+    let sec = 'auto';
     const lines = ansText.split('\n').map(l => l.trim()).filter(Boolean);
-    for (let i = 0; i < lines.length - 1; i++) {
-      if (lines[i].includes('|') && lines[i + 1].includes('|')) {
-        const r1 = lines[i].split('|').map(s => s.trim());
-        const r2 = lines[i + 1].split('|').map(s => s.trim());
-        if (/câu/i.test(r1[0])) {
-          for (let c = 1; c < r1.length; c++) {
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      const low = ln.toLowerCase();
+      if (/phần\s*i\b|nhiều (?:phương án )?lựa chọn/i.test(low) && !/phần\s*(?:ii|iii|iv)/i.test(low)) {
+        sec = 'mcq';
+        continue;
+      }
+      if (/phần\s*ii\b|đúng[\s\-–]*sai/i.test(low)) {
+        sec = 'tf';
+        continue;
+      }
+      if (/phần\s*iii\b|trả lời ngắn/i.test(low)) {
+        sec = 'short';
+        continue;
+      }
+      if (/phần\s*iv\b|tự luận/i.test(low)) {
+        sec = 'essay';
+        continue;
+      }
+
+      // Dạng bảng | Câu | 1 | 2 | ... / | Chọn | C | C | ... (hoặc ĐĐSS / số)
+      if (ln.includes('|') && i + 1 < lines.length && lines[i + 1].includes('|')) {
+        const r1 = ln.split('|').map(s => s.trim()).filter(Boolean);
+        const r2 = lines[i + 1].split('|').map(s => s.trim()).filter(Boolean);
+        if (r1.length > 0 && /câu/i.test(r1[0])) {
+          for (let c = 1; c < Math.min(r1.length, r2.length); c++) {
             const num = parseInt(r1[c], 10);
-            const val = (r2[c] || '').toUpperCase();
-            if (num && /^[A-D]$/.test(val)) mcqMap[num] = val;
+            const val = (r2[c] || '').trim();
+            if (!num) continue;
+            if (/^[A-Da-d]$/.test(val) && (sec === 'auto' || sec === 'mcq')) {
+              if (!mcqMap[num]) mcqMap[num] = val.toUpperCase();
+            } else if (/^[ĐSđsDd]{4}$/.test(val.replace(/[\s,\-\/;]+/g, '')) && (sec === 'auto' || sec === 'tf')) {
+              const chars = val.match(/[ĐSđsDd]/g).slice(0, 4);
+              if (!tfMap[num]) tfMap[num] = chars.map(ch => ch.toUpperCase() === 'Đ' || ch.toUpperCase() === 'D');
+            } else if (sec === 'short' && val) {
+              if (!shortMap[num]) shortMap[num] = val;
+            }
           }
         }
       }
-    }
 
-    // Dạng "1.A  2.B  3.C" hoặc "Câu 1: A"
-    const rePair = /(?:Câu\s*)?(\d+)\s*[\.\:\-\)]\s*([A-D])\b/gi;
-    let pm;
-    while ((pm = rePair.exec(ansText)) !== null) {
-      const n = parseInt(pm[1], 10);
-      if (!mcqMap[n]) mcqMap[n] = pm[2].toUpperCase();
+      // Đáp án Đúng/Sai dạng "Câu 1: Đ S Đ S" hoặc "1. Đ - S - Đ - S"
+      const tfSeq = ln.match(/^(?:Câu\s*)?(\d+)\s*[:\.\-\)]\s*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])[\s,\-\/;]*([ĐSđsDd])\b/);
+      if (tfSeq && (sec === 'auto' || sec === 'tf')) {
+        const n = parseInt(tfSeq[1], 10);
+        tfMap[n] = [tfSeq[2], tfSeq[3], tfSeq[4], tfSeq[5]].map(ch => ch.toUpperCase() === 'Đ' || ch.toUpperCase() === 'D');
+        continue;
+      }
+
+      // Đáp án Đúng/Sai dạng "1a-Đ 1b-S 1c-Đ 1d-S"
+      const tfPairs = [...ln.matchAll(/(?:Câu\s*)?(\d+)\s*([a-d])\s*[-–:\)\.]\s*(đúng|sai|đ|s|d)\b/gi)];
+      if (tfPairs.length > 0 && (sec === 'auto' || sec === 'tf')) {
+        tfPairs.forEach(pm => {
+          const n = parseInt(pm[1], 10);
+          const pos = pm[2].toLowerCase().charCodeAt(0) - 97;
+          if (!tfMap[n]) tfMap[n] = [true, true, false, false];
+          if (pos >= 0 && pos < 4) tfMap[n][pos] = /^(?:đúng|đ|d)$/i.test(pm[3]);
+        });
+        continue;
+      }
+
+      // Đáp án Trả lời ngắn ở Phần III: "Câu 1: 12,5" hoặc "1. -3"
+      if (sec === 'short') {
+        const reShort = /(?:Câu\s*)?(\d+)\s*[:\.\-\)]\s*(-?\d+(?:[.,\/]\d+)?)/gi;
+        let sm;
+        while ((sm = reShort.exec(ln)) !== null) {
+          const n = parseInt(sm[1], 10);
+          if (!shortMap[n]) shortMap[n] = sm[2];
+        }
+        continue;
+      }
+
+      // Dạng "1.A  2.B  3.C" hoặc "Câu 1: A"
+      if (sec === 'auto' || sec === 'mcq') {
+        const rePair = /(?:Câu\s*)?(\d+)\s*[\.\:\-\)]\s*([A-D])\b/gi;
+        let pm;
+        while ((pm = rePair.exec(ln)) !== null) {
+          const n = parseInt(pm[1], 10);
+          if (!mcqMap[n]) mcqMap[n] = pm[2].toUpperCase();
+        }
+      }
     }
 
     return { mcqMap, tfMap, shortMap };
@@ -688,6 +770,8 @@ window.ExamApp = window.ExamApp || {};
     if (curBlock) blocks.push(curBlock);
 
     let mcqCounter = 0;
+    let tfCounter = 0;
+    let shortCounter = 0;
     return blocks.map(b => {
       let full = b.lines.join('\n').trim();
       let levelHint = '';
@@ -738,9 +822,9 @@ window.ExamApp = window.ExamApp || {};
         inlineMcqAns = ansLineMcq[1].toUpperCase();
         bodyPart = bodyPart.replace(ansLineMcq[0], '').trim();
       }
-      const ansLineTf = bodyPart.match(/(?:^|\n)\s*(?:Đáp án|Kết quả)\s*[:\.]?\s*([ĐSđs][\s,\-\/;]+[ĐSđs][\s,\-\/;]+[ĐSđs][\s,\-\/;]+[ĐSđs])\s*$/im);
+      const ansLineTf = bodyPart.match(/(?:^|\n)\s*(?:Đáp án|Kết quả)\s*[:\.]?\s*([ĐSđsDd][\s,\-\/;]+[ĐSđsDd][\s,\-\/;]+[ĐSđsDd][\s,\-\/;]+[ĐSđsDd])\s*$/im);
       if (ansLineTf) {
-        inlineTfArr = ansLineTf[1].match(/[ĐSđs]/g).map(ch => ch.toUpperCase() === 'Đ');
+        inlineTfArr = ansLineTf[1].match(/[ĐSđsDd]/g).map(ch => ch.toUpperCase() === 'Đ' || ch.toUpperCase() === 'D');
         bodyPart = bodyPart.replace(ansLineTf[0], '').trim();
       }
 
@@ -793,6 +877,7 @@ window.ExamApp = window.ExamApp || {};
       // Kiểm tra Đúng - Sai a) b) c) d)
       const tfMatches = [...bodyPart.matchAll(/(?:^|\n)\s*([a-d])\s*[\)\.]\s+([\s\S]*?)(?=(?:\n\s*[a-d]\s*[\)\.]\s+)|$)/gi)];
       if (b.sectionHint === 'tf' || (tfMatches.length >= 4 && (/đúng[\s\/\-–]*sai|mệnh đề sau|khẳng định sau/i.test(bodyPart) || tfMatches.some(m => /^\s*[\[\(]\s*(?:Đúng|Sai|Đ|S)\s*[\]\)]/i.test(m[2]))))) {
+        tfCounter++;
         const firstIdx = tfMatches.length > 0 ? tfMatches[0].index : bodyPart.length;
         const stem = bodyPart.slice(0, firstIdx).trim();
 
@@ -818,6 +903,7 @@ window.ExamApp = window.ExamApp || {};
             }
           }
         }
+        const tableTfArr = ansLookup.tfMap[b.num] || ansLookup.tfMap[tfCounter] || null;
 
         const tfItems = [];
         for (let k = 0; k < 4; k++) {
@@ -825,7 +911,7 @@ window.ExamApp = window.ExamApp || {};
           let txt = tfMatches[k] ? tfMatches[k][2].trim() : `Ý ${chLtr})`;
           let isCorr = markedTfSet.size > 0
             ? markedTfSet.has(chLtr)
-            : (inlineTfArr ? inlineTfArr[k] : (solTfArr ? solTfArr[k] : (k < 2)));
+            : (inlineTfArr ? inlineTfArr[k] : (solTfArr ? solTfArr[k] : (tableTfArr ? tableTfArr[k] : (k < 2))));
           const tagM = txt.match(/^\s*[\[\(]\s*(Đúng|Sai|Đ|S)\s*[\]\)]\s*/i);
           if (tagM) {
             isCorr = /^(?:đúng|đ)$/i.test(tagM[1]);
@@ -844,6 +930,7 @@ window.ExamApp = window.ExamApp || {};
       const cleanShortVal = (v) => String(v || '').replace(/^\$+|\$+$/g, '').replace(/\.$/, '').trim();
       const ansM = bodyPart.match(/(?:^|\n)\s*(?:Đáp số|Đáp án|Kết quả)\s*[:\.]?\s*([^\n]+)/i);
       if (b.sectionHint === 'short' || (ansM && b.sectionHint !== 'essay')) {
+        shortCounter++;
         let shortAns = ansM ? cleanShortVal(ansM[1]) : '';
         if (!shortAns && solution) {
           const solMatches = [...solution.matchAll(/(?:^|\n)\s*(?:Đáp số|Đáp án|Kết quả)\s*[:\.]?\s*([^\n]+)/gi)];
@@ -855,6 +942,9 @@ window.ExamApp = window.ExamApp || {};
             const eqM = lastLine.match(/(?:=|là)\s*\$?\s*(-?\d+(?:[.,]\d+)?)\s*\$?\s*\.?\s*$/i);
             if (eqM) shortAns = eqM[1];
           }
+        }
+        if (!shortAns) {
+          shortAns = ansLookup.shortMap[b.num] || ansLookup.shortMap[shortCounter] || '';
         }
         return {
           type: 'short',
@@ -1183,17 +1273,44 @@ window.ExamApp = window.ExamApp || {};
     ExamApp.Store.save();
   }
 
-  function extractExamHeaderMeta(text) {
-    const head = String(text || '').split('\n').slice(0, 24).join(' ');
+  const SUBJECT_DETECT_PATTERNS = [
+    { id: 'lsdl', pats: [/lịch\s*sử\s*(?:và|&)\s*địa\s*lí/i, /\bls\s*&\s*đl\b/i, /\blsdl\b/i] },
+    { id: 'ktpl', pats: [/kinh\s*tế\s*(?:và|&)\s*pháp\s*luật/i, /\bgdkt\s*&?\s*pl\b/i, /\bktpl\b/i] },
+    { id: 'gdcd', pats: [/giáo\s*dục\s*công\s*dân/i, /\bgdcd\b/i] },
+    { id: 'khtn', pats: [/khoa\s*học\s*tự\s*nhiên/i, /\bkhtn\b/i] },
+    { id: 'lit', pats: [/ngữ\s*văn/i, /\bngu[\s_-]*van\b/i, /\bmôn\s*văn\b/i] },
+    { id: 'eng', pats: [/tiếng\s*anh/i, /\btieng[\s_-]*anh\b/i, /\benglish\b/i] },
+    { id: 'phy', pats: [/vật\s*l[íi]/i, /\bvat[\s_-]*l[iy]\b/i] },
+    { id: 'chem', pats: [/hóa\s*học/i, /\bhoa[\s_-]*hoc\b/i] },
+    { id: 'bio', pats: [/sinh\s*học/i, /\bsinh[\s_-]*hoc\b/i] },
+    { id: 'hist', pats: [/lịch\s*sử/i, /\blich[\s_-]*su\b/i] },
+    { id: 'geo', pats: [/địa\s*l[íi]/i, /\bdia[\s_-]*l[iy]\b/i] },
+    { id: 'tech', pats: [/công\s*nghệ/i, /\bcong[\s_-]*nghe\b/i] },
+    { id: 'it', pats: [/tin\s*học/i, /\btin[\s_-]*hoc\b/i, /\bmôn\s*tin\b/i, /(?:^|[\s_-])tin(?:[\s_-]|$)/i] },
+    { id: 'math', pats: [/\btoán(?:\s*học)?\b/i, /\btoan[\s_-]*(?:hoc)?\b/i] }
+  ];
+
+  function extractExamHeaderMeta(text, fileName) {
+    const head = String(text || '').split('\n').slice(0, 30).join(' ');
+    const combined = `${String(fileName || '')} ${head}`;
+    const noAcc = stripAccents(combined);
     let subject = null;
-    let grade = null;
-    if (/môn(?:\s+(?:học|kiểm\s*tra|thi))?\s*[:\s]*(?:tin\s*học|tin\b)/i.test(head) || /\btin\s*học\s+(?:lớp\s*)?(6|7|8|9|10|11|12)\b/i.test(head)) {
-      subject = 'it';
-    } else if (/môn(?:\s+(?:học|kiểm\s*tra|thi))?\s*[:\s]*toán/i.test(head) || /\btoán\s+(?:học\s+)?(?:lớp\s*)?(6|7|8|9|10|11|12)\b/i.test(head)) {
-      subject = 'math';
+    for (const entry of SUBJECT_DETECT_PATTERNS) {
+      if (entry.pats.some(rx => rx.test(combined) || rx.test(noAcc))) {
+        subject = entry.id;
+        break;
+      }
     }
-    const grM = head.match(/(?:toán(?:\s+học)?|tin(?:\s+học)?|lớp)\s*[:\s,]*(6|7|8|9|10|11|12)\b/i);
-    if (grM) grade = Number(grM[1]);
+    let grade = null;
+    const grM = combined.match(/(?:toán(?:\s*học)?|tin(?:\s*học)?|ngữ\s*văn|tiếng\s*anh|vật\s*l[íi]|hóa\s*học|sinh\s*học|lịch\s*sử|địa\s*l[íi]|khtn|gdcd|ktpl|công\s*nghệ|lớp|lop|toan|tin)[\s_:\-,]*(1[0-2]|[6-9])\b/i);
+    if (grM) {
+      grade = Number(grM[1]);
+    } else if (fileName) {
+      const fnM = String(fileName).match(/(?:^|[^0-9])(1[0-2]|[6-9])(?:[^0-9]|$)/);
+      if (fnM) grade = Number(fnM[1]);
+    }
+    if (subject && ['phy', 'chem', 'bio', 'hist', 'geo', 'ktpl'].includes(subject) && grade && grade < 10) grade = 10;
+    if (subject && ['khtn', 'lsdl', 'gdcd'].includes(subject) && grade && grade > 9) grade = 9;
     return { subject, grade };
   }
 
@@ -1207,6 +1324,148 @@ window.ExamApp = window.ExamApp || {};
     return hasQuestions && hasMathTopic && (!hasDollarLatex || hasGarbledPdfMath);
   }
 
+  async function autoIngestFile(file, opts) {
+    if (!file) throw new Error('Không tìm thấy tệp đầu vào.');
+    const o = Object.assign({
+      subject: 'auto',
+      grade: 'auto',
+      autoAiOnScan: true
+    }, opts || {});
+    const fileName = file.name || 'document.pdf';
+    const lower = fileName.toLowerCase();
+    const ext = lower.endsWith('.docx') ? 'docx'
+      : (lower.endsWith('.pdf') ? 'pdf'
+        : (lower.endsWith('.tex') ? 'tex' : 'txt'));
+
+    let rawText = '';
+    let pdfBase64 = '';
+    let docxImages = {};
+    let statsNote = '';
+
+    if (ext === 'docx') {
+      const buf = await file.arrayBuffer();
+      const docRes = await extractDocxWithImages(buf);
+      rawText = docRes.text || '';
+      docxImages = docRes.images || {};
+      const st = docRes.stats || {};
+      const parts = [];
+      if (st.mathTypeTotal) parts.push(`giải mã ${st.mathTypeDecoded}/${st.mathTypeTotal} công thức MathType`);
+      if (st.imageCount) parts.push(`${st.imageCount} hình vẽ`);
+      if (parts.length > 0) statsNote = parts.join(', ');
+    } else if (ext === 'pdf') {
+      const buf = await file.arrayBuffer();
+      pdfBase64 = arrayBufferToBase64(buf);
+      const pdfRes = await extractPdfText(buf);
+      rawText = (pdfRes && pdfRes.text) ? pdfRes.text : '';
+      if (rawText.trim().length <= 20) {
+        statsNote = (pdfRes && pdfRes.reason) || 'PDF scan/ảnh';
+      }
+    } else {
+      rawText = await file.text();
+    }
+
+    const hm = extractExamHeaderMeta(rawText, fileName);
+    const activeProf = (ExamApp.Store && ExamApp.Store.getActiveProfile) ? ExamApp.Store.getActiveProfile() : null;
+    const subject = (o.subject && o.subject !== 'auto')
+      ? o.subject
+      : (hm.subject || (activeProf && activeProf.meta && activeProf.meta.subject) || 'math');
+    const grade = (o.grade && o.grade !== 'auto')
+      ? Number(o.grade)
+      : (hm.grade || (activeProf && activeProf.meta && Number(activeProf.meta.grade)) || 12);
+
+    const fakeProfile = {
+      meta: {
+        subject,
+        grade,
+        semester: 'all'
+      }
+    };
+
+    const hasAiKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
+    const needsAi = ext === 'pdf' && (rawText.trim().length <= 20 || detectPdfMathTypeHint(rawText));
+    let usedAi = false;
+    let classified = [];
+
+    if (needsAi && o.autoAiOnScan && hasAiKey && ExamApp.GeminiAI && typeof ExamApp.GeminiAI.analyzeImportedExam === 'function') {
+      try {
+        const aiRes = await ExamApp.GeminiAI.analyzeImportedExam(fakeProfile, {
+          textContent: rawText.trim(),
+          pdfBase64: pdfBase64 || '',
+          docxImages
+        });
+        if (Array.isArray(aiRes) && aiRes.length > 0) {
+          classified = aiRes;
+          usedAi = true;
+        }
+      } catch (err) {
+        console.warn('AI OCR fallback sang offline parser:', err);
+      }
+    }
+
+    if (!usedAi) {
+      if (!rawText.trim()) {
+        throw new Error(
+          ext === 'pdf'
+            ? 'PDF này là bản scan/ảnh (không có lớp văn bản). Vui lòng nhập API Key AI ở thanh tiêu đề và bật "Tự dùng AI OCR".'
+            : `Không đọc được nội dung văn bản từ tệp ${fileName}.`
+        );
+      }
+      const parsed = parseExamContent(rawText, docxImages);
+      if (!parsed || parsed.length === 0) {
+        throw new Error(`Không nhận diện được câu hỏi chuẩn ("Câu 1.", "Câu 2."...) trong ${fileName}.`);
+      }
+      const normTxt = (v) => (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function')
+        ? ExamApp.MathRenderer.normalizeSgkMathText(v)
+        : String(v || '');
+      const normalizedParsed = parsed.map(pq => {
+        const cp = Object.assign({}, pq, {
+          content: normTxt(pq.content || ''),
+          solution: normTxt(pq.solution || '')
+        });
+        if (Array.isArray(cp.options)) cp.options = cp.options.map(opt => normTxt(opt));
+        if (Array.isArray(cp.tfItems)) cp.tfItems = cp.tfItems.map(it => Object.assign({}, it, { text: normTxt(it.text || '') }));
+        if (cp.type === 'short' && cp.answer) cp.answer = normTxt(cp.answer);
+        return cp;
+      });
+      classified = classifyQuestionsOffline(normalizedParsed, fakeProfile);
+    }
+
+    const defaultComp = (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode)
+      ? ExamApp.Presets.getDefaultCompCode(subject)
+      : 'TD';
+    const questions = classified.map(q => ({
+      subject,
+      grade,
+      chapterId: q.chapterId || '',
+      unitId: q.unitId || '',
+      type: q.type || 'mcq',
+      level: q.level || 'hieu',
+      competency: q.competency || defaultComp,
+      content: q.content || '',
+      options: q.options,
+      answer: q.answer,
+      tfItems: q.tfItems,
+      rubric: q.rubric,
+      solution: q.solution || '',
+      svg: q.svg || '',
+      imageDataUrl: q.imageDataUrl || '',
+      sourceFile: fileName
+    }));
+
+    const subjName = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subject) : subject;
+    const statusMsg = `${fileName}: tách được ${questions.length} câu (${subjName} ${grade})${usedAi ? ' [AI OCR]' : ''}${statsNote ? ` · ${statsNote}` : ''}.`;
+
+    return {
+      fileName,
+      fileType: ext,
+      subject,
+      grade,
+      questions,
+      usedAi,
+      statusMsg
+    };
+  }
+
   ExamApp.ExamImporter = {
     unzipEntryText,
     extractDocxWithImages,
@@ -1217,6 +1476,7 @@ window.ExamApp = window.ExamApp || {};
     detectPdfMathTypeHint,
     parseExamContent,
     classifyQuestionsOffline,
-    applyImportedToProfile
+    applyImportedToProfile,
+    autoIngestFile
   };
 })();

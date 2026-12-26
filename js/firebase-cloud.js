@@ -1,0 +1,791 @@
+window.ExamApp = window.ExamApp || {};
+
+(function () {
+  const ADMIN_EMAIL = 'nguyentridtnt01@gmail.com';
+  const FALLBACK_FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBXgbZIBZngG9YSN9NdfHMpQrGYnY9aM4A',
+    appId: '1:943512592847:web:f6eceee2835cb10bdf72ba',
+    authDomain: 'inlaid-topic-ncbh2.firebaseapp.com',
+    messagingSenderId: '943512592847',
+    projectId: 'inlaid-topic-ncbh2',
+    projectNumber: '943512592847',
+    storageBucket: 'inlaid-topic-ncbh2.firebasestorage.app',
+    version: '2',
+    firestoreDatabaseId: 'soan-de-bank-db'
+  };
+
+  const VALID_SUBJECTS = new Set([
+    'math', 'it', 'lit', 'eng', 'khtn', 'phy', 'chem', 'bio',
+    'lsdl', 'hist', 'geo', 'gdcd', 'ktpl', 'tech'
+  ]);
+  const VALID_TYPES = new Set(['mcq', 'tf', 'short', 'essay']);
+  const VALID_LEVELS = new Set(['biet', 'hieu', 'vd']);
+  const VALID_FILE_TYPES = new Set(['pdf', 'docx', 'tex', 'txt', 'json', 'manual', 'sync']);
+
+  const OperationType = {
+    CREATE: 'create',
+    UPDATE: 'update',
+    DELETE: 'delete',
+    LIST: 'list',
+    GET: 'get',
+    WRITE: 'write'
+  };
+
+  let sdk = null; // { app, db, auth, authMod, fsMod }
+  let initPromise = null;
+  let currentUser = null;
+  let status = 'idle'; // idle | offline_file | loading | ready | signed_in | error
+  let lastError = '';
+  let unsubQuestions = null;
+  let unsubBatches = null;
+  let cloudDocsById = new Map();
+  let cloudSigSet = new Set();
+  let recentBatches = [];
+  let listeners = [];
+
+  function emit() {
+    const snap = getStatus();
+    listeners.slice().forEach(fn => {
+      try { fn(snap); } catch (e) { console.warn('CloudBank listener error:', e); }
+    });
+  }
+
+  function onStateChange(fn) {
+    if (typeof fn !== 'function') return () => {};
+    listeners.push(fn);
+    return () => {
+      listeners = listeners.filter(x => x !== fn);
+    };
+  }
+
+  function isHttpProtocol() {
+    return location.protocol === 'http:' || location.protocol === 'https:';
+  }
+
+  function isAdmin(user) {
+    const u = user || currentUser;
+    return Boolean(u && u.emailVerified === true && String(u.email || '').toLowerCase() === ADMIN_EMAIL);
+  }
+
+  function canModifyQuestion(q) {
+    if (!q) return false;
+    if (q._source !== 'cloud') return true;
+    if (!currentUser) return false;
+    return q.ownerId === currentUser.uid || isAdmin(currentUser);
+  }
+
+  function getStatus() {
+    return {
+      status,
+      isHttp: isHttpProtocol(),
+      ready: status === 'ready' || status === 'signed_in',
+      signedIn: Boolean(currentUser),
+      user: currentUser ? {
+        uid: currentUser.uid,
+        displayName: currentUser.displayName || 'Giáo viên',
+        emailVerified: Boolean(currentUser.emailVerified),
+        photoURL: currentUser.photoURL || '',
+        isAdmin: isAdmin(currentUser)
+      } : null,
+      cloudCount: cloudDocsById.size,
+      recentBatchesCount: recentBatches.length,
+      databaseId: FALLBACK_FIREBASE_CONFIG.firestoreDatabaseId,
+      projectId: FALLBACK_FIREBASE_CONFIG.projectId,
+      error: lastError
+    };
+  }
+
+  function getRecentBatches() {
+    return recentBatches.slice();
+  }
+
+  function normalizeWs(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function computeLocalSig(q) {
+    if (!q || typeof q !== 'object') return '';
+    return `${String(q.subject || 'math')}|${Number(q.grade) || 12}|${String(q.type || 'mcq')}|${normalizeWs(q.content)}`;
+  }
+
+  function hasCloudSig(q) {
+    return cloudSigSet.has(computeLocalSig(q));
+  }
+
+  function handleFirestoreError(error, operationType, path) {
+    const u = sdk && sdk.auth ? sdk.auth.currentUser : currentUser;
+    const errInfo = {
+      error: error instanceof Error ? error.message : String(error),
+      operationType,
+      path,
+      authInfo: {
+        userId: u ? u.uid : null,
+        emailVerified: u ? Boolean(u.emailVerified) : null,
+        isAnonymous: u ? Boolean(u.isAnonymous) : null
+      }
+    };
+    console.error('Firestore Error: ', JSON.stringify(errInfo));
+    lastError = errInfo.error;
+    emit();
+    return new Error(JSON.stringify(errInfo));
+  }
+
+  function pureHexHash(str) {
+    // Deterministic 64-hex fallback when crypto.subtle is unavailable
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    let h3 = 0x9e3779b9 ^ str.length;
+    let h4 = 0x85ebca6b ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+      h3 = Math.imul(h3 ^ (ch + i), 2246822507);
+      h4 = Math.imul(h4 ^ (ch * 31), 3266489909);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    h3 = Math.imul(h3 ^ (h3 >>> 16), 2246822507) ^ Math.imul(h4 ^ (h4 >>> 13), 3266489909);
+    h4 = Math.imul(h4 ^ (h4 >>> 16), 2246822507) ^ Math.imul(h3 ^ (h3 >>> 13), 3266489909);
+    return [h1, h2, h3, h4, h1 ^ h3, h2 ^ h4, h1 ^ h4, h2 ^ h3]
+      .map(n => (n >>> 0).toString(16).padStart(8, '0'))
+      .join('');
+  }
+
+  async function computeContentHash(q) {
+    const sig = computeLocalSig(q);
+    try {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(sig));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {}
+    return pureHexHash(sig);
+  }
+
+  function sanitizeSvg(svg) {
+    const s = String(svg || '').trim();
+    if (!s || s.length > 30000) return '';
+    if (!/^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s)) return '';
+    if (/<\/svg[\s\S]*</i.test(s)) return '';
+    if (/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i.test(s)) {
+      return '';
+    }
+    if (/url\s*\(\s*("[^#]|"\s|[^#"\s)])/i.test(s.replace(/'/g, '"'))) return '';
+    return s;
+  }
+
+  function svgToSafeImgHtml(svg, extraStyle) {
+    const safe = sanitizeSvg(svg);
+    if (!safe) return '';
+    const withNs = /\bxmlns\s*=/i.test(safe)
+      ? safe
+      : safe.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(withNs);
+    const st = extraStyle ? ` style="${extraStyle}"` : '';
+    return `<img src="${src}" alt="Hình minh họa"${st} />`;
+  }
+
+  function isSafeImageDataUrl(url) {
+    const raw = String(url || '').trim();
+    return raw.length >= 40 && raw.length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw);
+  }
+
+  function compressImageDataUrl(dataUrl, maxLen) {
+    const limit = maxLen || 120000;
+    const raw = String(dataUrl || '').trim();
+    if (!raw) return Promise.resolve('');
+    if (raw.length < 40 || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
+      return Promise.resolve('');
+    }
+    if (raw.length <= limit && !/^data:image\/jpg;/i.test(raw)) return Promise.resolve(raw);
+
+    return new Promise((resolve) => {
+      try {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 860;
+            let w = img.width || 600;
+            let h = img.height || 400;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * ratio));
+              h = Math.max(1, Math.round(h * ratio));
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            for (const qual of [0.78, 0.62, 0.48, 0.34]) {
+              const out = canvas.toDataURL('image/jpeg', qual);
+              if (out.length <= limit) {
+                resolve(out);
+                return;
+              }
+            }
+            canvas.width = Math.max(1, Math.round(w * 0.6));
+            canvas.height = Math.max(1, Math.round(h * 0.6));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const tiny = canvas.toDataURL('image/jpeg', 0.42);
+            resolve(tiny.length <= 145000 ? tiny : '');
+          } catch (e) {
+            resolve('');
+          }
+        };
+        img.onerror = () => resolve('');
+        img.src = raw;
+      } catch (e) {
+        resolve('');
+      }
+    });
+  }
+
+  function safeStr(v, maxLen) {
+    return String(v === null || v === undefined ? '' : v).slice(0, maxLen);
+  }
+
+  function sanitizeFileName(raw) {
+    let s = String(raw || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim();
+    // Ẩn email/SĐT nếu vô tình nằm trong tên tệp
+    s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, 'da-an-email');
+    s = s.replace(/@/g, '_');
+    s = s.replace(/\b0\d{8,10}\b/g, 'da-an-sdt');
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) return 'Tai_lieu_de_thi';
+    return safeStr(s, 255);
+  }
+
+  function sanitizeAuthorName(user) {
+    // Khớp tuyệt đối với firestore.rules: không fallback email, nếu >100 kí tự hoặc chứa '@' -> 'Giáo viên'
+    const raw = (user && user.displayName) ? String(user.displayName).trim() : '';
+    if (!raw || raw.includes('@') || /[\x00-\x1f\x7f]/.test(raw) || raw.length > 100) return 'Giáo viên';
+    return raw;
+  }
+
+  function sanitizeDocId(id, fallbackPrefix) {
+    const clean = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100);
+    if (clean.length >= 3) return clean;
+    return `${fallbackPrefix || 'doc'}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  function generateUniqueQuestionDocId(uid, hash) {
+    const uidPart = String(uid || 'u').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'u';
+    const rand = Math.random().toString(36).slice(2, 8);
+    return sanitizeDocId(`cq_${uidPart}_${hash.slice(0, 16)}_${rand}`, 'cq');
+  }
+
+  async function buildMutableFields(q) {
+    const subj = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
+    let grade = parseInt(q.grade, 10);
+    if (isNaN(grade) || grade < 6 || grade > 12) grade = 12;
+    const qtype = VALID_TYPES.has(q.type) ? q.type : 'mcq';
+    const level = VALID_LEVELS.has(q.level) ? q.level : 'hieu';
+    const content = safeStr(q.content, 15000).trim();
+    if (!content) return null;
+
+    // Luôn tính lại contentHash 64-hex từ nội dung hiện tại để tránh hash cũ khi sửa câu
+    const hash = await computeContentHash({ subject: subj, grade, type: qtype, content });
+    const safeSvg = sanitizeSvg(q.svg);
+    const safeImg = q.imageDataUrl ? await compressImageDataUrl(q.imageDataUrl, 120000) : '';
+
+    const fields = {
+      contentHash: hash,
+      subject: subj,
+      grade,
+      chapterId: safeStr(q.chapterId || '', 80),
+      unitId: safeStr(q.unitId || '', 80),
+      type: qtype,
+      level,
+      competency: safeStr(q.competency || '', 30),
+      content,
+      solution: safeStr(q.solution || '', 15000),
+      svg: safeSvg,
+      imageDataUrl: safeImg,
+      updatedAt: sdk.fsMod.serverTimestamp()
+    };
+
+    if (qtype === 'mcq') {
+      const optsRaw = Array.isArray(q.options) ? q.options : [];
+      fields.options = [0, 1, 2, 3].map(i => safeStr(optsRaw[i] !== undefined ? optsRaw[i] : '', 4000));
+      const ans = String(q.answer || 'A').trim().toUpperCase();
+      fields.answer = /^[A-D]$/.test(ans) ? ans : 'A';
+    } else if (qtype === 'tf') {
+      const itemsRaw = Array.isArray(q.tfItems) ? q.tfItems : [];
+      fields.tfItems = [0, 1, 2, 3].map(i => {
+        const it = itemsRaw[i] || {};
+        const lv = VALID_LEVELS.has(it.level) ? it.level : ['biet', 'hieu', 'hieu', 'vd'][i];
+        return {
+          text: safeStr(it.text !== undefined ? it.text : `Ý ${String.fromCharCode(97 + i)})`, 4000),
+          correct: Boolean(it.correct),
+          level: lv,
+          competency: safeStr(it.competency || '', 30)
+        };
+      });
+      fields.answer = '';
+    } else if (qtype === 'short') {
+      fields.answer = safeStr(q.answer !== undefined ? q.answer : '', 2000).trim();
+    } else {
+      fields.answer = '';
+      if (Array.isArray(q.rubric) && q.rubric.length > 0) {
+        const validRubric = q.rubric.slice(0, 10).map(r => {
+          const pt = Number(r && r.point);
+          const step = safeStr(r && r.step || '', 2000).trim();
+          return {
+            step,
+            point: (isNaN(pt) || pt < 0 || pt > 10) ? 0.25 : pt
+          };
+        }).filter(r => r.step.length >= 1);
+        if (validRubric.length > 0) fields.rubric = validRubric;
+      }
+    }
+
+    return { hash, fields };
+  }
+
+  async function buildCreateQuestionPayload(q, user, opts) {
+    const o = opts || {};
+    const built = await buildMutableFields(q);
+    if (!built) return null;
+    const docId = generateUniqueQuestionDocId(user.uid, built.hash);
+    const payload = Object.assign({}, built.fields, {
+      id: docId,
+      sourceFile: (o.sourceFile || q.sourceFile) ? sanitizeFileName(o.sourceFile || q.sourceFile) : '',
+      batchId: safeStr(o.batchId || '', 100),
+      ownerId: user.uid,
+      authorName: sanitizeAuthorName(user),
+      createdAt: sdk.fsMod.serverTimestamp()
+    });
+    return { docId, hash: built.hash, sig: computeLocalSig(built.fields), payload };
+  }
+
+  function detachListeners() {
+    if (unsubQuestions) {
+      try { unsubQuestions(); } catch (e) {}
+      unsubQuestions = null;
+    }
+    if (unsubBatches) {
+      try { unsubBatches(); } catch (e) {}
+      unsubBatches = null;
+    }
+  }
+
+  function attachRealtimeListeners() {
+    detachListeners();
+    if (!sdk || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true) return;
+    const { db, fsMod } = sdk;
+
+    // Giới hạn truy vấn 200 câu mới nhất khớp với firestore.rules (request.query.limit <= 200)
+    unsubQuestions = fsMod.onSnapshot(
+      fsMod.query(
+        fsMod.collection(db, 'shared_questions'),
+        fsMod.orderBy('updatedAt', 'desc'),
+        fsMod.limit(200)
+      ),
+      (snap) => {
+        const nextMap = new Map();
+        const nextSigs = new Set();
+        const list = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (!data) return;
+          const id = data.id || docSnap.id;
+          const safeData = Object.assign({}, data, {
+            id,
+            svg: sanitizeSvg(data.svg),
+            imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
+            _source: 'cloud'
+          });
+          nextMap.set(id, safeData);
+          nextSigs.add(computeLocalSig(safeData));
+          list.push(safeData);
+        });
+        cloudDocsById = nextMap;
+        cloudSigSet = nextSigs;
+        if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
+          ExamApp.Store.syncCloudQuestions(list);
+        }
+        emit();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'shared_questions');
+      }
+    );
+
+    unsubBatches = fsMod.onSnapshot(
+      fsMod.query(
+        fsMod.collection(db, 'import_batches'),
+        fsMod.orderBy('createdAt', 'desc'),
+        fsMod.limit(20)
+      ),
+      (snap) => {
+        const arr = [];
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d) arr.push(Object.assign({ id: docSnap.id }, d));
+        });
+        recentBatches = arr;
+        emit();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'import_batches');
+      }
+    );
+  }
+
+  async function init() {
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      if (!isHttpProtocol()) {
+        status = 'offline_file';
+        emit();
+        return getStatus();
+      }
+      status = 'loading';
+      lastError = '';
+      emit();
+
+      try {
+        let cfg = FALLBACK_FIREBASE_CONFIG;
+        try {
+          const resp = await fetch('./firebase-applet-config.json', { cache: 'no-cache' });
+          if (resp.ok) {
+            const parsed = await resp.json();
+            if (parsed && parsed.apiKey && parsed.projectId) cfg = parsed;
+          }
+        } catch (e) {}
+
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js')
+        ]);
+
+        const app = appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(cfg);
+        const db = fsMod.getFirestore(app, cfg.firestoreDatabaseId || 'soan-de-bank-db');
+        const auth = authMod.getAuth(app);
+        sdk = { app, db, auth, authMod, fsMod };
+
+        authMod.onAuthStateChanged(auth, (user) => {
+          const verifiedUser = (user && user.emailVerified === true && user.isAnonymous !== true) ? user : null;
+          currentUser = verifiedUser;
+          lastError = '';
+          if (currentUser) {
+            status = 'signed_in';
+            attachRealtimeListeners();
+          } else {
+            detachListeners();
+            cloudDocsById = new Map();
+            cloudSigSet = new Set();
+            recentBatches = [];
+            status = 'ready';
+            if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
+              ExamApp.Store.syncCloudQuestions([]);
+            }
+          }
+          emit();
+        });
+
+        status = (auth.currentUser && auth.currentUser.emailVerified === true && auth.currentUser.isAnonymous !== true) ? 'signed_in' : 'ready';
+        emit();
+      } catch (err) {
+        status = 'error';
+        lastError = err && err.message ? err.message : String(err);
+        console.warn('Không khởi tạo được Firebase Cloud Bank:', lastError);
+        emit();
+      }
+      return getStatus();
+    })();
+    return initPromise;
+  }
+
+  function showBrowserSignInFallbackModal(reasonMsg) {
+    const standaloneUrl = new URL(window.location.href);
+    if (standaloneUrl.hostname === '127.0.0.1') {
+      standaloneUrl.hostname = 'localhost';
+    }
+    const esc = (s) => (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml)
+      ? ExamApp.MathRenderer.escapeHtml(s)
+      : String(s || '');
+    const html = `
+      <div style="font-size:13.5px;line-height:1.55;color:#1e293b;">
+        <p style="margin-top:0;">${esc(reasonMsg || 'Trình duyệt hiện tại đang chặn cửa sổ đăng nhập Google (popup) hoặc đang chạy trong khung xem trước nhúng.')}</p>
+        <p>Thầy cô vui lòng bấm nút dưới đây để mở trực tiếp trên trình duyệt ngoài và đăng nhập bằng tài khoản Google:</p>
+        <div style="margin:14px 0;text-align:center;">
+          <a href="${esc(standaloneUrl.toString())}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-decoration:none;">
+            🌐 Open in Browser to Sign In (Mở trên trình duyệt)
+          </a>
+        </div>
+        <p style="font-size:12px;color:#64748b;margin-bottom:0;">Lưu ý: Nếu vừa cấu hình tên miền mới, Firebase có thể cần tối đa 60 giây để đồng bộ — vui lòng tải lại trang rồi thử lại.</p>
+      </div>
+    `;
+    if (ExamApp.App && typeof ExamApp.App.openModal === 'function') {
+      ExamApp.App.openModal(
+        'Đăng nhập Google cho Ngân hàng Đám mây',
+        html,
+        '<button type="button" class="btn btn-outline" onclick="ExamApp.App.closeModal()">Đóng</button>'
+      );
+    }
+  }
+
+  async function signIn() {
+    if (!isHttpProtocol()) {
+      if (ExamApp.App) {
+        ExamApp.App.showToast('Tính năng Ngân hàng Đám mây chỉ hoạt động khi mở qua web (HTTPS / localhost).', 'warn');
+      }
+      return null;
+    }
+
+    const standaloneUrl = new URL(window.location.href);
+    if (standaloneUrl.hostname === '127.0.0.1') {
+      standaloneUrl.hostname = 'localhost';
+      window.location.replace(standaloneUrl.toString());
+      return null;
+    }
+
+    if (window.self !== window.top) {
+      showBrowserSignInFallbackModal('Ứng dụng đang chạy trong khung xem trước nhúng (iframe), không thể mở popup đăng nhập Google trực tiếp.');
+      return null;
+    }
+
+    await init();
+    if (!sdk || !sdk.authMod) {
+      throw new Error(lastError || 'Chưa kết nối được dịch vụ Firebase Auth.');
+    }
+
+    try {
+      const provider = new sdk.authMod.GoogleAuthProvider();
+      const cred = await sdk.authMod.signInWithPopup(sdk.auth, provider);
+      if (!cred.user || cred.user.emailVerified !== true || cred.user.isAnonymous === true) {
+        await sdk.authMod.signOut(sdk.auth);
+        throw new Error('Vui lòng đăng nhập bằng tài khoản Google đã xác minh email.');
+      }
+      currentUser = cred.user;
+      status = 'signed_in';
+      lastError = '';
+      emit();
+      return cred.user;
+    } catch (err) {
+      const code = err && err.code ? err.code : '';
+      if (['auth/popup-blocked', 'auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/unauthorized-domain'].includes(code)) {
+        const msg = code === 'auth/unauthorized-domain'
+          ? `Tên miền ${window.location.hostname} chưa được kích hoạt hoặc đang đồng bộ quyền đăng nhập Firebase (${code}).`
+          : `Không hoàn tất được cửa sổ đăng nhập Google (${code}).`;
+        showBrowserSignInFallbackModal(msg);
+        return null;
+      }
+      lastError = err && err.message ? err.message : String(err);
+      emit();
+      throw err;
+    }
+  }
+
+  async function signOut() {
+    if (!sdk || !sdk.authMod) return;
+    detachListeners();
+    await sdk.authMod.signOut(sdk.auth);
+    currentUser = null;
+    cloudDocsById = new Map();
+    cloudSigSet = new Set();
+    recentBatches = [];
+    status = 'ready';
+    if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
+      ExamApp.Store.syncCloudQuestions([]);
+    }
+    emit();
+  }
+
+  async function uploadQuestions(questions, batchMeta) {
+    if (!Array.isArray(questions) || questions.length === 0) {
+      return { uploaded: 0, skipped: 0, total: 0, batchId: '' };
+    }
+    await init();
+    if (!sdk) throw new Error('Không thể kết nối Firebase Firestore.');
+    if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true) {
+      const user = await signIn();
+      if (!user) throw new Error('Đã hủy đăng nhập Google — câu hỏi vẫn được lưu cục bộ trên trình duyệt.');
+    }
+
+    const meta = batchMeta || {};
+    const rawType = String(meta.fileType || 'manual').toLowerCase();
+    const fileType = VALID_FILE_TYPES.has(rawType) ? rawType : 'manual';
+    const batchId = sanitizeDocId(`batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, 'batch');
+    const sourceFile = sanitizeFileName(meta.fileName || 'manual-upload');
+
+    const toWrite = [];
+    const seenBatchSigs = new Set();
+    let skipped = 0;
+
+    for (const q of questions) {
+      const built = await buildCreateQuestionPayload(q, currentUser, {
+        batchId,
+        sourceFile
+      });
+      if (!built) {
+        skipped++;
+        continue;
+      }
+      if (cloudSigSet.has(built.sig) || seenBatchSigs.has(built.sig)) {
+        skipped++;
+        continue;
+      }
+      seenBatchSigs.add(built.sig);
+      toWrite.push(built);
+    }
+
+    if (toWrite.length > 0) {
+      const { db, fsMod } = sdk;
+      const subjMeta = (meta.subject && (VALID_SUBJECTS.has(meta.subject) || meta.subject === 'mixed'))
+        ? meta.subject
+        : (toWrite.length === 1 ? toWrite[0].payload.subject : 'mixed');
+      const grNum = parseInt(meta.grade, 10);
+      const gradeMeta = (!isNaN(grNum) && (grNum === 0 || (grNum >= 6 && grNum <= 12))) ? grNum : 0;
+
+      // Tạo bản ghi /import_batches TRƯỚC để rule xác thực quyền sở hữu batchId trên shared_questions khi tạo
+      const batchRef = fsMod.doc(db, 'import_batches', batchId);
+      const batchPayload = {
+        id: batchId,
+        fileName: sourceFile,
+        fileType,
+        subject: subjMeta,
+        grade: gradeMeta,
+        addedCount: Math.min(toWrite.length, 5000),
+        skippedCount: Math.min(skipped, 5000),
+        ownerId: currentUser.uid,
+        authorName: sanitizeAuthorName(currentUser),
+        createdAt: fsMod.serverTimestamp()
+      };
+      try {
+        await fsMod.setDoc(batchRef, batchPayload);
+      } catch (err) {
+        throw handleFirestoreError(err, OperationType.CREATE, `import_batches/${batchId}`);
+      }
+
+      // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 8 câu/batch
+      const CHUNK = 8;
+      let committedCount = 0;
+      try {
+        for (let i = 0; i < toWrite.length; i += CHUNK) {
+          const chunk = toWrite.slice(i, i + CHUNK);
+          const batch = fsMod.writeBatch(db);
+          chunk.forEach(({ docId, payload }) => {
+            const ref = fsMod.doc(db, 'shared_questions', docId);
+            batch.set(ref, payload);
+          });
+          await batch.commit();
+          committedCount += chunk.length;
+        }
+      } catch (err) {
+        if (committedCount === 0) {
+          fsMod.deleteDoc(batchRef).catch(() => {});
+        }
+        throw handleFirestoreError(err, OperationType.WRITE, 'shared_questions');
+      }
+    }
+
+    return {
+      uploaded: toWrite.length,
+      skipped,
+      total: questions.length,
+      batchId
+    };
+  }
+
+  async function upsertCloudQuestion(q) {
+    if (!q || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) return false;
+    const isExistingCloud = q._source === 'cloud' && cloudDocsById.has(q.id);
+    if (isExistingCloud && !canModifyQuestion(q)) {
+      return false;
+    }
+
+    const { db, fsMod } = sdk;
+    if (isExistingCloud) {
+      // Dùng updateDoc chỉ gửi các trường cho phép sửa (không động tới id/ownerId/authorName/createdAt/batchId/sourceFile)
+      const built = await buildMutableFields(q);
+      if (!built) return false;
+      const updatePayload = Object.assign({}, built.fields);
+      if (q.type === 'mcq') {
+        updatePayload.tfItems = fsMod.deleteField();
+        updatePayload.rubric = fsMod.deleteField();
+      } else if (q.type === 'tf') {
+        updatePayload.options = fsMod.deleteField();
+        updatePayload.rubric = fsMod.deleteField();
+      } else if (q.type === 'short') {
+        updatePayload.options = fsMod.deleteField();
+        updatePayload.tfItems = fsMod.deleteField();
+        updatePayload.rubric = fsMod.deleteField();
+      } else {
+        updatePayload.options = fsMod.deleteField();
+        updatePayload.tfItems = fsMod.deleteField();
+        if (!('rubric' in built.fields)) updatePayload.rubric = fsMod.deleteField();
+      }
+      try {
+        await fsMod.updateDoc(fsMod.doc(db, 'shared_questions', q.id), updatePayload);
+        return true;
+      } catch (err) {
+        throw handleFirestoreError(err, OperationType.UPDATE, `shared_questions/${q.id}`);
+      }
+    }
+
+    const builtCreate = await buildCreateQuestionPayload(q, currentUser, {
+      batchId: '',
+      sourceFile: q.sourceFile ? sanitizeFileName(q.sourceFile) : 'manual'
+    });
+    if (!builtCreate) return false;
+    try {
+      await fsMod.setDoc(fsMod.doc(db, 'shared_questions', builtCreate.docId), builtCreate.payload);
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.CREATE, `shared_questions/${builtCreate.docId}`);
+    }
+  }
+
+  async function deleteCloudQuestion(q) {
+    if (!q || q._source !== 'cloud' || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) return false;
+    if (!canModifyQuestion(q)) {
+      return false;
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.deleteDoc(fsMod.doc(db, 'shared_questions', q.id));
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.DELETE, `shared_questions/${q.id}`);
+    }
+  }
+
+  async function syncUnsyncedLocalQuestions() {
+    if (!ExamApp.Store) return { uploaded: 0, skipped: 0, total: 0 };
+    const bank = ExamApp.Store.getState().questionBank || [];
+    const localOnly = bank.filter(q => q && q._source !== 'cloud');
+    return uploadQuestions(localOnly, {
+      fileName: 'Dong_bo_ngan_hang_cuc_bo',
+      fileType: 'sync',
+      subject: 'mixed',
+      grade: 0
+    });
+  }
+
+  ExamApp.CloudBank = {
+    OperationType,
+    init,
+    signIn,
+    signOut,
+    getStatus,
+    getRecentBatches,
+    isAdmin,
+    canModifyQuestion,
+    hasCloudSig,
+    computeContentHash,
+    svgToSafeImgHtml,
+    isSafeImageDataUrl,
+    uploadQuestions,
+    upsertCloudQuestion,
+    deleteCloudQuestion,
+    syncUnsyncedLocalQuestions,
+    onStateChange
+  };
+})();

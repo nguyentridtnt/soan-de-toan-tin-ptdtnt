@@ -292,9 +292,31 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const isBackupExam = (examData && examData.examSet === 'backup') || (options && options.examSet === 'backup') || /dự\s*phòng/i.test(m.examType || '');
     const examStatusLabel = isBackupExam ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC';
 
-    const renderVis = (q) => q.svg
-      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}">${q.svg}</div>`
-      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:200px;"></div>` : '');
+    const safeVisInner = (q, mh) => {
+      const style = `max-height:${mh}px;max-width:100%;height:auto;`;
+      if (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
+        const h = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+        if (h) return h;
+      }
+      if (q && q.svg) {
+        const s = String(q.svg).trim();
+        if (s.length <= 30000 && /^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s) && !/<\/svg[\s\S]*</i.test(s) && !/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i.test(s) && !/url\s*\(\s*("[^#]|"\s|[^#"\s)])/i.test(s.replace(/'/g, '"'))) {
+          const withNs = /\bxmlns\s*=/i.test(s) ? s : s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+          return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs)}" alt="Hình minh họa" style="${style}" />`;
+        }
+      }
+      if (q && q.imageDataUrl) {
+        const u = String(q.imageDataUrl).trim();
+        if (u.length >= 40 && u.length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(u)) {
+          return `<img src="${u}" alt="Hình minh họa" style="${style}" />`;
+        }
+      }
+      return '';
+    };
+    const renderVis = (q) => {
+      const inner = safeVisInner(q, 200);
+      return inner ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
+    };
 
     return `<div class="a4-paper" data-footer-left="Mã đề ${esc(codeLabel)}">
       <table class="exam-header-tbl official-header">
@@ -1026,9 +1048,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         : `Mã đề ${(targetData && targetData.code) || 'GỐC'}`
     );
 
-    const renderSlotVisual = (q) => q.svg
-      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}">${q.svg}</div>`
-      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:160px;"></div>` : '');
+    const renderSlotVisual = (q) => {
+      const style = 'max-height:160px;max-width:100%;height:auto;';
+      let inner = '';
+      if (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
+        inner = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+      } else if (q && q.imageDataUrl) {
+        const u = String(q.imageDataUrl).trim();
+        if (u.length >= 40 && u.length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(u)) {
+          inner = `<img src="${u}" alt="Hình minh họa" style="${style}" />`;
+        }
+      }
+      return inner ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
+    };
 
     const buildSlotList = (type, needCount) => {
       const renderRich = ExamApp.MathRenderer.renderRichContent;
@@ -1974,9 +2006,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (!q) return '';
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
-    const vis = q.svg
-      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}" style="margin:6px 0;">${q.svg}</div>`
-      : (q.imageDataUrl ? `<div class="svg-holder"><img src="${q.imageDataUrl}" style="max-height:130px;"></div>` : '');
+    const visStyle = 'max-height:130px;max-width:100%;height:auto;';
+    const visInner = (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function')
+      ? ExamApp.CloudBank.svgToSafeImgHtml(q.svg, visStyle)
+      : ((q && q.imageDataUrl && String(q.imageDataUrl).trim().length >= 40 && String(q.imageDataUrl).trim().length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(String(q.imageDataUrl).trim()))
+        ? `<img src="${String(q.imageDataUrl).trim()}" alt="Hình minh họa" style="${visStyle}" />`
+        : '');
+    const vis = visInner
+      ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}" style="margin:6px 0;">${visInner}</div>`
+      : '';
     let ansHtml = '';
     if (q.type === 'mcq') {
       const letters = ['A', 'B', 'C', 'D'];

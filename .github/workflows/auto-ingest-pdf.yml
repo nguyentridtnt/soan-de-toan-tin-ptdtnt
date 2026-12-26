@@ -1,0 +1,42 @@
+name: Auto Ingest PDF Question Bank
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'incoming-pdfs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pypdf
+        run: python -m pip install --upgrade pip pypdf
+
+      - name: Run PDF ingestion script
+        run: python scripts/ingest_pdf_bank.py
+
+      - name: Commit updated shared-bank.json
+        run: |
+          if git diff --quiet data/shared-bank.json; then
+            echo "No new questions to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/shared-bank.json
+          git commit -m "chore(bank): auto-ingest questions from incoming-pdfs"
+          git push origin main
