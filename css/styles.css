@@ -2174,3 +2174,16 @@ body.auth-gate-locked .app-shell {
   background: rgba(220, 38, 38, 0.35);
   color: #ffffff;
 }
+
+.account-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 900px) {
+  .account-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

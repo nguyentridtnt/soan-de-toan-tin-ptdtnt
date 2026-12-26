@@ -2,6 +2,7 @@ window.ExamApp = window.ExamApp || {};
 
 (function () {
   const TAB_VIEWS = {
+    account: () => ExamApp.UI.Account,
     setup: () => ExamApp.UI.Setup,
     matrix: () => ExamApp.UI.Matrix,
     spec: () => ExamApp.UI.Spec,
@@ -73,92 +74,50 @@ window.ExamApp = window.ExamApp || {};
       <span class="stat-pill">Biết ${fmt(stats.levelPercents.biet)}% · Hiểu ${fmt(stats.levelPercents.hieu)}% · VD ${fmt(stats.levelPercents.vd)}%</span>
     `;
 
-    const aiKeyBtn = document.getElementById('btnTopbarAiKey');
-    if (aiKeyBtn && ExamApp.GeminiAI && typeof ExamApp.GeminiAI.getSharedApiStatus === 'function') {
-      const st = ExamApp.GeminiAI.getSharedApiStatus();
-      aiKeyBtn.style.background = '';
-      aiKeyBtn.style.color = '';
-      aiKeyBtn.style.borderColor = '';
-      if (st.ready) {
-        aiKeyBtn.textContent = `🔑 AI: ${st.shortProvider || st.provider} (${st.model})`;
-        aiKeyBtn.style.background = '#dcfce7';
-        aiKeyBtn.style.color = '#15803d';
-        aiKeyBtn.style.borderColor = '#86efac';
-        aiKeyBtn.title = `Đang dùng chung API Key: ${st.providerLabel} (${st.model}). Bấm để đổi hoặc kiểm tra kết nối.`;
-      } else if (st.status === 'incomplete' || st.status === 'unknown') {
-        aiKeyBtn.textContent = '🔑 API Key AI (kiểm tra lại)';
-        aiKeyBtn.style.background = st.status === 'incomplete' ? '#fef3c7' : '#fee2e2';
-        aiKeyBtn.style.color = st.status === 'incomplete' ? '#b45309' : '#b91c1c';
-        aiKeyBtn.style.borderColor = st.status === 'incomplete' ? '#fcd34d' : '#fca5a5';
-        aiKeyBtn.title = st.message || 'Vui lòng kiểm tra lại API Key dùng chung.';
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const aiSt = (ExamApp.GeminiAI && typeof ExamApp.GeminiAI.getSharedApiStatus === 'function')
+      ? ExamApp.GeminiAI.getSharedApiStatus()
+      : { ready: false, status: 'empty' };
+    const cst = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
+      ? ExamApp.CloudBank.getStatus()
+      : { isHttp: false, signedIn: false, user: null, pendingUsersCount: 0, cloudCount: 0 };
+
+    const topAccBtn = document.getElementById('btnTopbarAccount');
+    if (topAccBtn) {
+      const pCnt = (cst.user && cst.user.isAdmin) ? (cst.pendingUsersCount || 0) : 0;
+      const shortName = (cst.signedIn && cst.user)
+        ? String(cst.user.displayName || 'Tài khoản').trim().split(/\s+/).slice(-2).join(' ')
+        : (cst.isHttp ? 'Tài khoản' : 'Cài đặt');
+      const aiTag = aiSt.ready ? 'AI ✓' : 'Chưa có AI Key';
+      topAccBtn.style.display = 'inline-flex';
+      topAccBtn.style.alignItems = 'center';
+      topAccBtn.style.gap = '4px';
+      if (pCnt > 0) {
+        topAccBtn.style.background = '#f5f3ff';
+        topAccBtn.style.color = '#6d28d9';
+        topAccBtn.style.borderColor = '#c4b5fd';
+      } else if (aiSt.ready && cst.signedIn) {
+        topAccBtn.style.background = '#f0fdf4';
+        topAccBtn.style.color = '#15803d';
+        topAccBtn.style.borderColor = '#86efac';
       } else {
-        aiKeyBtn.textContent = '🔑 Nhập API Key AI';
-        aiKeyBtn.title = 'Cấu hình 1 API Key duy nhất dùng chung cho mọi tính năng AI trong ứng dụng';
+        topAccBtn.style.background = '';
+        topAccBtn.style.color = '';
+        topAccBtn.style.borderColor = '';
       }
+      topAccBtn.innerHTML = `<span>${cst.user && cst.user.isAdmin ? '👑' : '⚙️'} ${esc(shortName)} · ${esc(aiTag)}</span>${pCnt > 0 ? `<span class="admin-pending-pill">${pCnt}</span>` : ''}`;
+      topAccBtn.title = 'Mở tab Tài khoản & Cài đặt (Đăng nhập/Đăng xuất Gmail, cấu hình API Key AI, duyệt tài khoản)';
     }
 
-    const cloudBtn = document.getElementById('btnTopbarCloudAuth');
-    if (cloudBtn && ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function') {
-      const cst = ExamApp.CloudBank.getStatus();
-      cloudBtn.style.background = '';
-      cloudBtn.style.color = '';
-      cloudBtn.style.borderColor = '';
-      if (!cst.isHttp) {
-        cloudBtn.textContent = '☁️ Đám mây (Offline)';
-        cloudBtn.title = 'Mở trên web HTTPS để đồng bộ Ngân hàng Đám mây dùng chung.';
-      } else if (cst.signedIn && cst.user) {
-        cloudBtn.textContent = `☁️ ${cst.user.displayName || 'Đã kết nối'} (${cst.cloudCount} câu)`;
-        cloudBtn.style.background = '#e0f2fe';
-        cloudBtn.style.color = '#0369a1';
-        cloudBtn.style.borderColor = '#7dd3fc';
-        cloudBtn.title = `Đang đồng bộ Ngân hàng Đám mây (${cst.databaseId}). Bấm để xem chi tiết hoặc đăng xuất.`;
+    const navBadge = document.getElementById('navAccountBadge');
+    if (navBadge) {
+      const pCnt = (cst.user && cst.user.isAdmin) ? (cst.pendingUsersCount || 0) : 0;
+      if (pCnt > 0) {
+        navBadge.innerHTML = `<span class="admin-pending-pill">${pCnt}</span>`;
+      } else if (!aiSt.ready) {
+        navBadge.innerHTML = `<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;">API</span>`;
       } else {
-        cloudBtn.textContent = '☁️ Đăng nhập Đám mây';
-        cloudBtn.title = 'Đăng nhập Google để đồng bộ & cập nhật Ngân hàng câu hỏi Đám mây dùng chung.';
-      }
-
-      const adminBtn = document.getElementById('btnTopbarAdminUsers');
-      if (adminBtn) {
-        if (cst.isHttp && cst.signedIn && cst.user && cst.user.isAdmin) {
-          const pCnt = cst.pendingUsersCount || 0;
-          adminBtn.style.display = 'inline-flex';
-          adminBtn.style.alignItems = 'center';
-          adminBtn.innerHTML = pCnt > 0
-            ? `👑 Duyệt tài khoản <span class="admin-pending-pill">${pCnt}</span>`
-            : '👑 Duyệt &amp; xóa tài khoản';
-        } else {
-          adminBtn.style.display = 'none';
-        }
-      }
-
-      const topSignOutBtn = document.getElementById('btnTopbarSignOut');
-      if (topSignOutBtn) {
-        topSignOutBtn.style.display = (cst.isHttp && cst.signedIn) ? 'inline-flex' : 'none';
-      }
-
-      const sideBox = document.getElementById('sidebarAccountBox');
-      if (sideBox) {
-        if (cst.isHttp && cst.signedIn && cst.user) {
-          const esc = ExamApp.MathRenderer.escapeHtml;
-          sideBox.style.display = 'block';
-          sideBox.innerHTML = `
-            <div style="font-weight:700;color:#ffffff;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-              <span>${esc(cst.user.displayName || 'Giáo viên')}</span>
-              <span style="font-size:10px;padding:1px 5px;border-radius:999px;background:${cst.user.isAdmin ? '#7c3aed' : '#16a34a'};color:#fff;">${cst.user.isAdmin ? 'Admin' : 'Đã duyệt'}</span>
-            </div>
-            <div class="sidebar-account-email" title="${esc(cst.user.email || '')}">${esc(cst.user.email || '')}</div>
-            <button type="button" class="sidebar-signout-btn" id="btnSidebarSignOut">🚪 Đăng xuất Gmail</button>
-          `;
-          const sbOut = sideBox.querySelector('#btnSidebarSignOut');
-          if (sbOut) {
-            sbOut.addEventListener('click', () => {
-              if (typeof ExamApp.App.signOutWithGate === 'function') ExamApp.App.signOutWithGate();
-            });
-          }
-        } else {
-          sideBox.style.display = 'none';
-          sideBox.innerHTML = '';
-        }
+        navBadge.innerHTML = '';
       }
     }
   }
@@ -249,11 +208,13 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function syncTab6KeyUiIfVisible() {
-    const tab6Inp = document.getElementById('aiApiKey');
-    if (!tab6Inp) return;
-    if (ExamApp.Store.getState().activeTab === 'export' && ExamApp.UI && ExamApp.UI.Export) {
-      const ws = document.getElementById('workspace');
-      if (ws) ExamApp.UI.Export.render(ws);
+    const active = ExamApp.Store.getState().activeTab;
+    const ws = document.getElementById('workspace');
+    if (!ws) return;
+    if (active === 'export' && document.getElementById('aiApiKey') && ExamApp.UI && ExamApp.UI.Export) {
+      ExamApp.UI.Export.render(ws);
+    } else if (active === 'account' && ExamApp.UI && ExamApp.UI.Account) {
+      ExamApp.UI.Account.render(ws);
     }
   }
 
@@ -491,6 +452,11 @@ window.ExamApp = window.ExamApp || {};
     document.getElementById('modalBackdrop').addEventListener('click', (e) => {
       if (e.target.id === 'modalBackdrop') closeModal();
     });
+
+    const topAccountBtn = document.getElementById('btnTopbarAccount');
+    if (topAccountBtn) {
+      topAccountBtn.addEventListener('click', () => switchTab('account'));
+    }
 
     const adminUsersBtn = document.getElementById('btnTopbarAdminUsers');
     if (adminUsersBtn) {
@@ -935,10 +901,18 @@ window.ExamApp = window.ExamApp || {};
         refreshHeader();
         renderAuthGate();
         if (typeof adminModalRefreshCb === 'function') adminModalRefreshCb();
+        if (ExamApp.Store && ExamApp.Store.getState().activeTab === 'account' && ExamApp.UI && ExamApp.UI.Account) {
+          const ws = document.getElementById('workspace');
+          const activeEl = document.activeElement;
+          const isTypingInAccount = ws && activeEl && ws.contains(activeEl) && activeEl.tagName === 'INPUT';
+          if (ws && !isTypingInAccount) {
+            ExamApp.UI.Account.render(ws);
+          }
+        }
         if (cst && cst.user && cst.user.isAdmin) {
           const curPending = cst.pendingUsersCount || 0;
           if (lastNotifiedPendingCount >= 0 && curPending > lastNotifiedPendingCount) {
-            showToast(`🔔 Có ${curPending} tài khoản Gmail đang chờ thầy duyệt! Bấm nút "👑 Duyệt tài khoản" trên thanh trên cùng.`, 'info');
+            showToast(`🔔 Có ${curPending} tài khoản Gmail đang chờ thầy duyệt! Mở tab "⚙️ Tài khoản & Cài đặt" ở đầu menu.`, 'info');
           }
           lastNotifiedPendingCount = curPending;
         } else {
