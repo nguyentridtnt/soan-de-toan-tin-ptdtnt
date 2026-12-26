@@ -1,0 +1,1276 @@
+window.ExamApp = window.ExamApp || {};
+window.ExamApp.UI = window.ExamApp.UI || {};
+
+(function () {
+  // ===== TỪ ĐIỂN GỢI Ý CHI TIẾT THEO TỪNG MỤC KHI RÊ CHUỘT =====
+  const HELP_BY_TAB = {
+    account: {
+      title: '⚙️ Tài khoản & Cài đặt',
+      desc: 'Đăng nhập/đăng xuất Gmail, dán 1 API Key AI dùng chung toàn web, đồng bộ Hồ sơ đề lên Đám mây & duyệt Tổ chuyên môn, sao lưu dữ liệu.',
+      tip: 'Admin Nguyentridtnt01@gmail.com duyệt và xóa tài khoản người dùng tại tab này.'
+    },
+    setup: {
+      title: '1. Thiết lập & Thang điểm',
+      desc: 'Chọn Môn học, Khối lớp, Kì kiểm tra, bộ SGK thống nhất, phạm vi Chủ đề/Bài học và tỷ lệ điểm 4 dạng câu hỏi theo CV 7991.',
+      tip: 'Nên chốt xong bước này trước khi qua Phụ lục I: Ma trận.'
+    },
+    matrix: {
+      title: '2. Phụ lục I: Ma trận đề',
+      desc: 'Phân bổ số câu theo từng Bài học, 4 dạng câu hỏi (TN 4 chọn, Đúng/Sai, Trả lời ngắn, Tự luận) và 3 mức độ Biết – Hiểu – Vận dụng.',
+      tip: 'Hệ thống tự tính tổng điểm = 10 và tỷ lệ Biết / Hiểu / VD theo chuẩn 40–30–30.'
+    },
+    spec: {
+      title: '3. Phụ lục II: Bảng đặc tả',
+      desc: 'Tự động điền Yêu cầu cần đạt (YCCĐ) chuẩn GDPT 2018 tương ứng với từng ô đã chọn trong Ma trận và hiển thị mã vị trí câu hỏi.',
+      tip: 'Có thể tra cứu nhanh Sổ tay YCCĐ hoặc tự chỉnh sửa câu chữ YCCĐ ngay trong bảng.'
+    },
+    exam: {
+      title: '4. Đề gốc & Trộn mã đề',
+      desc: 'Bốc câu hỏi khớp Ma trận vào từng vị trí cho cả Đề chính thức & Đề dự phòng, nhờ AI điền lỗ hổng/rà soát trùng, rồi trộn nhiều mã đề thi.',
+      tip: 'Hỗ trợ xem trước khổ giấy A4, in trực tiếp, chốt lịch sử 12 tháng và gửi Tổ trưởng duyệt.'
+    },
+    export: {
+      title: '5. Xuất Word / Excel & Ôn tập',
+      desc: 'Xuất trọn bộ Word (.docx) công thức chuẩn OMML/MathType, Excel chấm thi, Phiếu tô 2025, Đề Online tự chấm Zalo, Azota, Google Forms và Phân tích phổ điểm – Phụ đạo.',
+      tip: 'Tất cả file tải trực tiếp về máy, sẵn sàng in ấn hoặc gửi cho học sinh.'
+    },
+    bank: {
+      title: '6. Ngân hàng câu hỏi Đám mây',
+      desc: 'Kho câu hỏi dùng chung của Tổ Toán – Tin (tự đồng bộ Firestore), hỗ trợ kéo-thả nhiều file PDF/Word cùng lúc, AI phân loại mức độ, rà soát trùng và bản đồ độ phủ.',
+      tip: 'Mọi cập nhật câu hỏi tự động lưu cho lần đăng nhập tiếp theo.'
+    }
+  };
+
+  const HELP_BY_ID = {
+    // Sidebar & Profile Switcher
+    profileSelect: {
+      title: 'Chuyển đổi Hồ sơ đề đang soạn',
+      desc: 'Chọn nhanh giữa các hồ sơ đề kiểm tra đã tạo (ví dụ: Toán 10 Giữa kì I, Tin 11 Cuối kì I...). Mọi thay đổi được lưu riêng cho từng hồ sơ.'
+    },
+    btnNewProfile: {
+      title: 'Tạo hồ sơ đề mới',
+      desc: 'Khởi tạo một bộ hồ sơ đề kiểm tra mới tinh (chọn Môn, Khối lớp, Học kì) mà không ảnh hưởng đến các hồ sơ đang có.'
+    },
+    btnDupProfile: {
+      title: 'Nhân bản hồ sơ hiện tại',
+      desc: 'Sao chép toàn bộ Thiết lập, Ma trận, Đặc tả và Đề gốc đang mở sang một bản sao mới để chỉnh sửa thành đề lớp/kì khác.'
+    },
+    btnDelProfile: {
+      title: 'Xóa hồ sơ đề hiện tại',
+      desc: 'Xóa bỏ hồ sơ đề đang chọn trên trình duyệt (hệ thống luôn giữ lại tối thiểu 1 hồ sơ; không xóa dữ liệu trên Đám mây).'
+    },
+
+    // Topbar
+    btnMobileMenu: {
+      title: 'Mở / Đóng thanh điều hướng',
+      desc: 'Hiển thị danh sách 7 mục chức năng và bộ chọn Hồ sơ đề trên màn hình điện thoại hoặc máy tính bảng.'
+    },
+    btnTopbarAccount: {
+      title: 'Trạng thái Tài khoản & API Key AI',
+      desc: 'Xem nhanh tài khoản Gmail đang đăng nhập, trạng thái khóa AI và số yêu cầu chờ duyệt (nếu là Tổ trưởng). Bấm để mở Tab Tài khoản & Cài đặt.'
+    },
+    btnOpenImporter: {
+      title: 'Nhập đề thi sẵn có (.pdf / .docx / .tex)',
+      desc: 'Đọc đề kiểm tra đã soạn sẵn từ file PDF, Word hoặc LaTeX để bóc tách câu hỏi, tự dựng Ma trận hoặc nạp nhanh vào Ngân hàng câu hỏi.'
+    },
+    btnOpenUserGuide: {
+      title: 'Hướng dẫn sử dụng toàn hệ thống',
+      desc: 'Mở sổ tay hướng dẫn chi tiết theo từng bước (Đăng nhập, Quy trình 6 bước CV 7991, Ngân hàng Đám mây, Xuất bản & Phụ đạo, Quyền Tổ trưởng) và bật/tắt gợi ý rê chuột.'
+    },
+    topbarStats: {
+      title: 'Chỉ số kiểm tra nhanh Ma trận',
+      desc: 'Hiển thị Tổng điểm hiện tại (chuẩn = 10,0 điểm) và tỷ lệ 3 mức độ nhận thức Biết – Hiểu – Vận dụng của hồ sơ đang mở.'
+    },
+
+    // Tab 0: Tài khoản & Cài đặt
+    btnAccSignIn: {
+      title: 'Đăng nhập bằng tài khoản Gmail',
+      desc: 'Xác thực Google để mở khóa toàn bộ ứng dụng và tự động đồng bộ Ngân hàng câu hỏi Đám mây của Tổ Toán – Tin.'
+    },
+    btnAccSignOut: {
+      title: 'Đăng xuất an toàn',
+      desc: 'Tự động lưu trạng thái cục bộ rồi thoát tài khoản Gmail hiện tại và khóa màn hình ứng dụng cho tới khi đăng nhập lại.'
+    },
+    btnAccSwitchAccount: {
+      title: 'Đổi sang tài khoản Gmail khác',
+      desc: 'Mở cửa sổ chọn tài khoản Google khác mà không cần tải lại trang.'
+    },
+    btnAccSyncCloud: {
+      title: 'Đẩy câu hỏi cục bộ lên Đám mây',
+      desc: 'Đồng bộ các câu hỏi còn lưu trên máy cá nhân lên kho Firestore dùng chung của Tổ (tự động bỏ qua các câu đã có để tránh trùng).'
+    },
+    accAiApiKey: {
+      title: 'Ô nhập API Key AI dùng chung',
+      desc: 'Dán 1 khóa duy nhất (Google Gemini AIza..., ChatGPT sk-..., Claude sk-ant-..., Groq hoặc OpenRouter). Hệ thống tự nhận diện nhà cung cấp & lưu cục bộ trên trình duyệt.'
+    },
+    btnAccToggleKeyVis: {
+      title: 'Hiện / Ẩn chuỗi API Key',
+      desc: 'Bật hiển thị ký tự để kiểm tra nhanh API Key vừa dán hoặc ẩn đi khi chia sẻ màn hình.'
+    },
+    btnAccClearKey: {
+      title: 'Xóa API Key đang lưu',
+      desc: 'Xóa bỏ khóa AI khỏi trình duyệt hiện tại khi thầy/cô muốn đổi khóa mới hoặc dùng máy công cộng.'
+    },
+    btnAccSaveKey: {
+      title: 'Lưu API Key dùng chung toàn web',
+      desc: 'Lưu khóa AI để sử dụng xuyên suốt cho tất cả tính năng OCR PDF, rà soát đề, tạo câu tương tự và thay thế câu trùng ở mọi tab.'
+    },
+    btnAccTestKey: {
+      title: 'Kiểm tra kết nối API Key AI',
+      desc: 'Gửi một yêu cầu thử ngắn tới máy chủ AI để xác nhận API Key hoạt động tốt và còn hạn mức trước khi làm việc.'
+    },
+    btnCloudSaveProfile: {
+      title: 'Lưu hồ sơ đang mở lên Đám mây',
+      desc: 'Đồng bộ trọn bộ Ma trận, Đặc tả và Đề gốc đang soạn lên Firestore để thầy/cô mở lại soạn tiếp trên máy ở nhà hoặc máy ở trường.'
+    },
+    btnCloudSubmitProfile: {
+      title: 'Gửi hồ sơ đề lên Tổ trưởng duyệt',
+      desc: 'Chuyển trạng thái hồ sơ sang "⏳ Chờ Tổ trưởng duyệt" để Tổ trưởng kiểm tra trực tuyến, ghi nhận xét hoặc bấm duyệt chốt in.'
+    },
+    inpAccAdminSearch: {
+      title: 'Tìm kiếm tài khoản người dùng',
+      desc: 'Lọc nhanh danh sách giáo viên theo Họ tên hoặc địa chỉ Gmail.'
+    },
+    btnAccExportBackup: {
+      title: 'Tải file sao lưu toàn bộ (.json)',
+      desc: 'Xuất tất cả hồ sơ đề và ngân hàng câu hỏi hiện có thành 1 file JSON lưu dự phòng trên máy tính hoặc USB (không chứa API Key).'
+    },
+    inpAccImportBackup: {
+      title: 'Khôi phục dữ liệu từ file (.json)',
+      desc: 'Nạp lại toàn bộ hồ sơ đề và ngân hàng câu hỏi từ bản sao lưu JSON trước đó (giữ nguyên API Key AI hiện tại).'
+    },
+    btnAccResetSample: {
+      title: 'Khôi phục dữ liệu mẫu ban đầu',
+      desc: 'Đưa dữ liệu cục bộ trên trình duyệt về bộ đề mẫu chuẩn ban đầu (không xóa dữ liệu đã lưu trên Ngân hàng Đám mây).'
+    },
+    chkAccHoverHints: {
+      title: 'Bật / Tắt gợi ý khi rê chuột',
+      desc: 'Bật để hiện khung giải thích cụ thể từng nút, bộ lọc và chức năng mỗi khi rê chuột tới; tắt nếu thầy/cô đã quen thao tác.'
+    },
+    btnAccOpenGuide: {
+      title: 'Mở Sổ tay hướng dẫn sử dụng',
+      desc: 'Xem hướng dẫn chi tiết theo từng giai đoạn soạn đề, quản trị ngân hàng và xuất bản tài liệu.'
+    },
+
+    // Tab 1: Thiết lập & Thang điểm
+    btnApplySubjectPreset: {
+      title: 'Áp dụng mẫu chuẩn CV 7991 theo môn',
+      desc: 'Tự động điền cấu trúc số câu, thang điểm 4 dạng câu hỏi và tỷ lệ 40% Biết – 30% Hiểu – 30% Vận dụng đúng chuẩn môn học đang chọn.'
+    },
+    btnSelectVisibleTopics: {
+      title: 'Chọn tất cả bài học đang hiển thị',
+      desc: 'Đánh dấu chọn nhanh toàn bộ các bài học trong chương/học kì đang lọc để đưa vào phạm vi kiểm tra.'
+    },
+    btnClearAllTopics: {
+      title: 'Bỏ chọn toàn bộ bài học',
+      desc: 'Xóa sạch danh sách bài học đã chọn để tự tích lại phạm vi ôn tập/kiểm tra từ đầu.'
+    },
+    btnNextToMatrixBottom: {
+      title: 'Chuyển sang Bước 2: Ma trận đề',
+      desc: 'Lưu thiết lập hiện tại và mở ngay Phụ lục I: Ma trận đề để phân bổ số câu cho từng bài học.'
+    },
+
+    // Tab 2: Ma trận
+    btnMatrixImport: {
+      title: 'Nhập đề sẵn để tự tạo Ma trận',
+      desc: 'Tải file đề (.pdf/.docx/.tex) để hệ thống tự bóc câu hỏi và lập bảng Ma trận tương ứng.'
+    },
+    btnPickUnits: {
+      title: 'Thêm / Bớt bài học trong Ma trận',
+      desc: 'Mở hộp thoại chọn bổ sung hoặc bỏ bớt các bài học (đơn vị kiến thức) xuất hiện trong bảng Ma trận.'
+    },
+    btnExportMatrixQuick: {
+      title: 'Xuất nhanh Phụ lục I (Ma trận .docx)',
+      desc: 'Tải ngay file Word bảng Ma trận chuẩn mẫu CV 7991 (có đủ Quốc hiệu, tiêu đề và khung ký duyệt).'
+    },
+    btnAutoDistribute: {
+      title: 'Tự động phân bổ số câu chuẩn 40–30–30',
+      desc: 'Tự động rải số lượng câu hỏi đều và hợp lý vào các bài học đã chọn sao cho tổng điểm đúng 10,0 và cân đối mức độ nhận thức.'
+    },
+    btnNextToSpec: {
+      title: 'Chuyển sang Bước 3: Bảng đặc tả',
+      desc: 'Khóa cấu trúc Ma trận hiện tại và mở Phụ lục II: Bảng đặc tả để kiểm tra Yêu cầu cần đạt.'
+    },
+    btnMatrixAiWebSuggest: {
+      title: 'Nhờ AI gợi ý phân bổ Ma trận thông minh',
+      desc: 'Dùng AI đề xuất phân bổ số câu theo trọng tâm kiến thức SGK và số tiết thực dạy của từng bài học.'
+    },
+    btnMatrixOfflineEven: {
+      title: 'Chia đều số câu nhanh (không cần AI)',
+      desc: 'Thuật toán cục bộ tự rải đều câu hỏi qua các đơn vị kiến thức ngay lập tức, chạy được cả khi ngoại tuyến.'
+    },
+    btnApplyMatrixPreview: {
+      title: 'Áp dụng bảng phân bổ gợi ý',
+      desc: 'Ghi nhận phương án phân bổ số câu vừa xem trước vào Ma trận chính thức của hồ sơ.'
+    },
+
+    // Tab 3: Bảng đặc tả
+    btnOpenHandbook: {
+      title: 'Tra cứu Sổ tay YCCĐ GDPT 2018',
+      desc: 'Mở thư viện Yêu cầu cần đạt chuẩn chương trình GDPT 2018 theo từng môn, khối lớp và bài học để tham khảo nhanh.'
+    },
+    btnFillAllYccd: {
+      title: 'Tự động điền toàn bộ YCCĐ chuẩn',
+      desc: 'Điền tự động nội dung Yêu cầu cần đạt tương ứng với các mức độ Biết – Hiểu – Vận dụng vào mọi dòng của Bảng đặc tả.'
+    },
+    btnExportSpecQuick: {
+      title: 'Xuất nhanh Phụ lục II (Bảng đặc tả .docx)',
+      desc: 'Tải ngay file Word Bảng đặc tả đề kiểm tra chuẩn CV 7991.'
+    },
+    btnNextToExam: {
+      title: 'Chuyển sang Bước 4: Đề gốc & Trộn đề',
+      desc: 'Sang giao diện lắp ghép câu hỏi vào từng vị trí của đề kiểm tra và trộn nhiều mã đề.'
+    },
+
+    // Tab 4: Đề gốc & Trộn mã đề
+    btnSwitchSetOfficial: {
+      title: 'Chuyển sang Đề chính thức',
+      desc: 'Xem và biên soạn bộ câu hỏi cho Đề kiểm tra chính thức (dùng cho kì thi chính).'
+    },
+    btnSwitchSetBackup: {
+      title: 'Chuyển sang Đề dự phòng',
+      desc: 'Xem và biên soạn bộ câu hỏi cho Đề dự phòng (cùng Ma trận – Đặc tả, không trùng câu với Đề chính thức).'
+    },
+    btnAutoPickBothSets: {
+      title: 'Bốc tự động cả Đề chính thức & Dự phòng',
+      desc: 'Tự động rút câu hỏi từ Ngân hàng khớp đúng Ma trận cho cả 2 bộ đề mà không để trùng lặp câu hỏi giữa hai bộ.'
+    },
+    btnAiCreateBackupFromOfficial: {
+      title: 'AI tạo Đề dự phòng tương đương từ Đề chính thức',
+      desc: 'Dùng AI sinh bộ câu hỏi tương đương về dạng bài, mức độ và YCCĐ từ Đề chính thức (thay đổi số liệu/ngữ cảnh) cho Đề dự phòng.'
+    },
+    btnExamSubmitReview: {
+      title: 'Gửi bộ đề lên Tổ trưởng duyệt',
+      desc: 'Lưu hồ sơ đề hiện tại lên Đám mây và gửi thẳng cho Tổ trưởng chuyên môn kiểm tra, góp ý hoặc duyệt chốt in.'
+    },
+    btnExamImport: {
+      title: 'Nhập câu hỏi từ file đề vào Đề gốc',
+      desc: 'Đọc đề từ file .pdf/.docx/.tex để nạp nhanh vào các vị trí câu hỏi của đề hiện tại.'
+    },
+    btnAutoPick: {
+      title: 'Bốc tự động từ Ngân hàng khớp Ma trận',
+      desc: 'Tự động chọn câu hỏi phù hợp Bài học, Dạng câu và Mức độ từ Ngân hàng cho các vị trí còn trống (tôn trọng bộ lọc Chuẩn Tổ & tránh lặp 12 tháng).'
+    },
+    btnAiFillGaps: {
+      title: 'AI sinh bổ sung các vị trí còn thiếu',
+      desc: 'Tự động gọi AI tạo câu hỏi mới chuẩn GDPT 2018 (kèm đáp án & lời giải) cho đúng những vị trí mà Ngân hàng chưa đủ câu.'
+    },
+    btnAiGenerateSimilar: {
+      title: 'AI tạo đề tương đương (đổi số liệu)',
+      desc: 'Sinh một phiên bản đề mới giữ nguyên Ma trận & YCCĐ nhưng đổi số liệu, biểu thức hoặc tình huống để luyện tập/ra đề khác.'
+    },
+    btnAiCheckOrigAccuracy: {
+      title: 'AI thẩm định độ chính xác đề gốc',
+      desc: 'Nhờ AI kiểm tra lời giải, đáp án, tính nhất quán toán học/tin học và phát hiện lỗi đánh máy trên toàn bộ Đề gốc.'
+    },
+    btnExamDupReplace: {
+      title: 'Rà soát câu trùng & AI đề xuất thay thế',
+      desc: 'Quét các câu hỏi bị trùng hoặc quá giống nhau trong đề (và so với ngân hàng), cho phép AI tạo câu thay thế và tự động cập nhật Ma trận – Đặc tả khớp theo.'
+    },
+    btnAiNormalizeFormulas: {
+      title: 'AI chuẩn hóa công thức LaTeX & ký hiệu',
+      desc: 'Tự động sửa các công thức toán học/vật lý/tin học bị lỗi cú pháp LaTeX, chuẩn hóa phân số, căn thức và ký hiệu trước khi xuất Word.'
+    },
+    btnStampExamUsage: {
+      title: 'Chốt đề đã thi (chống lặp 12 tháng)',
+      desc: 'Ghi nhận ngày/kì thi vào lịch sử sử dụng của tất cả câu hỏi trong đề này để hệ thống tự cảnh báo và tránh bốc lại trong 12 tháng tới.'
+    },
+    btnCopyAllExam: {
+      title: 'Sao chép nhanh toàn bộ đề gốc',
+      desc: 'Chép văn bản toàn bộ câu hỏi và đáp án của đề đang mở vào clipboard để dán sang Zalo hoặc tài liệu khác.'
+    },
+    chkShowSlotSol: {
+      title: 'Hiện / Ẩn lời giải chi tiết từng vị trí',
+      desc: 'Bật để đọc đáp án và hướng dẫn giải ngay dưới mỗi câu hỏi trong danh sách Đề gốc; tắt để giao diện gọn hơn.'
+    },
+    chkAvoidUsed12m: {
+      title: 'Tránh bốc lại câu đã thi trong 12 tháng',
+      desc: 'Khi bốc tự động từ Ngân hàng, ưu tiên bỏ qua các câu đã được chốt thi trong vòng 1 năm gần đây để đề luôn mới.'
+    },
+    chkApprovedBankOnly: {
+      title: 'Chỉ bốc câu hỏi đã duyệt ✅ Chuẩn Tổ',
+      desc: 'Khóa nguồn bốc tự động chỉ lấy các câu hỏi đã được Tổ trưởng thẩm định đạt chuẩn, không lấy câu còn ở trạng thái Bản nháp.'
+    },
+    btnMixSetOfficial: {
+      title: 'Trộn mã đề cho Đề chính thức',
+      desc: 'Chọn nguồn trộn là bộ Đề chính thức.'
+    },
+    btnMixSetBackup: {
+      title: 'Trộn mã đề cho Đề dự phòng',
+      desc: 'Chọn nguồn trộn là bộ Đề dự phòng.'
+    },
+    btnGenerateVariants: {
+      title: 'Trộn sinh các mã đề mới',
+      desc: 'Tự động hoán vị thứ tự câu hỏi trong từng phần và đảo vị trí 4 phương án A/B/C/D (giữ nguyên cấu trúc phần & câu trả lời ngắn/tự luận) để tạo nhiều mã đề.'
+    },
+    selPreviewVariant: {
+      title: 'Chọn mã đề cần xem trước khổ A4',
+      desc: 'Chuyển nhanh xem trước từng mã đề (ví dụ 101, 102, 103, 104) kèm bảng đáp án tương ứng.'
+    },
+    btnDownloadThisExamDocx: {
+      title: 'Tải Word (.docx) mã đề đang xem',
+      desc: 'Xuất riêng file Word của mã đề đang chọn, trình bày chuẩn khổ A4 sẵn sàng in.'
+    },
+    btnDownloadThisKeyDocx: {
+      title: 'Tải Word (.docx) Đáp án & Lời giải',
+      desc: 'Xuất riêng file Word Hướng dẫn chấm – Đáp án – Lời giải chi tiết của mã đề đang chọn.'
+    },
+    btnPrintExamPreview: {
+      title: 'In trực tiếp / Lưu PDF từ trình duyệt',
+      desc: 'Mở hộp thoại in chuẩn khổ giấy A4 (tự ẩn menu, thanh công cụ và giữ nguyên công thức KaTeX sắc nét).'
+    },
+    btnExamReviewMinutes: {
+      title: 'Xuất Biên bản thẩm định đề (.docx)',
+      desc: 'Tự động tạo Biên bản họp/thẩm định đề kiểm tra của Tổ chuyên môn theo thông tin hồ sơ đề.'
+    },
+    btnExamExportExcel: {
+      title: 'Xuất file Excel bảng đáp án chấm thi',
+      desc: 'Tạo bảng tính .xlsx tổng hợp đáp án của tất cả các mã đề (tương thích phần mềm chấm trắc nghiệm TNMaker / QM / Azota).'
+    },
+    btnReAuditExam: {
+      title: 'Kiểm tra lại các lỗi kỹ thuật của đề',
+      desc: 'Rà soát tự động tổng điểm, thiếu câu hỏi, trùng phương án, thiếu đáp án và sự khớp nhau giữa Đề với Ma trận.'
+    },
+    btnReviewAiExam: {
+      title: 'AI phản biện chất lượng toàn bộ đề',
+      desc: 'Nhờ AI đóng vai giáo viên phản biện đánh giá độ phân hóa, tính thực tiễn và chỉ ra các điểm cần hoàn thiện.'
+    },
+    btnAiFixAuditWarnings: {
+      title: 'AI tự động sửa các cảnh báo của đề',
+      desc: 'Cho phép AI xử lý nhanh các cảnh báo kỹ thuật vừa phát hiện (thiếu đáp án, sai ký hiệu, câu chưa chuẩn).'
+    },
+    btnGoExport: {
+      title: 'Sang Bước 5: Xuất Word / Excel & Ôn tập',
+      desc: 'Mở trung tâm xuất trọn gói hồ sơ, phiếu tô 2025, đề ôn tập Online và phân tích phổ điểm.'
+    },
+    btnPreviewGoExport: {
+      title: 'Sang Bước 5 để xuất trọn bộ nhiều mã đề',
+      desc: 'Chuyển nhanh sang Tab Xuất bản để tải gộp Ma trận + Đặc tả + tất cả mã đề + Đáp án.'
+    },
+    examWordFormulaMode: {
+      title: 'Chế độ công thức khi xuất Word',
+      desc: 'Chọn OMML chuẩn Word (chỉnh sửa trực tiếp bằng Equation trên Word) hoặc MathType/Văn bản thuần phù hợp máy in của trường.'
+    },
+    examExcelFormat: {
+      title: 'Định dạng file Excel đáp án',
+      desc: 'Chọn mẫu bảng đáp án chuẩn Tổ chuyên môn hoặc mẫu nhập nhanh vào phần mềm chấm trắc nghiệm.'
+    },
+
+    // Tab 5: Xuất bản & Ôn tập
+    btnGoTab4Review: {
+      title: 'Quay lại Tab 4 xem trước đề',
+      desc: 'Trở về Tab Đề gốc & Trộn mã đề để rà soát hoặc trộn lại mã đề trước khi tải file.'
+    },
+    selMatrixOrient: {
+      title: 'Chọn hướng giấy Phụ lục I (Ma trận)',
+      desc: 'Nên chọn Khổ ngang (Landscape) nếu Ma trận có nhiều cột để bảng hiển thị thoáng, không bị xuống dòng.'
+    },
+    exMatrix: {
+      title: 'Tải file Word Phụ lục I (Ma trận)',
+      desc: 'Xuất file .docx bảng Ma trận đề kiểm tra theo đúng mẫu Công văn 7991.'
+    },
+    selSpecOrient: {
+      title: 'Chọn hướng giấy Phụ lục II (Bảng đặc tả)',
+      desc: 'Chọn Khổ ngang hoặc Khổ dọc tùy lượng chữ Yêu cầu cần đạt trong bảng đặc tả.'
+    },
+    exSpec: {
+      title: 'Tải file Word Phụ lục II (Bảng đặc tả)',
+      desc: 'Xuất file .docx Bảng đặc tả chi tiết kèm mã vị trí câu hỏi và khung ký duyệt.'
+    },
+    exportWordFormulaMode: {
+      title: 'Định dạng công thức Toán/Tin trong Word',
+      desc: 'Mặc định dùng OMML (Equation chuẩn Microsoft Word) để công thức đẹp, không vỡ font và sửa trực tiếp được.'
+    },
+    exAllInOne: {
+      title: 'Tải Trọn bộ Hồ sơ đề thi (1 file Word)',
+      desc: 'Gộp đủ Ma trận + Bảng đặc tả + Đề gốc + tất cả Mã đề đã trộn + Đáp án & Hướng dẫn chấm vào một bộ hồ sơ hoàn chỉnh.'
+    },
+    exMinutes: {
+      title: 'Tải Biên bản phản biện / duyệt đề (.docx)',
+      desc: 'Xuất mẫu Biên bản thẩm định đề kiểm tra của Tổ Toán – Tin với đầy đủ thông tin kì thi và chữ ký.'
+    },
+    exportExcelExamSet: {
+      title: 'Chọn bộ đề xuất Excel đáp án',
+      desc: 'Chọn xuất bảng đáp án cho Đề chính thức hay Đề dự phòng.'
+    },
+    exportExcelFormat: {
+      title: 'Chọn mẫu file Excel chấm thi',
+      desc: 'Lựa chọn bố cục sheet Excel phù hợp với phần mềm chấm phiếu trắc nghiệm đang dùng tại trường.'
+    },
+    exXlsx: {
+      title: 'Tải file Excel đáp án chấm thi (.xlsx)',
+      desc: 'Xuất bảng đáp án toàn bộ các mã đề phục vụ chấm trắc nghiệm tự động hoặc lưu hồ sơ tổ.'
+    },
+    exportOmrExamSet: {
+      title: 'Chọn bộ đề tạo Phiếu tô 2025',
+      desc: 'Chọn in Phiếu tô trắc nghiệm theo cấu trúc số câu của Đề chính thức hay Đề dự phòng.'
+    },
+    exOmrPrint: {
+      title: 'In ngay Phiếu tô Trắc nghiệm chuẩn 2025',
+      desc: 'Mở bản in khổ A4 chuẩn 3 phần (Phần I: ABCD, Phần II: Đúng/Sai a–d, Phần III: Tô số Trả lời ngắn) + SBD & Mã đề, tự khớp số câu thực tế.'
+    },
+    exOmrHtml: {
+      title: 'Tải file Phiếu tô 2025 (.html)',
+      desc: 'Lưu file HTML độc lập để mở in trên bất kỳ máy tính nào tại phòng photocopy mà không cần cài phần mềm.'
+    },
+    exportPracticeSet: {
+      title: 'Chọn bộ đề xuất Ôn tập / Kiểm tra Online',
+      desc: 'Chọn bộ Đề chính thức hoặc Đề dự phòng để chuyển sang đề luyện tập trực tuyến cho học sinh.'
+    },
+    exOnlinePractice: {
+      title: 'Xuất Đề Online tự chấm (.html) gửi Zalo',
+      desc: 'Tạo 1 file HTML tự chạy (không cần mạng/tài khoản) có đồng hồ đếm ngược, tự chấm điểm đúng công thức Bộ GD&ĐT 2025 và hiện lời giải chi tiết — cực tiện cho học sinh PTDTNT tự học tối.'
+    },
+    exAzota: {
+      title: 'Xuất file định dạng Azota (.txt)',
+      desc: 'Tạo văn bản chuẩn cú pháp Azota (kèm đáp án gạch chân/đánh dấu) để tải lên hệ thống giao bài tập Azota trong 10 giây.'
+    },
+    exGoogleCsv: {
+      title: 'Xuất bảng Google Forms / Quizizz (.csv)',
+      desc: 'Xuất file CSV chuẩn UTF-8 (có BOM không lỗi tiếng Việt) để nhập nhanh vào Quizizz, Blooket hoặc Google Sheets/Forms.'
+    },
+    inpScoreCsv: {
+      title: 'Nhập bảng điểm lớp từ file CSV/Excel',
+      desc: 'Chọn file CSV xuất từ Azota, QM hoặc sổ điểm để hệ thống tự động thống kê phổ điểm và phát hiện câu hỏi học sinh hay sai.'
+    },
+    taClassScores: {
+      title: 'Dán nhanh cột điểm hoặc bảng chấm',
+      desc: 'Có thể dán trực tiếp danh sách điểm số (mỗi em 1 dòng hoặc bảng chấm từng câu) để phân tích ngay mà không cần tạo file.'
+    },
+    inpClassSize: {
+      title: 'Sĩ số lớp (tùy chọn)',
+      desc: 'Nhập sĩ số lớp để tính chính xác tỷ lệ % học sinh đạt Giỏi, Khá, Đạt và Chưa đạt.'
+    },
+    btnAnalyzeScores: {
+      title: 'Phân tích phổ điểm & Câu sai nhiều',
+      desc: 'Tự động vẽ biểu đồ phổ điểm, tính điểm trung bình, tỷ lệ đạt yêu cầu và liệt kê các bài học/câu hỏi học sinh yếu nhất cần phụ đạo.'
+    },
+    btnGenRemedialHtml: {
+      title: 'Sinh Phiếu phụ đạo Online tự chấm (.html)',
+      desc: 'Tự động bốc câu hỏi củng cố (ưu tiên mức Biết – Hiểu) đúng những bài học lớp làm sai nhiều nhất để gửi học sinh luyện lại.'
+    },
+    btnGenRemedialAzota: {
+      title: 'Sinh Phiếu phụ đạo chuẩn Azota (.txt)',
+      desc: 'Xuất bộ câu hỏi phụ đạo theo lỗ hổng kiến thức của lớp sang file Azota để giao bài tập về nhà ngay.'
+    },
+    btnGoAccountFromExport: {
+      title: 'Mở Tab Tài khoản & Cài đặt',
+      desc: 'Chuyển về Tab đầu tiên để thay đổi API Key AI, sao lưu dữ liệu hoặc quản lý đồng bộ Đám mây.'
+    },
+
+    // Tab 6: Ngân hàng câu hỏi
+    btnNewQuestion: {
+      title: 'Soạn thủ công 1 câu hỏi mới',
+      desc: 'Mở biểu mẫu thêm câu hỏi mới (hỗ trợ LaTeX, ảnh/hình vẽ SVG, 4 dạng câu hỏi CV 7991) và tự động lưu lên Ngân hàng Đám mây.'
+    },
+    btnImportBankFile: {
+      title: 'Nhập câu hỏi từ file PDF / Word / TeX',
+      desc: 'Mở trình đọc đề thông minh để bóc tách hàng loạt câu hỏi từ tài liệu có sẵn và nạp trực tiếp vào Ngân hàng.'
+    },
+    btnBankImportTemplate: {
+      title: 'Tải file mẫu nhập Ngân hàng',
+      desc: 'Tải mẫu định dạng chuẩn giúp soạn thảo hoặc chuyển đổi câu hỏi hàng loạt chính xác 100%.'
+    },
+    btnCoverageHeatmap: {
+      title: 'Bản đồ độ phủ Ngân hàng câu hỏi',
+      desc: 'Xem ma trận nhiệt (Bài học × Dạng câu × Mức độ) phát hiện ngay chương/bài nào đang thiếu câu hỏi và sao chép danh sách phân công Tổ chuyên môn lên Zalo.'
+    },
+    btnAiClassifyLevels: {
+      title: 'AI tự phân loại Bài học & Mức độ',
+      desc: 'Dùng AI gán lại đúng Bài học và mức độ nhận thức (Biết / Hiểu / Vận dụng) cho các câu hỏi chưa phân loại chuẩn.'
+    },
+    btnAiReviewBank: {
+      title: 'AI rà soát chất lượng Ngân hàng',
+      desc: 'Nhờ AI kiểm tra chính tả, công thức toán, tính đúng đắn của đáp án và đề xuất chỉnh sửa cho bộ câu hỏi đang lọc.'
+    },
+    btnDuplicateReviewBank: {
+      title: 'Rà soát câu hỏi trùng nội dung toàn Ngân hàng',
+      desc: 'Quét tự động mọi cặp câu hỏi trùng lặp hoặc gần giống nhau trong Ngân hàng; hỗ trợ gộp/xóa câu trùng hoặc nhờ AI viết câu thay thế.'
+    },
+    btnOpenExportBankModal: {
+      title: 'Xuất Ngân hàng câu hỏi ra Word / JSON',
+      desc: 'Tải về bộ câu hỏi đang lọc thành file Word (kèm đáp án/lời giải) hoặc file JSON chia sẻ cho đồng nghiệp.'
+    },
+    inpImportBankJson: {
+      title: 'Nhập Ngân hàng từ file JSON',
+      desc: 'Nạp nhanh file ngân hàng .json do đồng nghiệp chia sẻ (tự động lọc bỏ các câu trùng).'
+    },
+    fltSubject: {
+      title: 'Lọc theo Môn học',
+      desc: 'Hiển thị riêng câu hỏi của môn Toán, Tin học hoặc Tất cả các môn.'
+    },
+    fltGrade: {
+      title: 'Lọc theo Khối lớp',
+      desc: 'Chọn khối lớp (6 đến 12) để thu hẹp danh sách câu hỏi.'
+    },
+    fltChapter: {
+      title: 'Lọc theo Chương / Chủ đề',
+      desc: 'Lọc nhanh theo từng Chương trong chương trình GDPT 2018.'
+    },
+    fltUnit: {
+      title: 'Lọc theo Bài học cụ thể',
+      desc: 'Xem chính xác các câu hỏi thuộc 1 bài học (đơn vị kiến thức).'
+    },
+    fltType: {
+      title: 'Lọc theo Dạng câu hỏi CV 7991',
+      desc: 'Lọc riêng TN 4 chọn (MC), Đúng/Sai (TF), Trả lời ngắn (SA) hoặc Tự luận (Essay).'
+    },
+    fltLevel: {
+      title: 'Lọc theo Mức độ nhận thức',
+      desc: 'Lọc riêng câu mức Biết, Hiểu hoặc Vận dụng.'
+    },
+    fltApproval: {
+      title: 'Lọc trạng thái kiểm duyệt Tổ chuyên môn',
+      desc: 'Phân tách rõ câu đã duyệt "✅ Chuẩn Tổ" (dùng ra đề thi chính thức) và câu "📝 Bản nháp" (mới nhập/cần thẩm định).'
+    },
+    fltUsage: {
+      title: 'Lọc theo lịch sử đã thi 12 tháng',
+      desc: 'Tìm nhanh các câu "Chưa dùng" hoặc "Đã thi trong 12 tháng" để kiểm soát độ mới của đề.'
+    },
+    fltSearch: {
+      title: 'Tìm kiếm theo từ khóa trong nội dung câu hỏi',
+      desc: 'Gõ bất kỳ cụm từ, công thức hoặc tên bài nào để lọc tức thì (tự giảm độ trễ giúp gõ mượt trên kho lớn).'
+    },
+    selBankPageSize: {
+      title: 'Số câu hỏi hiển thị trên mỗi trang',
+      desc: 'Điều chỉnh số lượng câu/trang để duyệt nhanh và giữ giao diện luôn mượt mà.'
+    },
+    btnViewCards: {
+      title: 'Chế độ xem dạng Thẻ chi tiết',
+      desc: 'Hiển thị đầy đủ nội dung câu hỏi, phương án, hình vẽ và đáp án trực quan.'
+    },
+    btnViewTable: {
+      title: 'Chế độ xem dạng Bảng gọn',
+      desc: 'Hiển thị dạng bảng rút gọn để duyệt nhanh số lượng lớn câu hỏi và chọn hàng loạt.'
+    },
+    btnSyncLocalToCloud: {
+      title: 'Đồng bộ câu hỏi mới lên Đám mây',
+      desc: 'Đẩy toàn bộ câu hỏi vừa thêm trên máy lên Firestore để các giáo viên khác trong Tổ cùng sử dụng.'
+    },
+    chkAutoAiOcr: {
+      title: 'Tự động dùng AI OCR & rà soát khi thả PDF',
+      desc: 'Khi bật, file PDF scan/ảnh hoặc đề phức tạp sẽ tự động được AI đọc công thức toán, chuẩn hóa LaTeX và phân loại mức độ.'
+    },
+    chkAutoSaveCloud: {
+      title: 'Tự động lưu lên Ngân hàng Đám mây',
+      desc: 'Khi bật, các câu hỏi mới nạp từ file PDF/Word sẽ lập tức được đồng bộ lên Firestore dùng chung của Tổ.'
+    },
+    btnBulkApply: {
+      title: 'Áp dụng thay đổi hàng loạt',
+      desc: 'Cập nhật cùng lúc Môn, Lớp, Bài học hoặc Mức độ cho tất cả các câu hỏi đang được tích chọn.'
+    },
+    btnBulkApproveDept: {
+      title: 'Duyệt hàng loạt sang ✅ Chuẩn Tổ',
+      desc: 'Quyền Tổ trưởng: phê duyệt nhanh tất cả câu hỏi đang tích chọn vào kho Chuẩn Tổ dùng cho đề thi chính thức.'
+    },
+    btnBulkDraftDept: {
+      title: 'Chuyển hàng loạt về 📝 Bản nháp',
+      desc: 'Quyền Tổ trưởng: rút các câu hỏi đang tích chọn về trạng thái Bản nháp để rà soát chỉnh sửa thêm.'
+    },
+    btnBulkAiClassify: {
+      title: 'AI phân loại hàng loạt câu đã chọn',
+      desc: 'Nhờ AI đọc và tự gán đúng Bài học & Mức độ nhận thức cho các câu đang tích chọn.'
+    },
+    btnBulkAiReview: {
+      title: 'AI rà soát lỗi hàng loạt câu đã chọn',
+      desc: 'Kiểm tra đáp án, lời giải và công thức cho toàn bộ các câu đang tích chọn.'
+    },
+    btnBulkExportSelected: {
+      title: 'Xuất riêng các câu đang tích chọn',
+      desc: 'Tải về Word hoặc JSON chỉ gồm những câu hỏi thầy/cô vừa đánh dấu.'
+    },
+    btnBulkDelete: {
+      title: 'Xóa hàng loạt câu đã chọn',
+      desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trên Đám mây chỉ xóa được câu do mình tạo hoặc bằng quyền Tổ trưởng).'
+    }
+  };
+
+  // Bộ khớp theo CSS class cho các phần tử sinh động trong bảng/danh sách
+  const HELP_BY_CLASS = [
+    {
+      selector: '.auto-pdf-dropzone',
+      help: {
+        title: 'Khu vực Kéo – Thả nhiều file PDF / Word đề thi',
+        desc: 'Kéo thả 1 hoặc nhiều file .pdf (kể cả định dạng iExam, đề tổng hợp lời giải) hoặc bấm vào đây để chọn file. Hệ thống tự tách câu hỏi, phân loại và lưu vào Ngân hàng.'
+      }
+    },
+    {
+      selector: '.btn-slot-pick',
+      help: {
+        title: 'Đổi / Chọn câu hỏi khác cho vị trí này',
+        desc: 'Mở danh sách các câu hỏi cùng Bài học – Dạng câu – Mức độ trong Ngân hàng để thầy/cô tự chọn câu ưng ý nhất thay vào vị trí này.'
+      }
+    },
+    {
+      selector: '.btn-approve-q',
+      help: {
+        title: 'Duyệt Chuẩn Tổ / Chuyển về Bản nháp',
+        desc: 'Quyền Tổ trưởng: bấm để phê duyệt câu hỏi đạt ✅ Chuẩn Tổ (dùng ra đề chính thức) hoặc chuyển lại 📝 Bản nháp.'
+      }
+    },
+    {
+      selector: '.btn-view-q',
+      help: {
+        title: 'Xem chi tiết & Lời giải câu hỏi',
+        desc: 'Mở cửa sổ xem đầy đủ đề bài, hình vẽ, đáp án, lời giải chi tiết và lịch sử các kì thi đã dùng câu này.'
+      }
+    },
+    {
+      selector: '.btn-copy-q',
+      help: {
+        title: 'Sao chép nội dung câu hỏi',
+        desc: 'Chép nhanh đề bài và các phương án vào bộ nhớ tạm để dán sang tài liệu khác.'
+      }
+    },
+    {
+      selector: '.btn-edit-q',
+      help: {
+        title: 'Chỉnh sửa câu hỏi',
+        desc: 'Sửa đề bài, công thức LaTeX, phương án, đáp án, lời giải hoặc gán lại Bài học/Mức độ rồi tự động cập nhật lên Đám mây.'
+      }
+    },
+    {
+      selector: '.btn-del-q',
+      help: {
+        title: 'Xóa câu hỏi khỏi Ngân hàng',
+        desc: 'Xóa bỏ câu hỏi này khỏi kho cục bộ và Đám mây (chỉ chủ sở hữu câu hỏi hoặc Tổ trưởng mới có quyền xóa trên Đám mây).'
+      }
+    },
+    {
+      selector: '.btn-cp-load',
+      help: {
+        title: 'Mở hồ sơ Đám mây để kiểm tra / soạn tiếp',
+        desc: 'Tải hồ sơ đề này vào không gian làm việc hiện tại để xem Ma trận, Đặc tả, Đề gốc hoặc tiếp tục chỉnh sửa.'
+      }
+    },
+    {
+      selector: '.btn-cp-approve',
+      help: {
+        title: 'Duyệt chốt in hồ sơ đề',
+        desc: 'Quyền Tổ trưởng: xác nhận hồ sơ đề đạt chuẩn CV 7991, cho phép in ấn và lưu lịch sử duyệt trên Đám mây.'
+      }
+    },
+    {
+      selector: '.btn-cp-revise',
+      help: {
+        title: 'Ghi nhận xét / Yêu cầu giáo viên chỉnh sửa',
+        desc: 'Quyền Tổ trưởng: gửi ghi chú góp ý cụ thể để giáo viên biết vị trí cần điều chỉnh trước khi duyệt lại.'
+      }
+    },
+    {
+      selector: '.btn-cp-delete',
+      help: {
+        title: 'Xóa hồ sơ trên Đám mây',
+        desc: 'Gỡ bỏ bản lưu hồ sơ đề này khỏi Đám mây (bản lưu cục bộ trên máy cá nhân vẫn được giữ nguyên).'
+      }
+    },
+    {
+      selector: '.btn-cp-tab',
+      help: {
+        title: 'Lọc danh sách hồ sơ đề trên Đám mây',
+        desc: 'Xem nhanh theo trạng thái: Tất cả, Chờ Tổ trưởng duyệt, Đã duyệt chốt in hoặc Cần chỉnh sửa.'
+      }
+    },
+    {
+      selector: '.btn-acc-adm-approve',
+      help: {
+        title: 'Phê duyệt tài khoản Gmail này',
+        desc: 'Cấp quyền sử dụng hệ thống ngay lập tức; màn hình chờ trên máy giáo viên sẽ tự động mở khóa.'
+      }
+    },
+    {
+      selector: '.btn-acc-adm-reject',
+      help: {
+        title: 'Từ chối / Thu hồi quyền sử dụng',
+        desc: 'Tạm khóa truy cập của tài khoản Gmail này kèm ghi chú lý do (có thể duyệt mở lại sau nếu cần).'
+      }
+    },
+    {
+      selector: '.btn-acc-adm-delete',
+      help: {
+        title: 'Xóa vĩnh viễn tài khoản khỏi danh sách',
+        desc: 'Xóa hồ sơ tài khoản Gmail này và khóa quyền truy cập hệ thống ngay lập tức.'
+      }
+    },
+    {
+      selector: '.btn-acc-adm-tab',
+      help: {
+        title: 'Lọc danh sách giáo viên theo trạng thái duyệt',
+        desc: 'Chuyển nhanh giữa các nhóm: Chờ duyệt, Đã duyệt, Từ chối hoặc Tất cả.'
+      }
+    },
+    {
+      selector: '.topic-pill',
+      help: {
+        title: 'Lọc nhanh theo Chương / Chủ đề',
+        desc: 'Bấm để hiển thị các bài học thuộc chương này trong danh sách chọn phạm vi kiểm tra.'
+      }
+    },
+    {
+      selector: '.lesson-chip',
+      help: {
+        title: 'Chọn / Bỏ chọn bài học vào phạm vi đề',
+        desc: 'Bấm vào bài học để đưa vào hoặc bỏ khỏi Ma trận đề kiểm tra. Có thể chỉnh số tiết/trọng số ngay bên cạnh.'
+      }
+    },
+    {
+      selector: '.chip-qty-box',
+      help: {
+        title: 'Số tiết thực dạy của bài học',
+        desc: 'Nhập số tiết thực dạy để hệ thống tính tỷ lệ phần trăm phân bổ điểm hợp lý theo phân phối chương trình.'
+      }
+    },
+    {
+      selector: '.cell-input',
+      help: {
+        title: 'Nhập số câu hỏi cho ô Ma trận',
+        desc: 'Nhập số câu hỏi (0, 1, 2...) cho đúng Bài học, Dạng câu và Mức độ tại ô này. Tổng điểm và tỷ lệ % tự cập nhật ngay.'
+      }
+    },
+    {
+      selector: '.spec-code-tag',
+      help: {
+        title: 'Mã vị trí câu hỏi trong Đề gốc',
+        desc: 'Ký hiệu đối chiếu giữa Bảng đặc tả và Đề gốc (ví dụ: C1, C2 = TN nhiều lựa chọn; ĐS1 = Đúng/Sai; TLN1 = Trả lời ngắn; TL1 = Tự luận).'
+      }
+    },
+    {
+      selector: '.stat-pill',
+      help: {
+        title: 'Chỉ số chuẩn hóa đề thi CV 7991',
+        desc: 'Màu xanh là Tổng điểm đạt chuẩn 10,0 điểm; màu đỏ báo tổng điểm đang thừa hoặc thiếu so với 10,0 điểm (cần chỉnh lại ở Tab 2: Ma trận).'
+      }
+    }
+  ];
+
+  // ===== TRẠNG THÁI BẬT/TẮT GỢI Ý RÊ CHUỘT =====
+  function isHoverHintsEnabled() {
+    try {
+      const st = ExamApp.Store && typeof ExamApp.Store.getState === 'function' ? ExamApp.Store.getState() : null;
+      if (!st || !st.settings) return true;
+      return st.settings.showHoverHints !== false;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function setHoverHintsEnabled(enabled) {
+    try {
+      const st = ExamApp.Store && typeof ExamApp.Store.getState === 'function' ? ExamApp.Store.getState() : null;
+      if (st) {
+        st.settings = st.settings || {};
+        st.settings.showHoverHints = Boolean(enabled);
+        ExamApp.Store.save();
+      }
+    } catch (e) {}
+    if (!enabled) hideTooltip();
+  }
+
+  // ===== ENGINE TOOLTIP NỔI KHI RÊ CHUỘT =====
+  let tooltipEl = null;
+  let showTimer = null;
+  let activeTarget = null;
+  let initialized = false;
+  let lastPointerWasTouch = false;
+
+  function ensureTooltipEl() {
+    if (tooltipEl && document.body.contains(tooltipEl)) return tooltipEl;
+    tooltipEl = document.getElementById('appHoverTooltip');
+    if (!tooltipEl) {
+      tooltipEl = document.createElement('div');
+      tooltipEl.id = 'appHoverTooltip';
+      tooltipEl.className = 'app-hover-tooltip no-print';
+      tooltipEl.setAttribute('role', 'tooltip');
+      tooltipEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tooltipEl);
+    }
+    return tooltipEl;
+  }
+
+  function stashNativeTitle(el) {
+    if (!el || !el.getAttribute) return '';
+    const existing = el.getAttribute('title');
+    if (existing && existing.trim()) {
+      el.dataset.origTitle = existing.trim();
+      el.removeAttribute('title');
+    }
+    return el.dataset ? (el.dataset.origTitle || '') : '';
+  }
+
+  function resolveHelpForElement(startEl) {
+    let el = startEl;
+    let depth = 0;
+    while (el && el !== document.body && el !== document.documentElement && depth < 6) {
+      if (el.nodeType === 1) {
+        if (el.id === 'appHoverTooltip') return null;
+
+        // 1. Custom data-help attribute
+        if (el.dataset && el.dataset.help) {
+          stashNativeTitle(el);
+          return {
+            target: el,
+            title: el.dataset.helpTitle || (el.textContent || '').trim().slice(0, 60) || 'Hướng dẫn',
+            desc: el.dataset.help,
+            tip: el.dataset.helpTip || ''
+          };
+        }
+
+        // 2. Nav tab buttons
+        const tabKey = el.getAttribute && el.getAttribute('data-tab');
+        if (tabKey && el.classList && el.classList.contains('nav-btn') && HELP_BY_TAB[tabKey]) {
+          stashNativeTitle(el);
+          return Object.assign({ target: el }, HELP_BY_TAB[tabKey]);
+        }
+
+        // 3. Exact ID lookup
+        if (el.id && HELP_BY_ID[el.id]) {
+          stashNativeTitle(el);
+          return Object.assign({ target: el }, HELP_BY_ID[el.id]);
+        }
+
+        // 4. Class matcher
+        for (let i = 0; i < HELP_BY_CLASS.length; i++) {
+          const item = HELP_BY_CLASS[i];
+          if (el.matches && el.matches(item.selector)) {
+            stashNativeTitle(el);
+            return Object.assign({ target: el }, item.help);
+          }
+        }
+
+        // 5. Fallback to native title on interactive elements
+        const origTitle = stashNativeTitle(el);
+        if (origTitle) {
+          const labelTxt = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+          const titleHead = labelTxt && labelTxt.length <= 48 && labelTxt !== origTitle ? labelTxt : 'Gợi ý sử dụng';
+          return {
+            target: el,
+            title: titleHead,
+            desc: origTitle,
+            tip: ''
+          };
+        }
+      }
+      el = el.parentElement;
+      depth++;
+    }
+    return null;
+  }
+
+  function positionTooltip(targetEl) {
+    const tip = ensureTooltipEl();
+    if (!targetEl || !tip) return;
+
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const pad = 12;
+    const gap = 10;
+
+    const rect = targetEl.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    const tw = tipRect.width || 280;
+    const th = tipRect.height || 76;
+
+    const targetCenterX = rect.left + rect.width / 2;
+    let left = targetCenterX - tw / 2;
+    if (left < pad) left = pad;
+    if (left + tw > vw - pad) left = Math.max(pad, vw - pad - tw);
+
+    let top = rect.bottom + gap;
+    let placeAbove = false;
+    if (top + th > vh - pad && rect.top - gap - th >= pad) {
+      top = rect.top - gap - th;
+      placeAbove = true;
+    } else if (top + th > vh - pad) {
+      top = Math.max(pad, vh - pad - th);
+    }
+
+    const arrowX = Math.max(16, Math.min(tw - 16, targetCenterX - left));
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+    tip.style.setProperty('--arrow-x', `${Math.round(arrowX)}px`);
+    tip.classList.toggle('is-above', placeAbove);
+    tip.classList.toggle('is-below', !placeAbove);
+  }
+
+  function showTooltip(info) {
+    if (!info || !info.target || !isHoverHintsEnabled()) return;
+    if (!document.body.contains(info.target)) return;
+
+    const tip = ensureTooltipEl();
+    const esc = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml)
+      ? ExamApp.MathRenderer.escapeHtml
+      : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    tip.innerHTML = `
+      <div class="tt-title">${esc(info.title || 'Gợi ý sử dụng')}</div>
+      <div class="tt-desc">${esc(info.desc || '')}</div>
+      ${info.tip ? `<div class="tt-tip">💡 ${esc(info.tip)}</div>` : ''}
+    `;
+
+    activeTarget = info.target;
+    tip.setAttribute('aria-hidden', 'false');
+    tip.classList.add('visible');
+    positionTooltip(info.target);
+  }
+
+  function hideTooltip() {
+    if (showTimer) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
+    activeTarget = null;
+    if (tooltipEl) {
+      tooltipEl.classList.remove('visible');
+      tooltipEl.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function scheduleShow(target, immediate) {
+    if (!isHoverHintsEnabled() || lastPointerWasTouch) return;
+    const info = resolveHelpForElement(target);
+    if (!info) {
+      if (activeTarget) hideTooltip();
+      return;
+    }
+    if (activeTarget === info.target && tooltipEl && tooltipEl.classList.contains('visible')) {
+      return;
+    }
+    if (showTimer) {
+      clearTimeout(showTimer);
+      showTimer = null;
+    }
+    if (immediate) {
+      showTooltip(info);
+    } else {
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        showTooltip(info);
+      }, 140);
+    }
+  }
+
+  function initHoverTooltips() {
+    if (initialized) return;
+    initialized = true;
+    ensureTooltipEl();
+
+    document.addEventListener('pointerdown', (e) => {
+      lastPointerWasTouch = (e.pointerType === 'touch');
+      hideTooltip();
+    }, true);
+
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+        lastPointerWasTouch = false;
+      }
+    }, { passive: true });
+
+    document.addEventListener('mouseover', (e) => {
+      if (lastPointerWasTouch) return;
+      scheduleShow(e.target, false);
+    }, true);
+
+    document.addEventListener('mouseout', (e) => {
+      if (!activeTarget && !showTimer) return;
+      const related = e.relatedTarget;
+      if (activeTarget && related && activeTarget.contains(related)) return;
+      if (showTimer) {
+        clearTimeout(showTimer);
+        showTimer = null;
+      }
+      if (activeTarget && (!related || !activeTarget.contains(related))) {
+        hideTooltip();
+      }
+    }, true);
+
+    document.addEventListener('focusin', (e) => {
+      if (lastPointerWasTouch) return;
+      // Chỉ hiện khi dùng bàn phím tab hoặc người dùng focus vào nút/select
+      if (e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT')) {
+        scheduleShow(e.target, false);
+      }
+    }, true);
+
+    document.addEventListener('focusout', () => {
+      hideTooltip();
+    }, true);
+
+    document.addEventListener('mousedown', hideTooltip, true);
+    document.addEventListener('click', hideTooltip, true);
+    document.addEventListener('scroll', hideTooltip, true);
+    window.addEventListener('resize', hideTooltip, { passive: true });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideTooltip();
+    });
+  }
+
+  // ===== SỔ TAY HƯỚNG DẪN SỬ DỤNG TÍCH HỢP =====
+  const GUIDE_SECTIONS = [
+    {
+      id: 'quickstart',
+      label: '🚀 Bắt đầu nhanh',
+      html: `
+        <div class="guide-banner">
+          <strong>Chào mừng thầy/cô đến với Hệ thống Soạn đề Kiểm tra GDPT 2018 (CV 7991)</strong> — Tổ Toán – Tin, Trường PTDTNT tỉnh Tây Ninh.
+          Mọi thao tác trên web đều có <strong>gợi ý nổi trực tiếp khi rê chuột tới từng nút/mục</strong>.
+        </div>
+
+        <div class="guide-step-grid">
+          <div class="guide-step-card">
+            <div class="guide-step-num">Bước 1</div>
+            <h4>Đăng nhập Gmail &amp; Chờ phê duyệt</h4>
+            <p>Khi mở web tại địa chỉ <code>nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt</code>, bấm <strong>Đăng nhập bằng tài khoản Gmail</strong>. Tài khoản mới sẽ tự gửi yêu cầu tới Tổ trưởng (<code>Nguyentridtnt01@gmail.com</code>). Ngay khi Tổ trưởng bấm <strong>Duyệt</strong>, màn hình sẽ tự mở khóa.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Bước 2</div>
+            <h4>Nhập 1 API Key AI dùng chung</h4>
+            <p>Vào tab đầu tiên <strong>⚙️ Tài khoản &amp; Cài đặt</strong> → dán 1 khóa AI (khuyên dùng <strong>Google Gemini miễn phí</strong> tại <code>aistudio.google.com/apikey</code>) → bấm <strong>Lưu API Key</strong>. Chỉ nhập 1 lần, dùng cho toàn bộ tính năng AI &amp; đọc OCR PDF ở tất cả các tab.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Bước 3</div>
+            <h4>Chọn hoặc Tạo Hồ sơ đề kiểm tra</h4>
+            <p>Ở thanh menu bên trái, mục <strong>Hồ sơ đề đang soạn</strong> cho phép chọn đề có sẵn hoặc bấm <strong>+ Tạo mới</strong> (chọn Môn Toán/Tin, Khối 6–12, Giữa kì/Cuối kì). Mọi thay đổi được tự động lưu ngay trên trình duyệt.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Mẹo hay</div>
+            <h4>Hỗ trợ chạy Ngoại tuyến &amp; Điện thoại</h4>
+            <p>Có thể mở file <code>Mo_Ung_Dung.bat</code> trên máy tính để soạn đề không cần mạng. Trên điện thoại/máy tính bảng, bấm nút <strong>☰</strong> ở góc trên trái để mở thanh điều hướng mượt mà.</p>
+          </div>
+        </div>
+
+        <div class="guide-quick-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="account">⚙️ Mở Tab Tài khoản &amp; API Key</button>
+          <button type="button" class="btn btn-outline btn-sm" data-guide-jump="setup">1. Bắt đầu soạn đề từ Bước 1</button>
+        </div>
+      `
+    },
+    {
+      id: 'workflow',
+      label: '📝 Quy trình 6 bước CV 7991',
+      html: `
+        <p class="guide-intro">Hệ thống thiết kế theo đúng trình tự Công văn 7991/BGDĐT-GDTrH giúp đồng bộ 100% giữa <strong>Ma trận ↔ Bảng đặc tả ↔ Đề gốc ↔ Các mã đề ↔ Đáp án</strong>:</p>
+        <ol class="guide-flow-list">
+          <li>
+            <strong>Tab 1 – Thiết lập &amp; Thang điểm:</strong>
+            Chọn Môn, Khối lớp, Kì kiểm tra, bộ SGK thống nhất, tích chọn các <em>Bài học</em> thuộc phạm vi kiểm tra và bấm <strong>Áp dụng mẫu chuẩn CV 7991</strong> (tự cân tỷ lệ 40% Biết – 30% Hiểu – 30% Vận dụng và 4 dạng câu: TN 4 chọn, Đúng/Sai, Trả lời ngắn, Tự luận).
+          </li>
+          <li>
+            <strong>Tab 2 – Phụ lục I: Ma trận:</strong>
+            Bấm <strong>Tự động phân bổ</strong> (hoặc dùng <strong>AI gợi ý</strong>) rồi tinh chỉnh số câu trực tiếp trên từng ô. Thanh trên cùng luôn báo màu xanh khi <strong>Tổng điểm = 10,0</strong>.
+          </li>
+          <li>
+            <strong>Tab 3 – Phụ lục II: Bảng đặc tả:</strong>
+            Bấm <strong>Tự động điền toàn bộ YCCĐ chuẩn</strong> để điền Yêu cầu cần đạt đúng chương trình GDPT 2018. Có thể mở <em>Sổ tay YCCĐ</em> để tra cứu hoặc sửa trực tiếp nội dung YCCĐ.
+          </li>
+          <li>
+            <strong>Tab 4 – Đề gốc &amp; Trộn mã đề:</strong>
+            <ul>
+              <li>Bấm <strong>Bốc tự động từ Ngân hàng</strong> (nên bật tích <em>Chỉ bốc câu ✅ Chuẩn Tổ</em> và <em>Tránh lặp 12 tháng</em>) hoặc <strong>Bốc tự động cả Đề chính thức &amp; Dự phòng</strong>.</li>
+              <li>Vị trí nào Ngân hàng chưa đủ câu, bấm <strong>AI sinh bổ sung lỗ hổng</strong> hoặc dùng <strong>AI tạo Đề dự phòng tương đương</strong>.</li>
+              <li>Chạy <strong>Rà soát câu trùng &amp; AI đề xuất thay thế</strong> (khi thay câu mới, Ma trận &amp; Đặc tả tự đồng bộ theo) và <strong>AI chuẩn hóa công thức LaTeX</strong>.</li>
+              <li>Nhập số mã đề (ví dụ 4 mã: 101–104) → bấm <strong>Trộn sinh các mã đề</strong> → xem trước chuẩn khổ giấy A4.</li>
+              <li>Bấm <strong>📤 Gửi Tổ trưởng duyệt</strong> khi hoàn tất, và bấm <strong>🔒 Chốt đề đã thi</strong> sau kì thi để chống lặp trong 12 tháng tới.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Tab 5 – Xuất Word / Excel &amp; Ôn tập:</strong>
+            Tải Trọn bộ Hồ sơ Word (.docx), Excel chấm thi, Phiếu tô 2025, Đề Online tự chấm hoặc phân tích phổ điểm sau khi chấm bài.
+          </li>
+          <li>
+            <strong>Tab 6 – Ngân hàng câu hỏi:</strong>
+            Nơi quản lý, bổ sung đề PDF/Word, kiểm tra độ phủ và rà soát kho câu hỏi dùng chung của cả Tổ.
+          </li>
+        </ol>
+        <div class="guide-quick-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="matrix">2. Mở Phụ lục I: Ma trận</button>
+          <button type="button" class="btn btn-soft btn-sm" data-guide-jump="exam">4. Mở Đề gốc &amp; Trộn mã đề</button>
+        </div>
+      `
+    },
+    {
+      id: 'bank',
+      label: '📚 Ngân hàng & AI',
+      html: `
+        <div class="guide-step-grid">
+          <div class="guide-step-card">
+            <div class="guide-step-num">Kéo – Thả đa file</div>
+            <h4>Nạp đề PDF / Word tự động</h4>
+            <p>Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, kéo-thả 1 hoặc nhiều file PDF (kể cả file tổng hợp lời giải iExam) vào khung thả file. Bật <strong>AI OCR &amp; rà soát</strong> để AI tự bóc công thức toán, đáp án, lời giải và tự động lưu lên Đám mây.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Chống trùng lặp</div>
+            <h4>Rà soát trùng &amp; AI đề xuất câu mới</h4>
+            <p>Bấm <strong>Rà soát trùng nội dung</strong> (có ở cả Tab 4 Đề gốc và Tab 6 Ngân hàng) để phát hiện câu giống nhau. Thầy/cô có thể xóa câu thừa hoặc bấm <strong>AI đề xuất câu thay thế</strong> — hệ thống tự cập nhật lại Ma trận &amp; Đặc tả cho khớp.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Chất lượng Tổ</div>
+            <h4>Chuẩn Tổ (✅) vs Bản nháp (📝)</h4>
+            <p>Câu hỏi mới nhập mặc định ở trạng thái <strong>📝 Bản nháp</strong> (riêng Tổ trưởng tạo sẽ tự đạt <strong>✅ Chuẩn Tổ</strong>). Khi bốc đề thi chính thức ở Tab 4, tích <em>Chỉ bốc câu Chuẩn Tổ</em> để đảm bảo mọi câu đã qua thẩm định.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Lập kế hoạch</div>
+            <h4>Bản đồ độ phủ Ngân hàng</h4>
+            <p>Bấm <strong>🗺️ Bản đồ độ phủ</strong> ở Tab 6 để xem bảng màu trực quan (Đỏ = thiếu nặng, Vàng = cần bổ sung, Xanh = đủ). Bấm <strong>📋 Sao chép phân công Tổ (Zalo)</strong> để gửi danh sách bài thiếu câu hỏi cho nhóm Zalo Tổ Toán – Tin.</p>
+          </div>
+        </div>
+        <div class="guide-quick-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="bank">6. Mở Ngân hàng câu hỏi</button>
+        </div>
+      `
+    },
+    {
+      id: 'export',
+      label: '🖨️ Xuất bản & Phụ đạo',
+      html: `
+        <div class="guide-step-grid">
+          <div class="guide-step-card">
+            <div class="guide-step-num">Hồ sơ in ấn</div>
+            <h4>Word OMML &amp; Excel chấm thi</h4>
+            <p>Xuất file <code>.docx</code> chuẩn công thức <strong>OMML (Equation Word)</strong> chỉnh sửa trực tiếp không lỗi font. Chọn <strong>Tải trọn bộ Hồ sơ</strong> để gộp đủ Ma trận + Đặc tả + Đề + Đáp án, và xuất <strong>Excel (.xlsx)</strong> nhập phần mềm chấm phiếu.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Mẫu Bộ GD&amp;ĐT</div>
+            <h4>Phiếu tô Trắc nghiệm chuẩn 2025</h4>
+            <p>Tự động vẽ Phiếu tô khổ A4 đủ 3 phần: Phần I (A–D), Phần II (Đúng/Sai 4 ý a–d), Phần III (tô số âm/thập phân Trả lời ngắn), kèm ô SBD &amp; Mã đề khớp đúng số câu của đề đang soạn.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Tự học PTDTNT</div>
+            <h4>Đề Online tự chấm, Azota &amp; Quizizz</h4>
+            <p><strong>Đề Online (.html)</strong> chạy trực tiếp trên điện thoại học sinh không cần tài khoản/mạng, có đồng hồ, tự chấm điểm đúng quy tắc Bộ 2025 (Đúng/Sai 0,1–0,25–0,5–1,0) và hiện lời giải. Ngoài ra có xuất <strong>Azota (.txt)</strong> và <strong>Google Forms/Quizizz (.csv)</strong>.</p>
+          </div>
+          <div class="guide-step-card">
+            <div class="guide-step-num">Sau kiểm tra</div>
+            <h4>Phân tích phổ điểm → Phiếu phụ đạo</h4>
+            <p>Dán danh sách điểm lớp hoặc tải file CSV kết quả ở cuối Tab 5 → bấm <strong>Phân tích phổ điểm</strong> để xem thống kê và tự động sinh <strong>Phiếu phụ đạo</strong> (HTML tự chấm hoặc Azota) tập trung vào đúng bài học lớp yếu nhất.</p>
+          </div>
+        </div>
+        <div class="guide-quick-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="export">5. Mở Tab Xuất Word / Excel &amp; Ôn tập</button>
+        </div>
+      `
+    },
+    {
+      id: 'admin',
+      label: '👑 Dành cho Tổ trưởng',
+      html: `
+        <div class="guide-banner" style="background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;">
+          Tài khoản Quản trị viên duy nhất: <code>Nguyentridtnt01@gmail.com</code> — đăng nhập thẳng không qua màn hình chờ, toàn quyền quản trị người dùng, hồ sơ đề và ngân hàng chuẩn Tổ.
+        </div>
+        <ol class="guide-flow-list">
+          <li>
+            <strong>Duyệt / Thu hồi / Xóa tài khoản Gmail:</strong>
+            Mở <strong>⚙️ Tab Tài khoản &amp; Cài đặt</strong> → mục <em>Quản trị: Duyệt &amp; Xóa tài khoản người dùng</em>. Bấm <strong>✅ Duyệt</strong> để mở khóa ngay cho đồng nghiệp, <strong>🚫 Thu hồi</strong> để tạm khóa hoặc <strong>🗑️ Xóa</strong> để xóa khỏi hệ thống. Khi có yêu cầu mới, biểu tượng số màu đỏ sẽ hiện ngay trên thanh tiêu đề.
+          </li>
+          <li>
+            <strong>Duyệt Hồ sơ đề Tổ chuyên môn trực tuyến:</strong>
+            Trong mục <em>☁️ Hồ sơ đề trên Đám mây &amp; Duyệt Tổ chuyên môn</em>, bấm <strong>📂 Mở kiểm tra</strong> để xem trực tiếp Ma trận – Đặc tả – Đề gốc giáo viên gửi lên, sau đó bấm <strong>✅ Duyệt chốt in</strong> hoặc <strong>✏️ Nhận xét / Yêu cầu sửa</strong> gửi phản hồi ngay về máy giáo viên.
+          </li>
+          <li>
+            <strong>Kiểm duyệt câu hỏi ✅ Chuẩn Tổ:</strong>
+            Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, lọc trạng thái <em>📝 Bản nháp</em> để thẩm định các câu hỏi giáo viên mới đóng góp, sau đó bấm nút duyệt từng câu hoặc tích chọn nhiều câu rồi bấm <strong>✅ Duyệt Chuẩn Tổ hàng loạt</strong>.
+          </li>
+          <li>
+            <strong>Phân công bổ sung ngân hàng:</strong>
+            Mở <strong>🗺️ Bản đồ độ phủ</strong> tại Tab 6 để xem các bài còn đỏ/vàng theo từng khối lớp và bấm <strong>Sao chép báo cáo Zalo</strong> gửi trực tiếp vào nhóm Tổ Toán – Tin.
+          </li>
+        </ol>
+        <div class="guide-quick-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="account">⚙️ Mở khu Quản trị Tổ trưởng</button>
+        </div>
+      `
+    }
+  ];
+
+  function openUserGuideModal(initialSection) {
+    hideTooltip();
+    const activeSec = GUIDE_SECTIONS.some(s => s.id === initialSection) ? initialSection : 'quickstart';
+    const hintsOn = isHoverHintsEnabled();
+
+    const tabsHtml = GUIDE_SECTIONS.map(s => `
+      <button type="button" class="guide-tab-btn ${s.id === activeSec ? 'active' : ''}" data-guide-sec="${s.id}">
+        ${s.label}
+      </button>
+    `).join('');
+
+    const panelsHtml = GUIDE_SECTIONS.map(s => `
+      <div class="guide-section ${s.id === activeSec ? 'active' : ''}" data-guide-panel="${s.id}">
+        ${s.html}
+      </div>
+    `).join('');
+
+    const bodyHtml = `
+      <div class="guide-modal-wrap">
+        <div class="guide-tabs" role="tablist">${tabsHtml}</div>
+        <div class="guide-panels">${panelsHtml}</div>
+      </div>
+    `;
+
+    const footerHtml = `
+      <label class="guide-hint-toggle" for="chkGuideHoverHints">
+        <input type="checkbox" id="chkGuideHoverHints" ${hintsOn ? 'checked' : ''}>
+        <span>💡 Bật gợi ý hướng dẫn khi rê chuột qua từng mục</span>
+      </label>
+      <button type="button" class="btn btn-primary btn-sm" id="btnCloseUserGuide">Đã hiểu · Đóng</button>
+    `;
+
+    ExamApp.App.openModal('📘 Hướng dẫn sử dụng Hệ thống Soạn đề CV 7991', bodyHtml, footerHtml, (modal) => {
+      const box = modal.querySelector('.modal-box');
+      if (box) box.classList.add('modal-wide');
+
+      modal.querySelectorAll('.guide-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-guide-sec');
+          modal.querySelectorAll('.guide-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+          modal.querySelectorAll('.guide-section').forEach(p => {
+            p.classList.toggle('active', p.getAttribute('data-guide-panel') === targetId);
+          });
+        });
+      });
+
+      modal.querySelectorAll('[data-guide-jump]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-guide-jump');
+          if (box) box.classList.remove('modal-wide');
+          ExamApp.App.closeModal();
+          if (tab && ExamApp.App && typeof ExamApp.App.switchTab === 'function') {
+            ExamApp.App.switchTab(tab);
+          }
+        });
+      });
+
+      const chkHints = modal.querySelector('#chkGuideHoverHints');
+      if (chkHints) {
+        chkHints.addEventListener('change', () => {
+          setHoverHintsEnabled(chkHints.checked);
+          const accChk = document.getElementById('chkAccHoverHints');
+          if (accChk) accChk.checked = chkHints.checked;
+          ExamApp.App.showToast(
+            chkHints.checked
+              ? 'Đã bật gợi ý hướng dẫn khi rê chuột qua từng mục.'
+              : 'Đã tạm tắt gợi ý khi rê chuột (có thể bật lại trong Hướng dẫn hoặc Tài khoản).',
+            'info'
+          );
+        });
+      }
+
+      const closeBtn = modal.querySelector('#btnCloseUserGuide');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          if (box) box.classList.remove('modal-wide');
+          ExamApp.App.closeModal();
+        });
+      }
+    });
+  }
+
+  ExamApp.UI.Help = {
+    initHoverTooltips,
+    openUserGuideModal,
+    isHoverHintsEnabled,
+    setHoverHintsEnabled,
+    hideTooltip,
+    resolveHelpForElement,
+    HELP_BY_TAB,
+    HELP_BY_ID
+  };
+})();

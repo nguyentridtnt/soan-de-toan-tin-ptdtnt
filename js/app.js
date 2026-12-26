@@ -37,7 +37,11 @@ window.ExamApp = window.ExamApp || {};
 
   function closeModal() {
     const backdrop = document.getElementById('modalBackdrop');
-    if (backdrop) backdrop.classList.remove('open');
+    if (backdrop) {
+      backdrop.classList.remove('open');
+      const box = backdrop.querySelector('.modal-box');
+      if (box) box.classList.remove('modal-wide');
+    }
   }
 
   function refreshProfileSelect() {
@@ -417,6 +421,19 @@ window.ExamApp = window.ExamApp || {};
     document.getElementById('btnOpenImporter').addEventListener('click', () => {
       if (ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
     });
+
+    const btnGuide = document.getElementById('btnOpenUserGuide');
+    if (btnGuide) {
+      btnGuide.addEventListener('click', () => {
+        if (ExamApp.UI.Help && typeof ExamApp.UI.Help.openUserGuideModal === 'function') {
+          ExamApp.UI.Help.openUserGuideModal();
+        }
+      });
+    }
+
+    if (ExamApp.UI.Help && typeof ExamApp.UI.Help.initHoverTooltips === 'function') {
+      ExamApp.UI.Help.initHoverTooltips();
+    }
 
     const mobileMenuBtn = document.getElementById('btnMobileMenu');
     if (mobileMenuBtn) {

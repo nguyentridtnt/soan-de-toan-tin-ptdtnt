@@ -337,11 +337,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       ${renderAdminUsersCardHtml(cst, esc)}
 
-      <!-- Card 4: Sao lưu & Khôi phục dữ liệu -->
+      <!-- Card 4: Sao lưu, Khôi phục & Tùy chọn hiển thị -->
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>💾 Sao lưu &amp; Khôi phục dữ liệu toàn hệ thống</h3>
+            <h3>💾 Sao lưu, Khôi phục &amp; Hướng dẫn sử dụng</h3>
             <p class="card-subtitle">Hiện có <strong>${profiles.length}</strong> hồ sơ đề và <strong>${bank.length}</strong> câu hỏi trong ngân hàng · Lưu gần nhất: <strong>${esc(lastSaved)}</strong>.</p>
           </div>
           <div class="btn-group">
@@ -352,6 +352,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </label>
             <button type="button" class="btn btn-danger btn-sm" id="btnAccResetSample">↺ Dữ liệu mẫu ban đầu</button>
           </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px dashed #e2e8f0;">
+          <label class="guide-hint-toggle" for="chkAccHoverHints" style="margin-right:0;">
+            <input type="checkbox" id="chkAccHoverHints" ${(!ExamApp.UI.Help || ExamApp.UI.Help.isHoverHintsEnabled()) ? 'checked' : ''}>
+            <span>💡 Hiện gợi ý hướng dẫn cụ thể khi rê chuột đến từng mục</span>
+          </label>
+          <button type="button" class="btn btn-soft btn-sm" id="btnAccOpenGuide">📘 Mở Sổ tay Hướng dẫn sử dụng</button>
         </div>
       </div>
     `;
@@ -751,6 +758,30 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.Store.resetToSampleData(true);
           ExamApp.App.showToast('Đã khôi phục dữ liệu mẫu ban đầu.', 'success');
           ExamApp.App.renderAll();
+        }
+      });
+    }
+
+    const chkAccHints = container.querySelector('#chkAccHoverHints');
+    if (chkAccHints) {
+      chkAccHints.addEventListener('change', () => {
+        if (ExamApp.UI.Help && typeof ExamApp.UI.Help.setHoverHintsEnabled === 'function') {
+          ExamApp.UI.Help.setHoverHintsEnabled(chkAccHints.checked);
+        }
+        ExamApp.App.showToast(
+          chkAccHints.checked
+            ? 'Đã bật gợi ý hướng dẫn khi rê chuột qua từng mục.'
+            : 'Đã tắt gợi ý khi rê chuột (có thể bật lại bất cứ lúc nào).',
+          'info'
+        );
+      });
+    }
+
+    const btnAccGuide = container.querySelector('#btnAccOpenGuide');
+    if (btnAccGuide) {
+      btnAccGuide.addEventListener('click', () => {
+        if (ExamApp.UI.Help && typeof ExamApp.UI.Help.openUserGuideModal === 'function') {
+          ExamApp.UI.Help.openUserGuideModal();
         }
       });
     }
