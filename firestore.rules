@@ -18,7 +18,7 @@ rules_version = '2';
 //      svg (string <= 30000, empty or strict single <svg>...</svg> fragment; client also renders via <img data-uri>),
 //      imageDataUrl (string <= 150000, empty or base64 png/jpeg/webp/gif data URI length >= 40),
 //      sourceFile (string <= 255, no '@'/whitespace-only, immutable),
-//      batchId ('' or valid import_batches doc ID owned by caller on create, immutable)
+//      batchId ('' or valid ID format, immutable; ownership not verified because of the 1000-expression rules limit)
 //
 // 2. Collection /import_batches/{batchId} (ID: ^[a-zA-Z0-9_-]{3,100}$)
 //    - Required: id (string 3..100), fileName (string 1..255, no '@'/whitespace-only),
@@ -218,14 +218,11 @@ service cloud.firestore {
       );
     }
 
+    // Không dùng get()/exists() tới /import_batches ở đây: mỗi lần tra cứu làm vượt giới hạn
+    // 1000 biểu thức/yêu cầu của Firestore Rules (câu tf/essay bị từ chối). batchId chỉ là nhãn
+    // tham chiếu; định dạng đã được isValidSharedQuestion kiểm tra.
     function isValidBatchOwnershipOnCreate(data) {
-      return !('batchId' in data)
-        || data.batchId == ''
-        || (
-          isValidId(data.batchId)
-          && exists(/databases/$(database)/documents/import_batches/$(data.batchId))
-          && get(/databases/$(database)/documents/import_batches/$(data.batchId)).data.get('ownerId', '') == request.auth.uid
-        );
+      return true;
     }
 
     function isValidSharedQuestion(data) {
