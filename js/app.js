@@ -93,9 +93,9 @@ window.ExamApp = window.ExamApp || {};
       topAccBtn.style.alignItems = 'center';
       topAccBtn.style.gap = '4px';
       if (pCnt > 0) {
-        topAccBtn.style.background = '#f5f3ff';
-        topAccBtn.style.color = '#6d28d9';
-        topAccBtn.style.borderColor = '#c4b5fd';
+        topAccBtn.style.background = '#fffbeb';
+        topAccBtn.style.color = '#92400e';
+        topAccBtn.style.borderColor = '#fcd34d';
       } else if (aiSt.ready && cst.signedIn) {
         topAccBtn.style.background = '#f0fdf4';
         topAccBtn.style.color = '#15803d';
@@ -122,6 +122,27 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  function closeSidebarDrawer() {
+    const sidebar = document.getElementById('appSidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const btn = document.getElementById('btnMobileMenu');
+    if (sidebar) sidebar.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('sidebar-drawer-open');
+  }
+
+  function toggleSidebarDrawer() {
+    const sidebar = document.getElementById('appSidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const btn = document.getElementById('btnMobileMenu');
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.toggle('open');
+    if (backdrop) backdrop.classList.toggle('open', isOpen);
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    document.body.classList.toggle('sidebar-drawer-open', isOpen);
+  }
+
   function switchTab(tabKey) {
     const state = ExamApp.Store.getState();
     state.activeTab = TAB_VIEWS[tabKey] ? tabKey : 'setup';
@@ -131,11 +152,17 @@ window.ExamApp = window.ExamApp || {};
       btn.classList.toggle('active', btn.getAttribute('data-tab') === state.activeTab);
     });
 
+    closeSidebarDrawer();
+
     const workspace = document.getElementById('workspace');
     const mod = TAB_VIEWS[state.activeTab]();
     if (mod && typeof mod.render === 'function') {
       mod.render(workspace);
     }
+    try {
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    } catch (e) {}
     refreshHeader();
   }
 
@@ -389,63 +416,13 @@ window.ExamApp = window.ExamApp || {};
       if (ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
     });
 
-    const topAiBtn = document.getElementById('btnTopbarAiKey');
-    if (topAiBtn) {
-      topAiBtn.addEventListener('click', () => openSharedAiKeyModal());
+    const mobileMenuBtn = document.getElementById('btnMobileMenu');
+    if (mobileMenuBtn) {
+      mobileMenuBtn.addEventListener('click', toggleSidebarDrawer);
     }
-
-    const topCloudBtn = document.getElementById('btnTopbarCloudAuth');
-    if (topCloudBtn && ExamApp.CloudBank) {
-      topCloudBtn.addEventListener('click', async () => {
-        const cst = ExamApp.CloudBank.getStatus();
-        if (!cst.isHttp) {
-          showToast('Ngân hàng Đám mây cần mở qua trang web HTTPS (ví dụ GitHub Pages) để đồng bộ.', 'warn');
-          return;
-        }
-        if (!cst.signedIn) {
-          try {
-            const u = await ExamApp.CloudBank.signIn();
-            if (u) {
-              showToast(`Đã đăng nhập ${u.displayName || 'Google'} — đang đồng bộ Ngân hàng Đám mây!`, 'success');
-              refreshHeader();
-            }
-          } catch (err) {
-            showToast('Lỗi đăng nhập Google: ' + err.message, 'error');
-          }
-          return;
-        }
-        const esc = ExamApp.MathRenderer.escapeHtml;
-        const bank = ExamApp.Store.getState().questionBank || [];
-        const localCnt = bank.filter(q => q && q._source !== 'cloud').length;
-        openModal(
-          '☁️ Tài khoản Ngân hàng Đám mây',
-          `<div style="font-size:13.5px;line-height:1.6;">
-            <div><strong>Giáo viên:</strong> ${esc(cst.user.displayName)}${cst.user.isAdmin ? ' <span class="badge badge-cloud">Quản trị</span>' : ''}</div>
-            <div><strong>Cơ sở dữ liệu:</strong> <code>${esc(cst.databaseId)}</code></div>
-            <div><strong>Câu hỏi trên Đám mây:</strong> <strong>${cst.cloudCount}</strong> câu</div>
-            <div><strong>Câu hỏi cục bộ/có sẵn chưa đẩy:</strong> <strong>${localCnt}</strong> câu</div>
-            <p style="font-size:12px;color:#475569;margin-top:8px;">Mọi đề PDF/Word thầy cô thả vào Tab 6 sẽ tự động đồng bộ lên ngân hàng dùng chung này cho tất cả giáo viên.</p>
-          </div>`,
-          `<button type="button" class="btn btn-soft btn-sm" id="mdlGoTab6Cloud">Mở Tab 6 (Thả PDF)</button>
-           <button type="button" class="btn btn-outline btn-sm" id="mdlCloudSignOut">Đăng xuất</button>
-           <button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>`,
-          (modal) => {
-            modal.querySelector('#mdlGoTab6Cloud').addEventListener('click', () => {
-              closeModal();
-              switchTab('bank');
-            });
-            modal.querySelector('#mdlCloudSignOut').addEventListener('click', async () => {
-              if (typeof ExamApp.App.signOutWithGate === 'function') {
-                await ExamApp.App.signOutWithGate(true);
-              } else {
-                await ExamApp.CloudBank.signOut();
-                closeModal();
-                refreshHeader();
-              }
-            });
-          }
-        );
-      });
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    if (sidebarBackdrop) {
+      sidebarBackdrop.addEventListener('click', closeSidebarDrawer);
     }
 
     document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
@@ -453,19 +430,23 @@ window.ExamApp = window.ExamApp || {};
       if (e.target.id === 'modalBackdrop') closeModal();
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const backdrop = document.getElementById('modalBackdrop');
+      if (backdrop && backdrop.classList.contains('open')) {
+        closeModal();
+        return;
+      }
+      closeSidebarDrawer();
+    });
+
     const topAccountBtn = document.getElementById('btnTopbarAccount');
     if (topAccountBtn) {
       topAccountBtn.addEventListener('click', () => switchTab('account'));
     }
 
-    const adminUsersBtn = document.getElementById('btnTopbarAdminUsers');
-    if (adminUsersBtn) {
-      adminUsersBtn.addEventListener('click', () => openAdminUsersModal());
-    }
-
     let seedBankLoadedOnce = false;
     let lastNotifiedPendingCount = -1;
-    let adminModalRefreshCb = null;
     let justSignedOut = false;
 
     const signOutWithGate = async (skipConfirm) => {
@@ -487,11 +468,6 @@ window.ExamApp = window.ExamApp || {};
     };
     ExamApp.App.signOutWithGate = signOutWithGate;
 
-    const topSignOutBtn = document.getElementById('btnTopbarSignOut');
-    if (topSignOutBtn) {
-      topSignOutBtn.addEventListener('click', () => signOutWithGate(false));
-    }
-
     const triggerSeedLoadOnce = () => {
       if (seedBankLoadedOnce) return;
       seedBankLoadedOnce = true;
@@ -501,19 +477,6 @@ window.ExamApp = window.ExamApp || {};
             showToast(`Đã tự động cập nhật +${res.added} câu hỏi mới có sẵn từ trang web!`, 'success');
           }
         }).catch(() => {});
-      }
-    };
-
-    const formatTsVn = (ts) => {
-      try {
-        let d = null;
-        if (ts && typeof ts.toDate === 'function') d = ts.toDate();
-        else if (ts && typeof ts.seconds === 'number') d = new Date(ts.seconds * 1000);
-        else if (typeof ts === 'string' || typeof ts === 'number') d = new Date(ts);
-        if (!d || isNaN(d.getTime())) return '—';
-        return d.toLocaleString('vi-VN', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      } catch (e) {
-        return '—';
       }
     };
 
@@ -718,189 +681,10 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
-    function openAdminUsersModal() {
-      const cst = ExamApp.CloudBank && ExamApp.CloudBank.getStatus ? ExamApp.CloudBank.getStatus() : null;
-      if (!cst || !cst.user || !cst.user.isAdmin) {
-        showToast('Chỉ Quản trị viên (Nguyentridtnt01@gmail.com) mới có quyền truy cập mục này.', 'warn');
-        return;
-      }
-      const esc = ExamApp.MathRenderer.escapeHtml;
-      let tabFilter = 'pending'; // 'pending' | 'approved' | 'rejected' | 'all'
-      let searchKw = '';
-      let isOpen = true;
-
-      const buildBody = () => {
-        const all = (ExamApp.CloudBank.getAccessUsers ? ExamApp.CloudBank.getAccessUsers() : [])
-          .filter(u => u && String(u.email || '').toLowerCase() !== String(cst.adminEmail || '').toLowerCase());
-        const cPending = all.filter(u => u.status === 'pending').length;
-        const cApproved = all.filter(u => u.status === 'approved').length;
-        const cRejected = all.filter(u => u.status === 'rejected').length;
-
-        const kw = searchKw.trim().toLowerCase();
-        const filtered = all.filter(u => {
-          if (tabFilter !== 'all' && u.status !== tabFilter) return false;
-          if (!kw) return true;
-          return String(u.displayName || '').toLowerCase().includes(kw) || String(u.email || '').toLowerCase().includes(kw);
-        });
-
-        const statusBadge = (st) => {
-          if (st === 'approved') return '<span class="badge badge-biet">✓ Đã duyệt</span>';
-          if (st === 'rejected') return '<span class="badge badge-vd">🚫 Đã từ chối</span>';
-          return '<span class="badge badge-hieu">⏳ Chờ duyệt</span>';
-        };
-
-        return `
-          <div style="padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;margin-bottom:10px;font-size:13px;">
-            <div><strong>👑 Quản trị viên:</strong> ${esc(cst.user.displayName)} (<code>Nguyentridtnt01@gmail.com</code>)</div>
-            <div style="margin-top:4px;font-size:12px;color:#475569;">
-              Thầy có toàn quyền <strong>✅ Duyệt</strong>, <strong>🚫 Thu hồi</strong> hoặc <strong>🗑️ Xóa tài khoản</strong> người dùng. Khi bấm <strong>Duyệt</strong> người dùng tự mở khóa ngay; khi bấm <strong>Xóa</strong> hoặc <strong>Thu hồi</strong>, tài khoản đó bị khóa truy cập ngay lập tức.
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            <div class="btn-group" style="gap:4px;">
-              <button type="button" class="btn btn-xs ${tabFilter === 'pending' ? 'btn-primary' : 'btn-outline'} btn-adm-tab" data-tab="pending">⏳ Chờ duyệt (${cPending})</button>
-              <button type="button" class="btn btn-xs ${tabFilter === 'approved' ? 'btn-primary' : 'btn-outline'} btn-adm-tab" data-tab="approved">✅ Đã duyệt (${cApproved})</button>
-              <button type="button" class="btn btn-xs ${tabFilter === 'rejected' ? 'btn-primary' : 'btn-outline'} btn-adm-tab" data-tab="rejected">🚫 Từ chối (${cRejected})</button>
-              <button type="button" class="btn btn-xs ${tabFilter === 'all' ? 'btn-primary' : 'btn-outline'} btn-adm-tab" data-tab="all">Tất cả (${all.length})</button>
-            </div>
-            <input type="text" class="form-control" id="inpAdmUserSearch" placeholder="Tìm theo tên hoặc Gmail..." value="${esc(searchKw)}" style="max-width:220px;padding:4px 8px;font-size:12.5px;">
-          </div>
-
-          ${filtered.length === 0
-            ? `<div style="padding:20px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
-                ${tabFilter === 'pending' ? 'Hiện không có yêu cầu Gmail nào đang chờ duyệt.' : 'Không có tài khoản nào trong mục này.'}
-              </div>`
-            : `<div style="max-height:390px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px;">
-                ${filtered.map(u => {
-                  const rowCls = u.status === 'approved' ? 'is-approved' : (u.status === 'rejected' ? 'is-rejected' : 'is-pending');
-                  return `<div class="admin-user-row ${rowCls}">
-                    <div style="min-width:0;flex:1;">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                        <strong style="font-size:13.5px;">${esc(u.displayName || 'Giáo viên')}</strong>
-                        ${statusBadge(u.status)}
-                      </div>
-                      <div style="font-size:12.5px;color:#334155;margin-top:2px;"><code>${esc(u.email || '')}</code></div>
-                      <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
-                        Gửi yêu cầu: ${esc(formatTsVn(u.createdAt))}
-                        ${u.reviewedAt ? ` · Cập nhật: ${esc(formatTsVn(u.reviewedAt))}` : ''}
-                        ${u.reviewNote ? ` · Ghi chú: ${esc(u.reviewNote)}` : ''}
-                      </div>
-                    </div>
-                    <div class="btn-group" style="gap:4px;">
-                      ${u.status !== 'approved' ? `<button type="button" class="btn btn-xs btn-success btn-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">✅ Duyệt</button>` : ''}
-                      ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
-                      <button type="button" class="btn btn-xs btn-danger btn-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống (khóa truy cập ngay)">🗑️ Xóa</button>
-                    </div>
-                  </div>`;
-                }).join('')}
-              </div>`
-          }
-        `;
-      };
-
-      const footer = `<button type="button" class="btn btn-primary btn-sm" id="btnAdmClose">Đóng</button>`;
-
-      const bind = (modal) => {
-        modal.querySelectorAll('.btn-adm-tab').forEach(btn => {
-          btn.addEventListener('click', () => {
-            tabFilter = btn.getAttribute('data-tab') || 'pending';
-            rerender(modal);
-          });
-        });
-        const sInp = modal.querySelector('#inpAdmUserSearch');
-        if (sInp) {
-          sInp.addEventListener('input', () => {
-            searchKw = sInp.value;
-            rerender(modal);
-            const nextInp = modal.querySelector('#inpAdmUserSearch');
-            if (nextInp) { nextInp.focus(); nextInp.selectionStart = nextInp.selectionEnd = nextInp.value.length; }
-          });
-        }
-        modal.querySelectorAll('.btn-adm-approve').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const uid = btn.getAttribute('data-uid');
-            const mail = btn.getAttribute('data-email');
-            btn.disabled = true;
-            btn.textContent = 'Đang duyệt...';
-            try {
-              await ExamApp.CloudBank.approveUserAccess(uid, '');
-              showToast(`Đã duyệt tài khoản ${mail} được sử dụng ứng dụng!`, 'success');
-            } catch (err) {
-              showToast('Lỗi duyệt tài khoản: ' + err.message, 'error');
-              btn.disabled = false;
-              btn.textContent = '✅ Duyệt';
-            }
-          });
-        });
-        modal.querySelectorAll('.btn-adm-reject').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const uid = btn.getAttribute('data-uid');
-            const mail = btn.getAttribute('data-email');
-            const reason = prompt(`Nhập lý do từ chối / thu hồi quyền cho ${mail} (có thể để trống):`, '');
-            if (reason === null) return;
-            btn.disabled = true;
-            try {
-              await ExamApp.CloudBank.rejectUserAccess(uid, reason);
-              showToast(`Đã từ chối / thu hồi quyền của ${mail}.`, 'info');
-            } catch (err) {
-              showToast('Lỗi cập nhật quyền: ' + err.message, 'error');
-              btn.disabled = false;
-            }
-          });
-        });
-        modal.querySelectorAll('.btn-adm-delete').forEach(btn => {
-          btn.addEventListener('click', async () => {
-            const uid = btn.getAttribute('data-uid');
-            const mail = btn.getAttribute('data-email');
-            if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNgười dùng này sẽ lập tức bị khóa truy cập web và ngân hàng câu hỏi.`)) return;
-            btn.disabled = true;
-            btn.textContent = 'Đang xóa...';
-            try {
-              await ExamApp.CloudBank.deleteUserAccess(uid);
-              showToast(`Đã xóa tài khoản ${mail} khỏi hệ thống.`, 'success');
-            } catch (err) {
-              showToast('Lỗi xóa tài khoản: ' + err.message, 'error');
-              btn.disabled = false;
-              btn.textContent = '🗑️ Xóa';
-            }
-          });
-        });
-        const closeBtn = modal.querySelector('#btnAdmClose');
-        if (closeBtn) {
-          closeBtn.addEventListener('click', () => {
-            isOpen = false;
-            adminModalRefreshCb = null;
-            closeModal();
-          });
-        }
-      };
-
-      const rerender = (modal) => {
-        if (!isOpen || !modal.classList.contains('open')) {
-          adminModalRefreshCb = null;
-          return;
-        }
-        modal.querySelector('#modalBody').innerHTML = buildBody();
-        bind(modal);
-      };
-
-      openModal(
-        '👑 Quản trị: Duyệt & Xóa tài khoản Gmail',
-        buildBody(),
-        footer,
-        (modal) => {
-          bind(modal);
-          adminModalRefreshCb = () => rerender(modal);
-        }
-      );
-    }
-
     if (ExamApp.CloudBank && typeof ExamApp.CloudBank.onStateChange === 'function') {
       ExamApp.CloudBank.onStateChange((cst) => {
         refreshHeader();
         renderAuthGate();
-        if (typeof adminModalRefreshCb === 'function') adminModalRefreshCb();
         if (ExamApp.Store && ExamApp.Store.getState().activeTab === 'account' && ExamApp.UI && ExamApp.UI.Account) {
           const ws = document.getElementById('workspace');
           const activeEl = document.activeElement;

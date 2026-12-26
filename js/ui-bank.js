@@ -43,8 +43,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     return ExamApp.Store.getCurriculumBySubjectGrade(subj, Number(grade));
   }
 
+  const unitDisplayCache = new Map();
+  let searchDebounceTimer = null;
+
   function getUnitDisplay(subject, grade, unitId) {
     if (!unitId) return { short: 'Chưa gắn bài', full: 'Chưa gắn đơn vị kiến thức', chapterName: '', unitName: '' };
+    const cacheKey = `${subject || ''}|${grade || ''}|${unitId}`;
+    const cached = unitDisplayCache.get(cacheKey);
+    if (cached) return cached;
+
     const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
     const subjList = (subject && ExamApp.Presets.isValidSubject(subject)) ? [subject] : allSubjIds;
     const tryGrades = grade ? [Number(grade), 12, 11, 10, 9, 8, 7, 6] : [12, 11, 10, 9, 8, 7, 6];
@@ -59,12 +66,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const u = (ch.units || []).find(item => item.id === unitId);
           if (u) {
             const shortName = u.name.length > 42 ? u.name.slice(0, 40) + '…' : u.name;
-            return { short: shortName, full: `${ch.name} → ${u.name}`, chapterId: ch.id, chapterName: ch.name, unitName: u.name };
+            const res = { short: shortName, full: `${ch.name} → ${u.name}`, chapterId: ch.id, chapterName: ch.name, unitName: u.name };
+            unitDisplayCache.set(cacheKey, res);
+            return res;
           }
         }
       }
     }
-    return { short: unitId, full: unitId, chapterName: '', unitName: unitId };
+    const fallback = { short: unitId, full: unitId, chapterName: '', unitName: unitId };
+    unitDisplayCache.set(cacheKey, fallback);
+    return fallback;
   }
 
   function buildChapterOptionsForPair(subject, grade, selectedChapter, placeholderText) {
@@ -2013,7 +2024,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     container.querySelector('#fltSearch').addEventListener('input', (e) => {
       filters.search = e.target.value;
       page = 1;
-      renderBankList();
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        renderBankList();
+      }, 150);
     });
 
     container.querySelector('#btnOpenExportBankModal').addEventListener('click', () => {

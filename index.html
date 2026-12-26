@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f294a">
+  <meta name="theme-color" content="#0b2239">
+  <meta name="description" content="Hệ thống soạn Ma trận, Bảng đặc tả, Đề kiểm tra và Ngân hàng câu hỏi GDPT 2018 (CV 7991) — Tổ Toán – Tin, Trường PTDTNT tỉnh Tây Ninh.">
   <title>Soạn Ma trận – Đặc tả – Đề kiểm tra GDPT 2018 | PTDTNT Tây Ninh</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261226_tabacc1">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/styles.css?v=20261226_opt1">
   <!-- KaTeX, pdf.js và html2canvas từ CDN (defer, hoàn toàn không chặn hoạt động khi chạy offline) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -22,10 +26,10 @@
   </script>
   <div id="authGateOverlay" class="auth-gate-overlay no-print" style="display:none;"></div>
   <div class="app-shell">
-    <aside class="sidebar no-print">
+    <aside class="sidebar no-print" id="appSidebar" aria-label="Điều hướng chính">
       <div class="brand">
         <h1>Tổ Toán – Tin</h1>
-        <p>Trường PTDTNT tỉnh Tây Ninh</p>
+        <p>Trường PTDTNT tỉnh Tây Ninh · CV 7991</p>
       </div>
 
       <div class="profile-switcher">
@@ -41,7 +45,7 @@
       <nav class="nav-menu">
         <button type="button" class="nav-btn" data-tab="account" id="navBtnAccount">
           <span class="nav-step">⚙️</span>
-          <span style="display:inline-flex;align-items:center;gap:4px;flex:1;justify-content:space-between;">
+          <span class="nav-label-row">
             <span>Tài khoản &amp; Cài đặt</span>
             <span id="navAccountBadge"></span>
           </span>
@@ -77,14 +81,20 @@
         <span>Tổ trưởng Tổ Toán – Tin</span>
       </div>
     </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop no-print" aria-hidden="true"></div>
 
     <main class="main-content">
       <header class="topbar no-print">
-        <div class="topbar-title">
-          <h2 id="topbarTitle">Đang tải hồ sơ...</h2>
-          <div class="topbar-meta" id="topbarMeta"></div>
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="btnMobileMenu" aria-label="Mở menu điều hướng" aria-controls="appSidebar" aria-expanded="false" title="Menu điều hướng">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-title">
+            <h2 id="topbarTitle">Đang tải hồ sơ...</h2>
+            <div class="topbar-meta" id="topbarMeta"></div>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="topbar-actions">
           <button type="button" class="btn btn-outline btn-sm" id="btnTopbarAccount" title="Mở tab Tài khoản Gmail, API Key AI &amp; Quản trị người dùng">⚙️ Tài khoản &amp; API Key</button>
           <button type="button" class="btn btn-soft btn-sm" id="btnOpenImporter">📥 Nhập Đề (.pdf/.docx/.tex)</button>
           <div class="topbar-stats" id="topbarStats"></div>
@@ -97,10 +107,10 @@
 
   <!-- Modal -->
   <div class="modal-backdrop no-print" id="modalBackdrop">
-    <div class="modal-box">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
       <div class="modal-header">
         <h3 id="modalTitle">Thông báo</h3>
-        <button type="button" class="modal-close" id="modalCloseBtn">&times;</button>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Đóng">&times;</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-footer" id="modalFooter"></div>
@@ -108,7 +118,7 @@
   </div>
 
   <!-- Toast notifications -->
-  <div class="toast-container no-print" id="toastContainer"></div>
+  <div class="toast-container no-print" id="toastContainer" aria-live="polite"></div>
 
   <!-- Load tuần tự không dùng ES Module để chạy mượt dưới file:// -->
   <script src="js/presets.js?v=20261208_fix25"></script>
@@ -116,7 +126,7 @@
   <script src="js/curriculum-it.js?v=20261208_fix25"></script>
   <script src="js/curriculum-stem.js?v=20261208_fix25"></script>
   <script src="js/curriculum-social.js?v=20261208_fix25"></script>
-  <script src="js/math-svg.js?v=20261208_fix25"></script>
+  <script src="js/math-svg.js?v=20261226_opt1"></script>
   <script src="js/solid-svg.js?v=20261208_fix25"></script>
   <script src="js/sample-bank.js?v=20261208_fix25"></script>
   <script src="js/store.js?v=20261226_dup1"></script>
@@ -129,15 +139,15 @@
   <script src="js/mathtype-mtef.js?v=20261208_fix25"></script>
   <script src="js/exam-importer.js?v=20261226_iexam2"></script>
   <script src="js/gemini-ai.js?v=20261226_dup1"></script>
-  <script src="js/ui-account.js?v=20261226_tabacc1"></script>
+  <script src="js/ui-account.js?v=20261226_opt1"></script>
   <script src="js/ui-setup.js?v=20261208_fix25"></script>
   <script src="js/ui-matrix.js?v=20261208_fix25"></script>
   <script src="js/ui-spec.js?v=20261208_fix25"></script>
-  <script src="js/ui-bank.js?v=20261226_dup1"></script>
+  <script src="js/ui-bank.js?v=20261226_opt1"></script>
   <script src="js/ui-exam.js?v=20261226_dup1"></script>
   <script src="js/ui-export.js?v=20261208_fix25"></script>
   <script src="js/ui-importer.js?v=20261208_fix25"></script>
   <script src="js/firebase-cloud.js?v=20261226_auth2"></script>
-  <script src="js/app.js?v=20261226_tabacc1"></script>
+  <script src="js/app.js?v=20261226_opt1"></script>
 </body>
 </html>

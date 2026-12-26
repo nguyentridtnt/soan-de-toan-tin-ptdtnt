@@ -25,16 +25,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     }
   }
 
-  function renderAdminUsersCardHtml(cst, esc) {
-    if (!cst || !cst.isHttp || !cst.signedIn || !cst.user || !cst.user.isAdmin) return '';
+  function buildAdminUsersListHtml(cst, esc) {
     const all = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAccessUsers === 'function'
       ? ExamApp.CloudBank.getAccessUsers()
       : []
     ).filter(u => u && String(u.email || '').toLowerCase() !== String(cst.adminEmail || '').toLowerCase());
-
-    const cPending = all.filter(u => u.status === 'pending').length;
-    const cApproved = all.filter(u => u.status === 'approved').length;
-    const cRejected = all.filter(u => u.status === 'rejected').length;
 
     const kw = adminSearchKw.trim().toLowerCase();
     const filtered = all.filter(u => {
@@ -49,8 +44,51 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return '<span class="badge badge-hieu">⏳ Chờ duyệt</span>';
     };
 
+    if (filtered.length === 0) {
+      return `<div style="padding:20px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
+        ${adminTabFilter === 'pending' ? 'Hiện không có tài khoản Gmail nào đang chờ duyệt.' : 'Không có tài khoản nào trong mục này.'}
+      </div>`;
+    }
+
+    return `<div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;padding-right:4px;">
+      ${filtered.map(u => {
+        const rowCls = u.status === 'approved' ? 'is-approved' : (u.status === 'rejected' ? 'is-rejected' : 'is-pending');
+        return `<div class="admin-user-row ${rowCls}">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13.5px;">${esc(u.displayName || 'Giáo viên')}</strong>
+              ${statusBadge(u.status)}
+            </div>
+            <div style="font-size:12.5px;color:#334155;margin-top:2px;"><code>${esc(u.email || '')}</code></div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
+              Gửi yêu cầu: ${esc(formatTsVn(u.createdAt))}
+              ${u.reviewedAt ? ` · Cập nhật: ${esc(formatTsVn(u.reviewedAt))}` : ''}
+              ${u.reviewNote ? ` · Ghi chú: ${esc(u.reviewNote)}` : ''}
+            </div>
+          </div>
+          <div class="btn-group" style="gap:5px;">
+            ${u.status !== 'approved' ? `<button type="button" class="btn btn-xs btn-success btn-acc-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">✅ Duyệt</button>` : ''}
+            ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-acc-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
+            <button type="button" class="btn btn-xs btn-danger btn-acc-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống (khóa truy cập ngay)">🗑️ Xóa</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  function renderAdminUsersCardHtml(cst, esc) {
+    if (!cst || !cst.isHttp || !cst.signedIn || !cst.user || !cst.user.isAdmin) return '';
+    const all = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAccessUsers === 'function'
+      ? ExamApp.CloudBank.getAccessUsers()
+      : []
+    ).filter(u => u && String(u.email || '').toLowerCase() !== String(cst.adminEmail || '').toLowerCase());
+
+    const cPending = all.filter(u => u.status === 'pending').length;
+    const cApproved = all.filter(u => u.status === 'approved').length;
+    const cRejected = all.filter(u => u.status === 'rejected').length;
+
     return `
-      <div class="card" id="adminUsersCard" style="border-top:3px solid #7c3aed;">
+      <div class="card" id="adminUsersCard" style="border-top:3px solid #2563eb;">
         <div class="card-header">
           <div>
             <h3>👑 Quản trị: Duyệt &amp; Xóa tài khoản người dùng (${all.length} tài khoản)</h3>
@@ -69,35 +107,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <input type="text" class="form-control" id="inpAccAdminSearch" placeholder="Tìm theo tên hoặc Gmail..." value="${esc(adminSearchKw)}" style="max-width:250px;padding:5px 10px;font-size:12.5px;">
         </div>
 
-        ${filtered.length === 0
-          ? `<div style="padding:20px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
-              ${adminTabFilter === 'pending' ? 'Hiện không có tài khoản Gmail nào đang chờ duyệt.' : 'Không có tài khoản nào trong mục này.'}
-            </div>`
-          : `<div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;padding-right:4px;">
-              ${filtered.map(u => {
-                const rowCls = u.status === 'approved' ? 'is-approved' : (u.status === 'rejected' ? 'is-rejected' : 'is-pending');
-                return `<div class="admin-user-row ${rowCls}">
-                  <div style="min-width:0;flex:1;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <strong style="font-size:13.5px;">${esc(u.displayName || 'Giáo viên')}</strong>
-                      ${statusBadge(u.status)}
-                    </div>
-                    <div style="font-size:12.5px;color:#334155;margin-top:2px;"><code>${esc(u.email || '')}</code></div>
-                    <div style="font-size:11.5px;color:#64748b;margin-top:2px;">
-                      Gửi yêu cầu: ${esc(formatTsVn(u.createdAt))}
-                      ${u.reviewedAt ? ` · Cập nhật: ${esc(formatTsVn(u.reviewedAt))}` : ''}
-                      ${u.reviewNote ? ` · Ghi chú: ${esc(u.reviewNote)}` : ''}
-                    </div>
-                  </div>
-                  <div class="btn-group" style="gap:5px;">
-                    ${u.status !== 'approved' ? `<button type="button" class="btn btn-xs btn-success btn-acc-adm-approve" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">✅ Duyệt</button>` : ''}
-                    ${u.status !== 'rejected' ? `<button type="button" class="btn btn-xs btn-warning btn-acc-adm-reject" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}">${u.status === 'approved' ? '🚫 Thu hồi' : '❌ Từ chối'}</button>` : ''}
-                    <button type="button" class="btn btn-xs btn-danger btn-acc-adm-delete" data-uid="${esc(u.uid)}" data-email="${esc(u.email || '')}" title="Xóa tài khoản này khỏi hệ thống (khóa truy cập ngay)">🗑️ Xóa</button>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>`
-        }
+        <div id="accAdminUsersList">${buildAdminUsersListHtml(cst, esc)}</div>
       </div>
     `;
   }
@@ -387,10 +397,80 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     }
 
     // ===== Bind Admin User Management events =====
+    const bindAdminListButtons = (rootEl) => {
+      if (!rootEl) return;
+      rootEl.querySelectorAll('.btn-acc-adm-approve').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const uid = btn.getAttribute('data-uid');
+          const mail = btn.getAttribute('data-email');
+          btn.disabled = true;
+          btn.textContent = 'Đang duyệt...';
+          try {
+            await ExamApp.CloudBank.approveUserAccess(uid, '');
+            ExamApp.App.showToast(`Đã duyệt tài khoản ${mail} được sử dụng ứng dụng!`, 'success');
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi duyệt tài khoản: ' + err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = '✅ Duyệt';
+          }
+        });
+      });
+
+      rootEl.querySelectorAll('.btn-acc-adm-reject').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const uid = btn.getAttribute('data-uid');
+          const mail = btn.getAttribute('data-email');
+          const reason = prompt(`Nhập lý do từ chối / thu hồi quyền cho ${mail} (có thể để trống):`, '');
+          if (reason === null) return;
+          btn.disabled = true;
+          try {
+            await ExamApp.CloudBank.rejectUserAccess(uid, reason);
+            ExamApp.App.showToast(`Đã từ chối / thu hồi quyền của ${mail}.`, 'info');
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi cập nhật quyền: ' + err.message, 'error');
+            btn.disabled = false;
+          }
+        });
+      });
+
+      rootEl.querySelectorAll('.btn-acc-adm-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const uid = btn.getAttribute('data-uid');
+          const mail = btn.getAttribute('data-email');
+          if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNgười dùng này sẽ lập tức bị khóa truy cập web và ngân hàng câu hỏi.`)) return;
+          btn.disabled = true;
+          btn.textContent = 'Đang xóa...';
+          try {
+            await ExamApp.CloudBank.deleteUserAccess(uid);
+            ExamApp.App.showToast(`Đã xóa tài khoản ${mail} khỏi hệ thống.`, 'success');
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi xóa tài khoản: ' + err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = '🗑️ Xóa';
+          }
+        });
+      });
+    };
+
+    const refreshAdminUsersListOnly = () => {
+      const listHost = container.querySelector('#accAdminUsersList');
+      if (!listHost) return;
+      const curCst = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
+        ? ExamApp.CloudBank.getStatus()
+        : cst;
+      listHost.innerHTML = buildAdminUsersListHtml(curCst, esc);
+      bindAdminListButtons(listHost);
+    };
+
     container.querySelectorAll('.btn-acc-adm-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         adminTabFilter = btn.getAttribute('data-tab') || 'pending';
-        render(container);
+        container.querySelectorAll('.btn-acc-adm-tab').forEach(b => {
+          const active = (b.getAttribute('data-tab') || '') === adminTabFilter;
+          b.classList.toggle('btn-primary', active);
+          b.classList.toggle('btn-outline', !active);
+        });
+        refreshAdminUsersListOnly();
       });
     });
 
@@ -398,66 +478,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (admSearch) {
       admSearch.addEventListener('input', () => {
         adminSearchKw = admSearch.value;
-        render(container);
-        const nextInp = container.querySelector('#inpAccAdminSearch');
-        if (nextInp) {
-          nextInp.focus();
-          nextInp.selectionStart = nextInp.selectionEnd = nextInp.value.length;
-        }
+        refreshAdminUsersListOnly();
       });
     }
 
-    container.querySelectorAll('.btn-acc-adm-approve').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const uid = btn.getAttribute('data-uid');
-        const mail = btn.getAttribute('data-email');
-        btn.disabled = true;
-        btn.textContent = 'Đang duyệt...';
-        try {
-          await ExamApp.CloudBank.approveUserAccess(uid, '');
-          ExamApp.App.showToast(`Đã duyệt tài khoản ${mail} được sử dụng ứng dụng!`, 'success');
-        } catch (err) {
-          ExamApp.App.showToast('Lỗi duyệt tài khoản: ' + err.message, 'error');
-          btn.disabled = false;
-          btn.textContent = '✅ Duyệt';
-        }
-      });
-    });
-
-    container.querySelectorAll('.btn-acc-adm-reject').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const uid = btn.getAttribute('data-uid');
-        const mail = btn.getAttribute('data-email');
-        const reason = prompt(`Nhập lý do từ chối / thu hồi quyền cho ${mail} (có thể để trống):`, '');
-        if (reason === null) return;
-        btn.disabled = true;
-        try {
-          await ExamApp.CloudBank.rejectUserAccess(uid, reason);
-          ExamApp.App.showToast(`Đã từ chối / thu hồi quyền của ${mail}.`, 'info');
-        } catch (err) {
-          ExamApp.App.showToast('Lỗi cập nhật quyền: ' + err.message, 'error');
-          btn.disabled = false;
-        }
-      });
-    });
-
-    container.querySelectorAll('.btn-acc-adm-delete').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const uid = btn.getAttribute('data-uid');
-        const mail = btn.getAttribute('data-email');
-        if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNgười dùng này sẽ lập tức bị khóa truy cập web và ngân hàng câu hỏi.`)) return;
-        btn.disabled = true;
-        btn.textContent = 'Đang xóa...';
-        try {
-          await ExamApp.CloudBank.deleteUserAccess(uid);
-          ExamApp.App.showToast(`Đã xóa tài khoản ${mail} khỏi hệ thống.`, 'success');
-        } catch (err) {
-          ExamApp.App.showToast('Lỗi xóa tài khoản: ' + err.message, 'error');
-          btn.disabled = false;
-          btn.textContent = '🗑️ Xóa';
-        }
-      });
-    });
+    bindAdminListButtons(container.querySelector('#accAdminUsersList'));
 
     // ===== Bind Backup / Restore events =====
     const btnExportBk = container.querySelector('#btnAccExportBackup');

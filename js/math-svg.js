@@ -703,9 +703,36 @@ window.ExamApp = window.ExamApp || {};
     return out.length > 0 ? out : [{ type: 'text', value: src }];
   }
 
+  const KATEX_CACHE = new Map();
+  const MAX_KATEX_CACHE = 3000;
+  const TEXT_MATH_CACHE = new Map();
+  const MAX_TEXT_MATH_CACHE = 2500;
+
+  function renderKatexCached(tex, displayMode) {
+    const key = (displayMode ? 'D|' : 'I|') + tex;
+    const cached = KATEX_CACHE.get(key);
+    if (cached !== undefined) return cached;
+    const html = window.katex.renderToString(tex, { displayMode: !!displayMode, throwOnError: false });
+    if (KATEX_CACHE.size >= MAX_KATEX_CACHE) {
+      const firstKey = KATEX_CACHE.keys().next().value;
+      if (firstKey !== undefined) KATEX_CACHE.delete(firstKey);
+    }
+    KATEX_CACHE.set(key, html);
+    return html;
+  }
+
   function renderTextWithMath(text) {
     if (!text) return '';
-    let fixed = repairCorruptedLatex(text);
+    const rawStr = String(text);
+    const hasKatex = !!(window.katex && typeof window.katex.renderToString === 'function');
+    const canCacheWhole = rawStr.length <= 4000;
+    const wholeKey = canCacheWhole ? ((hasKatex ? 'K|' : 'F|') + rawStr) : '';
+    if (canCacheWhole) {
+      const hit = TEXT_MATH_CACHE.get(wholeKey);
+      if (hit !== undefined) return hit;
+    }
+
+    let fixed = repairCorruptedLatex(rawStr);
     const hasBareOutside = String(fixed)
       .split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g)
       .some((tok, idx) => idx % 2 === 0 && BARE_LATEX_MATH_RE.test(tok));
@@ -718,18 +745,18 @@ window.ExamApp = window.ExamApp || {};
     for (const part of parts) {
       if (part.startsWith('$$') && part.endsWith('$$')) {
         const tex = part.slice(2, -2).trim();
-        if (window.katex && typeof window.katex.renderToString === 'function') {
+        if (hasKatex) {
           try {
-            out += `<div class="katex-block" style="margin:6px 0;text-align:center;">${window.katex.renderToString(tex, { displayMode: true, throwOnError: false })}</div>`;
+            out += `<div class="katex-block" style="margin:6px 0;text-align:center;">${renderKatexCached(tex, true)}</div>`;
             continue;
           } catch (e) {}
         }
         out += `<div style="margin:6px 0;text-align:center;">${fallbackLatexToHtml(tex)}</div>`;
       } else if (part.startsWith('$') && part.endsWith('$') && part.length >= 2) {
         const tex = formatTexForSgkDisplay(part.slice(1, -1).trim());
-        if (window.katex && typeof window.katex.renderToString === 'function') {
+        if (hasKatex) {
           try {
-            out += window.katex.renderToString(tex, { displayMode: false, throwOnError: false });
+            out += renderKatexCached(tex, false);
             continue;
           } catch (e) {}
         }
@@ -739,6 +766,14 @@ window.ExamApp = window.ExamApp || {};
         txtHtml = txtHtml.replace(/\*\*([^*\n<>]{1,120})\*\*/g, '<strong>$1</strong>');
         out += txtHtml;
       }
+    }
+
+    if (canCacheWhole) {
+      if (TEXT_MATH_CACHE.size >= MAX_TEXT_MATH_CACHE) {
+        const firstKey = TEXT_MATH_CACHE.keys().next().value;
+        if (firstKey !== undefined) TEXT_MATH_CACHE.delete(firstKey);
+      }
+      TEXT_MATH_CACHE.set(wholeKey, out);
     }
     return out;
   }
