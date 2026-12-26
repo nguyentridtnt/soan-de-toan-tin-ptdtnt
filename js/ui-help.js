@@ -582,6 +582,46 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     btnBulkDelete: {
       title: 'Xóa hàng loạt câu đã chọn',
       desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trên Đám mây chỉ xóa được câu do mình tạo hoặc bằng quyền Tổ trưởng).'
+    },
+    btnBulkAddToExam: {
+      title: 'Đưa hàng loạt câu đã chọn vào Đề đang soạn',
+      desc: 'Tự động điền các câu hỏi vừa tích chọn vào các vị trí còn trống khớp dạng/bài/mức độ của Đề chính thức đang mở.'
+    },
+    btnToggleAiMenu: {
+      title: 'Mở nhóm Công cụ AI & Kiểm tra Ngân hàng',
+      desc: 'Gom gọn 4 công cụ mạnh: Bản đồ độ phủ, Rà soát câu trùng, AI phân loại bài/mức độ và AI rà soát chuẩn SGK.'
+    },
+    btnToggleMoreMenu: {
+      title: 'Mở Tiện ích Xuất / Nhập & Lịch sử',
+      desc: 'Chứa các tiện ích Xuất Word/PDF/JSON, Nhập JSON, tải File mẫu chuẩn CV 7991 và xem Lịch sử cập nhật Đám mây.'
+    },
+    btnToggleDropOpts: {
+      title: 'Mở / Thu gọn tùy chọn nhập nhanh PDF/Word',
+      desc: 'Chỉnh chọn sẵn Môn, Lớp, bật/tắt tự lưu Đám mây và bật/tắt AI OCR cho PDF ảnh (như file xuất từ iExam).'
+    },
+    btnShowCloudHistory: {
+      title: 'Lịch sử cập nhật Ngân hàng Đám mây',
+      desc: 'Xem danh sách các đợt tải file PDF/Word gần đây của giáo viên trong Tổ (tên file, số câu thêm mới, người đăng).'
+    },
+    btnToggleAdvFilters: {
+      title: 'Mở / Ẩn Bộ lọc nâng cao',
+      desc: 'Lọc sâu hơn theo Chương, Bài học cụ thể, Trạng thái kiểm duyệt (Chuẩn Tổ / Bản nháp) và Lịch sử đã ra đề.'
+    },
+    selBankSort: {
+      title: 'Sắp xếp danh sách câu hỏi',
+      desc: 'Sắp xếp nhanh theo Lớp & Bài học, Mức độ tăng/giảm, ưu tiên câu Chưa ra đề trước hoặc câu Cần hoàn thiện trước.'
+    },
+    chkBankShowAnswers: {
+      title: 'Ẩn / Hiện đáp án & lời giải trên thẻ câu hỏi',
+      desc: 'Tắt để xem danh sách câu hỏi gọn gàng hoặc trình chiếu lên bảng cho học sinh luyện tập mà không lộ đáp án.'
+    },
+    chkSelectAllPageBar: {
+      title: 'Chọn tất cả câu hỏi trên trang hiện tại',
+      desc: 'Tích nhanh toàn bộ câu đang hiển thị để gán thuộc tính, duyệt Chuẩn Tổ, đưa vào đề hoặc xuất hàng loạt.'
+    },
+    btnResetBankFilters: {
+      title: 'Xóa tất cả bộ lọc đang bật',
+      desc: 'Đưa toàn bộ bộ lọc và ô tìm kiếm về mặc định để xem lại đầy đủ tất cả câu hỏi trong Ngân hàng.'
     }
   };
 
@@ -591,7 +631,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       selector: '.auto-pdf-dropzone',
       help: {
         title: 'Khu vực Kéo – Thả nhiều file PDF / Word đề thi',
-        desc: 'Kéo thả 1 hoặc nhiều file .pdf (kể cả định dạng iExam, đề tổng hợp lời giải) hoặc bấm vào đây để chọn file. Hệ thống tự tách câu hỏi, phân loại và lưu vào Ngân hàng.'
+        desc: 'Kéo thả 1 hoặc nhiều file .pdf (kể cả định dạng iExam, đề tổng hợp lời giải) hoặc bấm Chọn file. Hệ thống tự tách câu hỏi, phân loại và lưu vào Ngân hàng.'
+      }
+    },
+    {
+      selector: '.bank-qpill',
+      help: {
+        title: 'Lọc nhanh 1 chạm theo nhóm câu hỏi',
+        desc: 'Chuyển nhanh giữa Tất cả, Chuẩn Tổ, Chờ duyệt, Chưa ra đề, Chưa gắn bài học hoặc các câu đã Đánh dấu sao.'
+      }
+    },
+    {
+      selector: '.btn-star-q',
+      help: {
+        title: 'Đánh dấu sao (⭐) câu hỏi hay / cần chú ý',
+        desc: 'Gắn hoặc bỏ dấu sao để lưu nhanh các câu hỏi tiêu biểu vào mục "⭐ Đánh dấu" dùng cho việc ôn tập hoặc ra đề sau.'
+      }
+    },
+    {
+      selector: '.btn-add-exam-q',
+      help: {
+        title: 'Đưa nhanh câu này vào Đề đang soạn',
+        desc: 'Tự động lắp câu hỏi này vào vị trí còn trống khớp Bài học / Mức độ / Dạng thức nhất trong Đề chính thức của hồ sơ đang mở.'
+      }
+    },
+    {
+      selector: '.btn-dup-q',
+      help: {
+        title: 'Nhân bản nhanh thành câu hỏi tương tự',
+        desc: 'Sao chép câu này và mở ngay trình soạn thảo để thầy/cô sửa nhanh số liệu hoặc ngữ cảnh tạo thành câu mới giữ nguyên định dạng LaTeX/hình.'
       }
     },
     {

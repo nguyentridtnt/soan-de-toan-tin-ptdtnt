@@ -2,11 +2,116 @@ window.ExamApp = window.ExamApp || {};
 window.ExamApp.UI = window.ExamApp.UI || {};
 
 (function () {
-  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', search: '' };
+  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', quick: 'all', search: '' };
   let viewMode = 'cards'; // 'cards' | 'table'
+  let sortMode = 'default'; // 'default' | 'grade_unit' | 'level_asc' | 'level_desc' | 'unused_first' | 'needs_fix'
+  let showAnswers = true;
+  let quickImportOpen = false;
+  let advFiltersOpen = false;
   let selectedIds = new Set();
   let page = 1;
   let pageSize = 25;
+
+  function getStarredSet() {
+    try {
+      const st = ExamApp.Store && typeof ExamApp.Store.getState === 'function' ? ExamApp.Store.getState() : null;
+      const arr = (st && st.settings && Array.isArray(st.settings.starredQuestionIds)) ? st.settings.starredQuestionIds : [];
+      return new Set(arr);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function toggleStarQuestion(qid) {
+    if (!qid) return false;
+    const st = ExamApp.Store.getState();
+    st.settings = st.settings || {};
+    const set = new Set(Array.isArray(st.settings.starredQuestionIds) ? st.settings.starredQuestionIds : []);
+    let starred = false;
+    if (set.has(qid)) {
+      set.delete(qid);
+      starred = false;
+    } else {
+      set.add(qid);
+      starred = true;
+    }
+    st.settings.starredQuestionIds = Array.from(set);
+    ExamApp.Store.save();
+    return starred;
+  }
+
+  function assignQuestionsToActiveExam(questions) {
+    const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
+    if (list.length === 0) return { added: 0, skipped: 0, messages: [] };
+    const profile = ExamApp.Store.getActiveProfile();
+    if (!profile || !ExamApp.Mixer || typeof ExamApp.Mixer.getMatrixRequirements !== 'function') {
+      ExamApp.App.showToast('Chưa có hồ sơ đề đang mở để đưa câu hỏi vào.', 'warn');
+      return { added: 0, skipped: list.length, messages: [] };
+    }
+    const reqs = ExamApp.Mixer.getMatrixRequirements(profile);
+    const assigned = ExamApp.Mixer.getAssignedObj(profile, 'official');
+    const typeTitle = { mcq: 'Phần I (NLC)', tf: 'Phần II (Đ/S)', short: 'Phần III (TLN)', essay: 'Phần IV (TL)' };
+    let added = 0;
+    let alreadyIn = 0;
+    let noSlot = 0;
+    const placedLabels = [];
+
+    list.forEach(q => {
+      const t = q.type;
+      const slots = Array.isArray(reqs[t]) ? reqs[t] : [];
+      if (slots.length === 0) {
+        noSlot++;
+        return;
+      }
+      assigned[t] = Array.isArray(assigned[t]) ? assigned[t].slice() : [];
+      while (assigned[t].length < slots.length) assigned[t].push(null);
+
+      if (assigned[t].includes(q.id)) {
+        alreadyIn++;
+        return;
+      }
+
+      // Tìm vị trí trống khớp tốt nhất: (1) đúng bài + đúng mức, (2) đúng bài, (3) đúng mức, (4) trống bất kỳ cùng dạng
+      const findBestEmpty = () => {
+        let bestIdx = -1;
+        let bestScore = -1;
+        for (let i = 0; i < slots.length; i++) {
+          if (assigned[t][i]) continue;
+          const s = slots[i] || {};
+          let sc = 1;
+          if (q.unitId && s.unitId === q.unitId) sc += 10;
+          if (q.level && s.level === q.level) sc += 5;
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      };
+
+      const emptyIdx = findBestEmpty();
+      if (emptyIdx >= 0) {
+        assigned[t][emptyIdx] = q.id;
+        added++;
+        placedLabels.push(`Câu ${emptyIdx + 1} – ${typeTitle[t] || t}`);
+      } else {
+        noSlot++;
+      }
+    });
+
+    if (added > 0) {
+      ExamApp.Mixer.setAssignedObj(profile, 'official', assigned);
+      ExamApp.Store.save();
+      if (ExamApp.App && ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
+      const previewTxt = placedLabels.length <= 2 ? ` (${placedLabels.join(', ')})` : '';
+      ExamApp.App.showToast(`🎯 Đã đưa +${added} câu vào Đề chính thức đang soạn${previewTxt}!`, 'success');
+    } else if (alreadyIn > 0 && noSlot === 0) {
+      ExamApp.App.showToast('Câu hỏi này đã có sẵn trong Đề chính thức đang soạn.', 'info');
+    } else {
+      ExamApp.App.showToast('Đề hiện tại không còn ô trống khớp dạng câu này (có thể mở Tab 4 để đổi trực tiếp tại từng vị trí).', 'warn');
+    }
+    return { added, alreadyIn, noSlot };
+  }
 
   function renderSafeVisualHtml(q, maxHeightPx) {
     if (!q) return '';
@@ -127,7 +232,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   function filterBankQuestions(bank, f) {
     const flt = f || {};
-    const qLower = String(flt.search || '').toLowerCase();
+    const qLower = String(flt.search || '').trim().toLowerCase();
+    const starredSet = flt.quick === 'starred' ? getStarredSet() : null;
     const chMap = new Map();
     const resolveChId = (q) => {
       if (q.chapterId) return q.chapterId;
@@ -139,25 +245,51 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       chMap.set(key, cid);
       return cid;
     };
-    return (bank || []).filter(q => {
+    const res = (bank || []).filter(q => {
       if (flt.subject && flt.subject !== 'all' && q.subject !== flt.subject) return false;
       if (flt.grade && flt.grade !== 'all' && Number(q.grade) !== Number(flt.grade)) return false;
       if (flt.chapter && flt.chapter !== 'all' && resolveChId(q) !== flt.chapter) return false;
       if (flt.unit && flt.unit !== 'all' && q.unitId !== flt.unit) return false;
       if (flt.type && flt.type !== 'all' && q.type !== flt.type) return false;
       if (flt.level && flt.level !== 'all' && q.level !== flt.level) return false;
-      if (flt.approval && flt.approval !== 'all') {
-        const ap = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
-        if (ap !== flt.approval) return false;
-      }
+      const ap = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
+      if (flt.approval && flt.approval !== 'all' && ap !== flt.approval) return false;
+      const isUsed = Boolean((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel);
       if (flt.usage && flt.usage !== 'all') {
-        const isUsed = Boolean((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel);
         if (flt.usage === 'used' && !isUsed) return false;
         if (flt.usage === 'unused' && isUsed) return false;
       }
-      if (qLower && !String(q.content || '').toLowerCase().includes(qLower)) return false;
+      if (flt.quick && flt.quick !== 'all') {
+        if (flt.quick === 'approved' && ap !== 'approved') return false;
+        if (flt.quick === 'draft' && ap !== 'draft') return false;
+        if (flt.quick === 'unused' && isUsed) return false;
+        if (flt.quick === 'unassigned' && q.unitId) return false;
+        if (flt.quick === 'starred' && (!starredSet || !starredSet.has(q.id))) return false;
+      }
+      if (qLower) {
+        const inContent = String(q.content || '').toLowerCase().includes(qLower);
+        const inOpts = Array.isArray(q.options) && q.options.some(o => String(o || '').toLowerCase().includes(qLower));
+        const inSol = String(q.solution || '').toLowerCase().includes(qLower);
+        const inUnit = q.unitId && getUnitDisplay(q.subject, q.grade, q.unitId).full.toLowerCase().includes(qLower);
+        if (!inContent && !inOpts && !inSol && !inUnit) return false;
+      }
       return true;
     });
+
+    if (sortMode === 'grade_unit') {
+      const typeOrd = { mcq: 1, tf: 2, short: 3, essay: 4 };
+      res.sort((a, b) => (Number(a.grade) - Number(b.grade)) || String(a.unitId || 'zzz').localeCompare(String(b.unitId || 'zzz')) || ((typeOrd[a.type] || 9) - (typeOrd[b.type] || 9)));
+    } else if (sortMode === 'level_asc' || sortMode === 'level_desc') {
+      const lvOrd = { biet: 1, hieu: 2, vd: 3 };
+      const dir = sortMode === 'level_asc' ? 1 : -1;
+      res.sort((a, b) => ((lvOrd[a.level] || 2) - (lvOrd[b.level] || 2)) * dir);
+    } else if (sortMode === 'unused_first') {
+      res.sort((a, b) => (Number(a.usedCount) || 0) - (Number(b.usedCount) || 0));
+    } else if (sortMode === 'needs_fix') {
+      const scoreFix = (q) => (q.unitId ? 1 : 0) + ((q.approvalStatus || 'approved') === 'draft' ? 0 : 1) + (q.solution ? 1 : 0);
+      res.sort((a, b) => scoreFix(a) - scoreFix(b));
+    }
+    return res;
   }
 
   function normalizeQuestionTypeChange(q, newType) {
@@ -1200,21 +1332,25 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const o = opts || {};
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
+    const reveal = o.forceShowAnswers !== undefined ? Boolean(o.forceShowAnswers) : showAnswers;
     const lvLabel = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' }[q.level] || q.level;
     const lvCls = { biet: 'badge-biet', hieu: 'badge-hieu', vd: 'badge-vd' }[q.level] || 'badge-type';
-    const typeLabel = { mcq: 'Nhiều lựa chọn', tf: 'Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' }[q.type] || q.type;
+    const typeShort = { mcq: 'NLC', tf: 'Đúng–Sai', short: 'TL ngắn', essay: 'Tự luận' }[q.type] || q.type;
 
     let bodyHtml = '';
+    let hiddenAnswerInner = '';
     if (q.type === 'mcq') {
       const letters = ['A', 'B', 'C', 'D'];
       bodyHtml = `<div class="q-options-grid">
         ${(q.options || []).map((opt, i) => {
-          const isC = q.answer === letters[i];
-          return `<div class="q-option ${isC ? 'is-correct' : ''}"><strong>${letters[i]}.</strong> ${renderRich(cleanOptText(opt))}</div>`;
+          const isC = String(q.answer || '').toUpperCase() === letters[i];
+          return `<div class="q-option ${reveal && isC ? 'is-correct' : ''}"><strong>${letters[i]}.</strong> ${renderRich(cleanOptText(opt))}</div>`;
         }).join('')}
       </div>`;
-      if (q.solution) {
-        bodyHtml += `<div style="margin-top:6px;font-size:12.5px;color:#1e293b;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      if (reveal && q.solution) {
+        bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      } else if (!reveal) {
+        hiddenAnswerInner = `<div><strong>Đáp án đúng:</strong> <span class="badge badge-biet">${esc(q.answer || 'A')}</span></div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'tf') {
       bodyHtml = `<div class="tf-list">
@@ -1222,76 +1358,94 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const ch = String.fromCharCode(97 + i);
           return `<div class="tf-item">
             <span><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))}</span>
-            <span style="white-space:nowrap;">
+            ${reveal ? `<span style="white-space:nowrap;">
               ${it.level ? `<span class="badge badge-${it.level === 'biet' ? 'biet' : (it.level === 'hieu' ? 'hieu' : 'vd')}">${esc(it.level)}</span>` : ''}
               <strong style="margin-left:6px;color:${it.correct ? '#15803d' : '#b91c1c'};">${it.correct ? 'Đúng' : 'Sai'}</strong>
-            </span>
+            </span>` : ''}
           </div>`;
         }).join('')}
       </div>`;
-      if (q.solution) {
-        bodyHtml += `<div style="margin-top:6px;font-size:12.5px;color:#1e293b;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      if (reveal && q.solution) {
+        bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      } else if (!reveal) {
+        const tfKeyTxt = (q.tfItems || []).map((it, i) => `${String.fromCharCode(97 + i)}) ${it.correct ? 'Đúng' : 'Sai'}`).join(' · ');
+        hiddenAnswerInner = `<div><strong>Đáp án:</strong> ${esc(tfKeyTxt)}</div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'short') {
-      bodyHtml = `<div style="margin-top:6px;"><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>`;
-      if (q.solution) {
-        bodyHtml += `<div style="margin-top:6px;font-size:12.5px;color:#1e293b;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      if (reveal) {
+        bodyHtml = `<div style="margin-top:6px;"><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>`;
+        if (q.solution) bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      } else {
+        hiddenAnswerInner = `<div><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
-      bodyHtml = `<div style="margin-top:6px;font-size:12.5px;color:#334155;">
+      const rubricMarkup = `<div style="font-size:12.5px;color:#334155;">
         <strong>Hướng dẫn chấm:</strong>
-        <ul class="rubric-list">
-          ${q.rubric.map(r => `<li>${renderRich(r.step || '')} (<em>${r.point}đ</em>)</li>`).join('')}
-        </ul>
+        <ul class="rubric-list">${q.rubric.map(r => `<li>${renderRich(r.step || '')} (<em>${r.point}đ</em>)</li>`).join('')}</ul>
       </div>`;
+      if (reveal) bodyHtml = `<div style="margin-top:6px;">${rubricMarkup}</div>`;
+      else hiddenAnswerInner = rubricMarkup;
     } else if (q.type === 'essay' && q.solution) {
-      bodyHtml = `<div style="margin-top:6px;font-size:12.5px;color:#334155;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      if (reveal) bodyHtml = `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+      else hiddenAnswerInner = `<div><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
+    }
+
+    if (!reveal && hiddenAnswerInner) {
+      bodyHtml += `<details class="q-hidden-sol"><summary>👁️ Xem đáp án &amp; lời giải</summary><div class="q-hidden-sol-body">${hiddenAnswerInner}</div></details>`;
     }
 
     const visInner = renderSafeVisualHtml(q, 180);
     const visual = visInner ? `<div class="svg-holder">${visInner}</div>` : '';
     const unitInfo = getUnitDisplay(q.subject, q.grade, q.unitId);
     const isChecked = selectedIds.has(q.id);
+    const isStarred = getStarredSet().has(q.id);
     const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
     const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
     const apStatus = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
     const apBadge = apStatus === 'draft'
-      ? '<span class="badge badge-local" title="Câu hỏi bản nháp cá nhân (chờ Tổ trưởng duyệt vào Ngân hàng chuẩn Tổ)">📝 Bản nháp</span>'
-      : '<span class="badge badge-biet" title="Đã kiểm duyệt trong Ngân hàng chuẩn của Tổ">✅ Chuẩn Tổ</span>';
+      ? '<span class="badge badge-local">📝 Nháp</span>'
+      : '<span class="badge badge-biet">✅ Chuẩn Tổ</span>';
     const usedCnt = Number(q.usedCount) || 0;
     const usageBadge = (q.lastUsedLabel || usedCnt > 0)
-      ? `<span class="badge badge-hieu" title="Lịch sử ra đề gần nhất: ${esc(q.lastUsedLabel || 'Đã dùng')}${usedCnt > 1 ? ` (${usedCnt} lần)` : ''}">📅 Đã ra: ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}</span>`
+      ? `<span class="badge badge-hieu" title="Đã dùng: ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}">📅 ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}</span>`
       : '';
-    const srcBadge = q._source === 'cloud'
-      ? `<span class="badge badge-cloud" title="Đồng bộ từ Ngân hàng Đám mây${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️ Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`
+    const srcIcon = q._source === 'cloud'
+      ? `<span class="q-src-dot is-cloud" title="Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️</span>`
       : (q._source === 'seed'
-        ? '<span class="badge badge-seed" title="Ngân hàng mặc định có sẵn trên web">📦 Có sẵn trên web</span>'
-        : '<span class="badge badge-local" title="Lưu cục bộ trên trình duyệt này">💻 Cục bộ</span>');
+        ? '<span class="q-src-dot is-seed" title="Ngân hàng có sẵn trên web">📦</span>'
+        : '<span class="q-src-dot is-local" title="Lưu cục bộ trên máy này">💻</span>');
 
-    return `<div class="q-card" data-qid="${esc(q.id)}">
+    return `<div class="q-card ${isChecked ? 'is-selected' : ''} ${isStarred ? 'is-starred' : ''}" data-qid="${esc(q.id)}">
       <div class="q-card-head">
         <div class="q-card-tags">
-          ${o.showSelection ? `<input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${isChecked ? 'checked' : ''} title="Chọn câu này để chỉnh sửa hàng loạt">` : ''}
-          <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectName(q.subject))} ${q.grade}</span>
-          <span class="badge badge-type">${typeLabel}</span>
+          ${o.showSelection ? `<input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${isChecked ? 'checked' : ''} aria-label="Chọn câu hỏi">` : ''}
+          <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(q.subject))} ${q.grade}</span>
+          <span class="badge badge-type">${typeShort}</span>
           <span class="badge ${lvCls}">${lvLabel}</span>
-          <span class="badge badge-comp">${esc(q.competency || '')}</span>
           ${apBadge}
           ${usageBadge}
-          ${srcBadge}
-          ${q.unitId ? `<span class="badge q-unit-badge" title="${esc(unitInfo.full)}">📚 ${esc(unitInfo.short)}</span>` : ''}
+          ${srcIcon}
         </div>
-        <div class="btn-group">
+        <div class="q-card-actions">
           ${o.showActions !== false ? `
-            ${isAdm && apStatus === 'draft' ? `<button class="btn btn-xs btn-success btn-approve-q" data-id="${esc(q.id)}" title="Duyệt câu này vào Ngân hàng chuẩn của Tổ">✅ Duyệt chuẩn Tổ</button>` : ''}
-            <button class="btn btn-xs btn-outline btn-view-q" data-id="${esc(q.id)}">👁️ Xem</button>
-            <button class="btn btn-xs btn-soft btn-copy-q" data-id="${esc(q.id)}">📋 Copy</button>
-            ${canMod ? `<button class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}">✏️ Sửa</button>` : ''}
-            ${canMod ? `<button class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}">Xóa</button>` : ''}
+            ${isAdm && apStatus === 'draft' ? `<button type="button" class="btn btn-xs btn-success btn-approve-q" data-id="${esc(q.id)}">✅ Duyệt</button>` : ''}
+            <button type="button" class="q-icon-btn btn-star-q ${isStarred ? 'is-active' : ''}" data-id="${esc(q.id)}" aria-label="Đánh dấu câu hay">${isStarred ? '★' : '☆'}</button>
+            <button type="button" class="q-icon-btn btn-add-exam-q" data-id="${esc(q.id)}" aria-label="Đưa vào đề đang soạn">🎯</button>
+            <button type="button" class="q-icon-btn btn-view-q" data-id="${esc(q.id)}" aria-label="Xem chi tiết">👁️</button>
+            <button type="button" class="q-icon-btn btn-dup-q" data-id="${esc(q.id)}" aria-label="Nhân bản câu hỏi">📑</button>
+            <button type="button" class="q-icon-btn btn-copy-q" data-id="${esc(q.id)}" aria-label="Copy câu hỏi">📋</button>
+            ${canMod ? `<button type="button" class="q-icon-btn btn-edit-q" data-id="${esc(q.id)}" aria-label="Chỉnh sửa">✏️</button>` : ''}
+            ${canMod ? `<button type="button" class="q-icon-btn is-danger btn-del-q" data-id="${esc(q.id)}" aria-label="Xóa">🗑️</button>` : ''}
           ` : ''}
         </div>
       </div>
-      <div>${renderRich(q.content)}</div>
+      <div class="q-card-submeta">
+        ${q.unitId
+          ? `<span class="q-submeta-unit" title="${esc(unitInfo.full)}">📚 ${esc(unitInfo.full)}</span>`
+          : '<span class="q-submeta-warn">⚠️ Chưa gắn bài học</span>'}
+        ${q.competency ? `<span class="q-submeta-comp">· Năng lực: <strong>${esc(q.competency)}</strong></span>` : ''}
+      </div>
+      <div class="q-card-content">${renderRich(q.content)}</div>
       ${visual}
       ${bodyHtml}
     </div>`;
@@ -1301,6 +1455,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
     const allPageChecked = pageItems.length > 0 && pageItems.every(q => selectedIds.has(q.id));
+    const starredSet = getStarredSet();
 
     return `<div class="table-scroll">
       <table class="cv-table bank-inline-table" style="min-width:960px;">
@@ -1309,37 +1464,40 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <th style="width:34px;text-align:center;"><input type="checkbox" id="chkSelectAllPage" ${allPageChecked ? 'checked' : ''} title="Chọn tất cả trang này (${totalFilteredCount} câu)"></th>
             <th style="width:42px;">STT</th>
             <th>Nội dung &amp; Đáp án</th>
-            <th style="width:92px;">Môn</th>
-            <th style="width:86px;">Lớp</th>
-            <th style="width:210px;">Bài học</th>
-            <th style="width:120px;">Dạng thức</th>
-            <th style="width:100px;">Mức độ</th>
-            <th style="width:78px;">Năng lực</th>
-            <th style="width:108px;">Thao tác</th>
+            <th style="width:88px;">Môn</th>
+            <th style="width:82px;">Lớp</th>
+            <th style="width:205px;">Bài học</th>
+            <th style="width:116px;">Dạng thức</th>
+            <th style="width:96px;">Mức độ</th>
+            <th style="width:74px;">NL</th>
+            <th style="width:146px;">Thao tác</th>
           </tr>
         </thead>
         <tbody>
           ${pageItems.map((q, idx) => {
             const comps = ExamApp.Presets.getCompetenciesBySubject(q.subject);
             const previewRaw = String(q.content || '');
-            const previewShort = previewRaw.length > 180 ? previewRaw.slice(0, 178) + '…' : previewRaw;
+            const previewShort = previewRaw.length > 165 ? previewRaw.slice(0, 163) + '…' : previewRaw;
             const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
+            const isStarred = starredSet.has(q.id);
             const srcHint = q._source === 'cloud'
-              ? ` · <span class="badge badge-cloud" style="font-size:10px;padding:1px 5px;">☁️ ${esc(q.authorName || 'Đám mây')}</span>`
+              ? ` · <span class="badge badge-cloud" style="font-size:10px;padding:1px 5px;">☁️ ${esc(q.authorName || 'Cloud')}</span>`
               : (q._source === 'seed'
                 ? ' · <span class="badge badge-seed" style="font-size:10px;padding:1px 5px;">📦 Web</span>'
                 : ' · <span class="badge badge-local" style="font-size:10px;padding:1px 5px;">💻 Cục bộ</span>');
-            const ansHint = q.type === 'mcq'
-              ? `<span style="color:#15803d;font-weight:700;">ĐA: ${esc(q.answer || 'A')}</span>`
-              : (q.type === 'tf'
-                ? `<span style="color:#1e40af;">${(q.tfItems || []).map((it, ii) => `${String.fromCharCode(97 + ii)})${it.correct ? 'Đ' : 'S'}`).join(' ')}</span>`
-                : (q.type === 'short' ? `<span style="color:#15803d;">ĐS: ${esc(q.answer || '')}</span>` : '<span style="color:#475569;">Tự luận</span>'));
+            const ansHint = !showAnswers
+              ? '<span style="color:#64748b;">Đang ẩn đáp án</span>'
+              : (q.type === 'mcq'
+                ? `<span style="color:#15803d;font-weight:700;">ĐA: ${esc(q.answer || 'A')}</span>`
+                : (q.type === 'tf'
+                  ? `<span style="color:#1e40af;">${(q.tfItems || []).map((it, ii) => `${String.fromCharCode(97 + ii)})${it.correct ? 'Đ' : 'S'}`).join(' ')}</span>`
+                  : (q.type === 'short' ? `<span style="color:#15803d;">ĐS: ${esc(q.answer || '')}</span>` : '<span style="color:#475569;">Tự luận</span>')));
             return `<tr>
               <td style="text-align:center;"><input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${selectedIds.has(q.id) ? 'checked' : ''}></td>
               <td style="text-align:center;font-weight:700;">${(page - 1) * pageSize + idx + 1}</td>
-              <td style="font-size:12px;max-width:300px;">
+              <td style="font-size:12px;max-width:295px;">
                 <div>${renderRich(previewShort)}</div>
-                <div style="margin-top:3px;font-size:11px;">${ansHint}${srcHint}${q.imageDataUrl ? ' · <span style="color:#0369a1;">🖼️ Có hình ảnh</span>' : ''}${q.svg ? ' · <span style="color:#0369a1;">📈 SVG</span>' : ''}</div>
+                <div style="margin-top:3px;font-size:11px;">${ansHint}${srcHint}${q.imageDataUrl ? ' · <span style="color:#0369a1;">🖼️ Ảnh</span>' : ''}${q.svg ? ' · <span style="color:#0369a1;">📈 SVG</span>' : ''}</div>
               </td>
               <td>
                 <select class="form-control bk-inline-subj" data-id="${esc(q.id)}" ${canMod ? '' : 'disabled'}>
@@ -1377,9 +1535,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 </select>
               </td>
               <td style="white-space:nowrap;text-align:center;">
-                <button type="button" class="btn btn-xs btn-outline btn-view-q" data-id="${esc(q.id)}" title="Xem chi tiết">👁️</button>
-                ${canMod ? `<button type="button" class="btn btn-xs btn-outline btn-edit-q" data-id="${esc(q.id)}" title="Sửa chi tiết">✏️</button>` : ''}
-                ${canMod ? `<button type="button" class="btn btn-xs btn-danger btn-del-q" data-id="${esc(q.id)}" title="Xóa">🗑️</button>` : ''}
+                <button type="button" class="q-icon-btn btn-star-q ${isStarred ? 'is-active' : ''}" data-id="${esc(q.id)}">${isStarred ? '★' : '☆'}</button>
+                <button type="button" class="q-icon-btn btn-add-exam-q" data-id="${esc(q.id)}">🎯</button>
+                <button type="button" class="q-icon-btn btn-view-q" data-id="${esc(q.id)}">👁️</button>
+                <button type="button" class="q-icon-btn btn-dup-q" data-id="${esc(q.id)}">📑</button>
+                ${canMod ? `<button type="button" class="q-icon-btn btn-edit-q" data-id="${esc(q.id)}">✏️</button>` : ''}
+                ${canMod ? `<button type="button" class="q-icon-btn is-danger btn-del-q" data-id="${esc(q.id)}">🗑️</button>` : ''}
               </td>
             </tr>`;
           }).join('')}
@@ -1390,35 +1551,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   let unsubBankChange = null;
   let unsubCloudChange = null;
+  let unbindDropdownDoc = null;
   let autoPdfLastSummaryHtml = '';
 
-  function renderCloudStatusPanelHtml(bank) {
+  function openCloudHistoryModal() {
     const esc = ExamApp.MathRenderer.escapeHtml;
-    const list = Array.isArray(bank) ? bank : [];
-    const cloudCnt = list.filter(q => q && q._source === 'cloud').length;
-    const seedCnt = list.filter(q => q && q._source === 'seed').length;
-    const localCnt = list.filter(q => q && q._source !== 'cloud' && q._source !== 'seed').length;
-    const st = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus)
-      ? ExamApp.CloudBank.getStatus()
-      : { status: 'offline_file', signedIn: false, user: null, isHttp: false };
     const batches = (ExamApp.CloudBank && ExamApp.CloudBank.getRecentBatches)
       ? ExamApp.CloudBank.getRecentBatches()
       : [];
-    const hasAiKey = Boolean(ExamApp.GeminiAI && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey());
-
-    let authBlock = '';
-    if (!st.isHttp) {
-      authBlock = '<span class="badge badge-seed">Đang mở tệp offline (chưa kết nối Đám mây)</span>';
-    } else if (st.signedIn && st.user) {
-      authBlock = `
-        <span class="badge badge-cloud">✓ ${esc(st.user.displayName)}${st.user.isAdmin ? ' (Quản trị)' : ''}</span>
-        ${(localCnt > 0 || seedCnt > 0) ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đẩy ${localCnt + seedCnt} câu lên Đám mây</button>` : ''}
-        <button type="button" class="btn btn-xs btn-outline" id="btnCloudSignOut">Đăng xuất</button>
-      `;
-    } else {
-      authBlock = `<button type="button" class="btn btn-xs btn-primary" id="btnCloudSignIn">☁️ Đăng nhập Google để đồng bộ &amp; cập nhật chung</button>`;
-    }
-
     const fmtBatchTime = (b) => {
       try {
         if (b.createdAt && typeof b.createdAt.toDate === 'function') {
@@ -1427,62 +1567,53 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       } catch (e) {}
       return 'Vừa xong';
     };
+    const body = batches.length === 0
+      ? '<div style="padding:20px;text-align:center;color:#64748b;">Chưa có lịch sử cập nhật Đám mây nào gần đây.</div>'
+      : `<div class="cloud-batches-list" style="max-height:420px;overflow-y:auto;">
+          ${batches.map(b => {
+            const sName = b.subject === 'mixed' ? 'Nhiều môn' : (ExamApp.Presets.getSubjectName(b.subject) || b.subject);
+            const grTxt = Number(b.grade) > 0 ? ` ${b.grade}` : '';
+            return `<div class="cloud-batch-row">
+              <strong>${esc(b.fileName || 'Tệp')}</strong>
+              <span class="badge badge-type">${esc(b.fileType || 'pdf')}</span>
+              <span>${esc(sName)}${grTxt}</span>
+              <span style="color:#15803d;font-weight:600;">+${Number(b.addedCount || 0)} câu</span>
+              ${Number(b.skippedCount || 0) > 0 ? `<span style="color:#64748b;">(bỏ qua ${Number(b.skippedCount)} trùng)</span>` : ''}
+              <span style="color:#64748b;">bởi ${esc(b.authorName || 'Giáo viên')} · ${esc(fmtBatchTime(b))}</span>
+            </div>`;
+          }).join('')}
+        </div>`;
+    ExamApp.App.openModal(`🕒 Lịch sử cập nhật Ngân hàng Đám mây (${batches.length} đợt)`, body,
+      '<button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>');
+  }
 
-    const batchesHtml = batches.length > 0
-      ? `<details class="cloud-batches-details">
-          <summary>🕒 Lịch sử cập nhật PDF / Đề gần đây (${batches.length} đợt)</summary>
-          <div class="cloud-batches-list">
-            ${batches.map(b => {
-              const sName = b.subject === 'mixed' ? 'Nhiều môn' : (ExamApp.Presets.getSubjectName(b.subject) || b.subject);
-              const grTxt = Number(b.grade) > 0 ? ` ${b.grade}` : '';
-              return `<div class="cloud-batch-row">
-                <strong>${esc(b.fileName || 'Tệp')}</strong>
-                <span class="badge badge-type">${esc(b.fileType || 'pdf')}</span>
-                <span>${esc(sName)}${grTxt}</span>
-                <span style="color:#15803d;font-weight:600;">+${Number(b.addedCount || 0)} câu</span>
-                ${Number(b.skippedCount || 0) > 0 ? `<span style="color:#64748b;">(bỏ qua ${Number(b.skippedCount)} trùng)</span>` : ''}
-                <span style="color:#64748b;">bởi ${esc(b.authorName || 'Giáo viên')} · ${esc(fmtBatchTime(b))}</span>
-              </div>`;
-            }).join('')}
-          </div>
-        </details>`
-      : '';
-
+  function renderCloudStatusPanelHtml(bank) {
+    const hasAiKey = Boolean(ExamApp.GeminiAI && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey());
+    const showDrawerOpts = quickImportOpen || Boolean(autoPdfLastSummaryHtml);
     return `
-      <div class="card cloud-bank-panel" id="cloudBankPanel">
-        <div class="cloud-bank-header">
-          <div>
-            <strong>☁️ Ngân hàng Đám mây dùng chung &amp; Tự động cập nhật từ PDF</strong>
-            <div class="cloud-bank-stats">
-              <span>Tổng: <strong>${list.length}</strong> câu</span>
-              <span>· 📦 Có sẵn trên web: <strong>${seedCnt}</strong></span>
-              <span>· ☁️ Đám mây: <strong>${cloudCnt}</strong></span>
-              <span>· 💻 Cục bộ: <strong>${localCnt}</strong></span>
-              ${st.error ? `<span style="color:#b91c1c;">· ⚠ ${esc(st.error)}</span>` : ''}
-            </div>
+      <div class="bank-quick-dropbar auto-pdf-dropzone ${showDrawerOpts ? 'is-expanded' : ''}" id="autoPdfDropZone">
+        <div class="bank-dropbar-main">
+          <div class="bank-dropbar-left">
+            <span class="bank-dropbar-ico">📥</span>
+            <span class="bank-dropbar-text">
+              <strong>Nhập nhanh từ PDF / Word / TeX:</strong>
+              <span>Kéo thả nhiều file vào đây để tự tách câu hỏi &amp; đồng bộ Đám mây</span>
+            </span>
           </div>
-          <div class="btn-group">${authBlock}</div>
-        </div>
-
-        <div class="auto-pdf-dropzone" id="autoPdfDropZone">
-          <div class="auto-pdf-drop-top">
-            <div class="auto-pdf-prompt">
-              <div class="auto-pdf-icon">📄</div>
-              <div>
-                <strong>Kéo thả 1 hoặc nhiều file PDF / Word (.docx) / TeX vào đây</strong>
-                <div style="font-size:12px;color:#475569;">Hệ thống tự nhận diện môn/lớp, tách 4 dạng câu hỏi + đáp án, lọc trùng lặp, lưu cục bộ và tự động đồng bộ lên Ngân hàng Đám mây dùng chung.</div>
-              </div>
-            </div>
-            <label class="btn btn-primary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
-              📂 Chọn nhiều tệp PDF / Word
+          <div class="bank-dropbar-actions">
+            <label class="btn btn-primary btn-xs" style="margin:0;cursor:pointer;white-space:nowrap;">
+              📂 Chọn file
               <input type="file" id="inpAutoMultiPdf" accept=".pdf,.docx,.tex,.txt" multiple style="display:none;">
             </label>
+            <button type="button" class="btn btn-outline btn-xs" id="btnToggleDropOpts">${showDrawerOpts ? 'Thu gọn ▴' : 'Tùy chọn ▾'}</button>
           </div>
-          <div class="auto-pdf-options">
+        </div>
+        <div class="bank-dropbar-opts" id="bankDropbarOpts" style="${showDrawerOpts ? '' : 'display:none;'}">
+          <div class="auto-pdf-options" style="margin-top:8px;">
             <label class="auto-pdf-opt-item">
               Môn:
               <select class="form-control" id="autoPdfSubject" style="width:auto;padding:3px 6px;font-size:12px;">
-                ${ExamApp.Presets.renderSubjectOptionsHtml('auto', { includeAll: true, allLabel: 'Tự nhận diện từ PDF' })}
+                ${ExamApp.Presets.renderSubjectOptionsHtml('auto', { includeAll: true, allLabel: 'Tự nhận diện' })}
               </select>
             </label>
             <label class="auto-pdf-opt-item">
@@ -1494,24 +1625,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </label>
             <label class="auto-pdf-opt-item" style="cursor:pointer;">
               <input type="checkbox" id="chkAutoSaveCloud" checked>
-              <span>⚡ Tự động lưu &amp; đồng bộ Đám mây ngay khi thả file</span>
+              <span>⚡ Tự lưu &amp; đồng bộ Đám mây</span>
             </label>
             <label class="auto-pdf-opt-item" style="cursor:pointer;">
               <input type="checkbox" id="chkAutoAiOcr" ${hasAiKey ? 'checked' : ''}>
-              <span>🤖 Tự dùng AI OCR khi PDF scan / lỗi MathType</span>
+              <span>🤖 AI OCR (PDF ảnh / iExam)</span>
             </label>
+            ${!hasAiKey ? '<button type="button" class="btn btn-xs btn-soft" id="btnDropOpenApiTab">🔑 Cài API Key AI</button>' : '<span class="badge badge-biet" style="font-size:11px;">✓ AI OCR sẵn sàng</span>'}
           </div>
-          <div style="margin-top:8px;">
-            ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('autoPdfAiKeyBar') : ''}
-            <div style="font-size:11.5px;color:#64748b;margin-top:-6px;">💡 PDF xuất từ <strong>iExam</strong> là dạng ảnh nguyên trang (không có lớp văn bản). Thầy cô dán API Key Gemini miễn phí 1 lần ở ô trên để hệ thống tự đọc OCR chính xác cả công thức LaTeX.</div>
-          </div>
-          <div id="autoPdfProgress" class="auto-pdf-progress" style="display:none;">
-            <div class="auto-pdf-progress-bar"><div class="auto-pdf-progress-fill" id="autoPdfProgressFill"></div></div>
-            <div id="autoPdfProgressText" style="font-size:12px;color:#1e3a8a;margin-top:4px;"></div>
-          </div>
-          <div id="autoPdfSummary" class="auto-pdf-summary" style="${autoPdfLastSummaryHtml ? '' : 'display:none;'}">${autoPdfLastSummaryHtml}</div>
         </div>
-        ${batchesHtml}
+        <div id="autoPdfProgress" class="auto-pdf-progress" style="display:none;">
+          <div class="auto-pdf-progress-bar"><div class="auto-pdf-progress-fill" id="autoPdfProgressFill"></div></div>
+          <div id="autoPdfProgressText" style="font-size:12px;color:#1e3a8a;margin-top:4px;"></div>
+        </div>
+        <div id="autoPdfSummary" class="auto-pdf-summary" style="${autoPdfLastSummaryHtml ? '' : 'display:none;'}">${autoPdfLastSummaryHtml}</div>
       </div>
     `;
   }
@@ -1522,64 +1649,157 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     if (unsubBankChange) { try { unsubBankChange(); } catch (e) {} unsubBankChange = null; }
     if (unsubCloudChange) { try { unsubCloudChange(); } catch (e) {} unsubCloudChange = null; }
+    if (unbindDropdownDoc) { try { unbindDropdownDoc(); } catch (e) {} unbindDropdownDoc = null; }
+
+    const cloudCnt = bank.filter(q => q && q._source === 'cloud').length;
+    const localUnsynced = bank.filter(q => q && q._source !== 'cloud').length;
+    const st = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus)
+      ? ExamApp.CloudBank.getStatus()
+      : { isHttp: false, signedIn: false, user: null };
+    const batches = (ExamApp.CloudBank && ExamApp.CloudBank.getRecentBatches)
+      ? ExamApp.CloudBank.getRecentBatches()
+      : [];
+
+    const countAdvActive = () => {
+      let c = 0;
+      if (filters.chapter !== 'all') c++;
+      if (filters.unit !== 'all') c++;
+      if (filters.approval !== 'all') c++;
+      if (filters.usage !== 'all') c++;
+      return c;
+    };
+    const advCnt = countAdvActive();
 
     container.innerHTML = `
-      ${renderCloudStatusPanelHtml(bank)}
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h3>Ngân hàng câu hỏi nội bộ Tổ Toán – Tin (<span id="bankTotalCount">${bank.length}</span> câu)</h3>
-            <p class="card-subtitle">Xem chi tiết, sửa trực tiếp theo bảng, chỉnh sửa hàng loạt, hỗ trợ LaTeX Toán học, vẽ đồ thị SVG, chèn ảnh và chia sẻ JSON chuẩn iMath.</p>
+      <div class="card bank-workspace-card" id="cloudBankPanel">
+        <!-- Header gọn gàng 1 dòng: Tiêu đề + trạng thái Cloud + 4 nhóm thao tác tinh gọn -->
+        <div class="bank-head-bar">
+          <div class="bank-head-left">
+            <div class="bank-title-row">
+              <h3>Ngân hàng câu hỏi</h3>
+              <span class="bank-count-pill" id="bankTotalCount">${bank.length}</span>
+              <span class="bank-sync-chip" id="bankCloudMiniStat" title="Tổng câu hỏi Đám mây và Cục bộ">
+                ${st.isHttp && st.signedIn
+                  ? `☁️ ${cloudCnt} Đám mây${localUnsynced > 0 ? ` · 💻 ${localUnsynced} chưa đẩy` : ' · Đã đồng bộ'}`
+                  : `💻 ${bank.length} câu cục bộ`}
+              </span>
+              ${(st.isHttp && st.signedIn && localUnsynced > 0)
+                ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đồng bộ ${localUnsynced} câu</button>`
+                : ''}
+            </div>
           </div>
-          <div class="btn-group">
-            <button class="btn btn-primary btn-sm" id="btnNewQuestion">+ Soạn câu hỏi mới</button>
-            <button class="btn btn-soft btn-sm" id="btnImportBankFile">📥 Nhập Word / PDF (.docx, .pdf)</button>
-            <button class="btn btn-outline btn-sm" id="btnBankImportTemplate" title="Xem &amp; tải file Word / PDF mẫu chuẩn nhập Ngân hàng">📄 Mẫu nhập (.docx/.pdf)</button>
-            <button class="btn btn-sm" id="btnCoverageHeatmap" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="Xem Bản đồ độ phủ câu hỏi theo Chương/Bài × Mức độ, phát hiện ngay bài đang thiếu câu hỏi để phân công Tổ">🗺️ Bản đồ độ phủ Ngân hàng</button>
-            <button class="btn btn-warning btn-sm" id="btnAiClassifyLevels">🤖 AI phân loại (Môn·Lớp·Bài·Mức độ)</button>
-            <button class="btn btn-success btn-sm" id="btnAiReviewBank">🛡️ AI rà soát &amp; chỉnh chuẩn SGK</button>
-            <button class="btn btn-sm" id="btnDuplicateReviewBank" style="background:#1e40af;color:#fff;border-color:#1e40af;" title="Quét toàn bộ Ngân hàng câu hỏi để phát hiện câu trùng hoặc gần giống nội dung, xóa gọn hoặc nhờ AI tạo câu mới thay thế">🔍 Rà soát trùng nội dung</button>
-            <button class="btn btn-outline btn-sm" id="btnOpenExportBankModal">📤 Xuất Ngân hàng (Word·PDF·TeX·JSON)</button>
-            <label class="btn btn-outline btn-sm" style="margin:0;">
-              Nhập Ngân hàng (.json)
-              <input type="file" id="inpImportBankJson" accept=".json" style="display:none;">
-            </label>
+
+          <div class="bank-head-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btnNewQuestion">+ Soạn câu hỏi</button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnImportBankFile">📥 Nhập đề</button>
+
+            <div class="bank-dropdown" id="ddBankAi">
+              <button type="button" class="btn btn-outline btn-sm bank-dd-trigger" id="btnToggleAiMenu" aria-expanded="false">✨ Công cụ AI &amp; Kiểm tra ▾</button>
+              <div class="bank-dd-menu" role="menu">
+                <button type="button" class="bank-dd-item" id="btnCoverageHeatmap">
+                  <span class="dd-ico">🗺️</span>
+                  <span><strong>Bản đồ độ phủ Ngân hàng</strong><small>Xem bài thiếu câu hỏi &amp; copy phân công Zalo</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnDuplicateReviewBank">
+                  <span class="dd-ico">🔍</span>
+                  <span><strong>Rà soát câu hỏi trùng nội dung</strong><small>Quét trùng lặp &amp; AI đề xuất câu thay thế</small></span>
+                </button>
+                <div class="bank-dd-sep"></div>
+                <button type="button" class="bank-dd-item" id="btnAiClassifyLevels">
+                  <span class="dd-ico">🤖</span>
+                  <span><strong>AI phân loại tự động</strong><small>Gán Môn · Lớp · Bài học · Mức độ nhận thức</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnAiReviewBank">
+                  <span class="dd-ico">🛡️</span>
+                  <span><strong>AI rà soát &amp; chuẩn hóa SGK</strong><small>Kiểm tra đáp án, lời giải &amp; công thức LaTeX</small></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="bank-dropdown" id="ddBankMore">
+              <button type="button" class="btn btn-outline btn-sm bank-dd-trigger" id="btnToggleMoreMenu" aria-expanded="false">⋯ Tiện ích ▾</button>
+              <div class="bank-dd-menu is-right" role="menu">
+                <button type="button" class="bank-dd-item" id="btnOpenExportBankModal">
+                  <span class="dd-ico">📤</span>
+                  <span><strong>Xuất Ngân hàng</strong><small>Word (.docx), PDF, LaTeX hoặc JSON</small></span>
+                </button>
+                <label class="bank-dd-item" style="margin:0;cursor:pointer;">
+                  <span class="dd-ico">📂</span>
+                  <span><strong>Nhập Ngân hàng (.json)</strong><small>Nạp nhanh kho JSON do đồng nghiệp chia sẻ</small></span>
+                  <input type="file" id="inpImportBankJson" accept=".json" style="display:none;">
+                </label>
+                <button type="button" class="bank-dd-item" id="btnBankImportTemplate">
+                  <span class="dd-ico">📄</span>
+                  <span><strong>Tải file mẫu nhập chuẩn</strong><small>File Word / PDF mẫu chuẩn 4 dạng thức CV 7991</small></span>
+                </button>
+                <div class="bank-dd-sep"></div>
+                <button type="button" class="bank-dd-item" id="btnShowCloudHistory">
+                  <span class="dd-ico">🕒</span>
+                  <span><strong>Lịch sử cập nhật Đám mây (${batches.length})</strong><small>Xem các đợt nhập PDF/Word gần đây của Tổ</small></span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="grid-4" style="margin-bottom:8px;">
-          <select class="form-control" id="fltSubject">
-            ${ExamApp.Presets.renderSubjectOptionsHtml(filters.subject, { includeAll: true, allLabel: 'Tất cả các môn GDPT 2018' })}
+        <!-- Thanh kéo-thả PDF/Word siêu gọn 1 dòng (mở rộng khi bấm Tùy chọn hoặc kéo file vào) -->
+        ${renderCloudStatusPanelHtml(bank)}
+
+        <!-- Thanh lọc nhanh 1 chạm kiểu Azota / Quizizz -->
+        <div class="bank-quick-pills" id="bankQuickPills" role="tablist"></div>
+
+        <!-- Hàng Tìm kiếm + 4 bộ lọc cốt lõi + Lọc nâng cao + Sắp xếp -->
+        <div class="bank-filter-row">
+          <div class="bank-search-wrap">
+            <span class="bank-search-ico" aria-hidden="true">🔍</span>
+            <input type="text" class="form-control bank-search-input" id="fltSearch" value="${esc(filters.search)}" placeholder="Tìm nội dung, phương án, lời giải hoặc tên bài học...">
+            <button type="button" class="bank-search-clear" id="btnClearSearch" style="${filters.search ? '' : 'display:none;'}" aria-label="Xóa từ khóa">&times;</button>
+          </div>
+          <select class="form-control bank-flt-compact" id="fltSubject">
+            ${ExamApp.Presets.renderSubjectOptionsHtml(filters.subject, { includeAll: true, allLabel: 'Tất cả môn' })}
           </select>
-          <select class="form-control" id="fltGrade">
-            <option value="all" ${filters.grade === 'all' ? 'selected' : ''}>Tất cả Khối lớp</option>
+          <select class="form-control bank-flt-compact" id="fltGrade">
+            <option value="all" ${filters.grade === 'all' ? 'selected' : ''}>Tất cả lớp</option>
             ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${Number(filters.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
+          <select class="form-control bank-flt-compact" id="fltType">
+            <option value="all" ${filters.type === 'all' ? 'selected' : ''}>Tất cả dạng</option>
+            <option value="mcq" ${filters.type === 'mcq' ? 'selected' : ''}>Nhiều lựa chọn</option>
+            <option value="tf" ${filters.type === 'tf' ? 'selected' : ''}>Đúng – Sai</option>
+            <option value="short" ${filters.type === 'short' ? 'selected' : ''}>Trả lời ngắn</option>
+            <option value="essay" ${filters.type === 'essay' ? 'selected' : ''}>Tự luận</option>
+          </select>
+          <select class="form-control bank-flt-compact" id="fltLevel">
+            <option value="all" ${filters.level === 'all' ? 'selected' : ''}>Tất cả mức</option>
+            <option value="biet" ${filters.level === 'biet' ? 'selected' : ''}>Biết</option>
+            <option value="hieu" ${filters.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
+            <option value="vd" ${filters.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
+          </select>
+          <button type="button" class="btn btn-outline btn-sm bank-adv-btn ${(advFiltersOpen || advCnt > 0) ? 'has-active' : ''}" id="btnToggleAdvFilters">
+            🎛️ Lọc thêm${advCnt > 0 ? ` <span class="bank-mini-badge">${advCnt}</span>` : ''}
+          </button>
+          <select class="form-control bank-flt-compact" id="selBankSort" title="Sắp xếp danh sách câu hỏi">
+            <option value="default" ${sortMode === 'default' ? 'selected' : ''}>↕ Mặc định</option>
+            <option value="grade_unit" ${sortMode === 'grade_unit' ? 'selected' : ''}>↕ Lớp &amp; Bài học</option>
+            <option value="level_asc" ${sortMode === 'level_asc' ? 'selected' : ''}>↕ Biết → Vận dụng</option>
+            <option value="level_desc" ${sortMode === 'level_desc' ? 'selected' : ''}>↕ Vận dụng → Biết</option>
+            <option value="unused_first" ${sortMode === 'unused_first' ? 'selected' : ''}>↕ Chưa ra đề trước</option>
+            <option value="needs_fix" ${sortMode === 'needs_fix' ? 'selected' : ''}>↕ Cần hoàn thiện trước</option>
+          </select>
+        </div>
+
+        <!-- Bộ lọc nâng cao thu gọn (Chương, Bài học, Trạng thái duyệt, Lịch sử ra đề) -->
+        <div class="bank-adv-filters ${advFiltersOpen ? 'is-open' : ''}" id="bankAdvFilters">
           <select class="form-control" id="fltChapter">
             ${buildChapterOptionsForPair(filters.subject, filters.grade, filters.chapter, { val: 'all', text: 'Tất cả Chương / Chủ đề' })}
           </select>
           <select class="form-control" id="fltUnit">
             ${buildUnitOptionsForPair(filters.subject, filters.grade, filters.unit, { val: 'all', text: 'Tất cả Bài học', valueMode: 'unitOnly' }, filters.chapter)}
           </select>
-        </div>
-        <div class="grid-4" style="margin-bottom:8px;">
-          <select class="form-control" id="fltType">
-            <option value="all" ${filters.type === 'all' ? 'selected' : ''}>Tất cả Dạng thức</option>
-            <option value="mcq" ${filters.type === 'mcq' ? 'selected' : ''}>Nhiều lựa chọn</option>
-            <option value="tf" ${filters.type === 'tf' ? 'selected' : ''}>Đúng – Sai</option>
-            <option value="short" ${filters.type === 'short' ? 'selected' : ''}>Trả lời ngắn</option>
-            <option value="essay" ${filters.type === 'essay' ? 'selected' : ''}>Tự luận</option>
-          </select>
-          <select class="form-control" id="fltLevel">
-            <option value="all" ${filters.level === 'all' ? 'selected' : ''}>Tất cả Mức độ</option>
-            <option value="biet" ${filters.level === 'biet' ? 'selected' : ''}>Biết</option>
-            <option value="hieu" ${filters.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
-            <option value="vd" ${filters.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
-          </select>
           <select class="form-control" id="fltApproval">
             <option value="all" ${filters.approval === 'all' ? 'selected' : ''}>Tất cả Trạng thái duyệt</option>
-            <option value="approved" ${filters.approval === 'approved' ? 'selected' : ''}>✅ Ngân hàng chuẩn Tổ (Đã duyệt)</option>
-            <option value="draft" ${filters.approval === 'draft' ? 'selected' : ''}>📝 Bản nháp cá nhân (Chờ duyệt)</option>
+            <option value="approved" ${filters.approval === 'approved' ? 'selected' : ''}>✅ Ngân hàng chuẩn Tổ</option>
+            <option value="draft" ${filters.approval === 'draft' ? 'selected' : ''}>📝 Bản nháp chờ duyệt</option>
           </select>
           <select class="form-control" id="fltUsage">
             <option value="all" ${filters.usage === 'all' ? 'selected' : ''}>Tất cả Lịch sử ra đề</option>
@@ -1587,34 +1807,206 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <option value="used" ${filters.usage === 'used' ? 'selected' : ''}>📅 Đã sử dụng trong đề</option>
           </select>
         </div>
-        <div style="margin-bottom:10px;">
-          <input type="text" class="form-control" id="fltSearch" value="${esc(filters.search)}" placeholder="🔍 Tìm nhanh theo nội dung câu hỏi, công thức...">
-        </div>
 
+        <!-- Thanh thẻ bộ lọc đang áp dụng + nút Xóa nhanh tất cả lọc -->
+        <div class="bank-active-chips" id="bankActiveChips" style="display:none;"></div>
+
+        <!-- Thanh công cụ hiển thị danh sách -->
         <div class="bank-toolbar" id="bankToolbar">
-          <div id="bankFilterStats" style="font-size:12.5px;color:#334155;"></div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="bank-toolbar-left">
+            <label class="bank-selpage-lbl" for="chkSelectAllPageBar">
+              <input type="checkbox" id="chkSelectAllPageBar">
+              <span>Chọn trang</span>
+            </label>
+            <div id="bankFilterStats" style="font-size:12.5px;color:#334155;"></div>
+          </div>
+          <div class="bank-toolbar-right">
+            <label class="bank-ans-toggle" for="chkBankShowAnswers">
+              <input type="checkbox" id="chkBankShowAnswers" ${showAnswers ? 'checked' : ''}>
+              <span>👁️ Hiện đáp án</span>
+            </label>
             <select class="form-control" id="selBankPageSize" style="width:auto;font-size:12px;padding:4px 8px;">
-              <option value="25" ${pageSize === 25 ? 'selected' : ''}>25 câu / trang</option>
-              <option value="50" ${pageSize === 50 ? 'selected' : ''}>50 câu / trang</option>
-              <option value="9999" ${pageSize >= 9999 ? 'selected' : ''}>Hiện tất cả</option>
+              <option value="25" ${pageSize === 25 ? 'selected' : ''}>25 / trang</option>
+              <option value="50" ${pageSize === 50 ? 'selected' : ''}>50 / trang</option>
+              <option value="9999" ${pageSize >= 9999 ? 'selected' : ''}>Tất cả</option>
             </select>
             <div class="bank-view-switch">
-              <button type="button" class="btn btn-xs ${viewMode === 'cards' ? 'btn-primary' : 'btn-outline'}" id="btnViewCards">🃏 Xem dạng Thẻ</button>
-              <button type="button" class="btn btn-xs ${viewMode === 'table' ? 'btn-primary' : 'btn-outline'}" id="btnViewTable">📊 Bảng xem &amp; sửa nhanh</button>
+              <button type="button" class="btn btn-xs ${viewMode === 'cards' ? 'btn-primary' : 'btn-outline'}" id="btnViewCards">🃏 Thẻ</button>
+              <button type="button" class="btn btn-xs ${viewMode === 'table' ? 'btn-primary' : 'btn-outline'}" id="btnViewTable">📊 Bảng</button>
             </div>
           </div>
         </div>
 
+        <!-- Thanh thao tác hàng loạt ngữ cảnh (chỉ hiện khi có câu được chọn) -->
         <div class="bank-bulk-bar" id="bankBulkBar" style="display:none;"></div>
 
         <div id="bankListArea"></div>
       </div>
     `;
 
+    // ===== Dropdown menu helpers =====
+    const closeAllDropdowns = () => {
+      container.querySelectorAll('.bank-dropdown.open').forEach(dd => {
+        dd.classList.remove('open');
+        const tr = dd.querySelector('.bank-dd-trigger');
+        if (tr) tr.setAttribute('aria-expanded', 'false');
+      });
+    };
+    container.querySelectorAll('.bank-dd-trigger').forEach(tr => {
+      tr.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const dd = tr.closest('.bank-dropdown');
+        const willOpen = !dd.classList.contains('open');
+        closeAllDropdowns();
+        if (willOpen) {
+          dd.classList.add('open');
+          tr.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
+    const onDocClickDd = (e) => {
+      if (!e.target || !e.target.closest || !e.target.closest('.bank-dropdown')) {
+        closeAllDropdowns();
+      }
+    };
+    const onDocEscDd = (e) => { if (e.key === 'Escape') closeAllDropdowns(); };
+    document.addEventListener('click', onDocClickDd);
+    document.addEventListener('keydown', onDocEscDd);
+    unbindDropdownDoc = () => {
+      document.removeEventListener('click', onDocClickDd);
+      document.removeEventListener('keydown', onDocEscDd);
+    };
+
     const getFilteredQuestions = () => {
       const curBank = ExamApp.Store.getState().questionBank || [];
       return filterBankQuestions(curBank, filters);
+    };
+
+    const resetAllFilters = () => {
+      filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', quick: 'all', search: '' };
+      page = 1;
+      render(container);
+    };
+
+    const renderQuickPills = (curBank) => {
+      const box = container.querySelector('#bankQuickPills');
+      if (!box) return;
+      const starredSet = getStarredSet();
+      const baseList = curBank || [];
+      const cAll = baseList.length;
+      const cAppr = baseList.filter(q => (q.approvalStatus || 'approved') !== 'draft').length;
+      const cDraft = baseList.filter(q => (q.approvalStatus || 'approved') === 'draft').length;
+      const cUnused = baseList.filter(q => !((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel)).length;
+      const cUnassigned = baseList.filter(q => !q.unitId).length;
+      const cStarred = baseList.filter(q => starredSet.has(q.id)).length;
+
+      const pills = [
+        { id: 'all', label: 'Tất cả', count: cAll },
+        { id: 'approved', label: '✅ Chuẩn Tổ', count: cAppr },
+        { id: 'draft', label: '📝 Chờ duyệt', count: cDraft },
+        { id: 'unused', label: '🆕 Chưa ra đề', count: cUnused },
+        { id: 'unassigned', label: '⚠️ Chưa gắn bài', count: cUnassigned },
+        { id: 'starred', label: '⭐ Đánh dấu', count: cStarred }
+      ];
+
+      box.innerHTML = pills.map(p => `
+        <button type="button" class="bank-qpill ${filters.quick === p.id ? 'active' : ''} ${p.id === 'unassigned' && p.count > 0 ? 'has-warn' : ''}" data-qpill="${p.id}">
+          <span>${p.label}</span>
+          <span class="bank-qpill-cnt">${p.count}</span>
+        </button>
+      `).join('');
+
+      box.querySelectorAll('.bank-qpill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          filters.quick = btn.getAttribute('data-qpill') || 'all';
+          page = 1;
+          renderBankList();
+        });
+      });
+    };
+
+    const renderActiveFilterChips = () => {
+      const chipsEl = container.querySelector('#bankActiveChips');
+      if (!chipsEl) return;
+      const chips = [];
+      if (filters.quick !== 'all') {
+        const qNames = { approved: '✅ Chuẩn Tổ', draft: '📝 Chờ duyệt', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
+        chips.push({ key: 'quick', label: qNames[filters.quick] || filters.quick });
+      }
+      if (filters.subject !== 'all') chips.push({ key: 'subject', label: `Môn: ${ExamApp.Presets.getSubjectName(filters.subject)}` });
+      if (filters.grade !== 'all') chips.push({ key: 'grade', label: `Lớp ${filters.grade}` });
+      if (filters.chapter !== 'all') {
+        const opt = container.querySelector(`#fltChapter option[value="${CSS.escape ? CSS.escape(filters.chapter) : filters.chapter}"]`);
+        chips.push({ key: 'chapter', label: `Chương: ${opt ? opt.textContent : filters.chapter}` });
+      }
+      if (filters.unit !== 'all') {
+        const uInfo = getUnitDisplay(filters.subject === 'all' ? '' : filters.subject, filters.grade === 'all' ? '' : filters.grade, filters.unit);
+        chips.push({ key: 'unit', label: `Bài: ${uInfo.short}` });
+      }
+      if (filters.type !== 'all') {
+        const tMap = { mcq: 'Nhiều lựa chọn', tf: 'Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' };
+        chips.push({ key: 'type', label: `Dạng: ${tMap[filters.type] || filters.type}` });
+      }
+      if (filters.level !== 'all') {
+        const lMap = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
+        chips.push({ key: 'level', label: `Mức: ${lMap[filters.level] || filters.level}` });
+      }
+      if (filters.approval !== 'all') chips.push({ key: 'approval', label: filters.approval === 'approved' ? '✅ Chuẩn Tổ' : '📝 Bản nháp' });
+      if (filters.usage !== 'all') chips.push({ key: 'usage', label: filters.usage === 'unused' ? '🆕 Chưa ra đề' : '📅 Đã ra đề' });
+      if (filters.search && filters.search.trim()) chips.push({ key: 'search', label: `Từ khóa: "${filters.search.trim()}"` });
+
+      const advBtn = container.querySelector('#btnToggleAdvFilters');
+      if (advBtn) {
+        const c = countAdvActive();
+        advBtn.classList.toggle('has-active', advFiltersOpen || c > 0);
+        advBtn.innerHTML = `🎛️ Lọc thêm${c > 0 ? ` <span class="bank-mini-badge">${c}</span>` : ''}`;
+      }
+
+      if (chips.length === 0) {
+        chipsEl.style.display = 'none';
+        chipsEl.innerHTML = '';
+        return;
+      }
+      chipsEl.style.display = 'flex';
+      chipsEl.innerHTML = `
+        <span class="bank-chips-lbl">Đang lọc:</span>
+        ${chips.map(ch => `<span class="bank-filter-chip">${esc(ch.label)} <button type="button" class="bank-chip-x" data-clear-key="${esc(ch.key)}" aria-label="Bỏ lọc">&times;</button></span>`).join('')}
+        <button type="button" class="btn btn-xs btn-outline" id="btnResetBankFilters">↺ Xóa tất cả lọc</button>
+      `;
+      chipsEl.querySelectorAll('.bank-chip-x').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-clear-key');
+          if (k === 'search') {
+            filters.search = '';
+            const si = container.querySelector('#fltSearch');
+            if (si) si.value = '';
+            const sc = container.querySelector('#btnClearSearch');
+            if (sc) sc.style.display = 'none';
+          } else if (k === 'subject' || k === 'grade') {
+            filters[k] = 'all';
+            filters.chapter = 'all';
+            filters.unit = 'all';
+            const el = container.querySelector(k === 'subject' ? '#fltSubject' : '#fltGrade');
+            if (el) el.value = 'all';
+            syncChapterAndUnitFilterOptions(true);
+          } else if (k === 'chapter') {
+            filters.chapter = 'all';
+            filters.unit = 'all';
+            syncChapterAndUnitFilterOptions(true);
+          } else {
+            filters[k] = 'all';
+            const idMap = { unit: '#fltUnit', type: '#fltType', level: '#fltLevel', approval: '#fltApproval', usage: '#fltUsage' };
+            if (idMap[k]) {
+              const el = container.querySelector(idMap[k]);
+              if (el) el.value = 'all';
+            }
+          }
+          page = 1;
+          renderBankList();
+        });
+      });
+      const resetBtn = chipsEl.querySelector('#btnResetBankFilters');
+      if (resetBtn) resetBtn.addEventListener('click', resetAllFilters);
     };
 
     const renderBulkBar = (filtered) => {
@@ -1632,33 +2024,40 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
       bulkEl.style.display = 'flex';
       bulkEl.innerHTML = `
-        <strong>Đang chọn ${selectedIds.size} câu</strong>
-        <button type="button" class="btn btn-xs btn-outline" id="btnSelectAllFiltered">Chọn tất cả (${filtered.length})</button>
-        <button type="button" class="btn btn-xs btn-outline" id="btnClearSelection">Bỏ chọn</button>
-        <select class="form-control" id="bulkSubj" style="width:auto;font-size:12px;padding:4px 6px;">
-          <option value="">-- Giữ Môn --</option>
-          ${ExamApp.Presets.renderSubjectOptionsHtml('')}
-        </select>
-        <select class="form-control" id="bulkGrade" style="width:auto;font-size:12px;padding:4px 6px;">
-          <option value="">-- Giữ Lớp --</option>
-          ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
-        </select>
-        <select class="form-control" id="bulkUnit" style="max-width:210px;font-size:12px;padding:4px 6px;">
-          ${buildUnitOptionsForPair(bulkSubjVal, bulkGradeVal, '', { val: '', text: '-- Giữ Bài học --' })}
-        </select>
-        <select class="form-control" id="bulkLevel" style="width:auto;font-size:12px;padding:4px 6px;">
-          <option value="">-- Giữ Mức độ --</option>
-          <option value="biet">Biết</option>
-          <option value="hieu">Hiểu</option>
-          <option value="vd">Vận dụng</option>
-        </select>
-        <button type="button" class="btn btn-xs btn-primary" id="btnBulkApply">Áp dụng hàng loạt</button>
-        ${isAdm ? '<button type="button" class="btn btn-xs btn-success" id="btnBulkApproveDept">✅ Duyệt chuẩn Tổ</button>' : ''}
-        ${isAdm ? '<button type="button" class="btn btn-xs btn-outline" id="btnBulkDraftDept">📝 Chuyển bản nháp</button>' : ''}
-        <button type="button" class="btn btn-xs btn-warning" id="btnBulkAiClassify">🤖 AI phân loại đã chọn</button>
-        <button type="button" class="btn btn-xs btn-success" id="btnBulkAiReview">🛡️ AI rà soát đã chọn</button>
-        <button type="button" class="btn btn-xs btn-outline" id="btnBulkExportSelected">📤 Xuất đã chọn</button>
-        <button type="button" class="btn btn-xs btn-danger" id="btnBulkDelete">🗑️ Xóa đã chọn</button>
+        <div class="bank-bulk-row">
+          <strong style="color:#1e3a8a;">✓ Đã chọn ${selectedIds.size} câu</strong>
+          <button type="button" class="btn btn-xs btn-outline" id="btnSelectAllFiltered">Chọn hết (${filtered.length})</button>
+          <button type="button" class="btn btn-xs btn-outline" id="btnClearSelection">Bỏ chọn</button>
+          <span class="bank-bulk-sep">|</span>
+          <button type="button" class="btn btn-xs btn-primary" id="btnBulkAddToExam">🎯 Đưa vào Đề đang soạn</button>
+          ${isAdm ? '<button type="button" class="btn btn-xs btn-success" id="btnBulkApproveDept">✅ Duyệt Chuẩn Tổ</button>' : ''}
+          ${isAdm ? '<button type="button" class="btn btn-xs btn-outline" id="btnBulkDraftDept">📝 Về Bản nháp</button>' : ''}
+          <button type="button" class="btn btn-xs btn-warning" id="btnBulkAiClassify">🤖 AI phân loại</button>
+          <button type="button" class="btn btn-xs btn-success" id="btnBulkAiReview">🛡️ AI rà soát</button>
+          <button type="button" class="btn btn-xs btn-outline" id="btnBulkExportSelected">📤 Xuất</button>
+          <button type="button" class="btn btn-xs btn-danger" id="btnBulkDelete">🗑️ Xóa</button>
+        </div>
+        <div class="bank-bulk-row bank-bulk-edit-row">
+          <span style="font-size:12px;color:#475569;font-weight:600;">Gán nhanh thuộc tính:</span>
+          <select class="form-control" id="bulkSubj" style="width:auto;font-size:12px;padding:3px 6px;">
+            <option value="">-- Giữ Môn --</option>
+            ${ExamApp.Presets.renderSubjectOptionsHtml('')}
+          </select>
+          <select class="form-control" id="bulkGrade" style="width:auto;font-size:12px;padding:3px 6px;">
+            <option value="">-- Giữ Lớp --</option>
+            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}">Lớp ${g}</option>`).join('')}
+          </select>
+          <select class="form-control" id="bulkUnit" style="max-width:220px;font-size:12px;padding:3px 6px;">
+            ${buildUnitOptionsForPair(bulkSubjVal, bulkGradeVal, '', { val: '', text: '-- Giữ Bài học --' })}
+          </select>
+          <select class="form-control" id="bulkLevel" style="width:auto;font-size:12px;padding:3px 6px;">
+            <option value="">-- Giữ Mức độ --</option>
+            <option value="biet">Biết</option>
+            <option value="hieu">Hiểu</option>
+            <option value="vd">Vận dụng</option>
+          </select>
+          <button type="button" class="btn btn-xs btn-primary" id="btnBulkApply">Áp dụng hàng loạt</button>
+        </div>
       `;
 
       const refreshBulkUnits = () => {
@@ -1676,6 +2075,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       bulkEl.querySelector('#btnClearSelection').addEventListener('click', () => {
         selectedIds.clear();
         renderBankList();
+      });
+      bulkEl.querySelector('#btnBulkAddToExam').addEventListener('click', () => {
+        const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
+        assignQuestionsToActiveExam(targetQs);
       });
       bulkEl.querySelector('#btnBulkApply').addEventListener('click', () => {
         const newSubj = bulkEl.querySelector('#bulkSubj').value;
@@ -1775,7 +2178,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           return;
         }
         const oldTxt = triggerBtn ? triggerBtn.textContent : '';
-        if (triggerBtn) {
+        if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
           triggerBtn.disabled = true;
           triggerBtn.textContent = `AI đang phân loại ${targetQs.length} câu...`;
         }
@@ -1788,7 +2191,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         } catch (err) {
           ExamApp.App.showToast(err.message, 'error');
         } finally {
-          if (triggerBtn) {
+          if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
             triggerBtn.disabled = false;
             triggerBtn.textContent = oldTxt;
           }
@@ -1801,12 +2204,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const totalEl = container.querySelector('#bankTotalCount');
       if (totalEl) totalEl.textContent = String(curBank.length);
 
+      renderQuickPills(curBank);
+      renderActiveFilterChips();
+
       const filtered = getFilteredQuestions();
       const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
       if (page > totalPages) page = totalPages;
       if (page < 1) page = 1;
       const startIdx = (page - 1) * pageSize;
       const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+
+      const selPageBar = container.querySelector('#chkSelectAllPageBar');
+      if (selPageBar) {
+        selPageBar.checked = pageItems.length > 0 && pageItems.every(q => selectedIds.has(q.id));
+        selPageBar.indeterminate = pageItems.some(q => selectedIds.has(q.id)) && !selPageBar.checked;
+      }
 
       const statsEl = container.querySelector('#bankFilterStats');
       if (statsEl) {
@@ -1817,7 +2229,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const cB = filtered.filter(q => q.level === 'biet').length;
         const cH = filtered.filter(q => q.level === 'hieu').length;
         const cV = filtered.filter(q => q.level === 'vd').length;
-        statsEl.innerHTML = `Hiển thị <strong>${filtered.length}</strong> / ${curBank.length} câu &nbsp;|&nbsp; <span style="color:#475569;">NLC: ${cMcq} · Đ/S: ${cTf} · TLN: ${cShort} · Tự luận: ${cEssay} &nbsp;|&nbsp; Biết: ${cB} · Hiểu: ${cH} · VD: ${cV}</span>`;
+        statsEl.innerHTML = `<strong>${filtered.length}</strong>/${curBank.length} câu <span class="bank-stat-sep">·</span> <span style="color:#475569;">NLC ${cMcq} · Đ/S ${cTf} · TLN ${cShort} · TL ${cEssay}</span> <span class="bank-stat-sep">·</span> <span style="color:#0f766e;">B ${cB} · H ${cH} · VD ${cV}</span>`;
       }
 
       const btnCards = container.querySelector('#btnViewCards');
@@ -1832,7 +2244,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const area = container.querySelector('#bankListArea');
       if (!area) return;
       const bodyMarkup = pageItems.length === 0
-        ? '<div style="text-align:center;padding:30px;color:#64748b;">Không có câu hỏi nào khớp bộ lọc.</div>'
+        ? `<div class="bank-empty-state">
+            <div style="font-size:28px;margin-bottom:6px;">🔎</div>
+            <strong>Không có câu hỏi nào khớp bộ lọc hiện tại</strong>
+            <div style="font-size:12.5px;color:#64748b;margin:4px 0 12px;">Thử đổi từ khóa, chọn lại Môn/Lớp hoặc xóa bộ lọc để xem toàn bộ Ngân hàng.</div>
+            <button type="button" class="btn btn-sm btn-soft" id="btnEmptyResetFilters">↺ Xóa tất cả bộ lọc</button>
+          </div>`
         : (viewMode === 'table'
           ? renderBankTable(pageItems, filtered.length)
           : `<div>${pageItems.map(q => renderQuestionCard(q, { showSelection: true })).join('')}</div>`);
@@ -1847,6 +2264,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>` : '';
 
       area.innerHTML = bodyMarkup + paginationMarkup;
+
+      const emptyReset = area.querySelector('#btnEmptyResetFilters');
+      if (emptyReset) emptyReset.addEventListener('click', resetAllFilters);
 
       const prevBtn = area.querySelector('#btnBankPrevPage');
       const nextBtn = area.querySelector('#btnBankNextPage');
@@ -1869,7 +2289,52 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const qid = chk.getAttribute('data-id');
           if (chk.checked) selectedIds.add(qid);
           else selectedIds.delete(qid);
+          const card = chk.closest('.q-card');
+          if (card) card.classList.toggle('is-selected', chk.checked);
+          if (selPageBar) {
+            selPageBar.checked = pageItems.length > 0 && pageItems.every(q => selectedIds.has(q.id));
+            selPageBar.indeterminate = pageItems.some(q => selectedIds.has(q.id)) && !selPageBar.checked;
+          }
           renderBulkBar(filtered);
+        });
+      });
+
+      area.querySelectorAll('.btn-star-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qid = btn.getAttribute('data-id');
+          const starred = toggleStarQuestion(qid);
+          btn.classList.toggle('is-active', starred);
+          btn.textContent = starred ? '★' : '☆';
+          const card = btn.closest('.q-card');
+          if (card) card.classList.toggle('is-starred', starred);
+          renderQuickPills(ExamApp.Store.getState().questionBank || []);
+          if (filters.quick === 'starred' && !starred) renderBankList();
+        });
+      });
+
+      area.querySelectorAll('.btn-add-exam-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
+          if (q) assignQuestionsToActiveExam([q]);
+        });
+      });
+
+      area.querySelectorAll('.btn-dup-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
+          if (!q) return;
+          const copy = ExamApp.Store.clone(q);
+          delete copy.id;
+          delete copy._source;
+          delete copy.cloudId;
+          delete copy.authorId;
+          delete copy.authorName;
+          delete copy.usedCount;
+          delete copy.lastUsedAt;
+          delete copy.lastUsedLabel;
+          delete copy.usageHistory;
+          openQuestionEditor(copy, renderBankList);
+          ExamApp.App.showToast('Đã nhân bản câu hỏi — chỉnh sửa số liệu/nội dung rồi bấm "Thêm vào Ngân hàng".', 'info');
         });
       });
 
@@ -1886,9 +2351,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (!q) return;
           await copyTextToClipboard(formatQuestionForCopy(q));
           const old = btn.textContent;
-          btn.textContent = '✓ Đã copy';
+          btn.textContent = '✓';
           ExamApp.App.showToast('Đã copy câu hỏi vào bộ nhớ tạm!', 'success');
-          setTimeout(() => { btn.textContent = old; }, 1400);
+          setTimeout(() => { btn.textContent = old; }, 1200);
         });
       });
 
@@ -1909,7 +2374,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           } catch (err) {
             ExamApp.App.showToast('Lỗi duyệt câu hỏi: ' + err.message, 'error');
             btn.disabled = false;
-            btn.textContent = '✅ Duyệt chuẩn Tổ';
+            btn.textContent = '✅ Duyệt';
           }
         });
       });
@@ -1984,6 +2449,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
           persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Bài học.', 'success');
+          renderQuickPills(ExamApp.Store.getState().questionBank || []);
         });
       });
       area.querySelectorAll('.bk-inline-type').forEach(sel => {
@@ -2018,18 +2484,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     renderBankList();
 
+    // ===== Toolbar & Action Bindings =====
     container.querySelector('#btnNewQuestion').addEventListener('click', () => openQuestionEditor(null, renderBankList));
-    container.querySelector('#btnImportBankFile').addEventListener('click', () => openBankFileImporterModal(renderBankList));
+    container.querySelector('#btnImportBankFile').addEventListener('click', () => {
+      closeAllDropdowns();
+      openBankFileImporterModal(renderBankList);
+    });
     container.querySelector('#btnBankImportTemplate').addEventListener('click', () => {
+      closeAllDropdowns();
       const prof = ExamApp.Store.getActiveProfile();
       const s = filters.subject !== 'all' ? filters.subject : ((prof && prof.meta && prof.meta.subject) || 'math');
       const g = filters.grade !== 'all' ? Number(filters.grade) : ((prof && prof.meta && Number(prof.meta.grade)) || 10);
       openBankImportTemplateModal(s, g, () => openBankFileImporterModal(renderBankList));
     });
 
+    const histBtn = container.querySelector('#btnShowCloudHistory');
+    if (histBtn) {
+      histBtn.addEventListener('click', () => {
+        closeAllDropdowns();
+        openCloudHistoryModal();
+      });
+    }
+
     const covBtn = container.querySelector('#btnCoverageHeatmap');
     if (covBtn) {
       covBtn.addEventListener('click', () => {
+        closeAllDropdowns();
         const prof = ExamApp.Store.getActiveProfile();
         const initSubj = filters.subject !== 'all' ? filters.subject : ((prof && prof.meta && prof.meta.subject) || 'math');
         const initGrade = filters.grade !== 'all' ? Number(filters.grade) : ((prof && prof.meta && Number(prof.meta.grade)) || 12);
@@ -2044,6 +2524,66 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
 
+    const btnToggleDropOpts = container.querySelector('#btnToggleDropOpts');
+    if (btnToggleDropOpts) {
+      btnToggleDropOpts.addEventListener('click', () => {
+        quickImportOpen = !quickImportOpen;
+        const optsBox = container.querySelector('#bankDropbarOpts');
+        const dz = container.querySelector('#autoPdfDropZone');
+        if (optsBox) optsBox.style.display = quickImportOpen ? '' : 'none';
+        if (dz) dz.classList.toggle('is-expanded', quickImportOpen);
+        btnToggleDropOpts.textContent = quickImportOpen ? 'Thu gọn ▴' : 'Tùy chọn ▾';
+      });
+    }
+
+    const btnDropApi = container.querySelector('#btnDropOpenApiTab');
+    if (btnDropApi) {
+      btnDropApi.addEventListener('click', () => {
+        if (ExamApp.App && ExamApp.App.switchTab) ExamApp.App.switchTab('account');
+      });
+    }
+
+    const btnAdv = container.querySelector('#btnToggleAdvFilters');
+    if (btnAdv) {
+      btnAdv.addEventListener('click', () => {
+        advFiltersOpen = !advFiltersOpen;
+        const advBox = container.querySelector('#bankAdvFilters');
+        if (advBox) advBox.classList.toggle('is-open', advFiltersOpen);
+        renderActiveFilterChips();
+      });
+    }
+
+    const selSort = container.querySelector('#selBankSort');
+    if (selSort) {
+      selSort.addEventListener('change', (e) => {
+        sortMode = e.target.value || 'default';
+        page = 1;
+        renderBankList();
+      });
+    }
+
+    const chkShowAns = container.querySelector('#chkBankShowAnswers');
+    if (chkShowAns) {
+      chkShowAns.addEventListener('change', () => {
+        showAnswers = chkShowAns.checked;
+        renderBankList();
+      });
+    }
+
+    const selPageBar = container.querySelector('#chkSelectAllPageBar');
+    if (selPageBar) {
+      selPageBar.addEventListener('change', () => {
+        const filtered = getFilteredQuestions();
+        const startIdx = (page - 1) * pageSize;
+        const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+        pageItems.forEach(q => {
+          if (selPageBar.checked) selectedIds.add(q.id);
+          else selectedIds.delete(q.id);
+        });
+        renderBankList();
+      });
+    }
+
     container.querySelector('#btnViewCards').addEventListener('click', () => { viewMode = 'cards'; renderBankList(); });
     container.querySelector('#btnViewTable').addEventListener('click', () => { viewMode = 'table'; renderBankList(); });
     container.querySelector('#selBankPageSize').addEventListener('change', (e) => {
@@ -2053,6 +2593,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     });
 
     container.querySelector('#btnAiClassifyLevels').addEventListener('click', () => {
+      closeAllDropdowns();
       const targetQs = selectedIds.size > 0
         ? (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id))
         : getFilteredQuestions();
@@ -2060,6 +2601,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     });
 
     container.querySelector('#btnAiReviewBank').addEventListener('click', () => {
+      closeAllDropdowns();
       const hasSelected = selectedIds.size > 0;
       const targetQs = hasSelected
         ? (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id))
@@ -2082,6 +2624,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const dupBtn = container.querySelector('#btnDuplicateReviewBank');
     if (dupBtn) {
       dupBtn.addEventListener('click', () => {
+        closeAllDropdowns();
         openDuplicateReviewBankModal(() => {
           ExamApp.App.refreshHeader();
           renderBankList();
@@ -2116,9 +2659,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         filters.subject = container.querySelector('#fltSubject').value;
         filters.grade = container.querySelector('#fltGrade').value;
         filters.chapter = container.querySelector('#fltChapter').value;
-        if (id === 'fltSubject' || id === 'fltGrade') {
-          syncChapterAndUnitFilterOptions(true);
-        } else if (id === 'fltChapter') {
+        if (id === 'fltSubject' || id === 'fltGrade' || id === 'fltChapter') {
           syncChapterAndUnitFilterOptions(true);
         }
         filters.unit = container.querySelector('#fltUnit').value;
@@ -2131,21 +2672,37 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     });
 
-    container.querySelector('#fltSearch').addEventListener('input', (e) => {
-      filters.search = e.target.value;
-      page = 1;
-      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = setTimeout(() => {
-        searchDebounceTimer = null;
+    const fltSearchEl = container.querySelector('#fltSearch');
+    const clearSearchBtn = container.querySelector('#btnClearSearch');
+    if (fltSearchEl) {
+      fltSearchEl.addEventListener('input', (e) => {
+        filters.search = e.target.value;
+        if (clearSearchBtn) clearSearchBtn.style.display = filters.search ? '' : 'none';
+        page = 1;
+        if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          searchDebounceTimer = null;
+          renderBankList();
+        }, 150);
+      });
+    }
+    if (clearSearchBtn) {
+      clearSearchBtn.addEventListener('click', () => {
+        filters.search = '';
+        if (fltSearchEl) { fltSearchEl.value = ''; fltSearchEl.focus(); }
+        clearSearchBtn.style.display = 'none';
+        page = 1;
         renderBankList();
-      }, 150);
-    });
+      });
+    }
 
     container.querySelector('#btnOpenExportBankModal').addEventListener('click', () => {
+      closeAllDropdowns();
       openExportBankModal(Object.assign({}, filters, { useSelectedOnly: selectedIds.size > 0 }), renderBankList);
     });
 
     container.querySelector('#inpImportBankJson').addEventListener('change', (e) => {
+      closeAllDropdowns();
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -2174,33 +2731,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       reader.readAsText(file);
     });
 
-    // ================= CLOUD BANK & AUTO MULTI-PDF DROPZONE =================
-    const btnCloudSignIn = container.querySelector('#btnCloudSignIn');
-    if (btnCloudSignIn) {
-      btnCloudSignIn.addEventListener('click', async () => {
-        try {
-          const user = await ExamApp.CloudBank.signIn();
-          if (user) {
-            ExamApp.App.showToast(`Đã đăng nhập ${user.displayName || 'Google'}. Đang đồng bộ Ngân hàng Đám mây...`, 'success');
-            if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
-            render(container);
-          }
-        } catch (err) {
-          ExamApp.App.showToast('Lỗi đăng nhập Google: ' + err.message, 'error');
-        }
-      });
-    }
-
-    const btnCloudSignOut = container.querySelector('#btnCloudSignOut');
-    if (btnCloudSignOut) {
-      btnCloudSignOut.addEventListener('click', async () => {
-        await ExamApp.CloudBank.signOut();
-        ExamApp.App.showToast('Đã đăng xuất Ngân hàng Đám mây.', 'info');
-        if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
-        render(container);
-      });
-    }
-
+    // ================= CLOUD SYNC & AUTO MULTI-PDF DROPZONE =================
     const btnSyncLocal = container.querySelector('#btnSyncLocalToCloud');
     if (btnSyncLocal) {
       btnSyncLocal.addEventListener('click', async () => {
@@ -2217,19 +2748,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           btnSyncLocal.textContent = oldTxt;
         }
       });
-    }
-
-    if (ExamApp.GeminiAI && typeof ExamApp.GeminiAI.bindInlineKeyBar === 'function') {
-      ExamApp.GeminiAI.bindInlineKeyBar(container, 'autoPdfAiKeyBar');
-      const keyBarEl = container.querySelector('#autoPdfAiKeyBar');
-      if (keyBarEl) {
-        keyBarEl.addEventListener('input', () => {
-          const chk = container.querySelector('#chkAutoAiOcr');
-          if (chk && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey()) {
-            chk.checked = true;
-          }
-        });
-      }
     }
 
     const processMultiAutoFiles = async (fileList) => {
@@ -2336,38 +2854,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return;
       }
 
-      const cloudHintBtn = (cloudNotSignedIn && totalParsed > 0)
-        ? `<div style="margin-top:8px;"><button type="button" class="btn btn-xs btn-primary" id="btnAutoSumSignInUpload">☁️ Đăng nhập Google để đẩy ${totalParsed} câu lên Ngân hàng Đám mây chung</button></div>`
-        : '';
-      const headLine = `<strong>Hoàn tất ${files.length} tệp:</strong> Nhận diện <strong>${totalParsed}</strong> câu · Thêm mới cục bộ <strong>+${totalLocalAdded}</strong>${totalLocalSkipped ? ` (bỏ qua ${totalLocalSkipped} trùng)` : ''}${!cloudNotSignedIn ? ` · Đồng bộ Đám mây <strong>+${totalCloudAdded}</strong>${totalCloudSkipped ? ` (bỏ qua ${totalCloudSkipped} trùng)` : ''}` : ''}.`;
-      autoPdfLastSummaryHtml = `<div>${headLine}</div><div style="margin-top:4px;font-size:12px;color:#334155;">${logs.join('<br>')}</div>${cloudHintBtn}`;
+      const headLine = `<strong>Hoàn tất ${files.length} tệp:</strong> Nhận diện <strong>${totalParsed}</strong> câu · Thêm cục bộ <strong>+${totalLocalAdded}</strong>${totalLocalSkipped ? ` (bỏ qua ${totalLocalSkipped} trùng)` : ''}${!cloudNotSignedIn ? ` · Đám mây <strong>+${totalCloudAdded}</strong>${totalCloudSkipped ? ` (bỏ qua ${totalCloudSkipped} trùng)` : ''}` : ''}.`;
+      autoPdfLastSummaryHtml = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><div>${headLine}<div style="margin-top:4px;font-size:12px;color:#334155;">${logs.join('<br>')}</div></div><button type="button" class="btn btn-xs btn-outline" id="btnCloseAutoSummary" title="Ẩn thông báo">✕</button></div>`;
       ExamApp.App.showToast(`Đã cập nhật +${totalLocalAdded} câu vào Ngân hàng${totalCloudAdded > 0 ? ` (Đám mây +${totalCloudAdded})` : ''}.`, totalLocalAdded > 0 || totalCloudAdded > 0 ? 'success' : 'info');
       render(container);
-
-      const sumSignInBtn = container.querySelector('#btnAutoSumSignInUpload');
-      if (sumSignInBtn) {
-        sumSignInBtn.addEventListener('click', async () => {
-          try {
-            const firstLower = files.length === 1 ? files[0].name.toLowerCase() : '';
-            const detectedType = firstLower.endsWith('.docx') ? 'docx'
-              : (firstLower.endsWith('.tex') ? 'tex'
-                : (firstLower.endsWith('.txt') ? 'txt' : 'pdf'));
-            const cRes = await ExamApp.CloudBank.uploadQuestions(allExtracted, {
-              fileName: files.length === 1 ? files[0].name : `${files.length}_tep_PDF`,
-              fileType: detectedType,
-              subject: subjOverride !== 'auto' ? subjOverride : (allExtracted[0] && allExtracted[0].subject) || 'mixed',
-              grade: gradeOverride !== 'auto' ? gradeOverride : 0
-            });
-            autoPdfLastSummaryHtml = `<div style="color:#15803d;"><strong>☁️ Đã đẩy thành công +${cRes.uploaded} câu lên Ngân hàng Đám mây chung</strong>${cRes.skipped > 0 ? ` (bỏ qua ${cRes.skipped} câu trùng)` : ''}!</div>`;
-            ExamApp.App.showToast(`Đã đồng bộ +${cRes.uploaded} câu lên Đám mây!`, 'success');
-            if (ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
-            render(container);
-          } catch (err) {
-            ExamApp.App.showToast(err.message || 'Không đẩy được lên Đám mây.', 'error');
-          }
-        });
-      }
     };
+
+    const closeSumBtn = container.querySelector('#btnCloseAutoSummary');
+    if (closeSumBtn) {
+      closeSumBtn.addEventListener('click', () => {
+        autoPdfLastSummaryHtml = '';
+        const sumBox = container.querySelector('#autoPdfSummary');
+        if (sumBox) { sumBox.innerHTML = ''; sumBox.style.display = 'none'; }
+      });
+    }
 
     const inpAutoMulti = container.querySelector('#inpAutoMultiPdf');
     if (inpAutoMulti) {
@@ -2412,42 +2912,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       unsubCloudChange = ExamApp.CloudBank.onStateChange(() => {
         if (ExamApp.App && ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
         if (ExamApp.Store.getState().activeTab === 'bank' && document.body.contains(container)) {
-          const panelEl = container.querySelector('#cloudBankPanel');
-          if (panelEl) {
-            const st = ExamApp.CloudBank.getStatus();
-            if (!st.loading && !(document.getElementById('autoPdfProgress') && document.getElementById('autoPdfProgress').style.display === 'block')) {
-              const tmp = document.createElement('div');
-              tmp.innerHTML = renderCloudStatusPanelHtml(ExamApp.Store.getState().questionBank || []);
-              if (tmp.firstElementChild && panelEl.parentNode) {
-                panelEl.querySelector('.cloud-bank-header').innerHTML = tmp.firstElementChild.querySelector('.cloud-bank-header').innerHTML;
-                const oldHist = panelEl.querySelector('.cloud-batches-details');
-                const newHist = tmp.firstElementChild.querySelector('.cloud-batches-details');
-                if (newHist && oldHist) oldHist.replaceWith(newHist);
-                else if (newHist) panelEl.appendChild(newHist);
-                // Rebind header auth buttons only
-                const si = panelEl.querySelector('#btnCloudSignIn');
-                if (si) si.addEventListener('click', () => ExamApp.CloudBank.signIn().then(u => { if (u) render(container); }).catch(e => ExamApp.App.showToast(e.message, 'error')));
-                const so = panelEl.querySelector('#btnCloudSignOut');
-                if (so) so.addEventListener('click', () => ExamApp.CloudBank.signOut().then(() => render(container)));
-                const sy = panelEl.querySelector('#btnSyncLocalToCloud');
-                if (sy) {
-                  sy.addEventListener('click', async () => {
-                    const oldTxt = sy.textContent;
-                    sy.disabled = true;
-                    sy.textContent = 'Đang đồng bộ...';
-                    try {
-                      const res = await ExamApp.CloudBank.syncUnsyncedLocalQuestions();
-                      ExamApp.App.showToast(`Đã đẩy ${res.uploaded} câu lên Ngân hàng Đám mây${res.skipped > 0 ? ` (bỏ qua ${res.skipped} câu trùng)` : ''}!`, 'success');
-                      render(container);
-                    } catch (err) {
-                      ExamApp.App.showToast(err.message || 'Lỗi đồng bộ Đám mây.', 'error');
-                      sy.disabled = false;
-                      sy.textContent = oldTxt;
-                    }
-                  });
-                }
-              }
-            }
+          const isUploading = document.getElementById('autoPdfProgress') && document.getElementById('autoPdfProgress').style.display === 'block';
+          const activeEl = document.activeElement;
+          const isTyping = activeEl && container.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+          if (!isUploading && !isTyping) {
+            render(container);
           }
         }
       });
