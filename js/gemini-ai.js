@@ -1850,6 +1850,176 @@ Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm v
     return { suggestion: res || {}, grounding: { usedSearch: false, queries: [], sources: [] } };
   }
 
+  // AI đề xuất câu hỏi mới hoàn toàn không trùng nội dung để thay thế các câu bị trùng (dùng cho cả Đề gốc & Ngân hàng)
+  async function suggestReplacementQuestionsForDuplicates(ctx, dupSlots, avoidQuestions) {
+    const slots = Array.isArray(dupSlots) ? dupSlots.filter(Boolean).slice(0, 10) : [];
+    if (slots.length === 0) return [];
+    const c = ctx || {};
+    const subject = c.subject || (slots[0] && slots[0].subject) || 'math';
+    const grade = Number(c.grade || (slots[0] && slots[0].grade) || 12);
+    const subjLabel = `${ExamApp.Presets.getSubjectName(subject)} (${ExamApp.Presets.getSubjectBookName(subject)})`;
+    const defComp = ExamApp.Presets.getDefaultCompCode(subject);
+    const essayPt = Number(c.essayDefaultPoint) || 1;
+    const levelDesc = { biet: 'Nhận biết (Biết)', hieu: 'Thông hiểu (Hiểu)', vd: 'Vận dụng' };
+    const typeDesc = {
+      mcq: 'Trắc nghiệm nhiều lựa chọn (4 phương án A, B, C, D)',
+      tf: 'Trắc nghiệm Đúng – Sai (1 ngữ cảnh chung và đúng 4 ý a, b, c, d)',
+      short: 'Trắc nghiệm trả lời ngắn (đáp số ngắn gọn)',
+      essay: `Tự luận (kèm hướng dẫn chấm chi tiết từng bước bội số 0,25đ tổng ${essayPt}đ)`
+    };
+
+    // Danh sách đơn vị kiến thức hợp lệ trong chương trình để AI chọn đúng unitId/chapterId nếu cần điều chỉnh
+    const chapters = (ExamApp.Store && typeof ExamApp.Store.getCurriculumBySubjectGrade === 'function')
+      ? ExamApp.Store.getCurriculumBySubjectGrade(subject, grade)
+      : [];
+    const curriculumLines = [];
+    chapters.forEach(ch => {
+      (ch.units || []).forEach(u => {
+        curriculumLines.push(`- chapterId="${ch.id}" | unitId="${u.id}" | ${ch.name} → ${u.name}`);
+      });
+    });
+
+    const avoidList = Array.isArray(avoidQuestions) ? avoidQuestions : [];
+    const avoidSummary = avoidList.slice(0, 35).map((aq, idx) => {
+      const txt = String((aq && aq.content) || '').replace(/\s+/g, ' ').trim().slice(0, 150);
+      return `${idx + 1}. [${(aq && aq.type) || 'mcq'}] ${txt}`;
+    }).join('\n');
+
+    const slotLines = slots.map((s, idx) => {
+      const tfInfo = Array.isArray(s.tfLevels) && s.tfLevels.length === 4
+        ? ` | Mức độ 4 ý (a,b,c,d): [${s.tfLevels.join(', ')}]`
+        : '';
+      const dupOf = s.duplicateOfLabel ? ` | Đang trùng với: ${s.duplicateOfLabel}` : '';
+      const oldTxt = String(s.originalContent || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      return `${idx + 1}. slotKey="${s.slotKey || ('slot_' + idx)}" | Vị trí: ${s.slotLabel || ('Câu ' + (idx + 1))} | Dạng: ${typeDesc[s.type] || s.type} | type="${s.type}" | chapterId="${s.chapterId || ''}" | unitId="${s.unitId || ''}" (${s.unitName || 'Cùng chủ đề'}) | level="${s.level || 'hieu'}" (${levelDesc[s.level] || 'Thông hiểu'}) | competency="${s.competency || defComp}"${tfInfo}${dupOf}\n   Nội dung câu trùng cần bỏ: "${oldTxt}"`;
+    }).join('\n');
+
+    const prompt = `Bạn là tổ trưởng chuyên môn giỏi môn ${subjLabel} lớp ${grade}, đang soạn & thẩm định đề kiểm tra theo Công văn 7991/BGDĐT-GDTrH cho Trường PTDTNT tỉnh Tây Ninh.
+Trong đề/ngân hàng vừa phát hiện các câu hỏi bị TRÙNG hoặc RẤT GIỐNG NỘI DUNG. Hãy sáng tạo câu hỏi MỚI HOÀN TOÀN để thay thế cho từng vị trí bên dưới:
+
+YÊU CẦU BẮT BUỘC:
+1. Mỗi câu thay thế PHẢI khác hẳn ý tưởng, biểu thức, số liệu, ngữ cảnh so với "Nội dung câu trùng cần bỏ" và KHÔNG trùng với bất kỳ câu nào trong danh sách "CÁC CÂU ĐÃ CÓ" bên dưới.
+2. Giữ đúng dạng câu hỏi ("type": mcq|tf|short|essay). Ưu tiên giữ đúng "unitId", "chapterId", "level", "competency" của vị trí gốc; chỉ đổi sang "unitId"/"chapterId" khác trong khung CT 2018 bên dưới nếu cần đa dạng hóa bài học (khi đó ghi rõ lý do trong "matrixNote").
+3. Với môn Toán: mọi công thức, kí hiệu toán học PHẢI bọc chuẩn trong cặp $...$ (trong chuỗi JSON dùng hai dấu gạch chéo ngược \`\\\\\`, không dùng \\(...\\) hay \\[...\\]). Nếu có bảng số liệu thì dùng bảng Markdown chuẩn.
+4. KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong "options"; KHÔNG lặp "a)", "b)", "c)", "d)" trong "tfItems[i].text".
+5. Mọi câu BẮT BUỘC có "solution" (lời giải chi tiết, chính xác) và đáp án kiểm chứng kỹ. Câu Đúng-Sai bắt buộc đủ 4 ý có "text", "correct" (true/false), "level" (biet|hieu|vd). Câu Tự luận bắt buộc có "rubric" tổng điểm đúng bằng ${essayPt}.
+
+KHUNG ĐƠN VỊ KIẾN THỨC HỢP LỆ (CT GDPT 2018):
+${curriculumLines.slice(0, 40).join('\n') || '(Giữ nguyên unitId/chapterId của vị trí gốc)'}
+
+CÁC CÂU ĐÃ CÓ (TUYỆT ĐỐI KHÔNG ĐƯỢC TRÙNG):
+${avoidSummary || '(Không có)'}
+
+DANH SÁCH VỊ TRÍ CẦN ĐỀ XUẤT CÂU THAY THẾ (${slots.length} câu):
+${slotLines}
+
+Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo đúng thứ tự:
+[
+  {
+    "slotKey": "đúng slotKey đầu vào",
+    "type": "mcq|tf|short|essay",
+    "subject": "${subject}",
+    "grade": ${grade},
+    "chapterId": "...",
+    "unitId": "...",
+    "level": "biet|hieu|vd",
+    "competency": "${defComp}",
+    "matrixNote": "Ghi chú ngắn gọn nếu điều chỉnh bài/mức độ hoặc giữ nguyên Ma trận – Đặc tả",
+    "content": "Nội dung câu hỏi mới hoàn toàn",
+    "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
+    "answer": "A (hoặc đáp số ngắn cho short)",
+    "tfItems": [
+      {"text": "Ý a", "correct": true, "level": "biet"},
+      {"text": "Ý b", "correct": false, "level": "hieu"},
+      {"text": "Ý c", "correct": true, "level": "hieu"},
+      {"text": "Ý d", "correct": false, "level": "vd"}
+    ],
+    "rubric": [{"step": "Bước giải", "point": 0.25}],
+    "solution": "Lời giải chi tiết",
+    "graphSpec": null,
+    "variationSpec": null,
+    "solidSpec": null
+  }
+]`;
+
+    const arr = await callGemini(prompt, true, { maxOutputTokens: 32768 });
+    if (!Array.isArray(arr)) return [];
+
+    return arr.map((gq, idx) => {
+      const slot = slots.find(s => gq && gq.slotKey && s.slotKey === gq.slotKey) || slots[idx] || {};
+      const q = Object.assign({}, gq);
+      q.slotKey = slot.slotKey || q.slotKey || `slot_${idx}`;
+      q.subject = subject;
+      q.grade = grade;
+      q.type = ['mcq', 'tf', 'short', 'essay'].includes(q.type) ? q.type : (slot.type || 'mcq');
+      q.chapterId = q.chapterId || slot.chapterId || '';
+      q.unitId = q.unitId || slot.unitId || '';
+      q.level = ['biet', 'hieu', 'vd'].includes(q.level) ? q.level : (slot.level || 'hieu');
+      q.competency = q.competency || slot.competency || defComp;
+      q.content = normalizeAiLatex(q.content || '');
+      if (q.type === 'mcq') {
+        q.options = Array.isArray(q.options) && q.options.length === 4
+          ? q.options.map(o => normalizeAiLatex(String(o || '').replace(/^[A-D][\.\)\:]\s*/i, '').trim()))
+          : ['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'];
+        const ans = String(q.answer || 'A').trim().toUpperCase();
+        q.answer = /^[A-D]$/.test(ans) ? ans : 'A';
+        delete q.tfItems;
+        delete q.rubric;
+      } else if (q.type === 'tf') {
+        const defLvs = (Array.isArray(slot.tfLevels) && slot.tfLevels.length === 4) ? slot.tfLevels : ['biet', 'hieu', 'hieu', 'vd'];
+        const rawTf = Array.isArray(q.tfItems) ? q.tfItems : [];
+        q.tfItems = [0, 1, 2, 3].map(i => {
+          const it = rawTf[i] || {};
+          return {
+            text: normalizeAiLatex(String(it.text || `Ý ${String.fromCharCode(97 + i)}`).replace(/^[a-d][\.\)\:]\s*/i, '').trim()),
+            correct: Boolean(it.correct),
+            level: ['biet', 'hieu', 'vd'].includes(it.level) ? it.level : defLvs[i]
+          };
+        });
+        delete q.options;
+        delete q.answer;
+        delete q.rubric;
+      } else if (q.type === 'short') {
+        q.answer = normalizeAiLatex(String(q.answer !== undefined ? q.answer : '')).trim();
+        delete q.options;
+        delete q.tfItems;
+        delete q.rubric;
+      } else {
+        q.rubric = Array.isArray(q.rubric) && q.rubric.length > 0
+          ? q.rubric.slice(0, 10).map(r => ({
+              step: normalizeAiLatex(String((r && r.step) || '')).trim(),
+              point: Number(r && r.point) >= 0 ? Number(r.point) : 0.25
+            })).filter(r => r.step)
+          : [{ step: 'Trình bày lời giải đúng và kết luận chính xác', point: essayPt }];
+        delete q.options;
+        delete q.tfItems;
+        delete q.answer;
+      }
+      q.solution = normalizeAiLatex(q.solution || '');
+
+      if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+        try {
+          const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(q.variationSpec);
+          if (bbtSvg) q.svg = bbtSvg;
+        } catch (e) {}
+      }
+      if (!q.svg && q.graphSpec && q.graphSpec.expr && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildFunctionGraphSvg) {
+        try {
+          q.svg = ExamApp.GraphBuilder.buildFunctionGraphSvg(q.graphSpec);
+        } catch (e) {}
+      }
+      if (!q.svg && q.solidSpec && q.solidSpec.shape && ExamApp.SolidBuilder && ExamApp.SolidBuilder.buildSolidGeometrySvg) {
+        try {
+          q.svg = ExamApp.SolidBuilder.buildSolidGeometrySvg(q.solidSpec);
+        } catch (e) {}
+      }
+      delete q.variationSpec;
+      delete q.graphSpec;
+      delete q.solidSpec;
+      return q;
+    });
+  }
+
   ExamApp.GeminiAI = {
     DEFAULT_MODEL_BY_PROVIDER,
     PROVIDER_LABEL_MAP,
@@ -1873,6 +2043,7 @@ Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm v
     testConnection,
     suggestYccdAndCompetency,
     generateQuestionsForGaps,
+    suggestReplacementQuestionsForDuplicates,
     generateRubric,
     reviewExamWithAI,
     analyzeImportedExam,

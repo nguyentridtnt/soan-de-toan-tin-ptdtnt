@@ -462,6 +462,20 @@ window.ExamApp = window.ExamApp || {};
     if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
       ExamApp.CloudBank.init().catch(() => {});
     }
+
+    // Đảm bảo luôn lưu an toàn toàn bộ cập nhật trước khi thoát/chuyển app (Zalo, di động, trình duyệt)
+    const flushStateOnExit = () => {
+      try {
+        if (ExamApp.Store && typeof ExamApp.Store.save === 'function') {
+          ExamApp.Store.save();
+        }
+      } catch (e) {}
+    };
+    window.addEventListener('pagehide', flushStateOnExit);
+    window.addEventListener('beforeunload', flushStateOnExit);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushStateOnExit();
+    });
   }
 
   ExamApp.App = {

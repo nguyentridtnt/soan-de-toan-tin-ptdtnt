@@ -150,10 +150,385 @@ window.ExamApp = window.ExamApp || {};
     });
   }
 
+  function ensureDeletedTrackers() {
+    state.settings = state.settings || {};
+    if (!Array.isArray(state.settings.deletedQuestionIds)) state.settings.deletedQuestionIds = [];
+    if (!Array.isArray(state.settings.deletedQuestionSigs)) state.settings.deletedQuestionSigs = [];
+    if (!Array.isArray(state.settings.pendingCloudDeletes)) state.settings.pendingCloudDeletes = [];
+    return state.settings;
+  }
+
+  function recordDeletedQuestion(q) {
+    if (!q || typeof q !== 'object') return;
+    const s = ensureDeletedTrackers();
+    if (q.id && !s.deletedQuestionIds.includes(q.id)) {
+      s.deletedQuestionIds.push(q.id);
+      if (s.deletedQuestionIds.length > 2500) s.deletedQuestionIds = s.deletedQuestionIds.slice(-2000);
+    }
+    const sig = computeQuestionSig(q);
+    if (sig && !s.deletedQuestionSigs.includes(sig)) {
+      s.deletedQuestionSigs.push(sig);
+      if (s.deletedQuestionSigs.length > 2500) s.deletedQuestionSigs = s.deletedQuestionSigs.slice(-2000);
+    }
+    if (q._source === 'cloud' && q.id && !s.pendingCloudDeletes.includes(q.id)) {
+      s.pendingCloudDeletes.push(q.id);
+      if (s.pendingCloudDeletes.length > 1000) s.pendingCloudDeletes = s.pendingCloudDeletes.slice(-800);
+    }
+  }
+
+  function clearDeletedQuestion(q) {
+    if (!q || typeof q !== 'object') return;
+    const s = ensureDeletedTrackers();
+    if (q.id) {
+      s.deletedQuestionIds = s.deletedQuestionIds.filter(x => x !== q.id);
+      s.pendingCloudDeletes = s.pendingCloudDeletes.filter(x => x !== q.id);
+    }
+    const sig = computeQuestionSig(q);
+    if (sig) {
+      s.deletedQuestionSigs = s.deletedQuestionSigs.filter(x => x !== sig);
+    }
+  }
+
+  function clearPendingCloudDelete(id) {
+    if (!id) return;
+    const s = ensureDeletedTrackers();
+    const before = s.pendingCloudDeletes.length;
+    s.pendingCloudDeletes = s.pendingCloudDeletes.filter(x => x !== id);
+    if (s.pendingCloudDeletes.length !== before) save();
+  }
+
+  function replaceQuestionIdInProfiles(oldId, newId) {
+    if (!oldId || !newId || oldId === newId) return 0;
+    let replaced = 0;
+    (state.profiles || []).forEach(p => {
+      if (!p) return;
+      ['assignedQuestions', 'backupAssignedQuestions'].forEach(prop => {
+        const obj = p[prop];
+        if (!obj) return;
+        TYPES.forEach(t => {
+          if (!Array.isArray(obj[t])) return;
+          for (let i = 0; i < obj[t].length; i++) {
+            if (obj[t][i] === oldId) {
+              obj[t][i] = newId;
+              replaced++;
+            }
+          }
+        });
+      });
+    });
+    return replaced;
+  }
+
   function computeQuestionSig(q) {
     if (!q || typeof q !== 'object') return '';
     const norm = String(q.content || '').replace(/\s+/g, ' ').trim();
     return `${q.subject || 'math'}|${Number(q.grade) || 12}|${q.type || 'mcq'}|${norm}`;
+  }
+
+  function normalizeTextForDup(str) {
+    return String(str || '')
+      .replace(/^(?:Câu|Bài)\s*\d+\s*[\.:\)]\s*/i, '')
+      .replace(/\\(?:left|right|displaystyle|textstyle|limits|nolimits|quad|qquad|,|;|!)\b/g, ' ')
+      .replace(/\\(?:text|mathrm|mathbf|mathit)\s*\{([^}]*)\}/g, '$1')
+      .replace(/[$`~]/g, '')
+      .replace(/[.,;:!?()\[\]{}"'“”‘’–—\-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function buildDupTokenSet(norm) {
+    if (!norm) return new Set();
+    return new Set(norm.split(' ').filter(w => w.length >= 2));
+  }
+
+  function buildDupTrigramSet(norm) {
+    const compact = norm.replace(/\s+/g, '');
+    const out = new Set();
+    if (compact.length < 3) {
+      if (compact) out.add(compact);
+      return out;
+    }
+    for (let i = 0; i <= compact.length - 3; i++) {
+      out.add(compact.slice(i, i + 3));
+    }
+    return out;
+  }
+
+  function diceCoeffSets(a, b) {
+    if (!a || !b || a.size === 0 || b.size === 0) return 0;
+    let inter = 0;
+    const small = a.size <= b.size ? a : b;
+    const big = a.size <= b.size ? b : a;
+    small.forEach(v => { if (big.has(v)) inter++; });
+    return (2 * inter) / (a.size + b.size);
+  }
+
+  function extractQuestionAuxNorm(q) {
+    if (!q) return '';
+    if (q.type === 'mcq' && Array.isArray(q.options)) {
+      return q.options
+        .map(o => normalizeTextForDup(String(o || '').replace(/^[A-D][\.\)\:]\s*/i, '')))
+        .filter(Boolean)
+        .sort()
+        .join(' | ');
+    }
+    if (q.type === 'tf' && Array.isArray(q.tfItems)) {
+      return q.tfItems
+        .map(it => normalizeTextForDup(String((it && it.text) || '').replace(/^[a-d][\.\)\:]\s*/i, '')))
+        .filter(Boolean)
+        .sort()
+        .join(' | ');
+    }
+    if (q.type === 'short') {
+      return normalizeTextForDup(q.answer || '');
+    }
+    return '';
+  }
+
+  function prepareDupProfile(q) {
+    const stemNorm = normalizeTextForDup(q && q.content);
+    const auxNorm = extractQuestionAuxNorm(q);
+    const fullNorm = auxNorm ? `${stemNorm} || ${auxNorm}` : stemNorm;
+    return {
+      stemNorm,
+      auxNorm,
+      fullNorm,
+      stemTokens: buildDupTokenSet(stemNorm),
+      stemTri: buildDupTrigramSet(stemNorm),
+      auxTri: auxNorm ? buildDupTrigramSet(auxNorm) : null
+    };
+  }
+
+  function computeQuestionSimilarity(q1, q2, p1Opt, p2Opt) {
+    if (!q1 || !q2) return 0;
+    if (q1.id && q2.id && q1.id === q2.id) return 1;
+    const p1 = p1Opt || prepareDupProfile(q1);
+    const p2 = p2Opt || prepareDupProfile(q2);
+    if (!p1.stemNorm || !p2.stemNorm) return 0;
+    if (p1.stemNorm === p2.stemNorm) {
+      if (!p1.auxNorm && !p2.auxNorm) return 1;
+      if (p1.auxNorm === p2.auxNorm) return 1;
+      const auxSim = diceCoeffSets(p1.auxTri, p2.auxTri);
+      return round2(0.82 + 0.18 * auxSim);
+    }
+    const lenMin = Math.min(p1.stemNorm.length, p2.stemNorm.length);
+    const lenMax = Math.max(p1.stemNorm.length, p2.stemNorm.length);
+    if (lenMin < 12 || (lenMin / lenMax) < 0.45) return 0;
+
+    const tokSim = diceCoeffSets(p1.stemTokens, p2.stemTokens);
+    const triSim = diceCoeffSets(p1.stemTri, p2.stemTri);
+    let stemSim = 0.55 * triSim + 0.45 * tokSim;
+    if (p1.auxTri && p2.auxTri && p1.auxTri.size > 0 && p2.auxTri.size > 0) {
+      const auxSim = diceCoeffSets(p1.auxTri, p2.auxTri);
+      stemSim = 0.78 * stemSim + 0.22 * auxSim;
+    }
+    return Math.min(0.99, Math.round(stemSim * 1000) / 1000);
+  }
+
+  function buildQuestionUsageMap() {
+    const map = new Map();
+    (state.profiles || []).forEach(p => {
+      if (!p) return;
+      const subj = (ExamApp.Presets && ExamApp.Presets.getSubjectName)
+        ? ExamApp.Presets.getSubjectName(p.meta && p.meta.subject)
+        : ((p.meta && p.meta.subject) || '');
+      const label = `${subj} ${(p.meta && p.meta.grade) || ''} – ${(p.meta && p.meta.examType) || 'Hồ sơ'}`.trim();
+      const register = (obj, setTag) => {
+        if (!obj) return;
+        TYPES.forEach(t => {
+          (obj[t] || []).forEach(qid => {
+            if (!qid) return;
+            if (!map.has(qid)) map.set(qid, []);
+            const fullLbl = setTag ? `${label} (${setTag})` : label;
+            if (!map.get(qid).includes(fullLbl)) map.get(qid).push(fullLbl);
+          });
+        });
+      };
+      register(p.assignedQuestions, '');
+      register(p.backupAssignedQuestions, 'Dự phòng');
+    });
+    return map;
+  }
+
+  function findDuplicateClustersInBank(questions, opts) {
+    const list = Array.isArray(questions) ? questions.filter(q => q && q.content) : (state.questionBank || []).filter(q => q && q.content);
+    const o = opts || {};
+    const minSimilarity = typeof o.minSimilarity === 'number' ? o.minSimilarity : 0.78;
+    const sameSubjectTypeOnly = o.sameSubjectTypeOnly !== false;
+    const usageMap = buildQuestionUsageMap();
+
+    const n = list.length;
+    const profiles = list.map(q => prepareDupProfile(q));
+
+    // Union-Find để gom các câu hỏi trùng vào từng cụm
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+    const union = (a, b) => {
+      const ra = find(a), rb = find(b);
+      if (ra !== rb) parent[rb] = ra;
+    };
+
+    const pairSimMap = new Map();
+    const recordPair = (i, j, sim) => {
+      union(i, j);
+      const k = i < j ? `${i}:${j}` : `${j}:${i}`;
+      const prev = pairSimMap.get(k) || 0;
+      if (sim > prev) pairSimMap.set(k, sim);
+    };
+
+    // 1. Khớp chính xác ngay lập tức bằng bảng băm
+    const byExact = new Map();
+    for (let i = 0; i < n; i++) {
+      const q = list[i];
+      const stem = profiles[i].stemNorm;
+      if (!stem || stem.length < 8) continue;
+      const key = sameSubjectTypeOnly ? `${q.subject || ''}|${q.type || ''}|${stem}` : stem;
+      if (byExact.has(key)) {
+        const firstIdx = byExact.get(key);
+        const sim = computeQuestionSimilarity(list[firstIdx], q, profiles[firstIdx], profiles[i]);
+        if (sim >= minSimilarity) recordPair(firstIdx, i, sim);
+      } else {
+        byExact.set(key, i);
+      }
+    }
+
+    // 2. Nếu minSimilarity < 1, so sánh gần giống theo nhóm (subject|type) với lọc chỉ mục ngược
+    if (minSimilarity < 1) {
+      const buckets = new Map();
+      for (let i = 0; i < n; i++) {
+        const q = list[i];
+        const bKey = sameSubjectTypeOnly ? `${q.subject || ''}|${q.type || ''}` : '__all__';
+        if (!buckets.has(bKey)) buckets.set(bKey, []);
+        buckets.get(bKey).push(i);
+      }
+
+      buckets.forEach(idxs => {
+        if (idxs.length < 2) return;
+        const tokenIndex = new Map();
+        idxs.forEach(i => {
+          profiles[i].stemTokens.forEach(tok => {
+            if (!tokenIndex.has(tok)) tokenIndex.set(tok, []);
+            tokenIndex.get(tok).push(i);
+          });
+        });
+
+        for (let aPos = 0; aPos < idxs.length; aPos++) {
+          const i = idxs[aPos];
+          const pI = profiles[i];
+          if (pI.stemNorm.length < 15) continue;
+
+          // Thu các ứng viên chia sẻ ít nhất 2 từ khóa (hoặc >= 30% số từ khóa)
+          const candCounts = new Map();
+          pI.stemTokens.forEach(tok => {
+            const posting = tokenIndex.get(tok);
+            if (!posting || posting.length > 180) return;
+            for (let k = 0; k < posting.length; k++) {
+              const j = posting[k];
+              if (j <= i) continue;
+              candCounts.set(j, (candCounts.get(j) || 0) + 1);
+            }
+          });
+
+          const minShared = Math.max(2, Math.floor(pI.stemTokens.size * 0.28));
+          candCounts.forEach((cnt, j) => {
+            if (cnt < minShared) return;
+            const sim = computeQuestionSimilarity(list[i], list[j], pI, profiles[j]);
+            if (sim >= minSimilarity) {
+              recordPair(i, j, sim);
+            }
+          });
+        }
+      });
+    }
+
+    // Gom cụm có >= 2 câu hỏi
+    const groups = new Map();
+    for (let i = 0; i < n; i++) {
+      const r = find(i);
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(i);
+    }
+
+    const scoreForKeep = (q) => {
+      let sc = 0;
+      const used = usageMap.get(q.id) || [];
+      if (used.length > 0) sc += 50 + used.length * 5;
+      if (q._source === 'cloud') sc += 25;
+      else if (q._source === 'seed') sc += 8;
+      if (q.solution && String(q.solution).trim().length > 15) sc += 15;
+      if (q.svg || q.imageDataUrl) sc += 10;
+      if (q.unitId && q.chapterId) sc += 6;
+      if (q.competency) sc += 3;
+      sc += Math.min(10, String(q.content || '').length / 80);
+      return sc;
+    };
+
+    const clusters = [];
+    let totalInClusters = 0;
+    let duplicateExcessCount = 0;
+
+    groups.forEach(idxs => {
+      if (idxs.length < 2) return;
+      let maxSim = 0;
+      let minSim = 1;
+      for (let a = 0; a < idxs.length; a++) {
+        for (let b = a + 1; b < idxs.length; b++) {
+          const i = idxs[a], j = idxs[b];
+          const k = i < j ? `${i}:${j}` : `${j}:${i}`;
+          const sim = pairSimMap.has(k)
+            ? pairSimMap.get(k)
+            : computeQuestionSimilarity(list[i], list[j], profiles[i], profiles[j]);
+          if (sim > maxSim) maxSim = sim;
+          if (sim < minSim) minSim = sim;
+        }
+      }
+
+      const items = idxs.map(i => {
+        const q = list[i];
+        return {
+          question: q,
+          usedIn: usageMap.get(q.id) || [],
+          keepScore: scoreForKeep(q)
+        };
+      });
+      items.sort((a, b) => b.keepScore - a.keepScore);
+      const recommendedKeepId = items[0].question.id;
+      const isExact = maxSim >= 0.995;
+
+      totalInClusters += items.length;
+      duplicateExcessCount += (items.length - 1);
+      clusters.push({
+        id: `dup_${recommendedKeepId}`,
+        items,
+        recommendedKeepId,
+        maxSimilarity: maxSim,
+        minSimilarity: minSim,
+        isExact,
+        subject: items[0].question.subject,
+        grade: items[0].question.grade,
+        type: items[0].question.type
+      });
+    });
+
+    clusters.sort((a, b) => {
+      if (a.isExact !== b.isExact) return a.isExact ? -1 : 1;
+      if (Math.abs(b.maxSimilarity - a.maxSimilarity) > 0.005) return b.maxSimilarity - a.maxSimilarity;
+      return b.items.length - a.items.length;
+    });
+
+    return {
+      clusters,
+      totalQuestionsScanned: n,
+      totalInClusters,
+      duplicateExcessCount
+    };
   }
 
   function resetToSampleData(saveNow = true) {
@@ -167,9 +542,9 @@ window.ExamApp = window.ExamApp || {};
   function buildCompactStateForStorage() {
     const compact = Object.assign({}, state);
     const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
-    // Giữ lại toàn bộ câu hỏi cục bộ; bỏ bản sao cloud/seed không sửa đổi để tránh tràn quota localStorage
+    // Giữ lại toàn bộ câu hỏi cục bộ VÀ các câu đã được người dùng chỉnh sửa để không bị mất sau khi tải lại
     compact.questionBank = bank
-      .filter(q => q && q._source !== 'cloud' && q._source !== 'seed')
+      .filter(q => q && ((q._source !== 'cloud' && q._source !== 'seed') || q._localModified === true))
       .map(q => {
         if (q.imageDataUrl && q.imageDataUrl.length > 50000) {
           return Object.assign({}, q, { imageDataUrl: '' });
@@ -180,6 +555,8 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function save() {
+    state.settings = state.settings || {};
+    state.settings.lastSavedAt = new Date().toISOString();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -187,7 +564,7 @@ window.ExamApp = window.ExamApp || {};
       if (isQuota) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(buildCompactStateForStorage()));
-          console.warn('localStorage gần đầy — đã lưu bản gọn (giữ nguyên Hồ sơ, Cài đặt & câu hỏi cục bộ; câu Đám mây/Web tự đồng bộ lại).');
+          console.warn('localStorage gần đầy — đã lưu bản gọn (giữ nguyên Hồ sơ, Cài đặt, câu hỏi cục bộ & câu đã sửa).');
         } catch (e2) {
           console.warn('Lỗi lưu localStorage (kể cả bản gọn):', e2);
         }
@@ -208,6 +585,10 @@ window.ExamApp = window.ExamApp || {};
       const items = data && Array.isArray(data.questions) ? data.questions : [];
       if (items.length === 0) return { added: 0, version: String((data && data.version) || '') };
 
+      const trackers = ensureDeletedTrackers();
+      const deletedIds = new Set(trackers.deletedQuestionIds);
+      const deletedSigs = new Set(trackers.deletedQuestionSigs);
+
       const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
       const byId = new Map();
       const sigSet = new Set();
@@ -223,6 +604,8 @@ window.ExamApp = window.ExamApp || {};
         if (!norm) return;
         delete norm._needsClassify;
         const sig = computeQuestionSig(norm);
+        // Tôn trọng các câu hỏi người dùng đã chủ động xóa ở lần sử dụng trước
+        if ((norm.id && deletedIds.has(norm.id)) || deletedSigs.has(sig)) return;
         const existingById = norm.id ? byId.get(norm.id) : null;
         if (existingById) {
           if (!existingById._source) existingById._source = 'seed';
@@ -261,7 +644,18 @@ window.ExamApp = window.ExamApp || {};
 
   function syncCloudQuestions(cloudList) {
     const list = Array.isArray(cloudList) ? cloudList : [];
+    const trackers = ensureDeletedTrackers();
+    const pendingDelSet = new Set(trackers.pendingCloudDeletes);
     const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
+
+    // Giữ bản chỉnh sửa cục bộ mới hơn của các câu cloud đang chờ đẩy lên
+    const localModifiedCloudById = new Map();
+    bank.forEach(q => {
+      if (q && q._source === 'cloud' && q._localModified === true && q.id) {
+        localModifiedCloudById.set(q.id, q);
+      }
+    });
+
     const nonCloud = bank.filter(q => q && q._source !== 'cloud');
     const nonCloudBySig = new Map();
     nonCloud.forEach((q, idx) => {
@@ -273,13 +667,26 @@ window.ExamApp = window.ExamApp || {};
 
     list.forEach(cq => {
       if (!cq || !cq.content) return;
+      if (cq.id && pendingDelSet.has(cq.id)) return;
       const clean = sanitizeQuestionLatex(Object.assign({}, cq, { _source: 'cloud' }));
       const sig = computeQuestionSig(clean);
       if (nonCloudBySig.has(sig)) {
-        // Nếu câu cục bộ/seed trùng nội dung với câu đã có trên Đám mây thì nâng cấp bản ghi sang bản Đám mây
-        removedLocalIdxs.add(nonCloudBySig.get(sig));
+        const oldIdx = nonCloudBySig.get(sig);
+        const oldQ = nonCloud[oldIdx];
+        // Chỉ nâng cấp sang bản Đám mây nếu bản cục bộ không có thay đổi mới chưa đồng bộ
+        if (!oldQ || oldQ._localModified !== true) {
+          removedLocalIdxs.add(oldIdx);
+          if (oldQ && oldQ.id && clean.id && oldQ.id !== clean.id) {
+            replaceQuestionIdInProfiles(oldQ.id, clean.id);
+          }
+        }
       }
-      merged.push(clean);
+      const modLocal = clean.id ? localModifiedCloudById.get(clean.id) : null;
+      if (modLocal) {
+        merged.push(modLocal);
+      } else {
+        merged.push(clean);
+      }
     });
 
     const finalBank = [];
@@ -2502,29 +2909,265 @@ window.ExamApp = window.ExamApp || {};
     return q;
   }
 
-  function upsertQuestion(q) {
+  function markQuestionModified(q) {
+    if (!q || typeof q !== 'object') return q;
+    sanitizeQuestionLatex(q);
+    q._localModified = true;
+    q._localUpdatedAt = Date.now();
+    clearDeletedQuestion(q);
+    return q;
+  }
+
+  function upsertQuestion(q, opts) {
+    const o = opts || {};
     if (!q.id) q.id = uid('q');
     sanitizeQuestionLatex(q);
+    if (!o.skipLocalModified) {
+      q._localModified = true;
+      q._localUpdatedAt = Date.now();
+    }
+    clearDeletedQuestion(q);
     const idx = state.questionBank.findIndex(item => item.id === q.id);
     if (idx >= 0) {
       state.questionBank[idx] = q;
     } else {
       state.questionBank.unshift(q);
     }
-    save();
+    if (!o.skipSave) save();
+    if (!o.skipEmit) emitBankChange('upsert');
     return q;
   }
 
-  function deleteQuestion(id) {
+  function deleteQuestion(id, opts) {
+    const o = opts || {};
+    const target = state.questionBank.find(q => q.id === id);
+    if (target && !o.skipTombstone) {
+      recordDeletedQuestion(target);
+    }
+    if (o.replaceWithId && o.replaceWithId !== id) {
+      replaceQuestionIdInProfiles(id, o.replaceWithId);
+    }
     state.questionBank = state.questionBank.filter(q => q.id !== id);
     state.profiles.forEach(p => {
-      if (p.assignedQuestions) {
-        TYPES.forEach(t => {
-          p.assignedQuestions[t] = (p.assignedQuestions[t] || []).filter(qid => qid !== id);
-        });
-      }
+      if (!p) return;
+      ['assignedQuestions', 'backupAssignedQuestions'].forEach(prop => {
+        if (p[prop]) {
+          TYPES.forEach(t => {
+            p[prop][t] = (p[prop][t] || []).filter(qid => qid !== id);
+          });
+        }
+      });
     });
-    save();
+    if (!o.skipSave) save();
+    if (!o.skipEmit) emitBankChange('delete');
+    return target || null;
+  }
+
+  // Tự động đồng bộ & điều chỉnh Ma trận (Tab 2) và Bảng đặc tả (Tab 3) khớp 100% với Đề gốc sau khi thay câu hỏi
+  function syncMatrixAndSpecToExam(profile, examSet) {
+    const out = { changed: false, summaryLines: [], addedRows: 0, removedRows: 0, filledYccd: 0, updatedCells: 0 };
+    if (!profile || !ExamApp.Mixer || typeof ExamApp.Mixer.resolveOriginalExamData !== 'function') return out;
+    const setKey = examSet === 'backup' ? 'backup' : 'official';
+    const origData = ExamApp.Mixer.resolveOriginalExamData(profile, state.questionBank || [], setKey);
+    const allQs = [...(origData.mcq || []), ...(origData.tf || []), ...(origData.short || []), ...(origData.essay || [])];
+    if (allQs.length === 0) return out;
+
+    const beforeSnap = JSON.stringify(profile.matrixRows || []);
+    const m = profile.meta || {};
+    const subject = m.subject || 'math';
+    const grade = Number(m.grade) || 12;
+    const chapters = getCurriculumBySubjectGrade(subject, grade) || [];
+    const unitLookup = new Map();
+    const chapterLookup = new Map();
+    const orderMap = new Map();
+    let orderIdx = 0;
+    chapters.forEach(ch => {
+      chapterLookup.set(ch.id, ch);
+      (ch.units || []).forEach(u => {
+        unitLookup.set(u.id, { chapterId: ch.id, chapterName: ch.name, unitId: u.id, unitName: u.name, yccd: u.yccd || {} });
+        orderMap.set(u.id, orderIdx++);
+      });
+    });
+
+    const validComps = (ExamApp.Presets && ExamApp.Presets.getSubjectCompetencies)
+      ? ExamApp.Presets.getSubjectCompetencies(subject)
+      : [];
+    const validCompSet = new Set(validComps.map(c => c.code));
+    const defaultComp = (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode)
+      ? ExamApp.Presets.getDefaultCompCode(subject)
+      : 'TD';
+    const pickComp = (qComp, t, lv) => {
+      if (qComp && validCompSet.has(qComp)) return qComp;
+      if (validComps.length >= 3) {
+        if (lv === 'vd') return validComps[2].code;
+        if (lv === 'hieu' && t !== 'mcq') return validComps[1].code;
+      }
+      return defaultComp;
+    };
+
+    // Lấy yêu cầu ma trận cũ làm phương án dự phòng nếu câu chưa có unitId
+    const oldReqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+      ? ExamApp.Mixer.getMatrixRequirements(profile)
+      : { mcq: [], tf: [], short: [], essay: [] };
+
+    const existingRows = Array.isArray(profile.matrixRows) ? profile.matrixRows : [];
+    const rowByUnit = new Map();
+    const newRows = existingRows.map(r => {
+      const copy = clone(r);
+      copy.counts = {
+        mcq: { biet: 0, hieu: 0, vd: 0 },
+        tf: { biet: 0, hieu: 0, vd: 0 },
+        short: { biet: 0, hieu: 0, vd: 0 },
+        essay: { biet: 0, hieu: 0, vd: 0 }
+      };
+      copy.yccd = copy.yccd || { biet: '', hieu: '', vd: '' };
+      copy.compCodes = copy.compCodes || {};
+      if (copy.unitId && !rowByUnit.has(copy.unitId)) rowByUnit.set(copy.unitId, copy);
+      return copy;
+    });
+
+    const ensureRowForUnit = (unitId, chapterId, fallbackSlot) => {
+      let uidKey = unitId || (fallbackSlot && fallbackSlot.unitId) || '';
+      let cidKey = chapterId || (fallbackSlot && fallbackSlot.chapterId) || '';
+      if (!uidKey && cidKey && chapterLookup.has(cidKey)) {
+        const ch = chapterLookup.get(cidKey);
+        if (ch.units && ch.units[0]) uidKey = ch.units[0].id;
+      }
+      if (uidKey && rowByUnit.has(uidKey)) return rowByUnit.get(uidKey);
+      if (uidKey && unitLookup.has(uidKey)) {
+        const uInfo = unitLookup.get(uidKey);
+        const nr = {
+          id: uid('row'),
+          chapterId: uInfo.chapterId,
+          chapterName: uInfo.chapterName,
+          unitId: uInfo.unitId,
+          unitName: uInfo.unitName,
+          counts: {
+            mcq: { biet: 0, hieu: 0, vd: 0 },
+            tf: { biet: 0, hieu: 0, vd: 0 },
+            short: { biet: 0, hieu: 0, vd: 0 },
+            essay: { biet: 0, hieu: 0, vd: 0 }
+          },
+          yccd: {
+            biet: String((uInfo.yccd && uInfo.yccd.biet) || '').trim(),
+            hieu: String((uInfo.yccd && uInfo.yccd.hieu) || '').trim(),
+            vd: String((uInfo.yccd && uInfo.yccd.vd) || '').trim()
+          },
+          compCodes: {},
+          essayPoints: 0
+        };
+        newRows.push(nr);
+        rowByUnit.set(uInfo.unitId, nr);
+        out.addedRows++;
+        return nr;
+      }
+      if (newRows.length > 0) return newRows[0];
+      const firstU = Array.from(unitLookup.values())[0];
+      const fallbackRow = {
+        id: uid('row'),
+        chapterId: firstU ? firstU.chapterId : (cidKey || 'custom_ch'),
+        chapterName: firstU ? firstU.chapterName : 'Chủ đề chung',
+        unitId: firstU ? firstU.unitId : (uidKey || 'custom_u'),
+        unitName: firstU ? firstU.unitName : 'Nội dung kiểm tra',
+        isCustom: !firstU,
+        counts: {
+          mcq: { biet: 0, hieu: 0, vd: 0 },
+          tf: { biet: 0, hieu: 0, vd: 0 },
+          short: { biet: 0, hieu: 0, vd: 0 },
+          essay: { biet: 0, hieu: 0, vd: 0 }
+        },
+        yccd: firstU ? { biet: firstU.yccd.biet || '', hieu: firstU.yccd.hieu || '', vd: firstU.yccd.vd || '' } : { biet: '', hieu: '', vd: '' },
+        compCodes: {},
+        essayPoints: 0
+      };
+      newRows.push(fallbackRow);
+      rowByUnit.set(fallbackRow.unitId, fallbackRow);
+      out.addedRows++;
+      return fallbackRow;
+    };
+
+    const normLv = (lv) => (lv === 'biet' || lv === 'hieu' || lv === 'vd') ? lv : 'hieu';
+
+    ['mcq', 'short', 'essay'].forEach(t => {
+      (origData[t] || []).forEach((q, idx) => {
+        const slot = (oldReqs[t] || [])[idx] || null;
+        const row = ensureRowForUnit(q.unitId, q.chapterId, slot);
+        const lv = normLv(q.level || (slot && slot.level));
+        row.counts[t][lv] = (row.counts[t][lv] || 0) + 1;
+        const cellKey = `${t}-${lv}`;
+        if (!row.compCodes[cellKey] || !validCompSet.has(row.compCodes[cellKey])) {
+          row.compCodes[cellKey] = pickComp(q.competency, t, lv);
+        }
+      });
+    });
+
+    (origData.tf || []).forEach((q, idx) => {
+      const slotGrp = (oldReqs.tf || [])[idx] || null;
+      const fallbackSlot = slotGrp && slotGrp.items && slotGrp.items[0] ? slotGrp.items[0] : null;
+      const row = ensureRowForUnit(q.unitId, q.chapterId, fallbackSlot);
+      const items = Array.isArray(q.tfItems) && q.tfItems.length === 4
+        ? q.tfItems
+        : [{ level: 'biet' }, { level: 'hieu' }, { level: 'hieu' }, { level: 'vd' }];
+      const defLvs = ['biet', 'hieu', 'hieu', 'vd'];
+      items.forEach((it, ii) => {
+        const lv = normLv((it && it.level) || defLvs[ii]);
+        row.counts.tf[lv] = (row.counts.tf[lv] || 0) + 1;
+        const cellKey = `tf-${lv}`;
+        if (!row.compCodes[cellKey] || !validCompSet.has(row.compCodes[cellKey])) {
+          row.compCodes[cellKey] = pickComp((it && it.competency) || q.competency, 'tf', lv);
+        }
+      });
+    });
+
+    // Bỏ những dòng cũ không còn câu hỏi nào sau khi đổi câu
+    const nonEmptyRows = newRows.filter(row => {
+      let tot = 0;
+      TYPES.forEach(t => {
+        LEVELS.forEach(lv => { tot += Number((row.counts[t] && row.counts[t][lv]) || 0); });
+      });
+      return tot > 0;
+    });
+    out.removedRows = Math.max(0, existingRows.length + out.addedRows - nonEmptyRows.length);
+
+    // Sắp xếp lại theo thứ tự bài học trong khung CT 2018
+    nonEmptyRows.sort((a, b) => {
+      const oa = orderMap.has(a.unitId) ? orderMap.get(a.unitId) : 9999;
+      const ob = orderMap.has(b.unitId) ? orderMap.get(b.unitId) : 9999;
+      return oa - ob;
+    });
+
+    // Bổ sung YCCĐ chuẩn CT 2018 & chuẩn hóa điểm tự luận cho các dòng mới/thay đổi
+    const defEssayPt = Number((m.weights && m.weights.essayDefault) || 1);
+    nonEmptyRows.forEach(row => {
+      const uInfo = unitLookup.get(row.unitId);
+      const rowEssayCnt = (row.counts.essay.biet || 0) + (row.counts.essay.hieu || 0) + (row.counts.essay.vd || 0);
+      if (rowEssayCnt === 0) {
+        row.essayPoints = 0;
+      } else if (!(Number(row.essayPoints) > 0)) {
+        row.essayPoints = round2(rowEssayCnt * defEssayPt);
+      }
+      LEVELS.forEach(lv => {
+        const lvTot = TYPES.reduce((s, t) => s + Number((row.counts[t] && row.counts[t][lv]) || 0), 0);
+        if (lvTot > 0 && !String(row.yccd[lv] || '').trim() && uInfo && uInfo.yccd && uInfo.yccd[lv]) {
+          row.yccd[lv] = String(uInfo.yccd[lv]).trim();
+          out.filledYccd++;
+        }
+      });
+    });
+
+    profile.matrixRows = nonEmptyRows;
+    const afterSnap = JSON.stringify(profile.matrixRows);
+    out.changed = beforeSnap !== afterSnap;
+    if (out.changed) {
+      if (out.addedRows > 0) out.summaryLines.push(`Bổ sung ${out.addedRows} dòng bài học mới vào Ma trận – Đặc tả.`);
+      if (out.removedRows > 0) out.summaryLines.push(`Thu gọn ${out.removedRows} dòng bài học không còn câu hỏi.`);
+      if (out.filledYccd > 0) out.summaryLines.push(`Tự động điền ${out.filledYccd} YCCĐ chuẩn CT 2018 cho Bảng đặc tả.`);
+      if (out.summaryLines.length === 0) out.summaryLines.push('Đã cân đối lại phân bố ô mức độ & mã năng lực trên Ma trận – Bảng đặc tả.');
+      profile.updatedAt = new Date().toISOString();
+      save();
+    }
+    out.stats = computeMatrixStats(profile);
+    return out;
   }
 
   function extractImgFromText(rawText, mediaArr) {
@@ -2897,9 +3540,16 @@ window.ExamApp = window.ExamApp || {};
     applyAiMatrixSuggestion,
     auditProfile,
     getQuestionById,
+    markQuestionModified,
     upsertQuestion,
     deleteQuestion,
+    clearPendingCloudDelete,
+    replaceQuestionIdInProfiles,
     computeQuestionSig,
+    normalizeTextForDup,
+    computeQuestionSimilarity,
+    findDuplicateClustersInBank,
+    syncMatrixAndSpecToExam,
     onBankChange,
     loadStaticSeedBank,
     syncCloudQuestions,

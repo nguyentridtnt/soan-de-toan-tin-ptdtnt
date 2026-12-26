@@ -409,6 +409,10 @@ window.ExamApp = window.ExamApp || {};
           ExamApp.Store.syncCloudQuestions(list);
         }
         emit();
+        if (!didFlushPendingThisSession) {
+          didFlushPendingThisSession = true;
+          setTimeout(() => { flushPendingLocalChanges().catch(() => {}); }, 800);
+        }
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'shared_questions');
@@ -585,6 +589,7 @@ window.ExamApp = window.ExamApp || {};
 
   async function signOut() {
     if (!sdk || !sdk.authMod) return;
+    didFlushPendingThisSession = false;
     detachListeners();
     await sdk.authMod.signOut(sdk.auth);
     currentUser = null;
@@ -724,6 +729,9 @@ window.ExamApp = window.ExamApp || {};
       }
       try {
         await fsMod.updateDoc(fsMod.doc(db, 'shared_questions', q.id), updatePayload);
+        delete q._localModified;
+        delete q._localUpdatedAt;
+        if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
         return true;
       } catch (err) {
         throw handleFirestoreError(err, OperationType.UPDATE, `shared_questions/${q.id}`);
@@ -737,6 +745,9 @@ window.ExamApp = window.ExamApp || {};
     if (!builtCreate) return false;
     try {
       await fsMod.setDoc(fsMod.doc(db, 'shared_questions', builtCreate.docId), builtCreate.payload);
+      delete q._localModified;
+      delete q._localUpdatedAt;
+      if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
       return true;
     } catch (err) {
       throw handleFirestoreError(err, OperationType.CREATE, `shared_questions/${builtCreate.docId}`);
@@ -751,10 +762,98 @@ window.ExamApp = window.ExamApp || {};
     const { db, fsMod } = sdk;
     try {
       await fsMod.deleteDoc(fsMod.doc(db, 'shared_questions', q.id));
+      if (ExamApp.Store && typeof ExamApp.Store.clearPendingCloudDelete === 'function') {
+        ExamApp.Store.clearPendingCloudDelete(q.id);
+      }
       return true;
     } catch (err) {
       throw handleFirestoreError(err, OperationType.DELETE, `shared_questions/${q.id}`);
     }
+  }
+
+  // Đồng bộ tự động danh sách câu vừa chỉnh sửa/thêm mới/xóa lên Firebase Cloud (không chặn giao diện)
+  async function syncModifiedQuestions(modifiedList, deletedList) {
+    const out = { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
+    if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !sdk) {
+      return out;
+    }
+    const mods = Array.isArray(modifiedList) ? modifiedList.filter(Boolean) : [];
+    const dels = Array.isArray(deletedList) ? deletedList.filter(Boolean) : [];
+
+    for (const dq of dels) {
+      if (dq && dq._source === 'cloud' && canModifyQuestion(dq)) {
+        try {
+          const ok = await deleteCloudQuestion(dq);
+          if (ok) out.deleted++;
+        } catch (e) {
+          out.errors++;
+        }
+      }
+    }
+
+    const toCreate = [];
+    for (const mq of mods) {
+      if (!mq || !mq.content) continue;
+      if (mq._source === 'cloud' && cloudDocsById.has(mq.id)) {
+        if (canModifyQuestion(mq)) {
+          try {
+            const ok = await upsertCloudQuestion(mq);
+            if (ok) out.updated++;
+          } catch (e) {
+            out.errors++;
+          }
+        }
+      } else {
+        toCreate.push(mq);
+      }
+    }
+
+    if (toCreate.length > 0) {
+      try {
+        const res = await uploadQuestions(toCreate, {
+          fileName: 'Tu_dong_cap_nhat_cau_hoi',
+          fileType: 'sync',
+          subject: toCreate.length === 1 ? (toCreate[0].subject || 'mixed') : 'mixed',
+          grade: toCreate.length === 1 ? (Number(toCreate[0].grade) || 0) : 0
+        });
+        out.uploaded += (res && res.uploaded) || 0;
+        toCreate.forEach(q => {
+          delete q._localModified;
+          delete q._localUpdatedAt;
+        });
+        if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+      } catch (e) {
+        out.errors++;
+      }
+    }
+
+    return out;
+  }
+
+  // Khi mở lại app & đăng nhập Cloud, tự động đẩy các thay đổi/xóa đã làm ở lần dùng trước
+  async function flushPendingLocalChanges() {
+    if (!currentUser || !sdk || !ExamApp.Store) return { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
+    const st = ExamApp.Store.getState();
+    const bank = Array.isArray(st.questionBank) ? st.questionBank : [];
+    const pendingDels = Array.isArray(st.settings && st.settings.pendingCloudDeletes)
+      ? st.settings.pendingCloudDeletes.slice()
+      : [];
+
+    const delObjs = [];
+    pendingDels.forEach(id => {
+      const existing = cloudDocsById.get(id);
+      if (existing && canModifyQuestion(existing)) {
+        delObjs.push(existing);
+      } else if (!existing && ExamApp.Store.clearPendingCloudDelete) {
+        ExamApp.Store.clearPendingCloudDelete(id);
+      }
+    });
+
+    const modObjs = bank.filter(q => q && q._localModified === true);
+    if (modObjs.length === 0 && delObjs.length === 0) {
+      return { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
+    }
+    return syncModifiedQuestions(modObjs, delObjs);
   }
 
   async function syncUnsyncedLocalQuestions() {
@@ -785,6 +884,8 @@ window.ExamApp = window.ExamApp || {};
     uploadQuestions,
     upsertCloudQuestion,
     deleteCloudQuestion,
+    syncModifiedQuestions,
+    flushPendingLocalChanges,
     syncUnsyncedLocalQuestions,
     onStateChange
   };

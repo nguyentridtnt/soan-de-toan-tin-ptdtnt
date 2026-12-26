@@ -1505,6 +1505,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-outline btn-sm" id="btnBankImportTemplate" title="Xem &amp; tải file Word / PDF mẫu chuẩn nhập Ngân hàng">📄 Mẫu nhập (.docx/.pdf)</button>
             <button class="btn btn-warning btn-sm" id="btnAiClassifyLevels">🤖 AI phân loại (Môn·Lớp·Bài·Mức độ)</button>
             <button class="btn btn-success btn-sm" id="btnAiReviewBank">🛡️ AI rà soát &amp; chỉnh chuẩn SGK</button>
+            <button class="btn btn-sm" id="btnDuplicateReviewBank" style="background:#7c3aed;color:#fff;border-color:#7c3aed;" title="Quét toàn bộ Ngân hàng câu hỏi để phát hiện câu trùng hoặc gần giống nội dung, xóa gọn hoặc nhờ AI tạo câu mới thay thế">🔍 Rà soát trùng nội dung</button>
             <button class="btn btn-outline btn-sm" id="btnOpenExportBankModal">📤 Xuất Ngân hàng (Word·PDF·TeX·JSON)</button>
             <label class="btn btn-outline btn-sm" style="margin:0;">
               Nhập Ngân hàng (.json)
@@ -1637,7 +1638,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.showToast('Thầy hãy chọn ít nhất 1 thuộc tính (Môn / Lớp / Bài học / Mức độ) để áp dụng.', 'warn');
           return;
         }
-        let changed = 0;
+        const modifiedList = [];
         const curBank = ExamApp.Store.getState().questionBank || [];
         curBank.forEach(q => {
           if (!selectedIds.has(q.id)) return;
@@ -1649,19 +1650,28 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             q.unitId = uid;
           }
           if (newLevel) q.level = newLevel;
-          changed++;
+          modifiedList.push(q);
         });
-        ExamApp.Store.save();
-        ExamApp.App.showToast(`Đã cập nhật hàng loạt ${changed} câu hỏi!`, 'success');
+        persistAndAutoSyncQuestions(modifiedList, [], 'cập nhật hàng loạt');
+        ExamApp.App.showToast(`Đã cập nhật hàng loạt ${modifiedList.length} câu hỏi và tự động lưu!`, 'success');
         renderBankList();
       });
       bulkEl.querySelector('#btnBulkDelete').addEventListener('click', () => {
         const cnt = selectedIds.size;
         if (!confirm(`Thầy có chắc chắn muốn xóa ${cnt} câu hỏi đang chọn khỏi Ngân hàng?`)) return;
-        Array.from(selectedIds).forEach(id => ExamApp.Store.deleteQuestion(id));
+        const deletedObjs = [];
+        Array.from(selectedIds).forEach(id => {
+          const targetQ = ExamApp.Store.getQuestionById(id);
+          if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(targetQ)) {
+            return;
+          }
+          const removed = ExamApp.Store.deleteQuestion(id, { skipSave: true, skipEmit: true });
+          if (removed) deletedObjs.push(removed);
+        });
         selectedIds.clear();
+        persistAndAutoSyncQuestions([], deletedObjs, 'xóa hàng loạt');
         ExamApp.App.refreshHeader();
-        ExamApp.App.showToast(`Đã xóa ${cnt} câu hỏi khỏi Ngân hàng.`, 'success');
+        ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} câu hỏi khỏi Ngân hàng (tự động đồng bộ cho lần dùng sau).`, 'success');
         renderBankList();
       });
       bulkEl.querySelector('#btnBulkAiClassify').addEventListener('click', () => runAiClassifyTarget(
@@ -1694,9 +1704,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         try {
           const classified = await ExamApp.GeminiAI.classifyQuestionLevels(targetQs, filters.subject, filters.grade);
           const updated = applyAiClassificationResults(targetQs, classified);
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions(targetQs, [], 'AI phân loại');
           renderBankList();
-          ExamApp.App.showToast(`AI đã tự động phân loại (Môn, Lớp, Dạng, Bài học, Mức độ) cho ${updated} câu hỏi!`, 'success');
+          ExamApp.App.showToast(`AI đã tự động phân loại (Môn, Lớp, Dạng, Bài học, Mức độ) cho ${updated} câu hỏi và tự động lưu!`, 'success');
         } catch (err) {
           ExamApp.App.showToast(err.message, 'error');
         } finally {
@@ -1833,7 +1843,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       });
 
-      // Chỉnh sửa nhanh ngay trên dòng bảng
+      // Chỉnh sửa nhanh ngay trên dòng bảng (tự động lưu + đồng bộ Đám mây)
       area.querySelectorAll('.bk-inline-subj').forEach(sel => {
         sel.addEventListener('change', () => {
           const q = ExamApp.Store.getQuestionById(sel.getAttribute('data-id'));
@@ -1842,7 +1852,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           q.chapterId = '';
           q.unitId = '';
           q.competency = ExamApp.Presets.getDefaultCompCode(q.subject);
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Môn học.', 'success');
           renderBankList();
         });
@@ -1854,7 +1864,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           q.grade = Number(sel.value);
           q.chapterId = '';
           q.unitId = '';
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Khối lớp.', 'success');
           renderBankList();
         });
@@ -1872,7 +1882,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             q.chapterId = cid;
             q.unitId = uid;
           }
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Bài học.', 'success');
         });
       });
@@ -1881,7 +1891,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const q = ExamApp.Store.getQuestionById(sel.getAttribute('data-id'));
           if (!q) return;
           normalizeQuestionTypeChange(q, sel.value);
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Dạng thức câu hỏi.', 'success');
           renderBankList();
         });
@@ -1891,7 +1901,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const q = ExamApp.Store.getQuestionById(sel.getAttribute('data-id'));
           if (!q) return;
           q.level = sel.value;
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Mức độ.', 'success');
         });
       });
@@ -1900,7 +1910,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const q = ExamApp.Store.getQuestionById(sel.getAttribute('data-id'));
           if (!q) return;
           q.competency = sel.value;
-          ExamApp.Store.save();
+          persistAndAutoSyncQuestions([q], []);
           ExamApp.App.showToast('Đã cập nhật Năng lực.', 'success');
         });
       });
@@ -1951,6 +1961,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
       });
     });
+
+    const dupBtn = container.querySelector('#btnDuplicateReviewBank');
+    if (dupBtn) {
+      dupBtn.addEventListener('click', () => {
+        openDuplicateReviewBankModal(() => {
+          ExamApp.App.refreshHeader();
+          renderBankList();
+        }, { filteredQuestions: getFilteredQuestions() });
+      });
+    }
 
     const syncChapterAndUnitFilterOptions = (resetUnit) => {
       const fltChap = container.querySelector('#fltChapter');
@@ -3277,13 +3297,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const orig = ExamApp.Store.getQuestionById(qid);
           if (res && orig) {
             applyAuditFixToQuestion(orig, res.fixed);
-            ExamApp.Store.save();
+            persistAndAutoSyncQuestions([orig], [], 'AI rà soát SGK');
             res.status = 'ok';
             res.severity = 'none';
             res.issues = [];
             res.fixed = null;
             checkedFixIds.delete(qid);
-            ExamApp.App.showToast('Đã cập nhật câu hỏi theo chuẩn SGK!', 'success');
+            ExamApp.App.showToast('Đã cập nhật câu hỏi theo chuẩn SGK và tự động lưu!', 'success');
             if (typeof onApplied === 'function') onApplied();
             refresh(modal);
           }
@@ -3363,15 +3383,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       const applyCheckedFixes = () => {
-        let applied = 0;
+        const modifiedList = [];
         reviewResults.forEach(r => {
           if (r.status === 'needs_fix' && r.fixed && checkedFixIds.has(r.id)) {
             const orig = ExamApp.Store.getQuestionById(r.id);
-            if (orig && applyAuditFixToQuestion(orig, r.fixed)) applied++;
+            if (orig && applyAuditFixToQuestion(orig, r.fixed)) modifiedList.push(orig);
           }
         });
-        if (applied > 0) ExamApp.Store.save();
-        return applied;
+        if (modifiedList.length > 0) {
+          persistAndAutoSyncQuestions(modifiedList, [], 'AI rà soát SGK');
+        }
+        return modifiedList.length;
       };
 
       if (applyBtn) {
@@ -3651,12 +3673,467 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     );
   }
 
+  function persistAndAutoSyncQuestions(modifiedList, deletedList, label) {
+    const mods = Array.isArray(modifiedList) ? modifiedList.filter(Boolean) : [];
+    const dels = Array.isArray(deletedList) ? deletedList.filter(Boolean) : [];
+    mods.forEach(q => {
+      if (ExamApp.Store && typeof ExamApp.Store.markQuestionModified === 'function') {
+        ExamApp.Store.markQuestionModified(q);
+      }
+    });
+    ExamApp.Store.save();
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function' && ExamApp.CloudBank.getStatus().signedIn && typeof ExamApp.CloudBank.syncModifiedQuestions === 'function') {
+      ExamApp.CloudBank.syncModifiedQuestions(mods, dels).then(res => {
+        const total = (res && ((res.updated || 0) + (res.uploaded || 0) + (res.deleted || 0))) || 0;
+        if (total > 0 && label) {
+          ExamApp.App.showToast(`☁️ Đã tự động đồng bộ ${total} cập nhật (${label}) lên Đám mây cho lần sử dụng tiếp theo!`, 'success');
+        }
+      }).catch(() => {});
+    }
+  }
+
+  function openDuplicateReviewBankModal(onChanged, opts) {
+    const o = opts || {};
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const renderRich = ExamApp.MathRenderer.renderRichContent;
+    const typeNameMap = { mcq: 'Nhiều lựa chọn', tf: 'Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' };
+    const lvNameMap = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
+
+    let scopeMode = 'all'; // 'all' (mặc định áp dụng cho cả ngân hàng) | 'filtered'
+    let minSimilarity = 0.75; // 1.0 | 0.75 | 0.65
+    let filterTab = 'all'; // 'all' | 'exact' | 'near'
+    let isAiBusy = false;
+    let statusBanner = '';
+
+    const keepChoiceByCluster = new Map(); // clusterId -> questionId
+    const checkedActionIds = new Set(); // questionIds được chọn để xóa / AI thay thế
+    let scanResult = null;
+
+    const canDeleteQ = (q) => {
+      if (!q) return false;
+      if (q._source !== 'cloud') return true;
+      return !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
+    };
+
+    const runScan = () => {
+      const fullBank = ExamApp.Store.getState().questionBank || [];
+      const filteredList = Array.isArray(o.filteredQuestions)
+        ? o.filteredQuestions.map(q => ExamApp.Store.getQuestionById(q.id)).filter(Boolean)
+        : fullBank;
+      const targetList = (scopeMode === 'filtered' && filteredList.length > 0 && filteredList.length < fullBank.length)
+        ? filteredList
+        : fullBank;
+
+      scanResult = ExamApp.Store.findDuplicateClustersInBank(targetList, {
+        minSimilarity,
+        sameSubjectTypeOnly: true
+      });
+
+      keepChoiceByCluster.clear();
+      checkedActionIds.clear();
+      (scanResult.clusters || []).forEach(cl => {
+        keepChoiceByCluster.set(cl.id, cl.recommendedKeepId);
+        cl.items.forEach(it => {
+          if (it.question.id !== cl.recommendedKeepId && canDeleteQ(it.question)) {
+            checkedActionIds.add(it.question.id);
+          }
+        });
+      });
+    };
+
+    const renderCompactQ = (q) => {
+      let extra = '';
+      if (q.type === 'mcq' && Array.isArray(q.options)) {
+        const letters = ['A', 'B', 'C', 'D'];
+        extra = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:3px 10px;margin-top:4px;font-size:12px;">
+          ${q.options.map((opt, i) => {
+            const isC = String(q.answer || '').toUpperCase() === letters[i];
+            return `<div style="${isC ? 'color:#15803d;font-weight:700;' : 'color:#334155;'}">${letters[i]}. ${renderRich(cleanOptText(opt))}${isC ? ' ✓' : ''}</div>`;
+          }).join('')}
+        </div>`;
+      } else if (q.type === 'tf' && Array.isArray(q.tfItems)) {
+        extra = `<div style="margin-top:4px;font-size:12px;">${q.tfItems.map((it, i) => {
+          const ch = String.fromCharCode(97 + i);
+          return `<div style="margin:2px 0;"><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))} <strong style="color:${it.correct ? '#15803d' : '#b91c1c'};">[${it.correct ? 'Đúng' : 'Sai'}]</strong></div>`;
+        }).join('')}</div>`;
+      } else if (q.type === 'short') {
+        extra = `<div style="margin-top:4px;font-size:12px;"><strong>Đáp số:</strong> ${renderRich(String(q.answer || ''))}</div>`;
+      }
+      return `<div style="font-size:13px;line-height:1.45;">${renderRich(q.content || '')}</div>${extra}`;
+    };
+
+    const getSourceBadgeHtml = (q) => {
+      if (q._source === 'cloud') {
+        return `<span class="badge badge-cloud">☁️ Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`;
+      }
+      if (q._source === 'seed') return `<span class="badge badge-type">📦 Có sẵn trên web</span>`;
+      return `<span class="badge badge-type">💻 Cục bộ</span>`;
+    };
+
+    const getKeepIdForQuestion = (qid) => {
+      if (!scanResult) return '';
+      for (const cl of scanResult.clusters) {
+        if (cl.items.some(it => it.question.id === qid)) {
+          return keepChoiceByCluster.get(cl.id) || cl.recommendedKeepId || '';
+        }
+      }
+      return '';
+    };
+
+    const buildBodyHtml = () => {
+      if (!scanResult) runScan();
+      const fullBank = ExamApp.Store.getState().questionBank || [];
+      const filteredLen = Array.isArray(o.filteredQuestions)
+        ? o.filteredQuestions.filter(q => ExamApp.Store.getQuestionById(q.id)).length
+        : fullBank.length;
+
+      const allClusters = scanResult.clusters || [];
+      const exactClusters = allClusters.filter(c => c.isExact);
+      const nearClusters = allClusters.filter(c => !c.isExact);
+      const shownClusters = filterTab === 'exact'
+        ? exactClusters
+        : (filterTab === 'near' ? nearClusters : allClusters);
+
+      return `
+        <div style="padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;margin-bottom:10px;font-size:13px;">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <label style="font-weight:600;color:#4c1d95;">Phạm vi:</label>
+              <select class="form-control" id="selDupScope" style="width:auto;min-width:210px;padding:4px 8px;font-size:12.5px;" ${isAiBusy ? 'disabled' : ''}>
+                <option value="all" ${scopeMode === 'all' ? 'selected' : ''}>Toàn bộ Ngân hàng (${fullBank.length} câu)</option>
+                ${filteredLen < fullBank.length ? `<option value="filtered" ${scopeMode === 'filtered' ? 'selected' : ''}>Chỉ bộ lọc đang xem (${filteredLen} câu)</option>` : ''}
+              </select>
+              <label style="font-weight:600;color:#4c1d95;margin-left:4px;">Độ nhạy:</label>
+              <select class="form-control" id="selDupThreshold" style="width:auto;min-width:210px;padding:4px 8px;font-size:12.5px;" ${isAiBusy ? 'disabled' : ''}>
+                <option value="0.75" ${minSimilarity === 0.75 ? 'selected' : ''}>Trùng &amp; gần giống (≥ 75% – Khuyên dùng)</option>
+                <option value="1" ${minSimilarity === 1 ? 'selected' : ''}>Chỉ trùng chính xác nội dung (100%)</option>
+                <option value="0.65" ${minSimilarity === 0.65 ? 'selected' : ''}>Quét mở rộng (≥ 65% – Cùng dạng)</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-soft btn-xs" id="btnDupRescan" ${isAiBusy ? 'disabled' : ''}>🔄 Quét lại</button>
+          </div>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+            <div>
+              Đã quét <strong>${scanResult.totalQuestionsScanned} câu</strong>:
+              <span class="badge ${allClusters.length > 0 ? 'badge-vd' : 'badge-biet'}" style="margin-left:6px;">${allClusters.length} cụm trùng (${scanResult.duplicateExcessCount} câu dư)</span>
+              <span class="badge badge-type" style="margin-left:4px;">Trùng 100%: ${exactClusters.length}</span>
+              <span class="badge badge-hieu" style="margin-left:4px;">Gần giống: ${nearClusters.length}</span>
+            </div>
+            ${allClusters.length > 0 ? `
+              <div class="btn-group" style="gap:4px;">
+                <button type="button" class="btn btn-xs ${filterTab === 'all' ? 'btn-primary' : 'btn-outline'} btn-dup-tab" data-tab="all">Tất cả (${allClusters.length})</button>
+                <button type="button" class="btn btn-xs ${filterTab === 'exact' ? 'btn-primary' : 'btn-outline'} btn-dup-tab" data-tab="exact">Trùng 100% (${exactClusters.length})</button>
+                <button type="button" class="btn btn-xs ${filterTab === 'near' ? 'btn-primary' : 'btn-outline'} btn-dup-tab" data-tab="near">Gần giống (${nearClusters.length})</button>
+              </div>
+            ` : ''}
+          </div>
+          <div style="margin-top:6px;font-size:12px;color:#475569;">
+            💡 Khi xóa câu trùng đang dùng trong đề kiểm tra, hệ thống tự động trỏ sang <strong>câu được giữ lại</strong> để không làm hỏng đề. Mọi xóa/thay thế được <strong>tự động lưu &amp; đồng bộ Đám mây</strong> cho các lần sử dụng sau.
+          </div>
+        </div>
+
+        ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('dupBankAiKeyBar') : ''}
+
+        ${statusBanner ? `<div style="margin-bottom:8px;padding:8px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">${esc(statusBanner)}</div>` : ''}
+
+        ${shownClusters.length === 0
+          ? `<div style="padding:22px;text-align:center;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:600;font-size:13.5px;">
+              ✓ Không phát hiện câu hỏi trùng nội dung nào trong phạm vi ${scanResult.totalQuestionsScanned} câu đã quét!
+            </div>`
+          : `<div style="max-height:420px;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:10px;">
+              ${shownClusters.map((cl, cIdx) => {
+                const chosenKeep = keepChoiceByCluster.get(cl.id) || cl.recommendedKeepId;
+                const pct = Math.round((cl.maxSimilarity || 0) * 100);
+                const subjName = ExamApp.Presets.getSubjectName(cl.subject);
+                const tName = typeNameMap[cl.type] || cl.type;
+                return `<div style="border:1px solid ${cl.isExact ? '#fca5a5' : '#fcd34d'};border-left:4px solid ${cl.isExact ? '#dc2626' : '#d97706'};border-radius:8px;background:#fff;padding:10px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #f1f5f9;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong>Cụm #${cIdx + 1} (${cl.items.length} câu)</strong>
+                      <span class="badge ${cl.isExact ? 'badge-vd' : 'badge-hieu'}">${cl.isExact ? 'Trùng 100%' : `Giống ~${pct}%`}</span>
+                      <span class="badge badge-type">${esc(subjName)} ${cl.grade || ''} · ${esc(tName)}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px;">
+                    ${cl.items.map((it) => {
+                      const q = it.question;
+                      const isKept = q.id === chosenKeep;
+                      const isRec = q.id === cl.recommendedKeepId;
+                      const allowDel = canDeleteQ(q);
+                      const isChecked = !isKept && checkedActionIds.has(q.id);
+                      const unitInfo = getUnitDisplay(q.subject, q.grade, q.unitId);
+                      return `<div style="padding:8px 10px;border-radius:6px;border:1px solid ${isKept ? '#86efac' : (isChecked ? '#fca5a5' : '#e2e8f0')};background:${isKept ? '#f0fdf4' : (isChecked ? '#fef2f2' : '#f8fafc')};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+                            <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-weight:700;color:${isKept ? '#15803d' : '#475569'};">
+                              <input type="radio" name="dupKeep_${esc(cl.id)}" class="rad-dup-keep" data-cluster="${esc(cl.id)}" data-qid="${esc(q.id)}" ${isKept ? 'checked' : ''} ${isAiBusy ? 'disabled' : ''}>
+                              ${isKept ? '✓ Giữ lại câu này' : 'Chọn giữ'}
+                            </label>
+                            ${!isKept ? `
+                              <label style="display:inline-flex;align-items:center;gap:4px;cursor:${allowDel ? 'pointer' : 'not-allowed'};color:${allowDel ? '#b91c1c' : '#94a3b8'};font-weight:600;">
+                                <input type="checkbox" class="chk-dup-action" data-qid="${esc(q.id)}" ${isChecked ? 'checked' : ''} ${(!allowDel || isAiBusy) ? 'disabled' : ''}>
+                                ${allowDel ? 'Chọn xóa / thay thế' : 'Của GV khác (không xóa được)'}
+                              </label>
+                            ` : ''}
+                            ${isRec ? '<span class="badge badge-biet">★ Khuyên giữ</span>' : ''}
+                            ${getSourceBadgeHtml(q)}
+                            <span class="badge badge-${q.level === 'biet' ? 'biet' : (q.level === 'hieu' ? 'hieu' : 'vd')}">${esc(lvNameMap[q.level] || q.level)}</span>
+                            <span class="badge q-unit-badge" style="max-width:220px;">📚 ${esc(unitInfo.short || unitInfo.full || 'Chưa phân bài')}</span>
+                            ${q.solution ? '<span class="badge badge-biet">Có lời giải</span>' : ''}
+                          </div>
+                          ${!isKept && allowDel ? `
+                            <button type="button" class="btn btn-xs btn-warning btn-dup-ai-replace-one" data-qid="${esc(q.id)}" data-cluster="${esc(cl.id)}" ${isAiBusy ? 'disabled' : ''} title="Dùng AI sáng tạo 1 câu hỏi mới hoàn toàn (cùng bài/mức độ) để thay câu trùng này">✨ AI tạo câu mới thay</button>
+                          ` : ''}
+                        </div>
+                        ${it.usedIn && it.usedIn.length > 0 ? `<div style="font-size:11.5px;color:#1d4ed8;margin-bottom:4px;">📌 Đang dùng trong: ${esc(it.usedIn.join(' · '))}</div>` : ''}
+                        ${renderCompactQ(q)}
+                      </div>`;
+                    }).join('')}
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>`
+        }
+      `;
+    };
+
+    const footerHtml = `
+      <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
+      <button type="button" class="btn btn-warning btn-sm" id="btnDupAiReplaceSelected" disabled>🤖 AI tạo câu mới thay các câu đã chọn</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnDupDeleteSelected" disabled>🗑️ Xóa các câu trùng đã chọn</button>
+    `;
+
+    const bindEvents = (modal) => {
+      if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
+        ExamApp.GeminiAI.bindInlineKeyBar(modal, 'dupBankAiKeyBar');
+      }
+
+      const delBtn = modal.querySelector('#btnDupDeleteSelected');
+      const aiBtn = modal.querySelector('#btnDupAiReplaceSelected');
+      const syncFooter = () => {
+        const cnt = checkedActionIds.size;
+        if (delBtn) {
+          delBtn.disabled = cnt === 0 || isAiBusy;
+          delBtn.textContent = cnt > 0 ? `🗑️ Xóa ${cnt} câu trùng đã chọn` : '🗑️ Xóa các câu trùng đã chọn';
+        }
+        if (aiBtn) {
+          aiBtn.disabled = cnt === 0 || isAiBusy;
+          aiBtn.textContent = cnt > 0 ? `🤖 AI thay thế ${Math.min(cnt, 10)}/${cnt} câu đã chọn` : '🤖 AI tạo câu mới thay các câu đã chọn';
+        }
+      };
+      syncFooter();
+
+      const selScope = modal.querySelector('#selDupScope');
+      if (selScope) {
+        selScope.addEventListener('change', () => {
+          scopeMode = selScope.value;
+          runScan();
+          refresh(modal);
+        });
+      }
+      const selThr = modal.querySelector('#selDupThreshold');
+      if (selThr) {
+        selThr.addEventListener('change', () => {
+          minSimilarity = Number(selThr.value) || 0.75;
+          runScan();
+          refresh(modal);
+        });
+      }
+      const rescanBtn = modal.querySelector('#btnDupRescan');
+      if (rescanBtn) {
+        rescanBtn.addEventListener('click', () => {
+          statusBanner = '';
+          runScan();
+          refresh(modal);
+        });
+      }
+      modal.querySelectorAll('.btn-dup-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          filterTab = btn.getAttribute('data-tab') || 'all';
+          refresh(modal);
+        });
+      });
+
+      modal.querySelectorAll('.rad-dup-keep').forEach(rad => {
+        rad.addEventListener('change', () => {
+          const cid = rad.getAttribute('data-cluster');
+          const qid = rad.getAttribute('data-qid');
+          keepChoiceByCluster.set(cid, qid);
+          checkedActionIds.delete(qid);
+          const cl = (scanResult.clusters || []).find(c => c.id === cid);
+          if (cl) {
+            cl.items.forEach(it => {
+              if (it.question.id !== qid && canDeleteQ(it.question)) {
+                checkedActionIds.add(it.question.id);
+              }
+            });
+          }
+          refresh(modal);
+        });
+      });
+
+      modal.querySelectorAll('.chk-dup-action').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const qid = chk.getAttribute('data-qid');
+          if (chk.checked) checkedActionIds.add(qid);
+          else checkedActionIds.delete(qid);
+          syncFooter();
+        });
+      });
+
+      const runAiReplaceIds = (qids) => {
+        const listIds = qids.slice(0, 10);
+        if (listIds.length === 0) return;
+        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+          isAiBusy = true;
+          statusBanner = `AI đang sáng tạo ${listIds.length} câu hỏi mới hoàn toàn không trùng nội dung...`;
+          refresh(modal);
+          try {
+            const fullBank = ExamApp.Store.getState().questionBank || [];
+            const groupsBySubjGrade = new Map();
+            listIds.forEach(qid => {
+              const q = ExamApp.Store.getQuestionById(qid);
+              if (!q) return;
+              const gk = `${q.subject || 'math'}|${Number(q.grade) || 12}`;
+              if (!groupsBySubjGrade.has(gk)) groupsBySubjGrade.set(gk, []);
+              groupsBySubjGrade.get(gk).push(q);
+            });
+
+            const modifiedQs = [];
+            for (const [gk, qs] of groupsBySubjGrade.entries()) {
+              const [subj, grStr] = gk.split('|');
+              const gr = Number(grStr) || 12;
+              const slots = qs.map(q => {
+                const uInfo = getUnitDisplay(q.subject, q.grade, q.unitId);
+                return {
+                  slotKey: q.id,
+                  slotLabel: `${typeNameMap[q.type] || q.type} (${uInfo.short || ''})`,
+                  subject: subj,
+                  grade: gr,
+                  type: q.type,
+                  chapterId: q.chapterId || '',
+                  unitId: q.unitId || '',
+                  unitName: uInfo.full || '',
+                  level: q.level || 'hieu',
+                  competency: q.competency || '',
+                  tfLevels: q.type === 'tf' && Array.isArray(q.tfItems) ? q.tfItems.map(x => x.level || 'hieu') : undefined,
+                  originalContent: q.content || ''
+                };
+              });
+              const avoidPool = fullBank.filter(x => x.subject === subj && Number(x.grade) === gr).slice(0, 35);
+              const generated = await ExamApp.GeminiAI.suggestReplacementQuestionsForDuplicates(
+                { subject: subj, grade: gr, essayDefaultPoint: 1 },
+                slots,
+                avoidPool
+              );
+              generated.forEach(gq => {
+                const orig = ExamApp.Store.getQuestionById(gq.slotKey);
+                if (!orig || !gq.content) return;
+                orig.content = gq.content;
+                orig.solution = gq.solution || orig.solution || '';
+                if (gq.chapterId) orig.chapterId = gq.chapterId;
+                if (gq.unitId) orig.unitId = gq.unitId;
+                if (gq.level) orig.level = gq.level;
+                if (gq.competency) orig.competency = gq.competency;
+                if (orig.type === 'mcq' && Array.isArray(gq.options) && gq.options.length === 4) {
+                  orig.options = gq.options;
+                  orig.answer = gq.answer || 'A';
+                } else if (orig.type === 'tf' && Array.isArray(gq.tfItems) && gq.tfItems.length === 4) {
+                  orig.tfItems = gq.tfItems;
+                } else if (orig.type === 'short') {
+                  orig.answer = gq.answer !== undefined ? String(gq.answer) : '';
+                } else if (orig.type === 'essay' && Array.isArray(gq.rubric) && gq.rubric.length > 0) {
+                  orig.rubric = gq.rubric;
+                }
+                if (gq.svg) {
+                  orig.svg = gq.svg;
+                  orig.imageDataUrl = '';
+                }
+                modifiedQs.push(orig);
+              });
+            }
+
+            if (modifiedQs.length > 0) {
+              persistAndAutoSyncQuestions(modifiedQs, [], 'AI thay câu trùng');
+              statusBanner = `✓ AI đã tạo và thay thế thành công ${modifiedQs.length} câu mới hoàn toàn (đã tự động lưu cho lần dùng sau).`;
+              ExamApp.App.showToast(`AI đã thay thế ${modifiedQs.length} câu trùng bằng câu hỏi mới!`, 'success');
+              if (typeof onChanged === 'function') onChanged();
+            } else {
+              statusBanner = 'AI chưa trả về câu thay thế hợp lệ. Thầy thử bấm lại.';
+            }
+            runScan();
+          } catch (err) {
+            statusBanner = '';
+            ExamApp.App.showToast(err.message, 'error');
+          } finally {
+            isAiBusy = false;
+            refresh(modal);
+          }
+        });
+      };
+
+      modal.querySelectorAll('.btn-dup-ai-replace-one').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qid = btn.getAttribute('data-qid');
+          if (qid) runAiReplaceIds([qid]);
+        });
+      });
+
+      if (aiBtn) {
+        aiBtn.addEventListener('click', () => {
+          runAiReplaceIds(Array.from(checkedActionIds));
+        });
+      }
+
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          const toDel = Array.from(checkedActionIds);
+          if (toDel.length === 0) return;
+          if (!confirm(`Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`)) return;
+          const deletedObjs = [];
+          toDel.forEach(qid => {
+            const targetQ = ExamApp.Store.getQuestionById(qid);
+            if (!targetQ || !canDeleteQ(targetQ)) return;
+            const keepId = getKeepIdForQuestion(qid);
+            const removed = ExamApp.Store.deleteQuestion(qid, {
+              replaceWithId: (keepId && keepId !== qid) ? keepId : '',
+              skipSave: true,
+              skipEmit: true
+            });
+            if (removed) deletedObjs.push(removed);
+            selectedIds.delete(qid);
+          });
+          persistAndAutoSyncQuestions([], deletedObjs, 'xóa câu trùng');
+          statusBanner = `✓ Đã xóa gọn ${deletedObjs.length} câu hỏi trùng nội dung (tự động lưu & đồng bộ cho các lần sử dụng tiếp theo).`;
+          ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} câu hỏi trùng nội dung khỏi Ngân hàng!`, 'success');
+          if (typeof onChanged === 'function') onChanged();
+          runScan();
+          refresh(modal);
+        });
+      }
+    };
+
+    const refresh = (modal) => {
+      modal.querySelector('#modalBody').innerHTML = buildBodyHtml();
+      bindEvents(modal);
+    };
+
+    runScan();
+    ExamApp.App.openModal(
+      '🔍 Rà soát câu hỏi trùng nội dung (Toàn bộ Ngân hàng)',
+      buildBodyHtml(),
+      footerHtml,
+      bindEvents
+    );
+  }
+
   ExamApp.UI.Bank = {
     render,
     renderQuestionCard,
     openQuestionEditor,
     openBankFileImporterModal,
     openAiReviewBankModal,
+    openDuplicateReviewBankModal,
     openExportBankModal
   };
 })();
