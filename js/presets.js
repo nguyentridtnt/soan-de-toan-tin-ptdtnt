@@ -118,21 +118,38 @@ window.ExamApp = window.ExamApp || {};
 
   function renderSubjectOptionsHtml(selectedId, opts) {
     const o = opts || {};
+    const allowed = (!o.ignorePermissions && window.ExamApp && window.ExamApp.CloudBank && typeof window.ExamApp.CloudBank.getAllowedSubjects === 'function')
+      ? window.ExamApp.CloudBank.getAllowedSubjects()
+      : null;
+    const allowedList = Array.isArray(allowed) && allowed.length > 0 ? allowed : null;
+    const pool = allowedList ? SUBJECTS.filter(s => allowedList.includes(s.id)) : SUBJECTS;
+    const effectivePool = pool.length > 0 ? pool : SUBJECTS;
+    const effectiveSelected = (selectedId === 'all' || selectedId === 'auto')
+      ? (allowedList && allowedList.length === 1 ? allowedList[0] : selectedId)
+      : (effectivePool.some(s => s.id === selectedId) ? selectedId : effectivePool[0].id);
+
     const parts = [];
-    if (o.includeAll) {
-      parts.push(`<option value="all" ${selectedId === 'all' ? 'selected' : ''}>${o.allLabel || 'Tất cả các môn GDPT 2018'}</option>`);
+    if (o.includeAll && (!allowedList || allowedList.length > 1)) {
+      const lbl = allowedList
+        ? (o.allLabel ? `${o.allLabel} (${allowedList.length} môn)` : `Tất cả môn được giao (${allowedList.length} môn)`)
+        : (o.allLabel || 'Tất cả các môn GDPT 2018');
+      parts.push(`<option value="${selectedId === 'auto' ? 'auto' : 'all'}" ${(effectiveSelected === 'all' || effectiveSelected === 'auto') ? 'selected' : ''}>${lbl}</option>`);
     }
     const groups = [
-      { label: 'Khoa học Tự nhiên & Công nghệ (KNTT)', items: SUBJECTS.filter(s => s.category === 'Tự nhiên & Công nghệ') },
-      { label: 'Khoa học Xã hội & Ngôn ngữ (KNTT)', items: SUBJECTS.filter(s => s.category === 'Khoa học Xã hội & Ngôn ngữ') }
-    ];
+      { label: 'Khoa học Tự nhiên & Công nghệ (KNTT)', items: effectivePool.filter(s => s.category === 'Tự nhiên & Công nghệ') },
+      { label: 'Khoa học Xã hội & Ngôn ngữ (KNTT)', items: effectivePool.filter(s => s.category === 'Khoa học Xã hội & Ngôn ngữ') }
+    ].filter(g => g.items.length > 0);
     groups.forEach(g => {
       const optsHtml = g.items.map(s => {
         const gradeSpan = s.grades.length === 7 ? '6–12' : `${s.grades[0]}–${s.grades[s.grades.length - 1]}`;
         const lbl = o.withGradeHint ? `${s.name} (Lớp ${gradeSpan})` : s.name;
-        return `<option value="${s.id}" ${selectedId === s.id ? 'selected' : ''}>${lbl}</option>`;
+        return `<option value="${s.id}" ${effectiveSelected === s.id ? 'selected' : ''}>${lbl}</option>`;
       }).join('');
-      parts.push(`<optgroup label="${g.label}">${optsHtml}</optgroup>`);
+      if (groups.length === 1 && allowedList && allowedList.length <= 2) {
+        parts.push(optsHtml);
+      } else {
+        parts.push(`<optgroup label="${g.label}">${optsHtml}</optgroup>`);
+      }
     });
     return parts.join('');
   }

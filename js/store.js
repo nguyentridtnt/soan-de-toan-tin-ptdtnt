@@ -598,10 +598,14 @@ window.ExamApp = window.ExamApp || {};
       });
 
       let added = 0;
+      const isSubjOk = (s) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function')
+        ? true
+        : ExamApp.CloudBank.isSubjectAllowed(s);
       items.forEach(raw => {
         if (!raw || !raw.content) return;
         const norm = sanitizeQuestionLatex(normalizeImportedJsonQuestion(raw));
         if (!norm) return;
+        if (!isSubjOk(norm.subject)) return;
         delete norm._needsClassify;
         const sig = computeQuestionSig(norm);
         // Tôn trọng các câu hỏi người dùng đã chủ động xóa ở lần sử dụng trước
@@ -703,26 +707,47 @@ window.ExamApp = window.ExamApp || {};
     return state;
   }
 
+  function getVisibleProfiles() {
+    const allowed = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjects === 'function')
+      ? ExamApp.CloudBank.getAllowedSubjects()
+      : null;
+    if (allowed === null) return state.profiles.slice();
+    if (!Array.isArray(allowed) || allowed.length === 0) return [];
+    return state.profiles.filter(p => p && p.meta && allowed.includes(p.meta.subject));
+  }
+
   function getActiveProfile() {
+    const visible = getVisibleProfiles();
+    if (visible.length > 0) {
+      return visible.find(p => p.id === state.activeProfileId) || visible[0];
+    }
     return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0] || null;
   }
 
   function setActiveProfile(id) {
-    if (state.profiles.some(p => p.id === id)) {
-      state.activeProfileId = id;
-      save();
+    const hit = state.profiles.find(p => p.id === id);
+    if (!hit) return;
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.isSubjectAllowed === 'function' && hit.meta && !ExamApp.CloudBank.isSubjectAllowed(hit.meta.subject)) {
+      return;
     }
+    state.activeProfileId = id;
+    save();
   }
 
   function createNewProfile(opts) {
     const o = opts || {};
-    const subject = o.subject || 'math';
-    const grade = Number(o.grade || 10);
+    let subject = o.subject || 'math';
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.isSubjectAllowed === 'function' && !ExamApp.CloudBank.isSubjectAllowed(subject)) {
+      subject = ExamApp.CloudBank.getFirstAllowedSubject ? ExamApp.CloudBank.getFirstAllowedSubject() : 'math';
+    }
+    const subjInfo = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(subject) : null;
+    const validGrades = (subjInfo && Array.isArray(subjInfo.grades) && subjInfo.grades.length > 0) ? subjInfo.grades : [10, 11, 12];
+    let grade = Number(o.grade || (subjInfo && subjInfo.defaultGrade) || 10);
+    if (!validGrades.includes(grade)) grade = (subjInfo && subjInfo.defaultGrade) || validGrades[0];
     const levelSchool = grade <= 9 ? 'THCS' : 'THPT';
-    const defaultPresetKey = subject === 'it'
-      ? (grade >= 10 ? 'TIN_THPT_100TN' : 'THCS_7_3')
-      : (grade === 12 ? 'THPT12_100TN' : (grade >= 10 ? 'THPT_7_3' : 'THCS_7_3'));
-    const preset = ExamApp.Presets.PRESETS[defaultPresetKey];
+    const preset = (ExamApp.Presets && ExamApp.Presets.getDefaultPresetForSubject)
+      ? ExamApp.Presets.getDefaultPresetForSubject(subject, grade)
+      : ExamApp.Presets.PRESETS.THPT_7_3;
 
     const semExamDefaults = {
       gk1: 'KIỂM TRA GIỮA KÌ I',
@@ -739,7 +764,7 @@ window.ExamApp = window.ExamApp || {};
       meta: {
         department: ExamApp.Presets.DEFAULT_ORG.department,
         school: ExamApp.Presets.DEFAULT_ORG.school,
-        group: ExamApp.Presets.DEFAULT_ORG.group,
+        group: (subjInfo && subjInfo.defaultGroup) || ExamApp.Presets.DEFAULT_ORG.group,
         subject,
         levelSchool,
         grade,
@@ -747,9 +772,9 @@ window.ExamApp = window.ExamApp || {};
         semester: semKey,
         examType: o.examType || semExamDefaults[semKey] || 'KIỂM TRA CUỐI KÌ I',
         schoolYear: ExamApp.Presets.DEFAULT_ORG.schoolYear,
-        duration: subject === 'it' ? 45 : 90,
+        duration: (subjInfo && subjInfo.defaultDuration) ? Number(subjInfo.defaultDuration) : (subject === 'it' ? 45 : 90),
         referenceDoc: ExamApp.Presets.DEFAULT_ORG.referenceDoc,
-        presetId: defaultPresetKey,
+        presetId: preset.id,
         tfScoringMode: preset.tfScoringMode || 'tnthpt_2026',
         weights: clone(preset.weights),
         targets: clone(preset.targets),
@@ -759,10 +784,72 @@ window.ExamApp = window.ExamApp || {};
       assignedQuestions: { mcq: [], tf: [], short: [], essay: [] },
       mixedVariants: []
     };
+
+    // Tự nạp sẵn 3–4 đơn vị kiến thức học kì tương ứng nếu có để giáo viên thao tác ngay
+    if (o.autoPopulateRows) {
+      const chaps = getCurriculumBySubjectGrade(subject, grade) || [];
+      const units = [];
+      chaps.forEach(ch => (ch.units || []).forEach(u => {
+        const uSem = u.semester || ch.semester || '';
+        if (semKey === 'all' || !uSem || ((semKey === 'gk1' || semKey === 'hk1') ? (uSem === 'gk1' || uSem === 'hk1') : (uSem === 'gk2' || uSem === 'hk2'))) {
+          units.push({ ch, u });
+        }
+      }));
+      const picked = (units.length > 0 ? units : chaps.flatMap(ch => (ch.units || []).map(u => ({ ch, u })))).slice(0, 4);
+      picked.forEach(({ ch, u }) => {
+        prof.matrixRows.push({
+          id: uid('row'),
+          chapterId: ch.id,
+          chapterName: ch.name,
+          unitId: u.id,
+          unitName: u.name,
+          periods: 3,
+          yccd: u.yccd ? clone(u.yccd) : { biet: '', hieu: '', vd: '' },
+          counts: {
+            mcq: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+            tf: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+            short: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+            essay: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 }
+          },
+          essayPoints: 0,
+          compCodes: {}
+        });
+      });
+      if (prof.matrixRows.length > 0) {
+        try { autoDistributeMatrix(prof, { dryRun: false }); } catch (e) {}
+      }
+    }
+
     state.profiles.unshift(prof);
     state.activeProfileId = prof.id;
     save();
     return prof;
+  }
+
+  function enforceAllowedSubjects(allowedSubjects) {
+    if (allowedSubjects === null) return false;
+    if (!Array.isArray(allowedSubjects) || allowedSubjects.length === 0) return false;
+    let changed = false;
+    const allowedProfiles = state.profiles.filter(p => p && p.meta && allowedSubjects.includes(p.meta.subject));
+    if (allowedProfiles.length === 0) {
+      const primarySubj = allowedSubjects[0];
+      const info = (ExamApp.Presets && ExamApp.Presets.getSubjectInfo) ? ExamApp.Presets.getSubjectInfo(primarySubj) : null;
+      createNewProfile({
+        subject: primarySubj,
+        grade: (info && info.defaultGrade) || 11,
+        semester: 'hk1',
+        autoPopulateRows: true
+      });
+      changed = true;
+    } else {
+      const cur = state.profiles.find(p => p.id === state.activeProfileId);
+      if (!cur || !cur.meta || !allowedSubjects.includes(cur.meta.subject)) {
+        state.activeProfileId = allowedProfiles[0].id;
+        save();
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   function duplicateActiveProfile() {
@@ -779,10 +866,13 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function deleteProfile(id) {
-    if (state.profiles.length <= 1) return false;
+    const visible = getVisibleProfiles();
+    if (visible.length <= 1) return false;
+    if (!visible.some(p => p.id === id)) return false;
     state.profiles = state.profiles.filter(p => p.id !== id);
     if (state.activeProfileId === id) {
-      state.activeProfileId = state.profiles[0].id;
+      const remaining = getVisibleProfiles();
+      state.activeProfileId = (remaining[0] || state.profiles[0]).id;
     }
     save();
     return true;
@@ -3751,9 +3841,11 @@ window.ExamApp = window.ExamApp || {};
     resetToSampleData,
     save,
     getState,
+    getVisibleProfiles,
     getActiveProfile,
     setActiveProfile,
     createNewProfile,
+    enforceAllowedSubjects,
     duplicateActiveProfile,
     deleteProfile,
     getMetaTargets,

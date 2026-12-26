@@ -749,8 +749,22 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     {
       selector: '.btn-acc-adm-approve',
       help: {
-        title: 'Phê duyệt tài khoản Gmail này',
-        desc: 'Cấp quyền sử dụng hệ thống ngay lập tức; màn hình chờ trên máy giáo viên sẽ tự động mở khóa.'
+        title: 'Phê duyệt tài khoản & Gán môn giảng dạy',
+        desc: 'Tích chọn đúng môn thầy/cô phụ trách ở khung bên dưới rồi bấm nút này để mở khóa truy cập ngay lập tức vào đúng môn được giao.'
+      }
+    },
+    {
+      selector: '.btn-acc-adm-save-subj',
+      help: {
+        title: 'Cập nhật phân quyền môn học',
+        desc: 'Lưu thay đổi danh sách môn giảng dạy của giáo viên (hệ thống trên máy giáo viên sẽ tự đồng bộ phạm vi môn mới ngay lập tức).'
+      }
+    },
+    {
+      selector: '.admin-subj-picker',
+      help: {
+        title: 'Chọn môn học được phép soạn đề',
+        desc: 'Tích 1 môn (VD: chỉ Toán hoặc chỉ Ngữ văn), nhiều môn (VD: Toán + Tin), hoặc "Tất cả 14 môn" cho Ban Giám hiệu / Tổ trưởng.'
       }
     },
     {
@@ -771,7 +785,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       selector: '.btn-acc-adm-tab',
       help: {
         title: 'Lọc danh sách giáo viên theo trạng thái duyệt',
-        desc: 'Chuyển nhanh giữa các nhóm: Chờ duyệt, Đã duyệt, Từ chối hoặc Tất cả.'
+        desc: 'Chuyển nhanh giữa các nhóm: Chờ duyệt / Chưa gán môn, Đã phân quyền, Từ chối hoặc Tất cả.'
       }
     },
     {

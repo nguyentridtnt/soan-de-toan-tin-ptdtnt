@@ -80,20 +80,84 @@ window.ExamApp = window.ExamApp || {};
     return Boolean(u && u.emailVerified === true && String(u.email || '').toLowerCase() === ADMIN_EMAIL);
   }
 
+  function normalizeSubjectList(raw, allowWildcard) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of raw) {
+      const s = String(item || '').trim();
+      if (allowWildcard && s === '*') return ['*'];
+      if (VALID_SUBJECTS.has(s) && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  // null = không giới hạn (Admin, offline file://, hoặc được cấp ['*'])
+  // []   = chưa được phân công môn nào
+  // ['math', ...] = danh sách mã môn được phép sử dụng
+  function getAllowedSubjects() {
+    if (!isHttpProtocol()) return null;
+    if (!currentUser) return [];
+    if (isAdmin(currentUser)) return null;
+    if (!myAccessRecord || myAccessRecord.status !== 'approved') return [];
+    const list = normalizeSubjectList(myAccessRecord.allowedSubjects, true);
+    if (list.includes('*')) return null;
+    return list;
+  }
+
+  function getRequestedSubjects() {
+    if (!myAccessRecord) return [];
+    return normalizeSubjectList(myAccessRecord.requestedSubjects, false);
+  }
+
+  function isSubjectAllowed(subjectId) {
+    const allowed = getAllowedSubjects();
+    if (allowed === null) return true;
+    return allowed.includes(String(subjectId || ''));
+  }
+
+  function getFirstAllowedSubject() {
+    const allowed = getAllowedSubjects();
+    if (allowed === null) return 'math';
+    return allowed[0] || 'math';
+  }
+
+  function getAllowedSubjectsLabel(customList) {
+    const allowed = customList !== undefined
+      ? (customList === null ? null : normalizeSubjectList(customList, true))
+      : getAllowedSubjects();
+    if (allowed === null || (Array.isArray(allowed) && allowed.includes('*'))) {
+      return isAdmin(currentUser) && customList === undefined ? 'Tất cả 14 môn (Quản trị viên)' : 'Tất cả 14 môn';
+    }
+    if (!Array.isArray(allowed) || allowed.length === 0) return 'Chưa phân công môn';
+    return allowed.map(code => (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(code) : code).join(', ');
+  }
+
   function isApproved() {
     if (!isHttpProtocol()) return true;
-    return Boolean(currentUser && (isAdmin(currentUser) || accessStatus === 'approved'));
+    if (!currentUser) return false;
+    if (isAdmin(currentUser)) return true;
+    if (accessStatus !== 'approved') return false;
+    const allowed = getAllowedSubjects();
+    return allowed === null || (Array.isArray(allowed) && allowed.length > 0);
   }
 
   function canModifyQuestion(q) {
     if (!q) return false;
+    if (!isSubjectAllowed(q.subject)) return false;
     if (q._source !== 'cloud') return true;
     if (!currentUser || !isApproved()) return false;
     return q.ownerId === currentUser.uid || isAdmin(currentUser);
   }
 
   function getPendingUsersCount() {
-    return allUserAccessList.filter(u => u && u.status === 'pending').length;
+    return allUserAccessList.filter(u => u && (
+      u.status === 'pending'
+      || (u.status === 'approved' && normalizeSubjectList(u.allowedSubjects, true).length === 0)
+    )).length;
   }
 
   function getAccessUsers() {
@@ -109,6 +173,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function getStatus() {
+    const allowed = getAllowedSubjects();
     return {
       status,
       accessStatus,
@@ -117,6 +182,9 @@ window.ExamApp = window.ExamApp || {};
       ready: status === 'ready' || status === 'signed_in',
       signedIn: Boolean(currentUser),
       adminEmail: ADMIN_EMAIL,
+      allowedSubjects: allowed === null ? null : allowed.slice(),
+      requestedSubjects: getRequestedSubjects(),
+      allowedSubjectsLabel: getAllowedSubjectsLabel(),
       myAccessRecord: myAccessRecord ? Object.assign({}, myAccessRecord) : null,
       pendingUsersCount: getPendingUsersCount(),
       pendingProfilesCount: getPendingProfilesCount(),
@@ -455,14 +523,30 @@ window.ExamApp = window.ExamApp || {};
     detachBankListeners();
     if (!sdk || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved()) return;
     const { db, fsMod } = sdk;
+    const allowed = getAllowedSubjects();
+    if (Array.isArray(allowed) && allowed.length === 0) return;
 
-    // Giới hạn truy vấn 200 câu mới nhất khớp với firestore.rules (request.query.limit <= 200)
+    // Admin và tài khoản ['*'] đọc toàn bộ 200 câu mới nhất; giáo viên phân môn chỉ truy vấn đúng môn được giao (khớp 100% firestore.rules, không cần composite index)
+    const questionsQuery = (allowed === null)
+      ? fsMod.query(
+          fsMod.collection(db, 'shared_questions'),
+          fsMod.orderBy('updatedAt', 'desc'),
+          fsMod.limit(200)
+        )
+      : (allowed.length === 1
+          ? fsMod.query(
+              fsMod.collection(db, 'shared_questions'),
+              fsMod.where('subject', '==', allowed[0]),
+              fsMod.limit(200)
+            )
+          : fsMod.query(
+              fsMod.collection(db, 'shared_questions'),
+              fsMod.where('subject', 'in', allowed),
+              fsMod.limit(200)
+            ));
+
     unsubQuestions = fsMod.onSnapshot(
-      fsMod.query(
-        fsMod.collection(db, 'shared_questions'),
-        fsMod.orderBy('updatedAt', 'desc'),
-        fsMod.limit(200)
-      ),
+      questionsQuery,
       (snap) => {
         const nextMap = new Map();
         const nextSigs = new Set();
@@ -482,6 +566,7 @@ window.ExamApp = window.ExamApp || {};
           nextSigs.add(computeLocalSig(safeData));
           list.push(safeData);
         });
+        list.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
         cloudDocsById = nextMap;
         cloudSigSet = nextSigs;
         if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
@@ -498,18 +583,33 @@ window.ExamApp = window.ExamApp || {};
       }
     );
 
+    const batchesQuery = (allowed === null)
+      ? fsMod.query(
+          fsMod.collection(db, 'import_batches'),
+          fsMod.orderBy('createdAt', 'desc'),
+          fsMod.limit(20)
+        )
+      : (allowed.length === 1
+          ? fsMod.query(
+              fsMod.collection(db, 'import_batches'),
+              fsMod.where('subject', '==', allowed[0]),
+              fsMod.limit(20)
+            )
+          : fsMod.query(
+              fsMod.collection(db, 'import_batches'),
+              fsMod.where('subject', 'in', allowed),
+              fsMod.limit(20)
+            ));
+
     unsubBatches = fsMod.onSnapshot(
-      fsMod.query(
-        fsMod.collection(db, 'import_batches'),
-        fsMod.orderBy('createdAt', 'desc'),
-        fsMod.limit(20)
-      ),
+      batchesQuery,
       (snap) => {
         const arr = [];
         snap.forEach((docSnap) => {
           const d = docSnap.data();
           if (d) arr.push(Object.assign({ id: docSnap.id }, d));
         });
+        arr.sort((a, b) => tsToMillis(b.createdAt) - tsToMillis(a.createdAt));
         recentBatches = arr;
         emit();
       },
@@ -576,11 +676,12 @@ window.ExamApp = window.ExamApp || {};
     );
   }
 
-  async function ensurePendingAccessRequest(user) {
+  async function ensurePendingAccessRequest(user, requestedSubjects, note) {
     if (!sdk || !user || !user.uid || isAdmin(user)) return null;
     const { db, fsMod } = sdk;
     const ref = fsMod.doc(db, 'user_access', user.uid);
     const emailLower = String(user.email || '').trim().toLowerCase();
+    const reqList = normalizeSubjectList(requestedSubjects || [], false);
     const payload = {
       uid: user.uid,
       email: emailLower,
@@ -588,7 +689,9 @@ window.ExamApp = window.ExamApp || {};
       photoURL: isSafeHttpUrl(user.photoURL) ? safeStr(user.photoURL, 2048) : '',
       status: 'pending',
       role: 'teacher',
-      note: '',
+      note: safeStr(note || '', 300),
+      requestedSubjects: reqList,
+      allowedSubjects: [],
       reviewNote: '',
       reviewedBy: '',
       createdAt: fsMod.serverTimestamp(),
@@ -612,6 +715,7 @@ window.ExamApp = window.ExamApp || {};
     const { db, fsMod } = sdk;
     let createRequested = false;
     let hadDocPreviously = false;
+    let prevAllowedKey = '';
 
     unsubMyAccess = fsMod.onSnapshot(
       fsMod.doc(db, 'user_access', user.uid),
@@ -623,8 +727,8 @@ window.ExamApp = window.ExamApp || {};
           cloudDocsById = new Map();
           cloudSigSet = new Set();
           recentBatches = [];
+          prevAllowedKey = '';
           if (hadDocPreviously) {
-            // Tài khoản vừa bị Quản trị viên xóa khỏi hệ thống -> khóa ngay lập tức, không tự gửi lại yêu cầu ngầm
             accessStatus = 'deleted';
             emit();
             return;
@@ -642,10 +746,25 @@ window.ExamApp = window.ExamApp || {};
         myAccessRecord = Object.assign({ uid: docSnap.id }, d);
         const st = String(d.status || 'pending');
         if (st === 'approved') {
-          const wasApproved = accessStatus === 'approved';
-          accessStatus = 'approved';
-          if (!wasApproved || !unsubQuestions) {
-            attachRealtimeListeners();
+          const allowed = getAllowedSubjects();
+          if (Array.isArray(allowed) && allowed.length === 0) {
+            accessStatus = 'no_subjects';
+            detachBankListeners();
+            cloudDocsById = new Map();
+            cloudSigSet = new Set();
+            recentBatches = [];
+            prevAllowedKey = '';
+          } else {
+            const wasApproved = accessStatus === 'approved';
+            const nextKey = allowed === null ? '*' : allowed.slice().sort().join(',');
+            accessStatus = 'approved';
+            if (!wasApproved || !unsubQuestions || prevAllowedKey !== nextKey) {
+              prevAllowedKey = nextKey;
+              attachRealtimeListeners();
+              if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedSubjects === 'function') {
+                ExamApp.Store.enforceAllowedSubjects(allowed);
+              }
+            }
           }
         } else if (st === 'rejected') {
           accessStatus = 'rejected';
@@ -653,12 +772,14 @@ window.ExamApp = window.ExamApp || {};
           cloudDocsById = new Map();
           cloudSigSet = new Set();
           recentBatches = [];
+          prevAllowedKey = '';
         } else {
           accessStatus = 'pending';
           detachBankListeners();
           cloudDocsById = new Map();
           cloudSigSet = new Set();
           recentBatches = [];
+          prevAllowedKey = '';
         }
         emit();
       },
@@ -670,9 +791,33 @@ window.ExamApp = window.ExamApp || {};
     );
   }
 
-  async function requestAccessAgain() {
+  async function updateMyRequestedSubjects(subjects, note) {
+    if (!sdk || !currentUser || isAdmin(currentUser)) return false;
+    const cleanList = normalizeSubjectList(subjects, false);
+    if (cleanList.length === 0) {
+      throw new Error('Vui lòng chọn ít nhất 1 môn giảng dạy trước khi gửi Quản trị viên.');
+    }
+    const { db, fsMod } = sdk;
+    const ref = fsMod.doc(db, 'user_access', currentUser.uid);
+    try {
+      if (!myAccessRecord) {
+        await ensurePendingAccessRequest(currentUser, cleanList, note);
+        return true;
+      }
+      await fsMod.updateDoc(ref, {
+        requestedSubjects: cleanList,
+        note: safeStr(note !== undefined ? note : (myAccessRecord.note || ''), 300),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `user_access/${currentUser.uid}`);
+    }
+  }
+
+  async function requestAccessAgain(requestedSubjects, note) {
     if (!sdk || !currentUser || isAdmin(currentUser)) return getStatus();
-    await ensurePendingAccessRequest(currentUser);
+    await ensurePendingAccessRequest(currentUser, requestedSubjects, note);
     accessStatus = 'pending';
     emit();
     return getStatus();
@@ -694,9 +839,19 @@ window.ExamApp = window.ExamApp || {};
       } else {
         const d = snap.data() || {};
         myAccessRecord = Object.assign({ uid: snap.id }, d);
-        accessStatus = d.status === 'approved' ? 'approved' : (d.status === 'rejected' ? 'rejected' : 'pending');
-        if (accessStatus === 'approved' && !unsubQuestions) {
-          attachRealtimeListeners();
+        if (d.status === 'approved') {
+          const allowed = getAllowedSubjects();
+          if (Array.isArray(allowed) && allowed.length === 0) {
+            accessStatus = 'no_subjects';
+          } else {
+            accessStatus = 'approved';
+            if (!unsubQuestions) attachRealtimeListeners();
+            if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedSubjects === 'function') {
+              ExamApp.Store.enforceAllowedSubjects(allowed);
+            }
+          }
+        } else {
+          accessStatus = d.status === 'rejected' ? 'rejected' : 'pending';
         }
       }
       emit();
@@ -706,15 +861,42 @@ window.ExamApp = window.ExamApp || {};
     return getStatus();
   }
 
-  async function approveUserAccess(uid, reviewNote) {
+  async function approveUserAccess(uid, reviewNote, allowedSubjects) {
     if (!sdk || !currentUser || !isAdmin(currentUser) || !uid) {
       throw new Error('Chỉ Quản trị viên mới có quyền duyệt tài khoản.');
+    }
+    const cleanAllowed = normalizeSubjectList(allowedSubjects, true);
+    if (cleanAllowed.length === 0) {
+      throw new Error('Vui lòng chọn ít nhất 1 môn học (hoặc "Tất cả môn") để phân quyền cho giáo viên trước khi duyệt.');
     }
     const { db, fsMod } = sdk;
     try {
       await fsMod.updateDoc(fsMod.doc(db, 'user_access', uid), {
         status: 'approved',
+        allowedSubjects: cleanAllowed,
         reviewNote: safeStr(reviewNote || '', 300),
+        reviewedBy: sanitizeAuthorName(currentUser),
+        reviewedAt: fsMod.serverTimestamp(),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return true;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `user_access/${uid}`);
+    }
+  }
+
+  async function updateUserAllowedSubjects(uid, allowedSubjects) {
+    if (!sdk || !currentUser || !isAdmin(currentUser) || !uid) {
+      throw new Error('Chỉ Quản trị viên mới có quyền cập nhật phân quyền môn học.');
+    }
+    const cleanAllowed = normalizeSubjectList(allowedSubjects, true);
+    if (cleanAllowed.length === 0) {
+      throw new Error('Phải chọn ít nhất 1 môn học (hoặc "Tất cả môn") cho tài khoản.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.updateDoc(fsMod.doc(db, 'user_access', uid), {
+        allowedSubjects: cleanAllowed,
         reviewedBy: sanitizeAuthorName(currentUser),
         reviewedAt: fsMod.serverTimestamp(),
         updatedAt: fsMod.serverTimestamp()
@@ -962,14 +1144,37 @@ window.ExamApp = window.ExamApp || {};
     const meta = batchMeta || {};
     const rawType = String(meta.fileType || 'manual').toLowerCase();
     const fileType = VALID_FILE_TYPES.has(rawType) ? rawType : 'manual';
-    const batchId = sanitizeDocId(`batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, 'batch');
     const sourceFile = sanitizeFileName(meta.fileName || 'manual-upload');
+    const allowed = getAllowedSubjects();
 
+    const filteredInput = questions.filter(q => q && isSubjectAllowed(VALID_SUBJECTS.has(q.subject) ? q.subject : 'math'));
+    const blockedCount = questions.length - filteredInput.length;
+    if (filteredInput.length === 0) {
+      throw new Error(`Tài khoản của thầy/cô chỉ được phân quyền môn ${getAllowedSubjectsLabel()}, không thể tải câu hỏi của môn khác lên Đám mây.`);
+    }
+
+    // Nếu người dùng bị giới hạn môn và có nhiều môn khác nhau (VD: Toán + Tin), tách lô theo từng môn để không ghi subject:'mixed'
+    const distinctInputSubjs = Array.from(new Set(filteredInput.map(q => (VALID_SUBJECTS.has(q.subject) ? q.subject : 'math'))));
+    if (allowed !== null && distinctInputSubjs.length > 1) {
+      let totalUploaded = 0;
+      let totalSkipped = blockedCount;
+      let lastBatchId = '';
+      for (const sCode of distinctInputSubjs) {
+        const subQs = filteredInput.filter(q => (VALID_SUBJECTS.has(q.subject) ? q.subject : 'math') === sCode);
+        const subRes = await uploadQuestions(subQs, Object.assign({}, meta, { subject: sCode }));
+        totalUploaded += (subRes && subRes.uploaded) || 0;
+        totalSkipped += (subRes && subRes.skipped) || 0;
+        if (subRes && subRes.batchId) lastBatchId = subRes.batchId;
+      }
+      return { uploaded: totalUploaded, skipped: totalSkipped, total: questions.length, batchId: lastBatchId };
+    }
+
+    const batchId = sanitizeDocId(`batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, 'batch');
     const toWrite = [];
     const seenBatchSigs = new Set();
-    let skipped = 0;
+    let skipped = blockedCount;
 
-    for (const q of questions) {
+    for (const q of filteredInput) {
       const built = await buildCreateQuestionPayload(q, currentUser, {
         batchId,
         sourceFile
@@ -988,9 +1193,13 @@ window.ExamApp = window.ExamApp || {};
 
     if (toWrite.length > 0) {
       const { db, fsMod } = sdk;
-      const subjMeta = (meta.subject && (VALID_SUBJECTS.has(meta.subject) || meta.subject === 'mixed'))
-        ? meta.subject
-        : (toWrite.length === 1 ? toWrite[0].payload.subject : 'mixed');
+      const writeSubjs = Array.from(new Set(toWrite.map(x => x.payload.subject)));
+      let subjMeta = writeSubjs.length === 1 ? writeSubjs[0] : 'mixed';
+      if (meta.subject && VALID_SUBJECTS.has(meta.subject) && (allowed === null || isSubjectAllowed(meta.subject))) {
+        subjMeta = meta.subject;
+      } else if (allowed !== null && subjMeta === 'mixed') {
+        subjMeta = writeSubjs[0] || getFirstAllowedSubject();
+      }
       const grNum = parseInt(meta.grade, 10);
       const gradeMeta = (!isNaN(grNum) && (grNum === 0 || (grNum >= 6 && grNum <= 12))) ? grNum : 0;
 
@@ -1014,7 +1223,7 @@ window.ExamApp = window.ExamApp || {};
         throw handleFirestoreError(err, OperationType.CREATE, `import_batches/${batchId}`);
       }
 
-      // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 8 câu/batch
+      // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 5 câu/batch
       const CHUNK = 5;
       let committedCount = 0;
       try {
@@ -1046,6 +1255,8 @@ window.ExamApp = window.ExamApp || {};
 
   async function upsertCloudQuestion(q) {
     if (!q || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved() || !sdk) return false;
+    const subj = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
+    if (!isSubjectAllowed(subj)) return false;
     const isExistingCloud = q._source === 'cloud' && cloudDocsById.has(q.id);
     if (isExistingCloud && !canModifyQuestion(q)) {
       return false;
@@ -1220,7 +1431,7 @@ window.ExamApp = window.ExamApp || {};
       }
     });
 
-    const modObjs = bank.filter(q => q && q._localModified === true);
+    const modObjs = bank.filter(q => q && q._localModified === true && isSubjectAllowed(VALID_SUBJECTS.has(q.subject) ? q.subject : 'math'));
     if (modObjs.length === 0 && delObjs.length === 0) {
       return { updated: 0, uploaded: 0, deleted: 0, errors: 0 };
     }
@@ -1230,11 +1441,13 @@ window.ExamApp = window.ExamApp || {};
   async function syncUnsyncedLocalQuestions() {
     if (!ExamApp.Store) return { uploaded: 0, skipped: 0, total: 0 };
     const bank = ExamApp.Store.getState().questionBank || [];
-    const localOnly = bank.filter(q => q && q._source !== 'cloud');
+    const localOnly = bank.filter(q => q && q._source !== 'cloud' && isSubjectAllowed(VALID_SUBJECTS.has(q.subject) ? q.subject : 'math'));
+    if (localOnly.length === 0) {
+      return { uploaded: 0, skipped: 0, total: 0 };
+    }
     return uploadQuestions(localOnly, {
       fileName: 'Dong_bo_ngan_hang_cuc_bo',
       fileType: 'sync',
-      subject: 'mixed',
       grade: 0
     });
   }
@@ -1253,6 +1466,10 @@ window.ExamApp = window.ExamApp || {};
     const { db, fsMod } = sdk;
     const m = profile.meta;
     const subj = VALID_SUBJECTS.has(m.subject) ? m.subject : 'math';
+    if (!isSubjectAllowed(subj)) {
+      const subjLbl = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subj) : subj;
+      throw new Error(`Tài khoản của thầy/cô chỉ được phân quyền môn ${getAllowedSubjectsLabel()}, không thể lưu hoặc gửi duyệt hồ sơ môn ${subjLbl}.`);
+    }
     let gr = parseInt(m.grade, 10);
     if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;
     const sem = VALID_SEMESTERS.has(m.semester) ? m.semester : 'hk1';
@@ -1421,13 +1638,20 @@ window.ExamApp = window.ExamApp || {};
     getRecentBatches,
     isAdmin,
     isApproved,
+    getAllowedSubjects,
+    getRequestedSubjects,
+    isSubjectAllowed,
+    getFirstAllowedSubject,
+    getAllowedSubjectsLabel,
     getAccessUsers,
     getPendingUsersCount,
     getCloudProfiles,
     getPendingProfilesCount,
     refreshMyAccessStatus,
+    updateMyRequestedSubjects,
     requestAccessAgain,
     approveUserAccess,
+    updateUserAllowedSubjects,
     rejectUserAccess,
     deleteUserAccess,
     canModifyQuestion,

@@ -3303,3 +3303,117 @@ body.auth-gate-locked .app-shell {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ================= PER-SUBJECT RBAC PICKER (AUTH GATE & ADMIN) ================= */
+.subj-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px 0 10px;
+}
+
+.subj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.14s ease;
+}
+
+.subj-chip:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.subj-chip input[type="checkbox"] {
+  margin: 0;
+  accent-color: #2563eb;
+}
+
+.subj-chip.is-checked {
+  border-color: #2563eb;
+  background: #dbeafe;
+  color: #1e3a8a;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.16);
+}
+
+.admin-subj-picker {
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.admin-subj-picker-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #1e293b;
+  margin-bottom: 6px;
+}
+
+.admin-subj-req-tag {
+  font-size: 11.5px;
+  color: #9a3412;
+  background: #ffedd5;
+  border: 1px solid #fdba74;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.admin-subj-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.admin-subj-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.12s ease;
+}
+
+.admin-subj-pill:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.admin-subj-pill input[type="checkbox"] {
+  margin: 0;
+  accent-color: #2563eb;
+}
+
+.admin-subj-pill.is-checked {
+  border-color: #2563eb;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.admin-subj-pill.is-all.is-checked {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #075985;
+}

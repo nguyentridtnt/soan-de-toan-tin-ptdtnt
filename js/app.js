@@ -48,11 +48,16 @@ window.ExamApp = window.ExamApp || {};
     const sel = document.getElementById('profileSelect');
     const state = ExamApp.Store.getState();
     const esc = ExamApp.MathRenderer.escapeHtml;
-    sel.innerHTML = state.profiles.map(p => {
+    const profiles = (typeof ExamApp.Store.getVisibleProfiles === 'function')
+      ? ExamApp.Store.getVisibleProfiles()
+      : (state.profiles || []);
+    const active = ExamApp.Store.getActiveProfile();
+    const activeId = active ? active.id : state.activeProfileId;
+    sel.innerHTML = profiles.map(p => {
       const m = p.meta;
       const subj = ExamApp.Presets.getSubjectName(m.subject);
       const label = `${subj} ${m.grade} – ${m.examType}`;
-      return `<option value="${esc(p.id)}" ${p.id === state.activeProfileId ? 'selected' : ''}>${esc(label)}</option>`;
+      return `<option value="${esc(p.id)}" ${p.id === activeId ? 'selected' : ''}>${esc(label)}</option>`;
     }).join('');
   }
 
@@ -179,19 +184,27 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function openNewProfileModal() {
+    const defSubj = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getFirstAllowedSubject === 'function')
+      ? ExamApp.CloudBank.getFirstAllowedSubject()
+      : 'math';
+    const defInfo = ExamApp.Presets.getSubjectInfo(defSubj);
+    const buildGradeOpts = (subjId, curGrade) => {
+      const gs = ExamApp.Presets.getGradesForSubject(subjId);
+      const chosen = gs.includes(Number(curGrade)) ? Number(curGrade) : (ExamApp.Presets.getSubjectInfo(subjId).defaultGrade || gs[0]);
+      return gs.map(g => `<option value="${g}" ${g === chosen ? 'selected' : ''}>Lớp ${g}</option>`).join('');
+    };
     const html = `
       <div class="grid-2">
         <div class="form-group">
           <label>Môn học</label>
           <select class="form-control" id="npSubject">
-            <option value="math">Toán</option>
-            <option value="it">Tin học</option>
+            ${ExamApp.Presets.renderSubjectOptionsHtml(defSubj, { withGradeHint: true })}
           </select>
         </div>
         <div class="form-group">
           <label>Khối lớp</label>
           <select class="form-control" id="npGrade">
-            ${[6, 7, 8, 9, 10, 11, 12].map(g => `<option value="${g}" ${g === 10 ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
+            ${buildGradeOpts(defSubj, defInfo.defaultGrade)}
           </select>
         </div>
         <div class="form-group">
@@ -215,6 +228,13 @@ window.ExamApp = window.ExamApp || {};
       <button class="btn btn-primary" id="btnConfirmNewProf">Tạo hồ sơ mới</button>
     `;
     openModal('Tạo Hồ sơ đề kiểm tra mới', html, footer, (modal) => {
+      const subjSel = modal.querySelector('#npSubject');
+      const gradeSel = modal.querySelector('#npGrade');
+      if (subjSel && gradeSel) {
+        subjSel.addEventListener('change', () => {
+          gradeSel.innerHTML = buildGradeOpts(subjSel.value, gradeSel.value);
+        });
+      }
       modal.querySelector('#npSemester').addEventListener('change', (e) => {
         const semMap = {
           gk1: 'KIỂM TRA GIỮA KÌ I',
@@ -230,7 +250,8 @@ window.ExamApp = window.ExamApp || {};
           subject: modal.querySelector('#npSubject').value,
           grade: Number(modal.querySelector('#npGrade').value),
           semester: modal.querySelector('#npSemester').value,
-          examType: modal.querySelector('#npType').value.trim()
+          examType: modal.querySelector('#npType').value.trim(),
+          autoPopulateRows: true
         });
         closeModal();
         showToast('Đã tạo hồ sơ đề mới.', 'success');
@@ -538,6 +559,35 @@ window.ExamApp = window.ExamApp || {};
         </div>
       ` : '';
 
+      const buildGateSubjectPickerHtml = (selectedArr, noteVal, btnId, btnLabel) => {
+        const selSet = new Set(Array.isArray(selectedArr) ? selectedArr : []);
+        const subjects = (ExamApp.Presets && ExamApp.Presets.SUBJECTS) ? ExamApp.Presets.SUBJECTS : [];
+        return `
+          <div style="text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin:10px 0;">
+            <div style="font-size:12.5px;font-weight:700;color:#0f294a;margin-bottom:4px;">📚 Chọn môn thầy/cô giảng dạy để gửi Quản trị viên phân quyền:</div>
+            <div class="subj-chip-grid" id="gateSubjGrid">
+              ${subjects.map(s => {
+                const checked = selSet.has(s.id);
+                return `<label class="subj-chip ${checked ? 'is-checked' : ''}">
+                  <input type="checkbox" class="chk-gate-subj" value="${esc(s.id)}" ${checked ? 'checked' : ''}>
+                  <span>${esc(s.name)}</span>
+                </label>`;
+              }).join('')}
+            </div>
+            <input type="text" class="form-control" id="inpGateReqNote" value="${esc(noteVal || '')}" maxlength="200" placeholder="Ghi chú gửi Admin (VD: Tổ Ngữ văn, dạy lớp 10 & 11)..." style="font-size:12.5px;margin-bottom:8px;">
+            <div style="text-align:center;">
+              <button type="button" class="btn btn-primary btn-sm" id="${esc(btnId)}">${btnLabel}</button>
+            </div>
+          </div>
+        `;
+      };
+
+      const reqSubjs = Array.isArray(cst.requestedSubjects) ? cst.requestedSubjects : [];
+      const curNote = (cst.myAccessRecord && cst.myAccessRecord.note) ? String(cst.myAccessRecord.note) : '';
+      const reqLabel = reqSubjs.length > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getAllowedSubjectsLabel
+        ? ExamApp.CloudBank.getAllowedSubjectsLabel(reqSubjs)
+        : '';
+
       let bodyHtml = '';
       if (cst.accessStatus === 'checking') {
         bodyHtml = `
@@ -547,41 +597,62 @@ window.ExamApp = window.ExamApp || {};
             <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-pending" style="text-align:center;">
-              ⏳ Đang kiểm tra trạng thái đăng nhập và quyền truy cập Gmail...
+              ⏳ Đang kiểm tra trạng thái đăng nhập và phân quyền môn học...
             </div>
           </div>
         `;
       } else if (cst.accessStatus === 'pending') {
         bodyHtml = `
-          <div class="auth-gate-card">
+          <div class="auth-gate-card" style="max-width:560px;">
             <div class="auth-gate-crest">⏳</div>
-            <h2>Tài khoản đang chờ Quản trị viên duyệt</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
+            <h2>Đăng nhập lần đầu — Chờ Admin duyệt &amp; phân môn</h2>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Phân quyền soạn đề theo từng bộ môn</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-pending">
-              <strong>✓ Đã gửi yêu cầu sử dụng thành công!</strong><br>
-              Tài khoản Gmail của thầy/cô hiện đang <strong>Chờ phê duyệt</strong>. Vui lòng liên hệ Quản trị viên (<code>${esc(adminMail)}</code>) để duyệt.<br>
-              <span style="font-size:12px;">Ngay khi Quản trị viên bấm <strong>Duyệt</strong>, màn hình này sẽ <strong>tự động mở khóa</strong> vào hệ thống.</span>
+              <strong>✓ Đã gửi yêu cầu sử dụng tới Quản trị viên (<code>${esc(adminMail)}</code>)!</strong><br>
+              ${reqLabel
+                ? `Môn thầy/cô đã đăng ký: <strong>${esc(reqLabel)}</strong>. Thầy/cô có thể cập nhật lại bên dưới trước khi Admin duyệt.`
+                : 'Thầy/cô hãy chọn đúng môn mình giảng dạy bên dưới rồi bấm <strong>Gửi môn đăng ký</strong> để Admin duyệt nhanh.'}<br>
+              <span style="font-size:12px;">Ngay khi Quản trị viên bấm <strong>Duyệt &amp; Gán môn</strong>, hệ thống sẽ <strong>tự động mở khóa</strong> vào đúng môn được phân công.</span>
             </div>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnGateRefreshStatus">🔄 Kiểm tra lại trạng thái</button>
+            ${buildGateSubjectPickerHtml(reqSubjs, curNote, 'btnGateSaveSubjects', reqLabel ? '💾 Cập nhật môn đăng ký gửi Admin' : '📩 Gửi môn đăng ký cho Admin')}
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="btn btn-soft btn-sm" id="btnGateRefreshStatus">🔄 Kiểm tra lại trạng thái</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail khác</button>
+            </div>
+          </div>
+        `;
+      } else if (cst.accessStatus === 'no_subjects') {
+        bodyHtml = `
+          <div class="auth-gate-card" style="max-width:560px;">
+            <div class="auth-gate-crest" style="background:linear-gradient(135deg,#0284c7,#1d4ed8);">📚</div>
+            <h2>Chờ Quản trị viên phân công môn giảng dạy</h2>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Phân quyền soạn đề theo từng bộ môn</p>
+            ${userBoxHtml}
+            <div class="auth-gate-status is-pending">
+              Tài khoản Gmail của thầy/cô đã được duyệt nhưng <strong>chưa được gán môn học cụ thể</strong> (mỗi giáo viên chỉ soạn đề đúng môn được phân công).<br>
+              ${reqLabel ? `Môn đã đăng ký: <strong>${esc(reqLabel)}</strong>.` : 'Vui lòng chọn môn thầy/cô giảng dạy bên dưới để Quản trị viên (<code>' + esc(adminMail) + '</code>) gán môn ngay.'}
+            </div>
+            ${buildGateSubjectPickerHtml(reqSubjs, curNote, 'btnGateSaveSubjects', '📩 Gửi môn giảng dạy cho Admin')}
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" class="btn btn-soft btn-sm" id="btnGateRefreshStatus">🔄 Kiểm tra lại phân quyền</button>
               <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail khác</button>
             </div>
           </div>
         `;
       } else if (cst.accessStatus === 'deleted') {
         bodyHtml = `
-          <div class="auth-gate-card">
+          <div class="auth-gate-card" style="max-width:560px;">
             <div class="auth-gate-crest" style="background:linear-gradient(135deg,#dc2626,#991b1b);">🗑️</div>
             <h2>Tài khoản đã bị xóa khỏi danh sách sử dụng</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Hệ thống Soạn đề CV 7991</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-rejected">
               Quản trị viên (<code>${esc(adminMail)}</code>) đã xóa tài khoản Gmail này khỏi danh sách được phép truy cập hệ thống.<br>
-              <span style="font-size:12px;">Thầy/cô không thể tiếp tục sử dụng cho tới khi gửi lại yêu cầu và được Quản trị viên phê duyệt lại.</span>
+              <span style="font-size:12px;">Chọn môn giảng dạy bên dưới và gửi lại yêu cầu để Quản trị viên phê duyệt lại.</span>
             </div>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btnGateReapply">📩 Gửi lại yêu cầu duyệt</button>
+            ${buildGateSubjectPickerHtml(reqSubjs, curNote, 'btnGateReapply', '📩 Gửi lại yêu cầu duyệt & phân môn')}
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
               <button type="button" class="btn btn-outline btn-sm" id="btnGateSignOut">🚪 Đăng xuất / Đổi Gmail</button>
             </div>
           </div>
@@ -592,7 +663,7 @@ window.ExamApp = window.ExamApp || {};
           <div class="auth-gate-card">
             <div class="auth-gate-crest" style="background:linear-gradient(135deg,#dc2626,#991b1b);">🚫</div>
             <h2>Tài khoản chưa được cấp quyền sử dụng</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Hệ thống Soạn đề CV 7991</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-rejected">
               Quản trị viên đã từ chối hoặc tạm thu hồi quyền truy cập của tài khoản Gmail này.
@@ -622,25 +693,57 @@ window.ExamApp = window.ExamApp || {};
           <div class="auth-gate-card">
             <div class="auth-gate-crest">🔐</div>
             <h2>Đăng nhập Hệ thống Soạn đề CV 7991</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin<br><strong>Bắt buộc đăng nhập Gmail</strong> — không đăng nhập sẽ không thể sử dụng hệ thống.</p>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · 14 môn GDPT 2018<br><strong>Bắt buộc đăng nhập Gmail &amp; phân quyền theo môn học</strong> — mỗi giáo viên chỉ soạn đề đúng môn được Admin duyệt.</p>
             ${justSignedOut ? '<div class="auth-gate-banner">✓ Bạn đã đăng xuất an toàn khỏi hệ thống. Đăng nhập lại bằng Gmail để tiếp tục.</div>' : ''}
             <div class="auth-gate-steps">
-              <div class="auth-gate-step"><strong>Bước 1</strong>Đăng nhập tài khoản Gmail</div>
-              <div class="auth-gate-step"><strong>Bước 2</strong>Quản trị viên phê duyệt</div>
-              <div class="auth-gate-step"><strong>Bước 3</strong>Mở khóa toàn bộ web</div>
+              <div class="auth-gate-step"><strong>Bước 1</strong>Đăng nhập Gmail &amp; chọn môn dạy</div>
+              <div class="auth-gate-step"><strong>Bước 2</strong>Admin duyệt &amp; phân quyền môn</div>
+              <div class="auth-gate-step"><strong>Bước 3</strong>Soạn đề đúng môn được giao</div>
             </div>
             <button type="button" class="auth-gate-btn-google" id="btnGateGoogleSignIn">
               ${googleLogoSvg}
               <span>Đăng nhập bằng tài khoản Gmail</span>
             </button>
             <div class="auth-gate-note">
-              👑 Quản trị viên hệ thống: <code>${esc(adminMail)}</code> (vào thẳng, có quyền <strong>duyệt</strong> &amp; <strong>xóa tài khoản</strong> người dùng).
+              👑 Quản trị viên hệ thống: <code>${esc(adminMail)}</code> (vào thẳng tất cả 14 môn, có quyền <strong>duyệt</strong>, <strong>phân quyền môn</strong> &amp; <strong>xóa tài khoản</strong>).
             </div>
           </div>
         `;
       }
 
       overlay.innerHTML = bodyHtml;
+
+      overlay.querySelectorAll('.chk-gate-subj').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const lbl = chk.closest('.subj-chip');
+          if (lbl) lbl.classList.toggle('is-checked', chk.checked);
+        });
+      });
+
+      const collectGateSubjects = () => Array.from(overlay.querySelectorAll('.chk-gate-subj:checked')).map(el => el.value);
+
+      const btnSaveSubjs = overlay.querySelector('#btnGateSaveSubjects');
+      if (btnSaveSubjs) {
+        btnSaveSubjs.addEventListener('click', async () => {
+          const picked = collectGateSubjects();
+          if (picked.length === 0) {
+            showToast('Thầy/cô vui lòng tích chọn ít nhất 1 môn giảng dạy trước khi gửi!', 'warn');
+            return;
+          }
+          const noteEl = overlay.querySelector('#inpGateReqNote');
+          const noteVal = noteEl ? noteEl.value.trim() : '';
+          btnSaveSubjs.disabled = true;
+          btnSaveSubjs.textContent = 'Đang gửi tới Admin...';
+          try {
+            await ExamApp.CloudBank.updateMyRequestedSubjects(picked, noteVal);
+            showToast(`Đã gửi đăng ký môn (${ExamApp.CloudBank.getAllowedSubjectsLabel(picked)}) cho Quản trị viên!`, 'success');
+          } catch (err) {
+            showToast('Lỗi gửi đăng ký môn: ' + (err && err.message ? err.message : String(err)), 'error');
+          } finally {
+            renderAuthGate();
+          }
+        });
+      }
 
       const btnSignIn = overlay.querySelector('#btnGateGoogleSignIn') || overlay.querySelector('#btnGateRetryLogin');
       if (btnSignIn) {
@@ -665,7 +768,9 @@ window.ExamApp = window.ExamApp || {};
             await ExamApp.CloudBank.refreshMyAccessStatus();
             const stNow = ExamApp.CloudBank.getStatus();
             if (stNow.approved) {
-              showToast('Tài khoản đã được Quản trị viên duyệt! Đang mở ứng dụng...', 'success');
+              showToast(`Tài khoản đã được duyệt (${stNow.allowedSubjectsLabel})! Đang mở ứng dụng...`, 'success');
+            } else if (stNow.accessStatus === 'no_subjects') {
+              showToast('Tài khoản đã duyệt nhưng đang chờ Quản trị viên gán môn giảng dạy.', 'info');
             } else {
               showToast('Tài khoản vẫn đang chờ Quản trị viên phê duyệt.', 'info');
             }
@@ -678,11 +783,14 @@ window.ExamApp = window.ExamApp || {};
       const btnReapply = overlay.querySelector('#btnGateReapply');
       if (btnReapply) {
         btnReapply.addEventListener('click', async () => {
+          const picked = collectGateSubjects();
+          const noteEl = overlay.querySelector('#inpGateReqNote');
+          const noteVal = noteEl ? noteEl.value.trim() : '';
           btnReapply.disabled = true;
           btnReapply.textContent = 'Đang gửi yêu cầu...';
           try {
-            await ExamApp.CloudBank.requestAccessAgain();
-            showToast('Đã gửi lại yêu cầu phê duyệt tới Quản trị viên!', 'info');
+            await ExamApp.CloudBank.requestAccessAgain(picked, noteVal);
+            showToast('Đã gửi lại yêu cầu phê duyệt & phân môn tới Quản trị viên!', 'info');
           } catch (err) {
             showToast('Không gửi lại được yêu cầu: ' + err.message, 'error');
           } finally {
@@ -700,8 +808,22 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
+    let lastAppliedAllowedKey = '__init__';
     if (ExamApp.CloudBank && typeof ExamApp.CloudBank.onStateChange === 'function') {
       ExamApp.CloudBank.onStateChange((cst) => {
+        if (cst && cst.approved) {
+          const nextKey = cst.allowedSubjects === null
+            ? '*'
+            : (Array.isArray(cst.allowedSubjects) ? cst.allowedSubjects.slice().sort().join(',') : '');
+          if (nextKey !== lastAppliedAllowedKey) {
+            lastAppliedAllowedKey = nextKey;
+            if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedSubjects === 'function') {
+              ExamApp.Store.enforceAllowedSubjects(cst.allowedSubjects);
+            }
+            refreshProfileSelect();
+            renderAll();
+          }
+        }
         refreshHeader();
         renderAuthGate();
         if (ExamApp.Store && ExamApp.Store.getState().activeTab === 'account' && ExamApp.UI && ExamApp.UI.Account) {
@@ -715,7 +837,7 @@ window.ExamApp = window.ExamApp || {};
         if (cst && cst.user && cst.user.isAdmin) {
           const curPending = cst.pendingUsersCount || 0;
           if (lastNotifiedPendingCount >= 0 && curPending > lastNotifiedPendingCount) {
-            showToast(`🔔 Có ${curPending} tài khoản Gmail đang chờ thầy duyệt! Mở tab "⚙️ Tài khoản & Cài đặt" ở đầu menu.`, 'info');
+            showToast(`🔔 Có ${curPending} tài khoản Gmail đang chờ thầy duyệt / phân môn! Mở tab "⚙️ Tài khoản & Cài đặt" ở đầu menu.`, 'info');
           }
           lastNotifiedPendingCount = curPending;
         } else {

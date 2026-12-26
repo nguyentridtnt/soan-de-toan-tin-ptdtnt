@@ -245,7 +245,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       chMap.set(key, cid);
       return cid;
     };
+    const isSubjOk = (s) => (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function')
+      ? true
+      : ExamApp.CloudBank.isSubjectAllowed(s);
     const res = (bank || []).filter(q => {
+      if (!isSubjOk(q.subject)) return false;
       if (flt.subject && flt.subject !== 'all' && q.subject !== flt.subject) return false;
       if (flt.grade && flt.grade !== 'all' && Number(q.grade) !== Number(flt.grade)) return false;
       if (flt.chapter && flt.chapter !== 'all' && resolveChId(q) !== flt.chapter) return false;

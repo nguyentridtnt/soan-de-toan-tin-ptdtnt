@@ -174,6 +174,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <select class="form-control" id="metaSubject">
               ${ExamApp.Presets.renderSubjectOptionsHtml(m.subject, { withGradeHint: true })}
             </select>
+            ${(ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjects === 'function' && Array.isArray(ExamApp.CloudBank.getAllowedSubjects()))
+              ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;">🔒 Phân quyền môn của tài khoản: <strong>${esc(ExamApp.CloudBank.getAllowedSubjectsLabel())}</strong></div>`
+              : ''}
           </div>
           <div class="form-group">
             <label>Khối lớp</label>
