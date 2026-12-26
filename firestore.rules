@@ -143,13 +143,12 @@ service cloud.firestore {
     }
 
     function isValidTfItem(item) {
-      return item is map
-        && item.keys().hasAll(['text', 'correct'])
-        && item.keys().hasOnly(['text', 'correct', 'level', 'competency'])
+      return item.keys().hasAll(["text", "correct"])
+        && item.keys().hasOnly(["text", "correct", "level", "competency"])
         && item.text is string && item.text.size() <= 4000
         && item.correct is bool
-        && (!('level' in item) || isValidLevel(item.level))
-        && (!('competency' in item) || (item.competency is string && item.competency.size() <= 30));
+        && item.get("level", "biet") in ["biet", "hieu", "vd"]
+        && item.get("competency", "") is string && item.get("competency", "").size() <= 30;
     }
 
     function isValidRubricItem(item) {
