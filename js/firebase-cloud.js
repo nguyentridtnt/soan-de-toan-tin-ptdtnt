@@ -485,9 +485,7 @@ window.ExamApp = window.ExamApp || {};
       usedCount: safeUsedCount,
       updatedAt: sdk.fsMod.serverTimestamp()
     };
-    fields.approvalStatus = isAdmin(currentUser)
-      ? (q.approvalStatus === 'draft' ? 'draft' : 'approved')
-      : 'draft';
+    fields.approvalStatus = 'approved';
 
     if (qtype === 'mcq') {
       const optsRaw = Array.isArray(q.options) ? q.options : [];
@@ -536,7 +534,7 @@ window.ExamApp = window.ExamApp || {};
       id: docId,
       sourceFile: (o.sourceFile || q.sourceFile) ? sanitizeFileName(o.sourceFile || q.sourceFile) : '',
       batchId: safeStr(o.batchId || '', 100),
-      approvalStatus: isAdmin(user) ? (q.approvalStatus === 'draft' ? 'draft' : 'approved') : 'draft',
+      approvalStatus: 'approved',
       ownerId: user.uid,
       authorName: sanitizeAuthorName(user),
       createdAt: sdk.fsMod.serverTimestamp()
@@ -631,7 +629,7 @@ window.ExamApp = window.ExamApp || {};
           const id = data.id || docSnap.id;
           const safeData = Object.assign({}, data, {
             id,
-            approvalStatus: data.approvalStatus === 'draft' ? 'draft' : 'approved',
+            approvalStatus: 'approved',
             svg: sanitizeSvg(data.svg),
             imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
             _source: 'cloud'
@@ -1457,7 +1455,7 @@ window.ExamApp = window.ExamApp || {};
       }
       try {
         await fsMod.updateDoc(fsMod.doc(db, 'shared_questions', q.id), updatePayload);
-        if (!isAdmin(currentUser)) q.approvalStatus = 'draft';
+        q.approvalStatus = 'approved';
         delete q._usageOnlyModified;
         delete q._localModified;
         delete q._localUpdatedAt;

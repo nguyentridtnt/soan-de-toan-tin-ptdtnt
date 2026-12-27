@@ -1327,10 +1327,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <input type="checkbox" id="chkAvoidUsed12m" ${avoidUsed12m ? 'checked' : ''}>
               📅 Tránh bốc lại câu đã ra (12 tháng)
             </label>
-            <label style="display:inline-flex;align-items:center;gap:5px;color:#1e40af;font-weight:600;cursor:pointer;" title="Chỉ chọn câu đã được Tổ trưởng duyệt vào Ngân hàng chuẩn Tổ">
-              <input type="checkbox" id="chkApprovedBankOnly" ${approvedBankOnly ? 'checked' : ''}>
-              ✅ Chỉ bốc câu chuẩn Tổ (Đã duyệt)
-            </label>
+            <span style="display:inline-flex;align-items:center;gap:5px;color:#0369a1;font-weight:600;">
+              ☁️ Dùng trực tiếp Ngân hàng dùng chung của môn &amp; khối
+            </span>
           </div>
 
           <div style="max-height:480px;overflow-y:auto;padding-right:4px;">

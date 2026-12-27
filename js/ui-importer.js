@@ -394,6 +394,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const updateMatrix = modal.querySelector('#impChkMatrix').checked;
         const saveToBank = modal.querySelector('#impChkBank').checked;
         ExamApp.ExamImporter.applyImportedToProfile(profile, classifiedItems, { updateMatrix, saveToBank });
+        if (saveToBank && classifiedItems.length > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
+          const ext = String(currentFileName || '').split('.').pop().toLowerCase();
+          const fType = ['pdf', 'docx', 'tex', 'txt', 'json'].includes(ext) ? ext : 'manual';
+          ExamApp.CloudBank.uploadQuestions(classifiedItems, {
+            fileName: currentFileName || 'Nhap_de_co_san',
+            fileType: fType,
+            subject: profile.meta.subject,
+            grade: profile.meta.grade
+          }).then(cRes => {
+            if (cRes && cRes.uploaded > 0) {
+              ExamApp.App.showToast(`☁️ Đã tự động cập nhật +${cRes.uploaded} câu vào Ngân hàng dùng chung cho giáo viên cùng môn!`, 'success');
+            }
+          }).catch(err => console.warn('Auto cloud sync from Importer failed:', err));
+        }
         ExamApp.App.closeModal();
         ExamApp.App.showToast(`Đã tạo Ma trận, Bản đặc tả & Đề gốc từ ${classifiedItems.length} câu hỏi${currentFileName ? ' (' + currentFileName + ')' : ''}!`, 'success');
         ExamApp.App.refreshHeader();

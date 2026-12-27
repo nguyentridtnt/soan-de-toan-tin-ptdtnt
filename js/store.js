@@ -823,6 +823,7 @@ window.ExamApp = window.ExamApp || {};
       }));
       const picked = (units.length > 0 ? units : chaps.flatMap(ch => (ch.units || []).map(u => ({ ch, u })))).slice(0, 4);
       picked.forEach(({ ch, u }) => {
+        const normY = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean).join('\n') : String(v || '');
         prof.matrixRows.push({
           id: uid('row'),
           chapterId: ch.id,
@@ -830,7 +831,7 @@ window.ExamApp = window.ExamApp || {};
           unitId: u.id,
           unitName: u.name,
           periods: 3,
-          yccd: u.yccd ? clone(u.yccd) : { biet: '', hieu: '', vd: '' },
+          yccd: u.yccd ? { biet: normY(u.yccd.biet), hieu: normY(u.yccd.hieu), vd: normY(u.yccd.vd) } : { biet: '', hieu: '', vd: '' },
           counts: {
             mcq: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
             tf: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
@@ -2680,11 +2681,12 @@ window.ExamApp = window.ExamApp || {};
     // 5. Kiểm tra Bản đặc tả (YCCĐ & Mã năng lực)
     let missingYccd = 0;
     let missingComp = 0;
+    const yccdText = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean).join('\n') : String(v || '').trim();
     rows.forEach((row, idx) => {
       const rs = stats.rowStats[idx];
-      if (rs.totalsByLevel.biet > 0 && !(row.yccd && row.yccd.biet && row.yccd.biet.trim())) missingYccd++;
-      if (rs.totalsByLevel.hieu > 0 && !(row.yccd && row.yccd.hieu && row.yccd.hieu.trim())) missingYccd++;
-      if (rs.totalsByLevel.vd > 0 && !(row.yccd && row.yccd.vd && row.yccd.vd.trim())) missingYccd++;
+      if (rs.totalsByLevel.biet > 0 && !(row.yccd && yccdText(row.yccd.biet))) missingYccd++;
+      if (rs.totalsByLevel.hieu > 0 && !(row.yccd && yccdText(row.yccd.hieu))) missingYccd++;
+      if (rs.totalsByLevel.vd > 0 && !(row.yccd && yccdText(row.yccd.vd))) missingYccd++;
 
       TYPES.forEach(t => {
         LEVELS.forEach(l => {

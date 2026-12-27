@@ -2,7 +2,7 @@ window.ExamApp = window.ExamApp || {};
 window.ExamApp.UI = window.ExamApp.UI || {};
 
 (function () {
-  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', quick: 'all', search: '' };
+  let filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', source: 'all', usage: 'all', quick: 'all', search: '' };
   let viewMode = 'cards'; // 'cards' | 'table'
   let sortMode = 'default'; // 'default' | 'grade_unit' | 'level_asc' | 'level_desc' | 'unused_first' | 'needs_fix'
   let showAnswers = true;
@@ -259,16 +259,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (flt.unit && flt.unit !== 'all' && q.unitId !== flt.unit) return false;
       if (flt.type && flt.type !== 'all' && q.type !== flt.type) return false;
       if (flt.level && flt.level !== 'all' && q.level !== flt.level) return false;
-      const ap = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
-      if (flt.approval && flt.approval !== 'all' && ap !== flt.approval) return false;
+      const srcType = q._source === 'cloud' ? 'cloud' : (q._source === 'seed' ? 'seed' : 'local');
+      if (flt.source && flt.source !== 'all' && srcType !== flt.source) return false;
       const isUsed = Boolean((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel);
       if (flt.usage && flt.usage !== 'all') {
         if (flt.usage === 'used' && !isUsed) return false;
         if (flt.usage === 'unused' && isUsed) return false;
       }
       if (flt.quick && flt.quick !== 'all') {
-        if (flt.quick === 'approved' && ap !== 'approved') return false;
-        if (flt.quick === 'draft' && ap !== 'draft') return false;
+        if (flt.quick === 'cloud' && srcType !== 'cloud') return false;
         if (flt.quick === 'unused' && isUsed) return false;
         if (flt.quick === 'unassigned' && q.unitId) return false;
         if (flt.quick === 'starred' && (!starredSet || !starredSet.has(q.id))) return false;
@@ -1324,7 +1323,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (ExamApp.CloudBank.canModifyQuestion(q)) {
             ExamApp.CloudBank.upsertCloudQuestion(q)
               .then(ok => {
-                if (ok) ExamApp.App.showToast('Đã đồng bộ câu hỏi lên Ngân hàng Đám mây!', 'success');
+                if (ok) ExamApp.App.showToast('☁️ Đã tự động cập nhật vào Ngân hàng dùng chung cho giáo viên cùng môn!', 'success');
               })
               .catch(err => console.warn('Cloud sync question failed:', err));
           }
@@ -1407,20 +1406,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const isChecked = selectedIds.has(q.id);
     const isStarred = getStarredSet().has(q.id);
     const canMod = !(ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function') || ExamApp.CloudBank.canModifyQuestion(q);
-    const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
-    const apStatus = (q.approvalStatus || 'approved') === 'draft' ? 'draft' : 'approved';
-    const apBadge = apStatus === 'draft'
-      ? '<span class="badge badge-local">📝 Nháp</span>'
-      : '<span class="badge badge-biet">✅ Chuẩn Tổ</span>';
+    const sharedBadge = q._source === 'cloud'
+      ? `<span class="badge badge-cloud" title="Ngân hàng Đám mây dùng chung${q.authorName ? ' · ' + esc(q.authorName) : ''}${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️ Dùng chung${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`
+      : (q._source === 'seed'
+        ? '<span class="badge badge-biet" title="Ngân hàng có sẵn trên web">📦 Có sẵn</span>'
+        : '<span class="badge badge-local" title="Lưu cục bộ trên máy này">💻 Cục bộ</span>');
     const usedCnt = Number(q.usedCount) || 0;
     const usageBadge = (q.lastUsedLabel || usedCnt > 0)
       ? `<span class="badge badge-hieu" title="Đã dùng: ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}">📅 ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}</span>`
       : '';
-    const srcIcon = q._source === 'cloud'
-      ? `<span class="q-src-dot is-cloud" title="Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}${q.sourceFile ? ' · ' + esc(q.sourceFile) : ''}">☁️</span>`
-      : (q._source === 'seed'
-        ? '<span class="q-src-dot is-seed" title="Ngân hàng có sẵn trên web">📦</span>'
-        : '<span class="q-src-dot is-local" title="Lưu cục bộ trên máy này">💻</span>');
 
     return `<div class="q-card ${isChecked ? 'is-selected' : ''} ${isStarred ? 'is-starred' : ''}" data-qid="${esc(q.id)}">
       <div class="q-card-head">
@@ -1429,13 +1423,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(q.subject))} ${q.grade}</span>
           <span class="badge badge-type">${typeShort}</span>
           <span class="badge ${lvCls}">${lvLabel}</span>
-          ${apBadge}
+          ${sharedBadge}
           ${usageBadge}
-          ${srcIcon}
         </div>
         <div class="q-card-actions">
           ${o.showActions !== false ? `
-            ${isAdm && apStatus === 'draft' ? `<button type="button" class="btn btn-xs btn-success btn-approve-q" data-id="${esc(q.id)}">✅ Duyệt</button>` : ''}
             <button type="button" class="q-icon-btn btn-star-q ${isStarred ? 'is-active' : ''}" data-id="${esc(q.id)}" aria-label="Đánh dấu câu hay">${isStarred ? '★' : '☆'}</button>
             <button type="button" class="q-icon-btn btn-add-exam-q" data-id="${esc(q.id)}" aria-label="Đưa vào đề đang soạn">🎯</button>
             <button type="button" class="q-icon-btn btn-view-q" data-id="${esc(q.id)}" aria-label="Xem chi tiết">👁️</button>
@@ -1604,7 +1596,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <span class="bank-dropbar-ico">📥</span>
             <span class="bank-dropbar-text">
               <strong>Nhập nhanh từ PDF / Word / TeX:</strong>
-              <span>Kéo thả nhiều file vào đây để tự tách câu hỏi &amp; đồng bộ Đám mây</span>
+              <span>Kéo thả nhiều file — tự tách câu hỏi &amp; cập nhật ngay vào Ngân hàng dùng chung của môn tương ứng (không cần duyệt)</span>
             </span>
           </div>
           <div class="bank-dropbar-actions">
@@ -1632,7 +1624,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </label>
             <label class="auto-pdf-opt-item" style="cursor:pointer;">
               <input type="checkbox" id="chkAutoSaveCloud" checked>
-              <span>⚡ Tự lưu &amp; đồng bộ Đám mây</span>
+              <span>⚡ Tự cập nhật ngay vào kho dùng chung</span>
             </label>
             <label class="auto-pdf-opt-item" style="cursor:pointer;">
               <input type="checkbox" id="chkAutoAiOcr" ${hasAiKey ? 'checked' : ''}>
@@ -1651,7 +1643,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   }
 
   function render(container) {
-    const bank = ExamApp.Store.getState().questionBank || [];
+    const rawBank = ExamApp.Store.getState().questionBank || [];
+    const isScopeOk = (q) => {
+      if (!q) return false;
+      const sOk = (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function') || ExamApp.CloudBank.isSubjectAllowed(q.subject);
+      const gOk = (!ExamApp.CloudBank || typeof ExamApp.CloudBank.isGradeAllowed !== 'function') || ExamApp.CloudBank.isGradeAllowed(q.grade);
+      return sOk && gOk;
+    };
+    const bank = rawBank.filter(isScopeOk);
     const esc = ExamApp.MathRenderer.escapeHtml;
 
     if (unsubBankChange) { try { unsubBankChange(); } catch (e) {} unsubBankChange = null; }
@@ -1671,7 +1670,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       let c = 0;
       if (filters.chapter !== 'all') c++;
       if (filters.unit !== 'all') c++;
-      if (filters.approval !== 'all') c++;
+      if (filters.source !== 'all') c++;
       if (filters.usage !== 'all') c++;
       return c;
     };
@@ -1685,13 +1684,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div class="bank-title-row">
               <h3>Ngân hàng câu hỏi</h3>
               <span class="bank-count-pill" id="bankTotalCount">${bank.length}</span>
-              <span class="bank-sync-chip" id="bankCloudMiniStat" title="Tổng câu hỏi Đám mây và Cục bộ">
+              <span class="bank-sync-chip" id="bankCloudMiniStat" title="Mọi câu hỏi thêm/sửa tự động đồng bộ vào Ngân hàng dùng chung cho giáo viên cùng môn (không cần Tổ trưởng duyệt)">
                 ${st.isHttp && st.signedIn
-                  ? `☁️ ${cloudCnt} Đám mây${localUnsynced > 0 ? ` · 💻 ${localUnsynced} chưa đẩy` : ' · Đã đồng bộ'}`
+                  ? `☁️ ${cloudCnt} dùng chung${localUnsynced > 0 ? ` · 💻 ${localUnsynced} cục bộ` : ' · Tự đồng bộ'}`
                   : `💻 ${bank.length} câu cục bộ`}
               </span>
               ${(st.isHttp && st.signedIn && localUnsynced > 0)
-                ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đồng bộ ${localUnsynced} câu</button>`
+                ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đồng bộ ${localUnsynced} câu lên kho chung</button>`
                 : ''}
             </div>
           </div>
@@ -1795,7 +1794,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </select>
         </div>
 
-        <!-- Bộ lọc nâng cao thu gọn (Chương, Bài học, Trạng thái duyệt, Lịch sử ra đề) -->
+        <!-- Bộ lọc nâng cao thu gọn (Chương, Bài học, Nguồn câu hỏi, Lịch sử ra đề) -->
         <div class="bank-adv-filters ${advFiltersOpen ? 'is-open' : ''}" id="bankAdvFilters">
           <select class="form-control" id="fltChapter">
             ${buildChapterOptionsForPair(filters.subject, filters.grade, filters.chapter, { val: 'all', text: 'Tất cả Chương / Chủ đề' })}
@@ -1803,10 +1802,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <select class="form-control" id="fltUnit">
             ${buildUnitOptionsForPair(filters.subject, filters.grade, filters.unit, { val: 'all', text: 'Tất cả Bài học', valueMode: 'unitOnly' }, filters.chapter)}
           </select>
-          <select class="form-control" id="fltApproval">
-            <option value="all" ${filters.approval === 'all' ? 'selected' : ''}>Tất cả Trạng thái duyệt</option>
-            <option value="approved" ${filters.approval === 'approved' ? 'selected' : ''}>✅ Ngân hàng chuẩn Tổ</option>
-            <option value="draft" ${filters.approval === 'draft' ? 'selected' : ''}>📝 Bản nháp chờ duyệt</option>
+          <select class="form-control" id="fltSource">
+            <option value="all" ${filters.source === 'all' ? 'selected' : ''}>Tất cả Nguồn câu hỏi</option>
+            <option value="cloud" ${filters.source === 'cloud' ? 'selected' : ''}>☁️ Dùng chung Đám mây</option>
+            <option value="seed" ${filters.source === 'seed' ? 'selected' : ''}>📦 Có sẵn trên web</option>
+            <option value="local" ${filters.source === 'local' ? 'selected' : ''}>💻 Cục bộ trên máy</option>
           </select>
           <select class="form-control" id="fltUsage">
             <option value="all" ${filters.usage === 'all' ? 'selected' : ''}>Tất cả Lịch sử ra đề</option>
@@ -1890,7 +1890,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     };
 
     const resetAllFilters = () => {
-      filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', approval: 'all', usage: 'all', quick: 'all', search: '' };
+      filters = { subject: 'all', grade: 'all', chapter: 'all', unit: 'all', type: 'all', level: 'all', source: 'all', usage: 'all', quick: 'all', search: '' };
       page = 1;
       render(container);
     };
@@ -1899,18 +1899,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const box = container.querySelector('#bankQuickPills');
       if (!box) return;
       const starredSet = getStarredSet();
-      const baseList = curBank || [];
+      const baseList = (curBank || []).filter(isScopeOk);
       const cAll = baseList.length;
-      const cAppr = baseList.filter(q => (q.approvalStatus || 'approved') !== 'draft').length;
-      const cDraft = baseList.filter(q => (q.approvalStatus || 'approved') === 'draft').length;
+      const cCloud = baseList.filter(q => q._source === 'cloud').length;
       const cUnused = baseList.filter(q => !((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel)).length;
       const cUnassigned = baseList.filter(q => !q.unitId).length;
       const cStarred = baseList.filter(q => starredSet.has(q.id)).length;
 
       const pills = [
         { id: 'all', label: 'Tất cả', count: cAll },
-        { id: 'approved', label: '✅ Chuẩn Tổ', count: cAppr },
-        { id: 'draft', label: '📝 Chờ duyệt', count: cDraft },
+        { id: 'cloud', label: '☁️ Dùng chung Đám mây', count: cCloud },
         { id: 'unused', label: '🆕 Chưa ra đề', count: cUnused },
         { id: 'unassigned', label: '⚠️ Chưa gắn bài', count: cUnassigned },
         { id: 'starred', label: '⭐ Đánh dấu', count: cStarred }
@@ -1937,7 +1935,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (!chipsEl) return;
       const chips = [];
       if (filters.quick !== 'all') {
-        const qNames = { approved: '✅ Chuẩn Tổ', draft: '📝 Chờ duyệt', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
+        const qNames = { cloud: '☁️ Dùng chung Đám mây', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
         chips.push({ key: 'quick', label: qNames[filters.quick] || filters.quick });
       }
       if (filters.subject !== 'all') chips.push({ key: 'subject', label: `Môn: ${ExamApp.Presets.getSubjectName(filters.subject)}` });
@@ -1958,7 +1956,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const lMap = { biet: 'Biết', hieu: 'Hiểu', vd: 'Vận dụng' };
         chips.push({ key: 'level', label: `Mức: ${lMap[filters.level] || filters.level}` });
       }
-      if (filters.approval !== 'all') chips.push({ key: 'approval', label: filters.approval === 'approved' ? '✅ Chuẩn Tổ' : '📝 Bản nháp' });
+      if (filters.source !== 'all') {
+        const sMap = { cloud: '☁️ Dùng chung Đám mây', seed: '📦 Có sẵn trên web', local: '💻 Cục bộ' };
+        chips.push({ key: 'source', label: sMap[filters.source] || filters.source });
+      }
       if (filters.usage !== 'all') chips.push({ key: 'usage', label: filters.usage === 'unused' ? '🆕 Chưa ra đề' : '📅 Đã ra đề' });
       if (filters.search && filters.search.trim()) chips.push({ key: 'search', label: `Từ khóa: "${filters.search.trim()}"` });
 
@@ -2002,10 +2003,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             syncChapterAndUnitFilterOptions(true);
           } else {
             filters[k] = 'all';
-            const idMap = { unit: '#fltUnit', type: '#fltType', level: '#fltLevel', approval: '#fltApproval', usage: '#fltUsage' };
+            const idMap = { unit: '#fltUnit', type: '#fltType', level: '#fltLevel', source: '#fltSource', usage: '#fltUsage' };
             if (idMap[k]) {
-              const el = container.querySelector(idMap[k]);
-              if (el) el.value = 'all';
+              const sel = container.querySelector(idMap[k]);
+              if (sel) sel.value = 'all';
             }
           }
           page = 1;
@@ -2028,7 +2029,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       const bulkSubjVal = filters.subject !== 'all' ? filters.subject : 'math';
       const bulkGradeVal = filters.grade !== 'all' ? Number(filters.grade) : 12;
-      const isAdm = Boolean(ExamApp.CloudBank && typeof ExamApp.CloudBank.isAdmin === 'function' && ExamApp.CloudBank.isAdmin());
       bulkEl.style.display = 'flex';
       bulkEl.innerHTML = `
         <div class="bank-bulk-row">
@@ -2037,8 +2037,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" class="btn btn-xs btn-outline" id="btnClearSelection">Bỏ chọn</button>
           <span class="bank-bulk-sep">|</span>
           <button type="button" class="btn btn-xs btn-primary" id="btnBulkAddToExam">🎯 Đưa vào Đề đang soạn</button>
-          ${isAdm ? '<button type="button" class="btn btn-xs btn-success" id="btnBulkApproveDept">✅ Duyệt Chuẩn Tổ</button>' : ''}
-          ${isAdm ? '<button type="button" class="btn btn-xs btn-outline" id="btnBulkDraftDept">📝 Về Bản nháp</button>' : ''}
           <button type="button" class="btn btn-xs btn-warning" id="btnBulkAiClassify">🤖 AI phân loại</button>
           <button type="button" class="btn btn-xs btn-success" id="btnBulkAiReview">🛡️ AI rà soát</button>
           <button type="button" class="btn btn-xs btn-outline" id="btnBulkExportSelected">📤 Xuất</button>
@@ -2111,39 +2109,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           modifiedList.push(q);
         });
         persistAndAutoSyncQuestions(modifiedList, [], 'cập nhật hàng loạt');
-        ExamApp.App.showToast(`Đã cập nhật hàng loạt ${modifiedList.length} câu hỏi và tự động lưu!`, 'success');
+        ExamApp.App.showToast(`Đã cập nhật hàng loạt ${modifiedList.length} câu hỏi và tự động đồng bộ vào kho dùng chung!`, 'success');
         renderBankList();
       });
-      const btnBulkApprove = bulkEl.querySelector('#btnBulkApproveDept');
-      if (btnBulkApprove) {
-        btnBulkApprove.addEventListener('click', async () => {
-          const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
-          btnBulkApprove.disabled = true;
-          try {
-            await ExamApp.CloudBank.setQuestionsApprovalStatus(targetQs, 'approved');
-            ExamApp.App.showToast(`Đã duyệt ${targetQs.length} câu hỏi vào Ngân hàng chuẩn Tổ!`, 'success');
-            renderBankList();
-          } catch (err) {
-            ExamApp.App.showToast('Lỗi duyệt câu hỏi: ' + err.message, 'error');
-            btnBulkApprove.disabled = false;
-          }
-        });
-      }
-      const btnBulkDraft = bulkEl.querySelector('#btnBulkDraftDept');
-      if (btnBulkDraft) {
-        btnBulkDraft.addEventListener('click', async () => {
-          const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
-          btnBulkDraft.disabled = true;
-          try {
-            await ExamApp.CloudBank.setQuestionsApprovalStatus(targetQs, 'draft');
-            ExamApp.App.showToast(`Đã chuyển ${targetQs.length} câu hỏi về trạng thái Bản nháp.`, 'info');
-            renderBankList();
-          } catch (err) {
-            ExamApp.App.showToast('Lỗi cập nhật trạng thái: ' + err.message, 'error');
-            btnBulkDraft.disabled = false;
-          }
-        });
-      }
       bulkEl.querySelector('#btnBulkDelete').addEventListener('click', () => {
         const cnt = selectedIds.size;
         if (!confirm(`Thầy có chắc chắn muốn xóa ${cnt} câu hỏi đang chọn khỏi Ngân hàng?`)) return;
@@ -2209,7 +2177,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const renderBankList = () => {
       const curBank = ExamApp.Store.getState().questionBank || [];
       const totalEl = container.querySelector('#bankTotalCount');
-      if (totalEl) totalEl.textContent = String(curBank.length);
+      if (totalEl) totalEl.textContent = String(curBank.filter(isScopeOk).length);
 
       renderQuickPills(curBank);
       renderActiveFilterChips();
@@ -2361,28 +2329,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           btn.textContent = '✓';
           ExamApp.App.showToast('Đã copy câu hỏi vào bộ nhớ tạm!', 'success');
           setTimeout(() => { btn.textContent = old; }, 1200);
-        });
-      });
-
-      area.querySelectorAll('.btn-approve-q').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
-          if (!q) return;
-          btn.disabled = true;
-          btn.textContent = 'Đang duyệt...';
-          try {
-            if (ExamApp.CloudBank && typeof ExamApp.CloudBank.setQuestionsApprovalStatus === 'function') {
-              await ExamApp.CloudBank.setQuestionsApprovalStatus([q], 'approved');
-            } else {
-              ExamApp.Store.setQuestionsApprovalLocal([q.id], 'approved');
-            }
-            ExamApp.App.showToast('Đã duyệt câu hỏi vào Ngân hàng chuẩn Tổ!', 'success');
-            renderBankList();
-          } catch (err) {
-            ExamApp.App.showToast('Lỗi duyệt câu hỏi: ' + err.message, 'error');
-            btn.disabled = false;
-            btn.textContent = '✅ Duyệt';
-          }
         });
       });
 
@@ -2659,7 +2605,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     };
 
-    ['fltSubject', 'fltGrade', 'fltChapter', 'fltUnit', 'fltType', 'fltLevel', 'fltApproval', 'fltUsage'].forEach(id => {
+    ['fltSubject', 'fltGrade', 'fltChapter', 'fltUnit', 'fltType', 'fltLevel', 'fltSource', 'fltUsage'].forEach(id => {
       const el = container.querySelector('#' + id);
       if (!el) return;
       el.addEventListener('change', () => {
@@ -2672,7 +2618,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         filters.unit = container.querySelector('#fltUnit').value;
         filters.type = container.querySelector('#fltType').value;
         filters.level = container.querySelector('#fltLevel').value;
-        filters.approval = container.querySelector('#fltApproval') ? container.querySelector('#fltApproval').value : 'all';
+        filters.source = container.querySelector('#fltSource') ? container.querySelector('#fltSource').value : 'all';
         filters.usage = container.querySelector('#fltUsage') ? container.querySelector('#fltUsage').value : 'all';
         page = 1;
         renderBankList();
@@ -2716,9 +2662,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          const totalInFile = Array.isArray(parsed)
-            ? parsed.length
-            : (parsed && Array.isArray(parsed.questions) ? parsed.questions.length : 0);
+          const rawItems = Array.isArray(parsed)
+            ? parsed
+            : (parsed && Array.isArray(parsed.questions) ? parsed.questions : []);
+          const totalInFile = rawItems.length;
           const activeProf = ExamApp.Store.getActiveProfile();
           const ctx = {
             subject: filters.subject !== 'all' ? filters.subject : ((activeProf && activeProf.meta && activeProf.meta.subject) || 'math'),
@@ -2728,6 +2675,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const added = ExamApp.Store.importBankJson(parsed, ctx);
           const dup = Math.max(0, totalInFile - added);
           ExamApp.App.showToast(`Đã nhập thêm ${added} câu hỏi mới vào Ngân hàng${dup > 0 ? ` (bỏ qua ${dup} câu trùng)` : ''}.`, 'success');
+          if (rawItems.length > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
+            const prepared = rawItems.map(item => Object.assign({ subject: ctx.subject, grade: ctx.grade }, item));
+            ExamApp.CloudBank.uploadQuestions(prepared, {
+              fileName: file.name || 'Nhap_ngan_hang.json',
+              fileType: 'json',
+              subject: ctx.subject,
+              grade: ctx.grade
+            }).then(cRes => {
+              if (cRes && cRes.uploaded > 0) {
+                ExamApp.App.showToast(`☁️ Đã tự động cập nhật +${cRes.uploaded} câu từ tệp JSON lên Ngân hàng dùng chung cho giáo viên cùng môn!`, 'success');
+              }
+            }).catch(err => console.warn('Cloud auto-upload from JSON import failed:', err));
+          }
           render(container);
         } catch (err) {
           ExamApp.App.showToast('Tệp JSON ngân hàng không hợp lệ: ' + err.message, 'error');

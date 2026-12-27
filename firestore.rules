@@ -37,7 +37,7 @@ rules_version = '2';
 //      imageDataUrl (string <= 150000, empty or base64 png/jpeg/webp/gif data URI length >= 40),
 //      sourceFile (string <= 255, no '@'/whitespace-only, immutable),
 //      batchId ('' or valid ID format, immutable),
-//      approvalStatus (enum: 'approved' | 'draft', default 'approved' for legacy docs; non-admin MUST explicitly send 'draft' on create and on any content update; usage-only updates keep 'approved'),
+//      approvalStatus (enum: 'approved' | 'draft', default 'approved'; authorized teachers publish directly into the shared bank for their subject & THCS/THPT grade without waiting for Admin approval),
 //      lastUsedLabel (string <= 120),
 //      lastUsedAt (int 0..4102444800000 epoch ms),
 //      usedCount (int 0..500)
@@ -82,7 +82,7 @@ rules_version = '2';
 // - /shared_questions/{questionId} (no PII stored; all reads & writes scoped per subject AND THCS/THPT grade using (subject, grade) composite index):
 //     get: admin OR active user whose allowedSubjects covers resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade
 //     list: admin OR active user whose allowedSubjects covers resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade, request.query.limit <= 200
-//     create: admin OR active user allowed for d.subject AND d.grade with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema (non-admin MUST explicitly send approvalStatus == 'draft' and zero usage counters)
+//     create: admin OR active user allowed for d.subject AND d.grade with ownerId == request.auth.uid, id == questionId, normalized authorName, valid schema (publishes directly as approved into shared subject/grade bank, zero usage counters)
 //     update: admin OR (active owner allowed for BOTH old/new subject AND old/new grade), immutable id/ownerId/authorName/createdAt/batchId/sourceFile (usage-only bounded +1 increment; content edits cannot forge usage counters)
 //     delete: admin OR (active owner allowed for resource.data.subject AND resource.data.grade)
 // - /import_batches/{batchId} (no PII stored; scoped per assigned subject & THCS/THPT grade using (subject, grade) composite index; 'mixed' restricted to admin/['*']; grade 0 restricted to admin/dual-level):
@@ -466,7 +466,6 @@ service cloud.firestore {
         && d.createdAt == request.time
         && d.updatedAt == request.time
         && isValidAuthorNameOnCreate(d.authorName)
-        && (adm || (('approvalStatus' in d) && d.approvalStatus == 'draft'))
         && (adm || (d.get('usedCount', 0) == 0 && d.get('lastUsedAt', 0) == 0 && d.get('lastUsedLabel', '') == ''))
         && (
           !('batchId' in d) || d.batchId == ''
@@ -500,10 +499,7 @@ service cloud.firestore {
             && !changed.hasAny(['id', 'ownerId', 'authorName', 'createdAt', 'batchId', 'sourceFile'])
             && (
               adm
-              || (
-                ('approvalStatus' in d) && d.approvalStatus == 'draft'
-                && !changed.hasAny(['usedCount', 'lastUsedAt', 'lastUsedLabel'])
-              )
+              || !changed.hasAny(['usedCount', 'lastUsedAt', 'lastUsedLabel'])
             )
           )
         );

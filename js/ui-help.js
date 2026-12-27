@@ -519,9 +519,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       title: 'Lọc theo Mức độ nhận thức',
       desc: 'Lọc riêng câu mức Biết, Hiểu hoặc Vận dụng.'
     },
-    fltApproval: {
-      title: 'Lọc trạng thái kiểm duyệt Tổ chuyên môn',
-      desc: 'Phân tách rõ câu đã duyệt "✅ Chuẩn Tổ" (dùng ra đề thi chính thức) và câu "📝 Bản nháp" (mới nhập/cần thẩm định).'
+    fltSource: {
+      title: 'Lọc theo nguồn Ngân hàng câu hỏi',
+      desc: 'Phân tách nhanh câu "☁️ Đám mây dùng chung" (tự động chia sẻ giữa giáo viên cùng môn), câu "📦 Có sẵn trên web" và câu "💻 Cục bộ trên máy".'
     },
     fltUsage: {
       title: 'Lọc theo lịch sử đã thi 12 tháng',
@@ -544,28 +544,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       desc: 'Hiển thị dạng bảng rút gọn để duyệt nhanh số lượng lớn câu hỏi và chọn hàng loạt.'
     },
     btnSyncLocalToCloud: {
-      title: 'Đồng bộ câu hỏi mới lên Đám mây',
-      desc: 'Đẩy toàn bộ câu hỏi vừa thêm trên máy lên Firestore để các giáo viên khác trong Tổ cùng sử dụng.'
+      title: 'Đồng bộ câu hỏi cục bộ lên Đám mây dùng chung',
+      desc: 'Đẩy ngay toàn bộ câu hỏi còn trên máy lên Ngân hàng Đám mây dùng chung cho giáo viên cùng môn (không cần chờ Tổ trưởng duyệt).'
     },
     chkAutoAiOcr: {
       title: 'Tự động dùng AI OCR & rà soát khi thả PDF',
       desc: 'Khi bật, file PDF scan/ảnh hoặc đề phức tạp sẽ tự động được AI đọc công thức toán, chuẩn hóa LaTeX và phân loại mức độ.'
     },
     chkAutoSaveCloud: {
-      title: 'Tự động lưu lên Ngân hàng Đám mây',
-      desc: 'Khi bật, các câu hỏi mới nạp từ file PDF/Word sẽ lập tức được đồng bộ lên Firestore dùng chung của Tổ.'
+      title: 'Tự động lưu & cập nhật ngay vào Ngân hàng dùng chung',
+      desc: 'Khi bật, các câu hỏi mới nạp từ file PDF/Word sẽ lập tức được chia sẻ trên Đám mây cho toàn bộ giáo viên dạy đúng môn & khối lớp.'
     },
     btnBulkApply: {
       title: 'Áp dụng thay đổi hàng loạt',
-      desc: 'Cập nhật cùng lúc Môn, Lớp, Bài học hoặc Mức độ cho tất cả các câu hỏi đang được tích chọn.'
-    },
-    btnBulkApproveDept: {
-      title: 'Duyệt hàng loạt sang ✅ Chuẩn Tổ',
-      desc: 'Quyền Tổ trưởng: phê duyệt nhanh tất cả câu hỏi đang tích chọn vào kho Chuẩn Tổ dùng cho đề thi chính thức.'
-    },
-    btnBulkDraftDept: {
-      title: 'Chuyển hàng loạt về 📝 Bản nháp',
-      desc: 'Quyền Tổ trưởng: rút các câu hỏi đang tích chọn về trạng thái Bản nháp để rà soát chỉnh sửa thêm.'
+      desc: 'Cập nhật cùng lúc Môn, Lớp, Bài học hoặc Mức độ cho tất cả các câu hỏi đang được tích chọn và tự động đồng bộ Đám mây.'
     },
     btnBulkAiClassify: {
       title: 'AI phân loại hàng loạt câu đã chọn',
@@ -581,7 +573,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnBulkDelete: {
       title: 'Xóa hàng loạt câu đã chọn',
-      desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trên Đám mây chỉ xóa được câu do mình tạo hoặc bằng quyền Tổ trưởng).'
+      desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trên Đám mây chỉ xóa được câu do mình tạo hoặc bằng quyền Quản trị viên).'
     },
     btnBulkAddToExam: {
       title: 'Đưa hàng loạt câu đã chọn vào Đề đang soạn',
@@ -593,19 +585,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnToggleMoreMenu: {
       title: 'Mở Tiện ích Xuất / Nhập & Lịch sử',
-      desc: 'Chứa các tiện ích Xuất Word/PDF/JSON, Nhập JSON, tải File mẫu chuẩn CV 7991 và xem Lịch sử cập nhật Đám mây.'
+      desc: 'Chứa các tiện ích Xuất Word/PDF/JSON, Nhập JSON (tự đẩy lên kho dùng chung), tải File mẫu chuẩn CV 7991 và xem Lịch sử cập nhật Đám mây.'
     },
     btnToggleDropOpts: {
       title: 'Mở / Thu gọn tùy chọn nhập nhanh PDF/Word',
-      desc: 'Chỉnh chọn sẵn Môn, Lớp, bật/tắt tự lưu Đám mây và bật/tắt AI OCR cho PDF ảnh (như file xuất từ iExam).'
+      desc: 'Chỉnh chọn sẵn Môn, Lớp, bật/tắt tự lưu Đám mây dùng chung và bật/tắt AI OCR cho PDF ảnh (như file xuất từ iExam).'
     },
     btnShowCloudHistory: {
       title: 'Lịch sử cập nhật Ngân hàng Đám mây',
-      desc: 'Xem danh sách các đợt tải file PDF/Word gần đây của giáo viên trong Tổ (tên file, số câu thêm mới, người đăng).'
+      desc: 'Xem danh sách các đợt tải file PDF/Word gần đây của giáo viên cùng môn (tên file, số câu thêm mới, người đăng).'
     },
     btnToggleAdvFilters: {
       title: 'Mở / Ẩn Bộ lọc nâng cao',
-      desc: 'Lọc sâu hơn theo Chương, Bài học cụ thể, Trạng thái kiểm duyệt (Chuẩn Tổ / Bản nháp) và Lịch sử đã ra đề.'
+      desc: 'Lọc sâu hơn theo Chương, Bài học cụ thể, Nguồn câu hỏi (Đám mây dùng chung / Cục bộ) và Lịch sử đã ra đề.'
     },
     selBankSort: {
       title: 'Sắp xếp danh sách câu hỏi',
@@ -617,7 +609,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     chkSelectAllPageBar: {
       title: 'Chọn tất cả câu hỏi trên trang hiện tại',
-      desc: 'Tích nhanh toàn bộ câu đang hiển thị để gán thuộc tính, duyệt Chuẩn Tổ, đưa vào đề hoặc xuất hàng loạt.'
+      desc: 'Tích nhanh toàn bộ câu đang hiển thị để gán thuộc tính, đưa vào đề, rà soát AI hoặc xuất hàng loạt.'
     },
     btnResetBankFilters: {
       title: 'Xóa tất cả bộ lọc đang bật',
@@ -631,14 +623,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       selector: '.auto-pdf-dropzone',
       help: {
         title: 'Khu vực Kéo – Thả nhiều file PDF / Word đề thi',
-        desc: 'Kéo thả 1 hoặc nhiều file .pdf (kể cả định dạng iExam, đề tổng hợp lời giải) hoặc bấm Chọn file. Hệ thống tự tách câu hỏi, phân loại và lưu vào Ngân hàng.'
+        desc: 'Kéo thả 1 hoặc nhiều file .pdf (kể cả định dạng iExam, đề tổng hợp lời giải) hoặc bấm Chọn file. Hệ thống tự tách câu hỏi và cập nhật ngay vào Ngân hàng dùng chung của môn tương ứng.'
       }
     },
     {
       selector: '.bank-qpill',
       help: {
         title: 'Lọc nhanh 1 chạm theo nhóm câu hỏi',
-        desc: 'Chuyển nhanh giữa Tất cả, Chuẩn Tổ, Chờ duyệt, Chưa ra đề, Chưa gắn bài học hoặc các câu đã Đánh dấu sao.'
+        desc: 'Chuyển nhanh giữa Tất cả, Dùng chung Đám mây, Chưa ra đề, Chưa gắn bài học hoặc các câu đã Đánh dấu sao.'
       }
     },
     {
@@ -1192,14 +1184,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p>Bấm <strong>Rà soát trùng nội dung</strong> (có ở cả Tab 4 Đề gốc và Tab 6 Ngân hàng) để phát hiện câu giống nhau. Thầy/cô có thể xóa câu thừa hoặc bấm <strong>AI đề xuất câu thay thế</strong> — hệ thống tự cập nhật lại Ma trận &amp; Đặc tả cho khớp.</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Chất lượng Tổ</div>
-            <h4>Chuẩn Tổ (✅) vs Bản nháp (📝)</h4>
-            <p>Câu hỏi mới nhập mặc định ở trạng thái <strong>📝 Bản nháp</strong> (riêng Tổ trưởng tạo sẽ tự đạt <strong>✅ Chuẩn Tổ</strong>). Khi bốc đề thi chính thức ở Tab 4, tích <em>Chỉ bốc câu Chuẩn Tổ</em> để đảm bảo mọi câu đã qua thẩm định.</p>
+            <div class="guide-step-num">Đồng bộ tức thì</div>
+            <h4>Tự động cập nhật vào Ngân hàng dùng chung</h4>
+            <p>Mọi câu hỏi thầy/cô soạn mới, chỉnh sửa hoặc nhập từ Word/PDF/JSON đều <strong>tự động cập nhật ngay vào Ngân hàng Đám mây dùng chung</strong> cho toàn bộ giáo viên cùng môn &amp; khối lớp (không cần chờ Tổ trưởng duyệt).</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Lập kế hoạch</div>
             <h4>Bản đồ độ phủ Ngân hàng</h4>
-            <p>Bấm <strong>🗺️ Bản đồ độ phủ</strong> ở Tab 6 để xem bảng màu trực quan (Đỏ = thiếu nặng, Vàng = cần bổ sung, Xanh = đủ). Bấm <strong>📋 Sao chép phân công Tổ (Zalo)</strong> để gửi danh sách bài thiếu câu hỏi cho nhóm Zalo Tổ Toán – Tin.</p>
+            <p>Bấm <strong>🗺️ Bản đồ độ phủ</strong> ở Tab 6 để xem bảng màu trực quan (Đỏ = thiếu nặng, Vàng = cần bổ sung, Xanh = đủ). Bấm <strong>📋 Sao chép phân công Tổ (Zalo)</strong> để gửi danh sách bài thiếu câu hỏi cho nhóm Zalo Tổ chuyên môn.</p>
           </div>
         </div>
         <div class="guide-quick-actions">
@@ -1243,24 +1235,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       label: '👑 Dành cho Tổ trưởng',
       html: `
         <div class="guide-banner" style="background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;">
-          Tài khoản Quản trị viên duy nhất: <code>Nguyentridtnt01@gmail.com</code> — đăng nhập thẳng không qua màn hình chờ, toàn quyền quản trị người dùng, hồ sơ đề và ngân hàng chuẩn Tổ.
+          Tài khoản Quản trị viên duy nhất: <code>Nguyentridtnt01@gmail.com</code> — đăng nhập thẳng tất cả 14 môn (THCS &amp; THPT), theo dõi danh sách người dùng, đổi khối/môn dạy, khóa/xóa tài khoản và duyệt hồ sơ đề thi.
         </div>
         <ol class="guide-flow-list">
           <li>
-            <strong>Duyệt / Thu hồi / Xóa tài khoản Gmail:</strong>
-            Mở <strong>⚙️ Tab Tài khoản &amp; Cài đặt</strong> → mục <em>Quản trị: Duyệt &amp; Xóa tài khoản người dùng</em>. Bấm <strong>✅ Duyệt</strong> để mở khóa ngay cho đồng nghiệp, <strong>🚫 Thu hồi</strong> để tạm khóa hoặc <strong>🗑️ Xóa</strong> để xóa khỏi hệ thống. Khi có yêu cầu mới, biểu tượng số màu đỏ sẽ hiện ngay trên thanh tiêu đề.
+            <strong>Quản lí, Đổi khối dạy / Môn dạy &amp; Xóa tài khoản Gmail:</strong>
+            Mở <strong>⚙️ Tab Tài khoản &amp; Cài đặt</strong> → mục <em>Quản trị người dùng</em>. Giáo viên tự chọn khối THCS/THPT &amp; môn để sử dụng ngay; Admin thấy toàn bộ danh sách và có quyền tích đổi khối/môn rồi bấm <strong>💾 Lưu môn &amp; khối</strong>, <strong>🚫 Khóa tài khoản</strong> hoặc <strong>🗑️ Xóa</strong>.
           </li>
           <li>
             <strong>Duyệt Hồ sơ đề Tổ chuyên môn trực tuyến:</strong>
             Trong mục <em>☁️ Hồ sơ đề trên Đám mây &amp; Duyệt Tổ chuyên môn</em>, bấm <strong>📂 Mở kiểm tra</strong> để xem trực tiếp Ma trận – Đặc tả – Đề gốc giáo viên gửi lên, sau đó bấm <strong>✅ Duyệt chốt in</strong> hoặc <strong>✏️ Nhận xét / Yêu cầu sửa</strong> gửi phản hồi ngay về máy giáo viên.
           </li>
           <li>
-            <strong>Kiểm duyệt câu hỏi ✅ Chuẩn Tổ:</strong>
-            Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, lọc trạng thái <em>📝 Bản nháp</em> để thẩm định các câu hỏi giáo viên mới đóng góp, sau đó bấm nút duyệt từng câu hoặc tích chọn nhiều câu rồi bấm <strong>✅ Duyệt Chuẩn Tổ hàng loạt</strong>.
+            <strong>Quản trị Ngân hàng câu hỏi dùng chung:</strong>
+            Câu hỏi giáo viên cập nhật ở <strong>Tab 6</strong> sẽ tự động vào kho dùng chung của môn tương ứng (không cần chờ duyệt). Admin vẫn có quyền chỉnh sửa, rà soát trùng lặp hoặc xóa các câu chưa đạt chuẩn ở bất kì môn nào.
           </li>
           <li>
             <strong>Phân công bổ sung ngân hàng:</strong>
-            Mở <strong>🗺️ Bản đồ độ phủ</strong> tại Tab 6 để xem các bài còn đỏ/vàng theo từng khối lớp và bấm <strong>Sao chép báo cáo Zalo</strong> gửi trực tiếp vào nhóm Tổ Toán – Tin.
+            Mở <strong>🗺️ Bản đồ độ phủ</strong> tại Tab 6 để xem các bài còn đỏ/vàng theo từng khối lớp và bấm <strong>Sao chép báo cáo Zalo</strong> gửi trực tiếp vào nhóm Tổ chuyên môn.
           </li>
         </ol>
         <div class="guide-quick-actions">
