@@ -790,7 +790,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   function openQuestionEditor(existingQ, onSaved) {
     if (existingQ && existingQ._source === 'cloud' && ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function' && !ExamApp.CloudBank.canModifyQuestion(existingQ)) {
-      ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể chỉnh sửa câu hỏi Đám mây này.', 'warn');
+      ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể chỉnh sửa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
       return;
     }
     const profile = ExamApp.Store.getActiveProfile();
@@ -1313,19 +1313,40 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
 
         if (isEdit && q._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(q)) {
-          ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể sửa câu hỏi Đám mây này.', 'warn');
+          ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể sửa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
           ExamApp.App.closeModal();
           return;
         }
+        // Tự động phân loại bổ sung Bài học, Chương, Mức độ, Mã năng lực nếu thầy/cô để trống
+        if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
+          const clsInfo = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(q);
+          if (clsInfo && clsInfo.prepared) {
+            if (!q.chapterId && clsInfo.prepared.chapterId) q.chapterId = clsInfo.prepared.chapterId;
+            if (!q.unitId && clsInfo.prepared.unitId) q.unitId = clsInfo.prepared.unitId;
+            if (!q.level && clsInfo.prepared.level) q.level = clsInfo.prepared.level;
+            if (!q.competency && clsInfo.prepared.competency) q.competency = clsInfo.prepared.competency;
+          }
+        }
+        // Kiểm tra trùng lặp với Ngân hàng câu hỏi dùng chung trước khi đồng bộ
+        let allowCloudPush = true;
+        if (!isEdit && ExamApp.CloudBank && typeof ExamApp.CloudBank.findSharedBankDuplicate === 'function') {
+          const dupHit = ExamApp.CloudBank.findSharedBankDuplicate(q, null, 0.80);
+          if (dupHit) {
+            const matchSnip = String((dupHit.match && dupHit.match.content) || '').replace(/\s+/g, ' ').slice(0, 140);
+            const proceed = confirm(`⚠️ Phát hiện câu hỏi ${dupHit.reason}:\n"${matchSnip}..."\n\nBấm OK nếu thầy/cô vẫn muốn lưu cục bộ (sẽ không đẩy trùng lên Ngân hàng câu hỏi dùng chung), hoặc Cancel để quay lại chỉnh sửa.`);
+            if (!proceed) return;
+            allowCloudPush = false;
+          }
+        }
         ExamApp.Store.upsertQuestion(q);
         ExamApp.App.closeModal();
-        if (ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
+        if (allowCloudPush && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
           if (ExamApp.CloudBank.canModifyQuestion(q)) {
             ExamApp.CloudBank.upsertCloudQuestion(q)
               .then(ok => {
-                if (ok) ExamApp.App.showToast('☁️ Đã tự động cập nhật vào Ngân hàng dùng chung cho giáo viên cùng môn!', 'success');
+                if (ok) ExamApp.App.showToast('☁️ Đã kiểm tra, phân loại & tự động cập nhật vào Ngân hàng câu hỏi dùng chung!', 'success');
               })
-              .catch(err => console.warn('Cloud sync question failed:', err));
+              .catch(err => console.warn('Shared bank sync question failed:', err));
           }
         }
         ExamApp.App.showToast(isEdit ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi mới vào Ngân hàng.', 'success');
@@ -1567,7 +1588,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return 'Vừa xong';
     };
     const body = batches.length === 0
-      ? '<div style="padding:20px;text-align:center;color:#64748b;">Chưa có lịch sử cập nhật Đám mây nào gần đây.</div>'
+      ? '<div style="padding:20px;text-align:center;color:#64748b;">Chưa có lịch sử cập nhật Ngân hàng câu hỏi dùng chung nào gần đây.</div>'
       : `<div class="cloud-batches-list" style="max-height:420px;overflow-y:auto;">
           ${batches.map(b => {
             const sName = b.subject === 'mixed' ? 'Nhiều môn' : (ExamApp.Presets.getSubjectName(b.subject) || b.subject);
@@ -1582,7 +1603,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>`;
           }).join('')}
         </div>`;
-    ExamApp.App.openModal(`🕒 Lịch sử cập nhật Ngân hàng Đám mây (${batches.length} đợt)`, body,
+    ExamApp.App.openModal(`🕒 Lịch sử cập nhật Ngân hàng câu hỏi dùng chung (${batches.length} đợt)`, body,
       '<button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>');
   }
 
@@ -1658,7 +1679,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (unbindDropdownDoc) { try { unbindDropdownDoc(); } catch (e) {} unbindDropdownDoc = null; }
 
     const cloudCnt = bank.filter(q => q && q._source === 'cloud').length;
-    const localUnsynced = bank.filter(q => q && q._source !== 'cloud').length;
+    const localUnsynced = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
+      ? ExamApp.CloudBank.getUnsyncedLocalQuestions().length
+      : bank.filter(q => q && q._source !== 'cloud').length;
     const st = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus)
       ? ExamApp.CloudBank.getStatus()
       : { isHttp: false, signedIn: false, user: null };
@@ -1678,19 +1701,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.innerHTML = `
       <div class="card bank-workspace-card" id="cloudBankPanel">
-        <!-- Header gọn gàng 1 dòng: Tiêu đề + trạng thái Cloud + 4 nhóm thao tác tinh gọn -->
+        <!-- Header gọn gàng 1 dòng: Tiêu đề + trạng thái Ngân hàng dùng chung + 4 nhóm thao tác tinh gọn -->
         <div class="bank-head-bar">
           <div class="bank-head-left">
             <div class="bank-title-row">
               <h3>Ngân hàng câu hỏi</h3>
               <span class="bank-count-pill" id="bankTotalCount">${bank.length}</span>
-              <span class="bank-sync-chip" id="bankCloudMiniStat" title="Mọi câu hỏi thêm/sửa tự động đồng bộ vào Ngân hàng dùng chung cho giáo viên cùng môn (không cần Tổ trưởng duyệt)">
+              <span class="bank-sync-chip" id="bankCloudMiniStat" title="Mọi câu hỏi thêm/sửa được kiểm tra trùng, phân loại Bài học/Mức độ rồi đồng bộ vào Ngân hàng câu hỏi dùng chung">
                 ${st.isHttp && st.signedIn
-                  ? `☁️ ${cloudCnt} dùng chung${localUnsynced > 0 ? ` · 💻 ${localUnsynced} cục bộ` : ' · Tự đồng bộ'}`
+                  ? `☁️ ${cloudCnt} dùng chung${localUnsynced > 0 ? ` · 💻 ${localUnsynced} cục bộ` : ' · Đã đồng bộ'}`
                   : `💻 ${bank.length} câu cục bộ`}
               </span>
               ${(st.isHttp && st.signedIn && localUnsynced > 0)
-                ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">☁️ Đồng bộ ${localUnsynced} câu lên kho chung</button>`
+                ? `<button type="button" class="btn btn-xs btn-success" id="btnSyncLocalToCloud">🛡️ Kiểm tra &amp; Đồng bộ ${localUnsynced} câu lên Ngân hàng dùng chung</button>`
                 : ''}
             </div>
           </div>
@@ -1741,7 +1764,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 <div class="bank-dd-sep"></div>
                 <button type="button" class="bank-dd-item" id="btnShowCloudHistory">
                   <span class="dd-ico">🕒</span>
-                  <span><strong>Lịch sử cập nhật Đám mây (${batches.length})</strong><small>Xem các đợt nhập PDF/Word gần đây của Tổ</small></span>
+                  <span><strong>Lịch sử cập nhật Ngân hàng dùng chung (${batches.length})</strong><small>Xem các đợt nhập PDF/Word gần đây của Tổ</small></span>
                 </button>
               </div>
             </div>
@@ -1804,7 +1827,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </select>
           <select class="form-control" id="fltSource">
             <option value="all" ${filters.source === 'all' ? 'selected' : ''}>Tất cả Nguồn câu hỏi</option>
-            <option value="cloud" ${filters.source === 'cloud' ? 'selected' : ''}>☁️ Dùng chung Đám mây</option>
+            <option value="cloud" ${filters.source === 'cloud' ? 'selected' : ''}>☁️ Ngân hàng dùng chung</option>
             <option value="seed" ${filters.source === 'seed' ? 'selected' : ''}>📦 Có sẵn trên web</option>
             <option value="local" ${filters.source === 'local' ? 'selected' : ''}>💻 Cục bộ trên máy</option>
           </select>
@@ -1908,7 +1931,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       const pills = [
         { id: 'all', label: 'Tất cả', count: cAll },
-        { id: 'cloud', label: '☁️ Dùng chung Đám mây', count: cCloud },
+        { id: 'cloud', label: '☁️ Ngân hàng dùng chung', count: cCloud },
         { id: 'unused', label: '🆕 Chưa ra đề', count: cUnused },
         { id: 'unassigned', label: '⚠️ Chưa gắn bài', count: cUnassigned },
         { id: 'starred', label: '⭐ Đánh dấu', count: cStarred }
@@ -1935,7 +1958,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (!chipsEl) return;
       const chips = [];
       if (filters.quick !== 'all') {
-        const qNames = { cloud: '☁️ Dùng chung Đám mây', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
+        const qNames = { cloud: '☁️ Ngân hàng dùng chung', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
         chips.push({ key: 'quick', label: qNames[filters.quick] || filters.quick });
       }
       if (filters.subject !== 'all') chips.push({ key: 'subject', label: `Môn: ${ExamApp.Presets.getSubjectName(filters.subject)}` });
@@ -1957,7 +1980,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         chips.push({ key: 'level', label: `Mức: ${lMap[filters.level] || filters.level}` });
       }
       if (filters.source !== 'all') {
-        const sMap = { cloud: '☁️ Dùng chung Đám mây', seed: '📦 Có sẵn trên web', local: '💻 Cục bộ' };
+        const sMap = { cloud: '☁️ Ngân hàng dùng chung', seed: '📦 Có sẵn trên web', local: '💻 Cục bộ' };
         chips.push({ key: 'source', label: sMap[filters.source] || filters.source });
       }
       if (filters.usage !== 'all') chips.push({ key: 'usage', label: filters.usage === 'unused' ? '🆕 Chưa ra đề' : '📅 Đã ra đề' });
@@ -2344,14 +2367,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const id = btn.getAttribute('data-id');
           const targetQ = ExamApp.Store.getQuestionById(id);
           if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(targetQ)) {
-            ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể xóa câu hỏi Đám mây này.', 'warn');
+            ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể xóa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
             return;
           }
           if (!confirm('Thầy có chắc chắn muốn xóa câu hỏi này khỏi Ngân hàng (và gỡ khỏi các đề đang dùng)?')) return;
           selectedIds.delete(id);
           if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && ExamApp.CloudBank.getStatus().signedIn) {
             ExamApp.CloudBank.deleteCloudQuestion(targetQ).catch(err => {
-              ExamApp.App.showToast('Lỗi xóa trên Đám mây: ' + err.message, 'error');
+              ExamApp.App.showToast('Lỗi xóa trên Ngân hàng dùng chung: ' + err.message, 'error');
             });
           }
           ExamApp.Store.deleteQuestion(id);
@@ -2698,22 +2721,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       reader.readAsText(file);
     });
 
-    // ================= CLOUD SYNC & AUTO MULTI-PDF DROPZONE =================
+    // ================= SHARED BANK SYNC & AUTO MULTI-PDF DROPZONE =================
     const btnSyncLocal = container.querySelector('#btnSyncLocalToCloud');
     if (btnSyncLocal) {
-      btnSyncLocal.addEventListener('click', async () => {
-        const oldTxt = btnSyncLocal.textContent;
-        btnSyncLocal.disabled = true;
-        btnSyncLocal.textContent = 'Đang đồng bộ...';
-        try {
-          const res = await ExamApp.CloudBank.syncUnsyncedLocalQuestions();
-          ExamApp.App.showToast(`Đã đẩy ${res.uploaded} câu lên Ngân hàng Đám mây${res.skipped > 0 ? ` (bỏ qua ${res.skipped} câu trùng)` : ''}!`, 'success');
-          render(container);
-        } catch (err) {
-          ExamApp.App.showToast(err.message || 'Lỗi đồng bộ Đám mây.', 'error');
-          btnSyncLocal.disabled = false;
-          btnSyncLocal.textContent = oldTxt;
-        }
+      btnSyncLocal.addEventListener('click', () => {
+        openSharedSyncReviewModal(null, {
+          fileName: 'Dong_bo_ngan_hang_dung_chung',
+          fileType: 'sync',
+          onSynced: () => render(container)
+        });
       });
     }
 
@@ -2778,7 +2794,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const cloudSt = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus) ? ExamApp.CloudBank.getStatus() : { signedIn: false };
             if (cloudSt.signedIn) {
               try {
-                if (progTxt) progTxt.textContent = `(${i + 1}/${files.length}) Đang đẩy ${res.questions.length} câu từ ${f.name} lên Đám mây...`;
+                if (progTxt) progTxt.textContent = `(${i + 1}/${files.length}) Đang kiểm tra trùng, phân loại & đẩy ${res.questions.length} câu từ ${f.name} lên Ngân hàng dùng chung...`;
                 const cRes = await ExamApp.CloudBank.uploadQuestions(res.questions, {
                   fileName: res.fileName,
                   fileType: res.fileType,
@@ -2787,9 +2803,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 });
                 totalCloudAdded += cRes.uploaded;
                 totalCloudSkipped += cRes.skipped;
-                logs.push(`✅ ${esc(res.statusMsg)} Lưu cục bộ +${det.added}, Đám mây +${cRes.uploaded}${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}.`);
+                const autoClsNote = cRes.autoClassified > 0 ? `, tự phân loại ${cRes.autoClassified}` : '';
+                logs.push(`✅ ${esc(res.statusMsg)} Lưu cục bộ +${det.added}, Ngân hàng dùng chung +${cRes.uploaded}${autoClsNote}${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}.`);
               } catch (cErr) {
-                logs.push(`⚠️ ${esc(res.statusMsg)} Đã lưu cục bộ +${det.added} nhưng lỗi Đám mây: ${esc(cErr.message)}.`);
+                logs.push(`⚠️ ${esc(res.statusMsg)} Đã lưu cục bộ +${det.added} nhưng lỗi Ngân hàng dùng chung: ${esc(cErr.message)}.`);
               }
             } else {
               cloudNotSignedIn = true;
@@ -2821,9 +2838,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return;
       }
 
-      const headLine = `<strong>Hoàn tất ${files.length} tệp:</strong> Nhận diện <strong>${totalParsed}</strong> câu · Thêm cục bộ <strong>+${totalLocalAdded}</strong>${totalLocalSkipped ? ` (bỏ qua ${totalLocalSkipped} trùng)` : ''}${!cloudNotSignedIn ? ` · Đám mây <strong>+${totalCloudAdded}</strong>${totalCloudSkipped ? ` (bỏ qua ${totalCloudSkipped} trùng)` : ''}` : ''}.`;
+      const headLine = `<strong>Hoàn tất ${files.length} tệp:</strong> Nhận diện <strong>${totalParsed}</strong> câu · Thêm cục bộ <strong>+${totalLocalAdded}</strong>${totalLocalSkipped ? ` (bỏ qua ${totalLocalSkipped} trùng)` : ''}${!cloudNotSignedIn ? ` · Ngân hàng dùng chung <strong>+${totalCloudAdded}</strong>${totalCloudSkipped ? ` (bỏ qua ${totalCloudSkipped} trùng)` : ''}` : ''}.`;
       autoPdfLastSummaryHtml = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"><div>${headLine}<div style="margin-top:4px;font-size:12px;color:#334155;">${logs.join('<br>')}</div></div><button type="button" class="btn btn-xs btn-outline" id="btnCloseAutoSummary" title="Ẩn thông báo">✕</button></div>`;
-      ExamApp.App.showToast(`Đã cập nhật +${totalLocalAdded} câu vào Ngân hàng${totalCloudAdded > 0 ? ` (Đám mây +${totalCloudAdded})` : ''}.`, totalLocalAdded > 0 || totalCloudAdded > 0 ? 'success' : 'info');
+      ExamApp.App.showToast(`Đã cập nhật +${totalLocalAdded} câu vào Ngân hàng${totalCloudAdded > 0 ? ` (Ngân hàng dùng chung +${totalCloudAdded})` : ''}.`, totalLocalAdded > 0 || totalCloudAdded > 0 ? 'success' : 'info');
       render(container);
     };
 
@@ -3564,7 +3581,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             subject: selSubject,
             grade: selGrade
           }).then(cRes => {
-            ExamApp.App.showToast(`Đã đẩy +${cRes.uploaded} câu lên Ngân hàng Đám mây${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}!`, 'success');
+            const autoClsNote = cRes && cRes.autoClassified > 0 ? ` · tự phân loại ${cRes.autoClassified}` : '';
+            ExamApp.App.showToast(`Đã kiểm tra & đồng bộ +${cRes.uploaded} câu lên Ngân hàng câu hỏi dùng chung${autoClsNote}${cRes.skipped ? ` (bỏ qua ${cRes.skipped} trùng)` : ''}!`, 'success');
           }).catch(err => {
             console.warn('Cloud upload from importer modal failed:', err);
           });
@@ -4247,7 +4265,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ExamApp.CloudBank.syncModifiedQuestions(mods, dels).then(res => {
         const total = (res && ((res.updated || 0) + (res.uploaded || 0) + (res.deleted || 0))) || 0;
         if (total > 0 && label) {
-          ExamApp.App.showToast(`☁️ Đã tự động đồng bộ ${total} cập nhật (${label}) lên Đám mây cho lần sử dụng tiếp theo!`, 'success');
+          ExamApp.App.showToast(`☁️ Đã tự động đồng bộ ${total} cập nhật (${label}) vào Ngân hàng câu hỏi dùng chung!`, 'success');
         }
       }).catch(() => {});
     }
@@ -4325,7 +4343,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const getSourceBadgeHtml = (q) => {
       if (q._source === 'cloud') {
-        return `<span class="badge badge-cloud">☁️ Đám mây${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`;
+        return `<span class="badge badge-cloud">☁️ Dùng chung${q.authorName ? ' · ' + esc(q.authorName) : ''}</span>`;
       }
       if (q._source === 'seed') return `<span class="badge badge-type">📦 Có sẵn trên web</span>`;
       return `<span class="badge badge-type">💻 Cục bộ</span>`;
@@ -4389,7 +4407,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ` : ''}
           </div>
           <div style="margin-top:6px;font-size:12px;color:#475569;">
-            💡 Khi xóa câu trùng đang dùng trong đề kiểm tra, hệ thống tự động trỏ sang <strong>câu được giữ lại</strong> để không làm hỏng đề. Mọi xóa/thay thế được <strong>tự động lưu &amp; đồng bộ Đám mây</strong> cho các lần sử dụng sau.
+            💡 Khi xóa câu trùng đang dùng trong đề kiểm tra, hệ thống tự động trỏ sang <strong>câu được giữ lại</strong> để không làm hỏng đề. Mọi xóa/thay thế được <strong>tự động lưu &amp; cập nhật vào Ngân hàng câu hỏi dùng chung</strong> cho các lần sử dụng sau.
           </div>
         </div>
 
@@ -4841,10 +4859,306 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     );
   }
 
+  // ================= HỘP THOẠI KIỂM TRA TRÙNG & PHÂN LOẠI TRƯỚC KHI ĐỒNG BỘ KHO DÙNG CHUNG =================
+  function openSharedSyncReviewModal(candidateQuestions, opts) {
+    const o = opts || {};
+    const esc = ExamApp.MathRenderer.escapeHtml;
+    const rawList = Array.isArray(candidateQuestions)
+      ? candidateQuestions
+      : ((ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
+          ? ExamApp.CloudBank.getUnsyncedLocalQuestions()
+          : []);
+
+    if (rawList.length === 0) {
+      ExamApp.App.showToast('Tất cả câu hỏi trong phạm vi của thầy/cô đã được đồng bộ lên Ngân hàng câu hỏi dùng chung!', 'info');
+      return;
+    }
+
+    if (!ExamApp.CloudBank || typeof ExamApp.CloudBank.inspectQuestionsForSharedSync !== 'function') {
+      ExamApp.App.showToast('Không tìm thấy bộ kiểm tra đồng bộ Ngân hàng dùng chung.', 'error');
+      return;
+    }
+
+    let report = ExamApp.CloudBank.inspectQuestionsForSharedSync(rawList, { minSimilarity: 0.80 });
+    let tabFilter = 'all'; // 'all' | 'ready' | 'duplicate' | 'warn'
+
+    const recomputeSummary = () => {
+      const s = { total: report.items.length, ready: 0, duplicate: 0, blocked: 0, invalid: 0, autoClassified: 0, withWarnings: 0, selected: 0 };
+      report.items.forEach(it => {
+        if (it.status === 'ready') s.ready++;
+        else if (it.status === 'duplicate') s.duplicate++;
+        else if (it.status === 'blocked') s.blocked++;
+        else s.invalid++;
+        if (it.autoClassified) s.autoClassified++;
+        if (it.issues && it.issues.length > 0) s.withWarnings++;
+        if (it.selected) s.selected++;
+      });
+      report.summary = s;
+      return s;
+    };
+    recomputeSummary();
+
+    const buildBody = () => {
+      const s = recomputeSummary();
+      const visibleItems = report.items.filter(it => {
+        if (tabFilter === 'ready') return it.status === 'ready';
+        if (tabFilter === 'duplicate') return it.status === 'duplicate';
+        if (tabFilter === 'warn') return (it.issues && it.issues.length > 0) || it.status === 'blocked' || it.status === 'invalid';
+        return true;
+      });
+
+      const typeLbl = { mcq: 'NLC', tf: 'Đ/S', short: 'TLN', essay: 'TL' };
+      const rowsHtml = visibleItems.length === 0
+        ? `<div style="padding:18px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">Không có câu hỏi nào trong mục lọc này.</div>`
+        : visibleItems.map(it => {
+            const q = it.prepared || {};
+            const isDup = it.status === 'duplicate';
+            const isBlocked = it.status === 'blocked' || it.status === 'invalid';
+            const rowBg = isDup ? '#fff7ed' : (isBlocked ? '#fef2f2' : (it.issues.length > 0 ? '#fefce8' : '#ffffff'));
+            const borderCol = isDup ? '#fdba74' : (isBlocked ? '#fca5a5' : (it.issues.length > 0 ? '#fde047' : '#e2e8f0'));
+            const snip = String(q.content || '').replace(/\s+/g, ' ').trim();
+            const shortSnip = snip.length > 150 ? snip.slice(0, 150) + '…' : snip;
+            const unitSelVal = (q.chapterId && q.unitId) ? `${q.chapterId}|${q.unitId}` : '';
+
+            return `<div class="presync-row" data-idx="${it.index}" style="border:1px solid ${borderCol};background:${rowBg};border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+              <div style="display:flex;align-items:flex-start;gap:8px;">
+                <input type="checkbox" class="chk-presync-item" data-idx="${it.index}" ${it.selected ? 'checked' : ''} ${isBlocked ? 'disabled' : ''} style="margin-top:3px;">
+                <div style="min-width:0;flex:1;">
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
+                    <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(q.subject))} ${q.grade || ''}</span>
+                    <span class="badge badge-type">${typeLbl[q.type] || q.type}</span>
+                    ${isDup
+                      ? `<span class="badge badge-vd">🔁 ${esc(it.duplicateOf ? it.duplicateOf.reason : 'Trùng nội dung')}</span>`
+                      : (isBlocked
+                          ? '<span class="badge badge-vd">🚫 Không hợp lệ / Ngoài phạm vi</span>'
+                          : '<span class="badge badge-biet">✅ Sẵn sàng</span>')}
+                    ${it.autoClassified ? '<span class="badge badge-cloud">🧭 Đã tự phân loại</span>' : ''}
+                    ${(it.issues || []).map(iss => `<span class="badge badge-hieu">⚠️ ${esc(iss)}</span>`).join('')}
+                  </div>
+                  <div style="font-size:12.5px;color:#0f172a;line-height:1.4;margin-bottom:6px;">${esc(shortSnip || '(Trống)')}</div>
+                  ${isDup && it.duplicateOf ? `
+                    <div style="font-size:11.5px;color:#9a3412;background:#ffedd5;border:1px solid #fed7aa;padding:5px 8px;border-radius:6px;margin-bottom:6px;">
+                      <strong>Khớp câu đã có${it.duplicateOf.authorName ? ` (${esc(it.duplicateOf.authorName)})` : ''}:</strong>
+                      "${esc(String(it.duplicateOf.content || '').slice(0, 160))}${String(it.duplicateOf.content || '').length > 160 ? '…' : ''}"
+                    </div>
+                  ` : ''}
+                  ${!isBlocked ? `
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                      <label style="font-size:11.5px;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+                        Bài học:
+                        <select class="form-control presync-unit-sel" data-idx="${it.index}" style="max-width:260px;font-size:11.5px;padding:2px 6px;">
+                          ${buildUnitOptionsForPair(q.subject, q.grade, unitSelVal, { val: '', text: '-- Chưa gắn bài học --' })}
+                        </select>
+                      </label>
+                      <label style="font-size:11.5px;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+                        Mức độ:
+                        <select class="form-control presync-level-sel" data-idx="${it.index}" style="width:auto;font-size:11.5px;padding:2px 6px;">
+                          <option value="biet" ${q.level === 'biet' ? 'selected' : ''}>Biết</option>
+                          <option value="hieu" ${q.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
+                          <option value="vd" ${q.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
+                        </select>
+                      </label>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </div>`;
+          }).join('');
+
+      return `
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#1e3a8a;margin-bottom:10px;line-height:1.45;">
+          <strong>🛡️ Hệ thống đã kiểm tra trước khi đồng bộ lên Ngân hàng câu hỏi dùng chung:</strong>
+          tự động đối chiếu trùng lặp nội dung (≥ 80% với kho dùng chung &amp; trong cùng đợt) và tự động phân loại đúng <strong>Bài học, Chương, Mức độ nhận thức</strong>. Thầy/cô có thể chỉnh nhanh hoặc dùng AI phân loại sâu trước khi bấm Xác nhận.
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;text-align:center;">
+          <div style="padding:7px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+            <div style="font-size:11px;color:#166534;">Sẵn sàng đồng bộ</div>
+            <strong style="font-size:16px;color:#15803d;">${s.ready}</strong>
+          </div>
+          <div style="padding:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">
+            <div style="font-size:11px;color:#1d4ed8;">Đã tự phân loại</div>
+            <strong style="font-size:16px;color:#1e40af;">${s.autoClassified}</strong>
+          </div>
+          <div style="padding:7px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;">
+            <div style="font-size:11px;color:#9a3412;">Trùng (tự bỏ qua)</div>
+            <strong style="font-size:16px;color:#c2410c;">${s.duplicate}</strong>
+          </div>
+          <div style="padding:7px;background:#fefce8;border:1px solid #fde047;border-radius:8px;">
+            <div style="font-size:11px;color:#854d0e;">Cần kiểm tra thêm</div>
+            <strong style="font-size:16px;color:#a16207;">${s.withWarnings + s.blocked + s.invalid}</strong>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="btn-group" style="gap:5px;">
+            <button type="button" class="btn btn-xs ${tabFilter === 'all' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="all">Tất cả (${s.total})</button>
+            <button type="button" class="btn btn-xs ${tabFilter === 'ready' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="ready">✅ Sẵn sàng (${s.ready})</button>
+            <button type="button" class="btn btn-xs ${tabFilter === 'duplicate' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="duplicate">🔁 Bị trùng (${s.duplicate})</button>
+            <button type="button" class="btn btn-xs ${tabFilter === 'warn' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="warn">⚠️ Lưu ý (${s.withWarnings + s.blocked + s.invalid})</button>
+          </div>
+          <button type="button" class="btn btn-xs btn-warning" id="btnPreSyncAiClassify">🤖 AI phân loại lại Bài học &amp; Mức độ</button>
+        </div>
+
+        <div style="max-height:380px;overflow-y:auto;padding-right:4px;">${rowsHtml}</div>
+      `;
+    };
+
+    const buildFooter = () => {
+      const selCnt = recomputeSummary().selected;
+      return `
+        <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSharedSync" ${selCnt === 0 ? 'disabled' : ''}>
+          ☁️ Xác nhận đồng bộ ${selCnt} câu lên Ngân hàng câu hỏi dùng chung
+        </button>
+      `;
+    };
+
+    const bind = (modal) => {
+      const refreshModal = () => {
+        modal.querySelector('#modalBody').innerHTML = buildBody();
+        modal.querySelector('#modalFooter').innerHTML = buildFooter();
+        bind(modal);
+      };
+
+      modal.querySelectorAll('.btn-presync-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabFilter = btn.getAttribute('data-tab') || 'all';
+          refreshModal();
+        });
+      });
+
+      modal.querySelectorAll('.chk-presync-item').forEach(chk => {
+        chk.addEventListener('change', () => {
+          const idx = Number(chk.getAttribute('data-idx'));
+          const hit = report.items.find(x => x.index === idx);
+          if (hit) hit.selected = chk.checked;
+          const confirmBtn = modal.querySelector('#btnConfirmSharedSync');
+          const selCnt = recomputeSummary().selected;
+          if (confirmBtn) {
+            confirmBtn.disabled = selCnt === 0;
+            confirmBtn.textContent = `☁️ Xác nhận đồng bộ ${selCnt} câu lên Ngân hàng câu hỏi dùng chung`;
+          }
+        });
+      });
+
+      modal.querySelectorAll('.presync-unit-sel').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const idx = Number(sel.getAttribute('data-idx'));
+          const hit = report.items.find(x => x.index === idx);
+          if (!hit || !hit.prepared) return;
+          const val = sel.value || '';
+          if (val.includes('|')) {
+            const [cid, uid] = val.split('|');
+            hit.prepared.chapterId = cid;
+            hit.prepared.unitId = uid;
+            hit.issues = (hit.issues || []).filter(msg => !msg.includes('Bài học'));
+          } else {
+            hit.prepared.chapterId = '';
+            hit.prepared.unitId = '';
+          }
+        });
+      });
+
+      modal.querySelectorAll('.presync-level-sel').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const idx = Number(sel.getAttribute('data-idx'));
+          const hit = report.items.find(x => x.index === idx);
+          if (hit && hit.prepared) hit.prepared.level = sel.value;
+        });
+      });
+
+      const aiBtn = modal.querySelector('#btnPreSyncAiClassify');
+      if (aiBtn) {
+        aiBtn.addEventListener('click', () => {
+          const targets = report.items.filter(it => it.status === 'ready').map(it => it.prepared);
+          if (targets.length === 0) {
+            ExamApp.App.showToast('Không có câu hỏi sẵn sàng nào để AI phân loại.', 'warn');
+            return;
+          }
+          ExamApp.App.ensureAiKeyOrPrompt(async () => {
+            aiBtn.disabled = true;
+            aiBtn.textContent = `🤖 AI đang phân loại ${targets.length} câu...`;
+            try {
+              const firstSubj = targets[0].subject || 'all';
+              const firstGrade = targets[0].grade || 'all';
+              const classified = await ExamApp.GeminiAI.classifyQuestionLevels(targets, firstSubj, firstGrade);
+              const updated = applyAiClassificationResults(targets, classified);
+              report.items.forEach(it => {
+                if (it.status === 'ready' && it.prepared && it.prepared.unitId) {
+                  it.autoClassified = true;
+                  it.issues = (it.issues || []).filter(msg => !msg.includes('Bài học'));
+                }
+              });
+              ExamApp.App.showToast(`🤖 AI đã phân loại lại Bài học & Mức độ cho ${updated} câu hỏi!`, 'success');
+              refreshModal();
+            } catch (err) {
+              ExamApp.App.showToast('Lỗi AI phân loại: ' + err.message, 'error');
+              aiBtn.disabled = false;
+              aiBtn.textContent = '🤖 AI phân loại lại Bài học & Mức độ';
+            }
+          });
+        });
+      }
+
+      const confirmBtn = modal.querySelector('#btnConfirmSharedSync');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', async () => {
+          const chosenItems = report.items.filter(it => it.selected && it.prepared);
+          if (chosenItems.length === 0) {
+            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để đồng bộ.', 'warn');
+            return;
+          }
+          // Áp dụng các phân loại Bài học / Mức độ vừa kiểm tra ngược về bản cục bộ trước khi đẩy
+          chosenItems.forEach(it => {
+            if (it.original && typeof it.original === 'object') {
+              it.original.chapterId = it.prepared.chapterId || '';
+              it.original.unitId = it.prepared.unitId || '';
+              it.original.level = it.prepared.level || 'hieu';
+              it.original.competency = it.prepared.competency || it.original.competency || '';
+              it.original.approvalStatus = 'approved';
+            }
+          });
+          if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu...`;
+          try {
+            const payloadList = chosenItems.map(it => it.prepared);
+            const res = await ExamApp.CloudBank.uploadQuestions(payloadList, {
+              fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
+              fileType: o.fileType || 'sync',
+              grade: 0
+            });
+            const totalDupSkipped = report.summary.duplicate + (res.duplicatesSkipped || 0);
+            ExamApp.App.closeModal();
+            ExamApp.App.showToast(
+              `☁️ Đã đồng bộ +${res.uploaded} câu lên Ngân hàng câu hỏi dùng chung${totalDupSkipped > 0 ? ` (đã lọc bỏ ${totalDupSkipped} câu trùng)` : ''}!`,
+              'success'
+            );
+            if (typeof o.onSynced === 'function') o.onSynced(res);
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi đồng bộ Ngân hàng dùng chung: ' + err.message, 'error');
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = `☁️ Xác nhận đồng bộ ${chosenItems.length} câu lên Ngân hàng câu hỏi dùng chung`;
+          }
+        });
+      }
+    };
+
+    ExamApp.App.openModal(
+      '🛡️ Kiểm tra trùng lặp & Phân loại trước khi đồng bộ lên Ngân hàng câu hỏi dùng chung',
+      buildBody(),
+      buildFooter(),
+      bind
+    );
+  }
+
   ExamApp.UI.Bank = {
     render,
     renderQuestionCard,
     openQuestionEditor,
+    openSharedSyncReviewModal,
     openBankFileImporterModal,
     openAiReviewBankModal,
     openDuplicateReviewBankModal,

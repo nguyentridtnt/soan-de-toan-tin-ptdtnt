@@ -292,7 +292,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const state = ExamApp.Store.getState();
     const bank = state.questionBank || [];
     const profiles = state.profiles || [];
-    const localUnsynced = bank.filter(q => q && q._source !== 'cloud').length;
+    const localUnsynced = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
+      ? ExamApp.CloudBank.getUnsyncedLocalQuestions().length
+      : bank.filter(q => q && q._source !== 'cloud').length;
     const cst = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
       ? ExamApp.CloudBank.getStatus()
       : { isHttp: false, signedIn: false, user: null, cloudCount: 0, databaseId: 'soan-de-bank-db' };
@@ -313,12 +315,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.innerHTML = `
       <div class="account-grid-2">
-        <!-- Card 1: Tài khoản Gmail & Đám mây -->
+        <!-- Card 1: Tài khoản Gmail & Ngân hàng câu hỏi dùng chung -->
         <div class="card" style="margin-bottom:0;">
           <div class="card-header">
             <div>
-              <h3>🔐 Tài khoản Gmail &amp; Đám mây</h3>
-              <p class="card-subtitle">Đăng nhập, đăng xuất và đồng bộ Ngân hàng câu hỏi Đám mây dùng chung.</p>
+              <h3>🔐 Tài khoản Gmail &amp; Ngân hàng dùng chung</h3>
+              <p class="card-subtitle">Đăng nhập, đăng xuất và đồng bộ câu hỏi lên Ngân hàng câu hỏi dùng chung theo môn.</p>
             </div>
             ${cst.signedIn && u
               ? `<span class="badge ${u.isAdmin ? 'badge-cloud' : 'badge-biet'}">${u.isAdmin ? '👑 Quản trị viên' : '✓ Đang hoạt động'}</span>`
@@ -341,19 +343,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;font-size:12.5px;">
               <div style="padding:8px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;">
-                <div style="color:#0369a1;font-size:11.5px;">Câu hỏi trên Đám mây</div>
+                <div style="color:#0369a1;font-size:11.5px;">Ngân hàng câu hỏi dùng chung</div>
                 <strong style="font-size:16px;color:#0c4a6e;">${cst.cloudCount || 0} câu</strong>
               </div>
               <div style="padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-                <div style="color:#475569;font-size:11.5px;">Cục bộ / Có sẵn chưa đẩy</div>
+                <div style="color:#475569;font-size:11.5px;">Chưa đồng bộ lên kho chung</div>
                 <strong style="font-size:16px;color:#0f172a;">${localUnsynced} câu</strong>
               </div>
             </div>
             <div style="font-size:12px;color:#64748b;margin-bottom:12px;">
-              Cơ sở dữ liệu: <code>${esc(cst.databaseId || 'soan-de-bank-db')}</code> · Mọi cập nhật câu hỏi tự động đồng bộ cho lần dùng sau.
+              Cơ sở dữ liệu: <code>${esc(cst.databaseId || 'soan-de-bank-db')}</code> · Trước khi đồng bộ sẽ tự động kiểm tra trùng nội dung và phân loại đúng Bài học, Mức độ.
             </div>
             <div class="btn-group">
-              <button type="button" class="btn btn-primary btn-sm" id="btnAccSyncCloud" ${localUnsynced === 0 ? 'disabled' : ''}>☁️ Đồng bộ ${localUnsynced} câu lên Đám mây</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAccSyncCloud" ${localUnsynced === 0 ? 'disabled' : ''}>🛡️ Kiểm tra &amp; Đồng bộ ${localUnsynced} câu lên Ngân hàng dùng chung</button>
               <button type="button" class="btn btn-soft btn-sm" id="btnAccSwitchAccount">🔄 Đổi tài khoản Gmail</button>
               <button type="button" class="btn btn-danger btn-sm" id="btnAccSignOut">🚪 Đăng xuất</button>
             </div>
@@ -361,7 +363,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div style="padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;color:#475569;margin-bottom:12px;line-height:1.55;">
               ${cst.isHttp
                 ? 'Bạn chưa đăng nhập tài khoản Gmail. Hãy bấm nút bên dưới để đăng nhập.'
-                : 'Ứng dụng đang mở trực tiếp dưới dạng file ngoại tuyến (<code>file://</code>). Để đăng nhập Gmail và đồng bộ Ngân hàng Đám mây, hãy mở đường dẫn web HTTPS.'}
+                : 'Ứng dụng đang mở trực tiếp dưới dạng file ngoại tuyến (<code>file://</code>). Để đăng nhập Gmail và đồng bộ Ngân hàng câu hỏi dùng chung, hãy mở đường dẫn web HTTPS.'}
             </div>
             ${cst.isHttp ? '<button type="button" class="btn btn-primary btn-sm" id="btnAccSignIn">🔑 Đăng nhập bằng Gmail</button>' : ''}
           `}
@@ -479,12 +481,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnSyncCloud = container.querySelector('#btnAccSyncCloud');
     if (btnSyncCloud) {
       btnSyncCloud.addEventListener('click', async () => {
+        if (ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.openSharedSyncReviewModal === 'function') {
+          ExamApp.UI.Bank.openSharedSyncReviewModal(null, {
+            fileName: 'Dong_bo_ngan_hang_dung_chung',
+            fileType: 'sync',
+            onSynced: () => render(container)
+          });
+          return;
+        }
         const oldTxt = btnSyncCloud.textContent;
         btnSyncCloud.disabled = true;
-        btnSyncCloud.textContent = 'Đang đồng bộ lên Đám mây...';
+        btnSyncCloud.textContent = 'Đang kiểm tra & đồng bộ...';
         try {
           const res = await ExamApp.CloudBank.syncUnsyncedLocalQuestions();
-          ExamApp.App.showToast(`Đã đồng bộ +${res.uploaded || 0} câu mới lên Đám mây (bỏ qua ${res.skipped || 0} câu trùng).`, 'success');
+          ExamApp.App.showToast(`☁️ Đã đồng bộ +${res.uploaded || 0} câu lên Ngân hàng câu hỏi dùng chung (bỏ qua ${res.skipped || 0} câu trùng).`, 'success');
           render(container);
         } catch (err) {
           ExamApp.App.showToast('Lỗi đồng bộ: ' + err.message, 'error');

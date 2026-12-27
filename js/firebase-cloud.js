@@ -1170,7 +1170,7 @@ window.ExamApp = window.ExamApp || {};
     `;
     if (ExamApp.App && typeof ExamApp.App.openModal === 'function') {
       ExamApp.App.openModal(
-        'Đăng nhập Google cho Ngân hàng Đám mây',
+        'Đăng nhập Google cho Ngân hàng câu hỏi dùng chung',
         html,
         '<button type="button" class="btn btn-outline" onclick="ExamApp.App.closeModal()">Đóng</button>'
       );
@@ -1180,7 +1180,7 @@ window.ExamApp = window.ExamApp || {};
   async function signIn() {
     if (!isHttpProtocol()) {
       if (ExamApp.App) {
-        ExamApp.App.showToast('Tính năng Ngân hàng Đám mây chỉ hoạt động khi mở qua web (HTTPS / localhost).', 'warn');
+        ExamApp.App.showToast('Tính năng Ngân hàng câu hỏi dùng chung chỉ hoạt động khi mở qua web (HTTPS / localhost).', 'warn');
       }
       return null;
     }
@@ -1249,18 +1249,312 @@ window.ExamApp = window.ExamApp || {};
     emit();
   }
 
+  // ================= KIỂM TRA TRÙNG & PHÂN LOẠI TRƯỚC KHI ĐỒNG BỘ KHO DÙNG CHUNG =================
+  function resolveCurriculumUnit(subject, grade, unitId) {
+    if (!unitId || !ExamApp.Store || typeof ExamApp.Store.getCurriculumBySubjectGrade !== 'function') return null;
+    const chaps = ExamApp.Store.getCurriculumBySubjectGrade(subject, Number(grade)) || [];
+    for (const ch of chaps) {
+      const units = Array.isArray(ch && ch.units) ? ch.units : [];
+      for (const u of units) {
+        if (u && u.id === unitId) {
+          return {
+            chapterId: ch.id || '',
+            chapterName: ch.name || '',
+            unitId: u.id,
+            unitName: u.name || ''
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  function autoClassifyQuestionForSharedBank(rawQ) {
+    const base = rawQ ? Object.assign({}, rawQ) : {};
+    const subj = VALID_SUBJECTS.has(base.subject) ? base.subject : 'math';
+    let grade = parseInt(base.grade, 10);
+    if (isNaN(grade) || grade < 6 || grade > 12) grade = 12;
+    const qtype = VALID_TYPES.has(base.type) ? base.type : 'mcq';
+    base.subject = subj;
+    base.grade = grade;
+    base.type = qtype;
+    base.approvalStatus = 'approved';
+
+    let unitInfo = resolveCurriculumUnit(subj, grade, base.unitId);
+    const hasValidLevel = VALID_LEVELS.has(base.level);
+    const hasComp = Boolean(String(base.competency || '').trim());
+    const tfNeedsMeta = qtype === 'tf' && Array.isArray(base.tfItems)
+      && base.tfItems.some(it => !it || !VALID_LEVELS.has(it.level) || !String(it.competency || '').trim());
+
+    let autoClassified = false;
+    if ((!unitInfo || !base.chapterId || !hasValidLevel || !hasComp || tfNeedsMeta)
+      && ExamApp.ExamImporter && typeof ExamApp.ExamImporter.classifyQuestionsOffline === 'function'
+      && String(base.content || '').trim()) {
+      try {
+        const fakeProf = { meta: { subject: subj, grade, semester: 'all', itTrack: 'ICT' } };
+        const resArr = ExamApp.ExamImporter.classifyQuestionsOffline([base], fakeProf);
+        const cls = Array.isArray(resArr) && resArr[0] ? resArr[0] : null;
+        if (cls) {
+          if (!unitInfo && cls.unitId && cls.unitId !== 'custom_u1') {
+            base.chapterId = cls.chapterId || base.chapterId || '';
+            base.unitId = cls.unitId;
+            unitInfo = resolveCurriculumUnit(subj, grade, base.unitId) || {
+              chapterId: cls.chapterId || '',
+              chapterName: cls.chapterName || '',
+              unitId: cls.unitId,
+              unitName: cls.unitName || ''
+            };
+            autoClassified = true;
+          } else if (unitInfo && !base.chapterId && unitInfo.chapterId) {
+            base.chapterId = unitInfo.chapterId;
+            autoClassified = true;
+          }
+          if (!hasValidLevel && VALID_LEVELS.has(cls.level)) {
+            base.level = cls.level;
+            autoClassified = true;
+          }
+          if (!hasComp && cls.competency) {
+            base.competency = cls.competency;
+            autoClassified = true;
+          }
+          if (qtype === 'tf' && Array.isArray(cls.tfItems) && cls.tfItems.length === 4 && tfNeedsMeta) {
+            base.tfItems = cls.tfItems;
+            autoClassified = true;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!VALID_LEVELS.has(base.level)) {
+      base.level = 'hieu';
+      autoClassified = true;
+    }
+    if (!String(base.competency || '').trim() && ExamApp.Presets && typeof ExamApp.Presets.getDefaultCompCode === 'function') {
+      base.competency = ExamApp.Presets.getDefaultCompCode(subj);
+      autoClassified = true;
+    }
+    if (unitInfo && !base.chapterId && unitInfo.chapterId) {
+      base.chapterId = unitInfo.chapterId;
+    }
+
+    return { prepared: base, autoClassified, unitInfo };
+  }
+
+  function findSharedBankDuplicate(q, extraPool, minSim) {
+    if (!q || !String(q.content || '').trim()) return null;
+    const threshold = typeof minSim === 'number' ? minSim : 0.80;
+    const candSubj = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
+    const candType = VALID_TYPES.has(q.type) ? q.type : 'mcq';
+    const candSig = computeLocalSig(Object.assign({}, q, { subject: candSubj, type: candType }));
+    const simFn = (ExamApp.Store && typeof ExamApp.Store.computeQuestionSimilarity === 'function')
+      ? ExamApp.Store.computeQuestionSimilarity
+      : null;
+
+    let bestMatch = null;
+    let bestSim = 0;
+    let bestScope = 'shared';
+
+    const checkList = (iterable, scopeTag) => {
+      if (!iterable) return;
+      for (const refQ of iterable) {
+        if (!refQ || !refQ.content) continue;
+        if (q.id && refQ.id && q.id === refQ.id) continue;
+        const refSubj = VALID_SUBJECTS.has(refQ.subject) ? refQ.subject : 'math';
+        const refType = VALID_TYPES.has(refQ.type) ? refQ.type : 'mcq';
+        const refSig = computeLocalSig(Object.assign({}, refQ, { subject: refSubj, type: refType }));
+        if (refSig === candSig) {
+          bestMatch = refQ;
+          bestSim = 1;
+          bestScope = scopeTag;
+          return true;
+        }
+        if (simFn && refSubj === candSubj && refType === candType) {
+          const sim = simFn(q, refQ);
+          if (sim >= threshold && sim > bestSim) {
+            bestSim = sim;
+            bestMatch = refQ;
+            bestScope = scopeTag;
+          }
+        }
+      }
+      return false;
+    };
+
+    let hitExactShared = checkList(cloudDocsById.values(), 'shared');
+    if (!hitExactShared && ExamApp.Store && typeof ExamApp.Store.getState === 'function') {
+      const storeBank = ExamApp.Store.getState().questionBank || [];
+      const cachedShared = storeBank.filter(x => x && x._source === 'cloud' && (!x.id || !cloudDocsById.has(x.id)));
+      if (cachedShared.length > 0) {
+        hitExactShared = checkList(cachedShared, 'shared');
+      }
+    }
+    if (!hitExactShared && Array.isArray(extraPool) && extraPool.length > 0) {
+      checkList(extraPool, 'batch');
+    }
+
+    if (!bestMatch) return null;
+    const pct = Math.round(bestSim * 100);
+    const scopeLbl = bestScope === 'batch' ? 'trong cùng đợt đồng bộ' : 'trong Ngân hàng dùng chung';
+    return {
+      match: bestMatch,
+      similarity: bestSim,
+      scope: bestScope,
+      reason: bestSim >= 0.999 ? `Trùng hoàn toàn (100%) ${scopeLbl}` : `Trùng nội dung (${pct}%) ${scopeLbl}`
+    };
+  }
+
+  function checkSubjPerm(s) {
+    return (ExamApp.CloudBank && typeof ExamApp.CloudBank.isSubjectAllowed === 'function')
+      ? ExamApp.CloudBank.isSubjectAllowed(s)
+      : isSubjectAllowed(s);
+  }
+
+  function checkGradePerm(g) {
+    return (ExamApp.CloudBank && typeof ExamApp.CloudBank.isGradeAllowed === 'function')
+      ? ExamApp.CloudBank.isGradeAllowed(g)
+      : isGradeAllowed(g);
+  }
+
+  function getUnsyncedLocalQuestions() {
+    if (!ExamApp.Store) return [];
+    const bank = ExamApp.Store.getState().questionBank || [];
+    return bank.filter(q => {
+      if (!q || q._source === 'cloud') return false;
+      const s = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
+      let gr = parseInt(q.grade, 10);
+      if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;
+      return checkSubjPerm(s) && checkGradePerm(gr);
+    });
+  }
+
+  function inspectQuestionsForSharedSync(questions, opts) {
+    const o = opts || {};
+    const minSim = typeof o.minSimilarity === 'number' ? o.minSimilarity : 0.80;
+    const sourceList = Array.isArray(questions) ? questions : getUnsyncedLocalQuestions();
+    const acceptedPool = [];
+    const items = [];
+    const summary = {
+      total: sourceList.length,
+      ready: 0,
+      duplicate: 0,
+      blocked: 0,
+      invalid: 0,
+      autoClassified: 0,
+      withWarnings: 0
+    };
+
+    sourceList.forEach((rawQ, idx) => {
+      if (!rawQ || !String(rawQ.content || '').trim()) {
+        summary.invalid++;
+        items.push({
+          index: idx,
+          original: rawQ,
+          prepared: rawQ || {},
+          status: 'invalid',
+          selected: false,
+          autoClassified: false,
+          chapterName: '',
+          unitName: '',
+          duplicateOf: null,
+          issues: ['Thiếu nội dung câu hỏi']
+        });
+        return;
+      }
+
+      const { prepared, autoClassified, unitInfo } = autoClassifyQuestionForSharedBank(rawQ);
+      const issues = [];
+      if (!checkSubjPerm(prepared.subject) || !checkGradePerm(prepared.grade)) {
+        summary.blocked++;
+        const sLbl = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjectsLabel === 'function')
+          ? ExamApp.CloudBank.getAllowedSubjectsLabel()
+          : getAllowedSubjectsLabel();
+        const lLbl = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedLevelsLabel === 'function')
+          ? ExamApp.CloudBank.getAllowedLevelsLabel()
+          : getAllowedLevelsLabel();
+        items.push({
+          index: idx,
+          original: rawQ,
+          prepared,
+          status: 'blocked',
+          selected: false,
+          autoClassified,
+          chapterName: unitInfo ? unitInfo.chapterName : '',
+          unitName: unitInfo ? unitInfo.unitName : '',
+          duplicateOf: null,
+          issues: [`Ngoài phạm vi phân quyền (${sLbl} · ${lLbl})`]
+        });
+        return;
+      }
+
+      if (!unitInfo) issues.push('Chưa gắn đúng Bài học theo chương trình');
+      if (prepared.type === 'mcq') {
+        const optsArr = Array.isArray(prepared.options) ? prepared.options : [];
+        if (optsArr.filter(x => String(x || '').trim()).length < 4) issues.push('Trắc nghiệm còn thiếu phương án A–D');
+        if (!/^[A-D]$/i.test(String(prepared.answer || '').trim())) issues.push('Chưa rõ đáp án đúng A–D');
+      } else if (prepared.type === 'tf') {
+        const tfArr = Array.isArray(prepared.tfItems) ? prepared.tfItems : [];
+        if (tfArr.length < 4 || tfArr.some(it => !it || !String(it.text || '').trim())) issues.push('Câu Đúng–Sai chưa đủ 4 ý a–d');
+      } else if (prepared.type === 'short') {
+        if (!String(prepared.answer || '').trim()) issues.push('Câu Trả lời ngắn chưa có đáp án');
+      }
+
+      const dupHit = findSharedBankDuplicate(prepared, acceptedPool, minSim);
+      if (dupHit) {
+        summary.duplicate++;
+        items.push({
+          index: idx,
+          original: rawQ,
+          prepared,
+          status: 'duplicate',
+          selected: false,
+          autoClassified,
+          chapterName: unitInfo ? unitInfo.chapterName : '',
+          unitName: unitInfo ? unitInfo.unitName : '',
+          duplicateOf: {
+            id: dupHit.match.id || '',
+            content: safeStr(dupHit.match.content || '', 260),
+            authorName: dupHit.match.authorName || '',
+            similarity: dupHit.similarity,
+            reason: dupHit.reason
+          },
+          issues
+        });
+        return;
+      }
+
+      if (autoClassified) summary.autoClassified++;
+      if (issues.length > 0) summary.withWarnings++;
+      summary.ready++;
+      acceptedPool.push(prepared);
+      items.push({
+        index: idx,
+        original: rawQ,
+        prepared,
+        status: 'ready',
+        selected: true,
+        autoClassified,
+        chapterName: unitInfo ? unitInfo.chapterName : '',
+        unitName: unitInfo ? unitInfo.unitName : '',
+        duplicateOf: null,
+        issues
+      });
+    });
+
+    return { items, summary };
+  }
+
   async function uploadQuestions(questions, batchMeta) {
     if (!Array.isArray(questions) || questions.length === 0) {
-      return { uploaded: 0, skipped: 0, total: 0, batchId: '' };
+      return { uploaded: 0, skipped: 0, duplicatesSkipped: 0, autoClassified: 0, total: 0, batchId: '' };
     }
     await init();
-    if (!sdk) throw new Error('Không thể kết nối Firebase Firestore.');
+    if (!sdk) throw new Error('Không thể kết nối Ngân hàng câu hỏi dùng chung (Firebase Firestore).');
     if (!currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true) {
       const user = await signIn();
       if (!user) throw new Error('Đã hủy đăng nhập Google — câu hỏi vẫn được lưu cục bộ trên trình duyệt.');
     }
     if (!isApproved()) {
-      throw new Error('Vui lòng đăng nhập Gmail và chọn môn dạy, khối THCS/THPT trước khi đồng bộ lên Đám mây.');
+      throw new Error('Vui lòng đăng nhập Gmail và chọn môn dạy, khối THCS/THPT trước khi đồng bộ lên Ngân hàng câu hỏi dùng chung.');
     }
 
     const meta = batchMeta || {};
@@ -1278,7 +1572,7 @@ window.ExamApp = window.ExamApp || {};
     });
     const blockedCount = questions.length - filteredInput.length;
     if (filteredInput.length === 0) {
-      throw new Error(`Tài khoản của thầy/cô chỉ được phân quyền môn ${getAllowedSubjectsLabel()} (${getAllowedLevelsLabel()}), không thể tải câu hỏi ngoài phạm vi này lên Đám mây.`);
+      throw new Error(`Tài khoản của thầy/cô chỉ được phân quyền môn ${getAllowedSubjectsLabel()} (${getAllowedLevelsLabel()}), không thể tải câu hỏi ngoài phạm vi này lên Ngân hàng câu hỏi dùng chung.`);
     }
 
     // Nếu người dùng bị giới hạn môn và có nhiều môn khác nhau (VD: Toán + Tin), tách lô theo từng môn để không ghi subject:'mixed'
@@ -1286,24 +1580,60 @@ window.ExamApp = window.ExamApp || {};
     if (allowed !== null && distinctInputSubjs.length > 1) {
       let totalUploaded = 0;
       let totalSkipped = blockedCount;
+      let totalDupSkipped = 0;
+      let totalAutoCls = 0;
       let lastBatchId = '';
       for (const sCode of distinctInputSubjs) {
         const subQs = filteredInput.filter(q => (VALID_SUBJECTS.has(q.subject) ? q.subject : 'math') === sCode);
         const subRes = await uploadQuestions(subQs, Object.assign({}, meta, { subject: sCode }));
         totalUploaded += (subRes && subRes.uploaded) || 0;
         totalSkipped += (subRes && subRes.skipped) || 0;
+        totalDupSkipped += (subRes && subRes.duplicatesSkipped) || 0;
+        totalAutoCls += (subRes && subRes.autoClassified) || 0;
         if (subRes && subRes.batchId) lastBatchId = subRes.batchId;
       }
-      return { uploaded: totalUploaded, skipped: totalSkipped, total: questions.length, batchId: lastBatchId };
+      return {
+        uploaded: totalUploaded,
+        skipped: totalSkipped,
+        duplicatesSkipped: totalDupSkipped,
+        autoClassified: totalAutoCls,
+        total: questions.length,
+        batchId: lastBatchId
+      };
     }
 
     const batchId = sanitizeDocId(`batch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`, 'batch');
     const toWrite = [];
     const seenBatchSigs = new Set();
+    const acceptedPrepared = [];
     let skipped = blockedCount;
+    let duplicatesSkipped = 0;
+    let autoClassifiedCount = 0;
+    let localMutated = false;
 
     for (const q of filteredInput) {
-      const built = await buildCreateQuestionPayload(q, currentUser, {
+      // 1. Tự động kiểm tra & phân loại đúng Bài học, Chương, Mức độ, Mã năng lực trước khi đồng bộ
+      const { prepared, autoClassified } = autoClassifyQuestionForSharedBank(q);
+      if (autoClassified) {
+        autoClassifiedCount++;
+        if (q && typeof q === 'object') {
+          if (!q.chapterId && prepared.chapterId) q.chapterId = prepared.chapterId;
+          if (!q.unitId && prepared.unitId) q.unitId = prepared.unitId;
+          if (!VALID_LEVELS.has(q.level)) q.level = prepared.level;
+          if (!q.competency && prepared.competency) q.competency = prepared.competency;
+          localMutated = true;
+        }
+      }
+
+      // 2. Kiểm tra trùng sâu (khớp chính xác 100% hoặc độ tương đồng >= 80%) với kho dùng chung và trong cùng lô
+      const dupHit = findSharedBankDuplicate(prepared, acceptedPrepared, 0.80);
+      if (dupHit) {
+        skipped++;
+        duplicatesSkipped++;
+        continue;
+      }
+
+      const built = await buildCreateQuestionPayload(prepared, currentUser, {
         batchId,
         sourceFile
       });
@@ -1313,10 +1643,16 @@ window.ExamApp = window.ExamApp || {};
       }
       if (cloudSigSet.has(built.sig) || seenBatchSigs.has(built.sig)) {
         skipped++;
+        duplicatesSkipped++;
         continue;
       }
       seenBatchSigs.add(built.sig);
+      acceptedPrepared.push(prepared);
       toWrite.push(built);
+    }
+
+    if (localMutated && ExamApp.Store && typeof ExamApp.Store.save === 'function') {
+      try { ExamApp.Store.save(); } catch (e) {}
     }
 
     if (toWrite.length > 0) {
@@ -1388,6 +1724,8 @@ window.ExamApp = window.ExamApp || {};
     return {
       uploaded: toWrite.length,
       skipped,
+      duplicatesSkipped,
+      autoClassified: autoClassifiedCount,
       total: questions.length,
       batchId
     };
@@ -1402,6 +1740,23 @@ window.ExamApp = window.ExamApp || {};
     const isExistingCloud = q._source === 'cloud' && cloudDocsById.has(q.id);
     if (isExistingCloud && !canModifyQuestion(q)) {
       return false;
+    }
+
+    // Tự động phân loại bổ sung Bài học / Mức độ / Năng lực trước khi đồng bộ lên Ngân hàng dùng chung
+    if (q._usageOnlyModified !== true) {
+      const { prepared, autoClassified } = autoClassifyQuestionForSharedBank(q);
+      if (autoClassified) {
+        if (!q.chapterId && prepared.chapterId) q.chapterId = prepared.chapterId;
+        if (!q.unitId && prepared.unitId) q.unitId = prepared.unitId;
+        if (!VALID_LEVELS.has(q.level)) q.level = prepared.level;
+        if (!q.competency && prepared.competency) q.competency = prepared.competency;
+      }
+      if (!isExistingCloud && !q._allowDuplicate) {
+        const dup = findSharedBankDuplicate(q, null, 0.80);
+        if (dup) {
+          return false;
+        }
+      }
     }
 
     const { db, fsMod } = sdk;
@@ -1592,20 +1947,12 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function syncUnsyncedLocalQuestions() {
-    if (!ExamApp.Store) return { uploaded: 0, skipped: 0, total: 0 };
-    const bank = ExamApp.Store.getState().questionBank || [];
-    const localOnly = bank.filter(q => {
-      if (!q || q._source === 'cloud') return false;
-      const s = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
-      let gr = parseInt(q.grade, 10);
-      if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;
-      return isSubjectAllowed(s) && isGradeAllowed(gr);
-    });
+    const localOnly = getUnsyncedLocalQuestions();
     if (localOnly.length === 0) {
-      return { uploaded: 0, skipped: 0, total: 0 };
+      return { uploaded: 0, skipped: 0, duplicatesSkipped: 0, autoClassified: 0, total: 0 };
     }
     return uploadQuestions(localOnly, {
-      fileName: 'Dong_bo_ngan_hang_cuc_bo',
+      fileName: 'Dong_bo_ngan_hang_dung_chung',
       fileType: 'sync',
       grade: 0
     });
@@ -1825,6 +2172,10 @@ window.ExamApp = window.ExamApp || {};
     computeContentHash,
     svgToSafeImgHtml,
     isSafeImageDataUrl,
+    autoClassifyQuestionForSharedBank,
+    findSharedBankDuplicate,
+    getUnsyncedLocalQuestions,
+    inspectQuestionsForSharedSync,
     uploadQuestions,
     upsertCloudQuestion,
     deleteCloudQuestion,

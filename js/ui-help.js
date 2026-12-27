@@ -85,7 +85,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     // Tab 0: Tài khoản & Cài đặt
     btnAccSignIn: {
       title: 'Đăng nhập bằng tài khoản Gmail',
-      desc: 'Xác thực Google để mở khóa toàn bộ ứng dụng và tự động đồng bộ Ngân hàng câu hỏi Đám mây của Tổ Toán – Tin.'
+      desc: 'Xác thực Google để mở khóa toàn bộ ứng dụng và tự động kết nối Ngân hàng câu hỏi dùng chung theo môn & khối lớp thầy/cô giảng dạy.'
     },
     btnAccSignOut: {
       title: 'Đăng xuất an toàn',
@@ -96,8 +96,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       desc: 'Mở cửa sổ chọn tài khoản Google khác mà không cần tải lại trang.'
     },
     btnAccSyncCloud: {
-      title: 'Đẩy câu hỏi cục bộ lên Đám mây',
-      desc: 'Đồng bộ các câu hỏi còn lưu trên máy cá nhân lên kho Firestore dùng chung của Tổ (tự động bỏ qua các câu đã có để tránh trùng).'
+      title: 'Kiểm tra & Đồng bộ lên Ngân hàng câu hỏi dùng chung',
+      desc: 'Mở bảng kiểm tra trước khi đồng bộ: tự động phát hiện câu trùng nội dung (≥ 80%), tự phân loại đúng Bài học & Mức độ nhận thức (Biết / Hiểu / Vận dụng) trước khi đẩy vào Ngân hàng câu hỏi dùng chung.'
     },
     accAiApiKey: {
       title: 'Ô nhập API Key AI dùng chung',
@@ -461,7 +461,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     // Tab 6: Ngân hàng câu hỏi
     btnNewQuestion: {
       title: 'Soạn thủ công 1 câu hỏi mới',
-      desc: 'Mở biểu mẫu thêm câu hỏi mới (hỗ trợ LaTeX, ảnh/hình vẽ SVG, 4 dạng câu hỏi CV 7991) và tự động lưu lên Ngân hàng Đám mây.'
+      desc: 'Mở biểu mẫu thêm câu hỏi mới (hỗ trợ LaTeX, ảnh/hình vẽ SVG, 4 dạng câu hỏi CV 7991); tự kiểm tra trùng, phân loại Bài học/Mức độ và lưu vào Ngân hàng câu hỏi dùng chung.'
     },
     btnImportBankFile: {
       title: 'Nhập câu hỏi từ file PDF / Word / TeX',
@@ -521,7 +521,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     fltSource: {
       title: 'Lọc theo nguồn Ngân hàng câu hỏi',
-      desc: 'Phân tách nhanh câu "☁️ Đám mây dùng chung" (tự động chia sẻ giữa giáo viên cùng môn), câu "📦 Có sẵn trên web" và câu "💻 Cục bộ trên máy".'
+      desc: 'Phân tách nhanh câu "☁️ Ngân hàng dùng chung" (tự động chia sẻ giữa giáo viên cùng môn), câu "📦 Có sẵn trên web" và câu "💻 Cục bộ trên máy".'
     },
     fltUsage: {
       title: 'Lọc theo lịch sử đã thi 12 tháng',
@@ -544,20 +544,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       desc: 'Hiển thị dạng bảng rút gọn để duyệt nhanh số lượng lớn câu hỏi và chọn hàng loạt.'
     },
     btnSyncLocalToCloud: {
-      title: 'Đồng bộ câu hỏi cục bộ lên Đám mây dùng chung',
-      desc: 'Đẩy ngay toàn bộ câu hỏi còn trên máy lên Ngân hàng Đám mây dùng chung cho giáo viên cùng môn (không cần chờ Tổ trưởng duyệt).'
+      title: 'Kiểm tra & Đồng bộ lên Ngân hàng câu hỏi dùng chung',
+      desc: 'Mở bảng kiểm tra trước khi đồng bộ: tự động phát hiện câu trùng nội dung (≥ 80%), tự phân loại đúng Bài học & Mức độ nhận thức rồi đẩy lên Ngân hàng câu hỏi dùng chung cho giáo viên cùng môn.'
     },
     chkAutoAiOcr: {
       title: 'Tự động dùng AI OCR & rà soát khi thả PDF',
       desc: 'Khi bật, file PDF scan/ảnh hoặc đề phức tạp sẽ tự động được AI đọc công thức toán, chuẩn hóa LaTeX và phân loại mức độ.'
     },
     chkAutoSaveCloud: {
-      title: 'Tự động lưu & cập nhật ngay vào Ngân hàng dùng chung',
-      desc: 'Khi bật, các câu hỏi mới nạp từ file PDF/Word sẽ lập tức được chia sẻ trên Đám mây cho toàn bộ giáo viên dạy đúng môn & khối lớp.'
+      title: 'Tự động kiểm tra & cập nhật ngay vào Ngân hàng dùng chung',
+      desc: 'Khi bật, các câu hỏi mới nạp từ file PDF/Word sẽ tự động được lọc trùng (≥ 80%), chuẩn hóa Bài học/Mức độ rồi chia sẻ ngay lên Ngân hàng câu hỏi dùng chung cho giáo viên cùng môn & khối lớp.'
     },
     btnBulkApply: {
       title: 'Áp dụng thay đổi hàng loạt',
-      desc: 'Cập nhật cùng lúc Môn, Lớp, Bài học hoặc Mức độ cho tất cả các câu hỏi đang được tích chọn và tự động đồng bộ Đám mây.'
+      desc: 'Cập nhật cùng lúc Môn, Lớp, Bài học hoặc Mức độ cho tất cả các câu hỏi đang được tích chọn và tự động đồng bộ lên Ngân hàng câu hỏi dùng chung.'
     },
     btnBulkAiClassify: {
       title: 'AI phân loại hàng loạt câu đã chọn',
@@ -573,7 +573,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnBulkDelete: {
       title: 'Xóa hàng loạt câu đã chọn',
-      desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trên Đám mây chỉ xóa được câu do mình tạo hoặc bằng quyền Quản trị viên).'
+      desc: 'Xóa vĩnh viễn các câu hỏi đang tích chọn (trong Ngân hàng dùng chung chỉ xóa được câu do mình tạo hoặc bằng quyền Quản trị viên).'
     },
     btnBulkAddToExam: {
       title: 'Đưa hàng loạt câu đã chọn vào Đề đang soạn',
@@ -585,19 +585,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnToggleMoreMenu: {
       title: 'Mở Tiện ích Xuất / Nhập & Lịch sử',
-      desc: 'Chứa các tiện ích Xuất Word/PDF/JSON, Nhập JSON (tự đẩy lên kho dùng chung), tải File mẫu chuẩn CV 7991 và xem Lịch sử cập nhật Đám mây.'
+      desc: 'Chứa các tiện ích Xuất Word/PDF/JSON, Nhập JSON (tự kiểm tra trùng & đẩy lên Ngân hàng dùng chung), tải File mẫu chuẩn CV 7991 và xem Lịch sử cập nhật.'
     },
     btnToggleDropOpts: {
       title: 'Mở / Thu gọn tùy chọn nhập nhanh PDF/Word',
-      desc: 'Chỉnh chọn sẵn Môn, Lớp, bật/tắt tự lưu Đám mây dùng chung và bật/tắt AI OCR cho PDF ảnh (như file xuất từ iExam).'
+      desc: 'Chỉnh chọn sẵn Môn, Lớp, bật/tắt tự lưu lên Ngân hàng dùng chung và bật/tắt AI OCR cho PDF ảnh (như file xuất từ iExam).'
     },
     btnShowCloudHistory: {
-      title: 'Lịch sử cập nhật Ngân hàng Đám mây',
-      desc: 'Xem danh sách các đợt tải file PDF/Word gần đây của giáo viên cùng môn (tên file, số câu thêm mới, người đăng).'
+      title: 'Lịch sử cập nhật Ngân hàng câu hỏi dùng chung',
+      desc: 'Xem danh sách các đợt đồng bộ / tải file PDF/Word gần đây của giáo viên cùng môn (tên file, số câu thêm mới, số câu trùng bỏ qua, người đăng).'
     },
     btnToggleAdvFilters: {
       title: 'Mở / Ẩn Bộ lọc nâng cao',
-      desc: 'Lọc sâu hơn theo Chương, Bài học cụ thể, Nguồn câu hỏi (Đám mây dùng chung / Cục bộ) và Lịch sử đã ra đề.'
+      desc: 'Lọc sâu hơn theo Chương, Bài học cụ thể, Nguồn câu hỏi (Ngân hàng dùng chung / Cục bộ) và Lịch sử đã ra đề.'
     },
     selBankSort: {
       title: 'Sắp xếp danh sách câu hỏi',
@@ -630,7 +630,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       selector: '.bank-qpill',
       help: {
         title: 'Lọc nhanh 1 chạm theo nhóm câu hỏi',
-        desc: 'Chuyển nhanh giữa Tất cả, Dùng chung Đám mây, Chưa ra đề, Chưa gắn bài học hoặc các câu đã Đánh dấu sao.'
+        desc: 'Chuyển nhanh giữa Tất cả, Ngân hàng dùng chung, Chưa ra đề, Chưa gắn bài học hoặc các câu đã Đánh dấu sao.'
       }
     },
     {
@@ -693,14 +693,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       selector: '.btn-edit-q',
       help: {
         title: 'Chỉnh sửa câu hỏi',
-        desc: 'Sửa đề bài, công thức LaTeX, phương án, đáp án, lời giải hoặc gán lại Bài học/Mức độ rồi tự động cập nhật lên Đám mây.'
+        desc: 'Sửa đề bài, công thức LaTeX, phương án, đáp án, lời giải hoặc gán lại Bài học/Mức độ rồi tự động kiểm tra trùng và cập nhật vào Ngân hàng câu hỏi dùng chung.'
       }
     },
     {
       selector: '.btn-del-q',
       help: {
         title: 'Xóa câu hỏi khỏi Ngân hàng',
-        desc: 'Xóa bỏ câu hỏi này khỏi kho cục bộ và Đám mây (chỉ chủ sở hữu câu hỏi hoặc Tổ trưởng mới có quyền xóa trên Đám mây).'
+        desc: 'Xóa bỏ câu hỏi này khỏi kho cục bộ và Ngân hàng câu hỏi dùng chung (chỉ chủ sở hữu câu hỏi hoặc Quản trị viên mới có quyền xóa câu dùng chung).'
       }
     },
     {
@@ -1176,7 +1176,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div class="guide-step-card">
             <div class="guide-step-num">Kéo – Thả đa file</div>
             <h4>Nạp đề PDF / Word tự động</h4>
-            <p>Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, kéo-thả 1 hoặc nhiều file PDF (kể cả file tổng hợp lời giải iExam) vào khung thả file. Bật <strong>AI OCR &amp; rà soát</strong> để AI tự bóc công thức toán, đáp án, lời giải và tự động lưu lên Đám mây.</p>
+            <p>Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, kéo-thả 1 hoặc nhiều file PDF (kể cả file tổng hợp lời giải iExam) vào khung thả file. Bật <strong>AI OCR &amp; rà soát</strong> để AI tự bóc công thức toán, đáp án, lời giải, lọc trùng và lưu vào <strong>Ngân hàng câu hỏi dùng chung</strong>.</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Chống trùng lặp</div>
@@ -1184,9 +1184,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p>Bấm <strong>Rà soát trùng nội dung</strong> (có ở cả Tab 4 Đề gốc và Tab 6 Ngân hàng) để phát hiện câu giống nhau. Thầy/cô có thể xóa câu thừa hoặc bấm <strong>AI đề xuất câu thay thế</strong> — hệ thống tự cập nhật lại Ma trận &amp; Đặc tả cho khớp.</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Đồng bộ tức thì</div>
-            <h4>Tự động cập nhật vào Ngân hàng dùng chung</h4>
-            <p>Mọi câu hỏi thầy/cô soạn mới, chỉnh sửa hoặc nhập từ Word/PDF/JSON đều <strong>tự động cập nhật ngay vào Ngân hàng Đám mây dùng chung</strong> cho toàn bộ giáo viên cùng môn &amp; khối lớp (không cần chờ Tổ trưởng duyệt).</p>
+            <div class="guide-step-num">Kiểm tra &amp; Đồng bộ</div>
+            <h4>Đồng bộ vào Ngân hàng câu hỏi dùng chung</h4>
+            <p>Trước khi đồng bộ câu hỏi lên <strong>Ngân hàng câu hỏi dùng chung</strong> (không cần chờ Tổ trưởng duyệt), web tự động <strong>kiểm tra câu trùng nội dung (≥ 80%)</strong> và <strong>phân loại đúng Bài học, Mức độ nhận thức (Biết / Hiểu / Vận dụng)</strong> — cho phép thầy/cô rà soát nhanh hoặc dùng AI phân loại lại trước khi xác nhận.</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Lập kế hoạch</div>
