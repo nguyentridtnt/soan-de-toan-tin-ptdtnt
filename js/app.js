@@ -40,7 +40,10 @@ window.ExamApp = window.ExamApp || {};
     if (backdrop) {
       backdrop.classList.remove('open');
       const box = backdrop.querySelector('.modal-box');
-      if (box) box.classList.remove('modal-wide');
+      if (box) {
+        box.classList.remove('modal-wide');
+        box.style.maxWidth = '';
+      }
     }
   }
 

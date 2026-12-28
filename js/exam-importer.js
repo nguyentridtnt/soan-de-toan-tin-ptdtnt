@@ -1122,15 +1122,15 @@ window.ExamApp = window.ExamApp || {};
     'm12-b2': ['giá trị lớn nhất', 'giá trị nhỏ nhất', 'trên đoạn', 'lợi nhuận', 'chi phí'],
     'm12-b3': ['tiệm cận đứng', 'tiệm cận ngang', 'tiệm cận xiên', 'tiệm cận'],
     'm12-b4': ['khảo sát', 'tâm đối xứng', 'đồ thị hàm số', 'đường cong'],
-    'm12-b6': ['vectơ trong không gian', 'hình hộp', 'tứ diện'],
-    'm12-b8': ['oxyz', 'tọa độ', 'hình chiếu', 'không gian'],
+    'm12-b6': ['vectơ trong không gian', 'hình hộp', 'tứ diện', 'trọng tâm tứ diện'],
+    'm12-b8': ['tọa độ trung điểm', 'tọa độ trọng tâm', 'hình chiếu vuông góc lên trục', 'tọa độ vectơ', 'biểu thức tọa độ'],
     'm12-b9': ['ghép nhóm', 'phương sai', 'độ lệch chuẩn', 'khoảng tứ phân vị', 'khoảng biến thiên'],
     'm12-b11': ['nguyên hàm', 'họ các nguyên hàm', 'họ tất cả các nguyên hàm', '\\int ', 'chi phí cận biên', 'vận tốc tức thời', 'gia tốc', 'điện lượng', 'tốc độ tăng trưởng', 'tốc độ tăng dân số'],
     'm12-b12': ['tích phân', 'int_', 'f(2) - f(1)', 'f(b) - f(a)', 'quãng đường'],
     'm12-b13': ['diện tích hình phẳng', 'khối tròn xoay', 'thể tích'],
-    'm12-b14': ['phương trình mặt phẳng', 'vectơ pháp tuyến', 'khoảng cách từ điểm đến mặt phẳng'],
-    'm12-b15': ['phương trình đường thẳng', 'vectơ chỉ phương', 'tham số', 'chính tắc'],
-    'm12-b17': ['phương trình mặt cầu', 'tâm và bán kính'],
+    'm12-b14': ['phương trình mặt phẳng', 'mặt phẳng (p)', 'mặt phẳng (q)', 'mặt phẳng (r)', 'mặt phẳng (α)', 'mặt phẳng (β)', 'mặt phẳng (\\alpha)', 'mặt phẳng (\\beta)', 'mặt phẳng (oxy)', 'mặt phẳng (oyz)', 'mặt phẳng (ozx)', 'mặt phẳng oxy', 'mặt phẳng oyz', 'mặt phẳng ozx', 'mặt phẳng tọa độ', 'vectơ pháp tuyến', 'của mặt phẳng', 'đến mặt phẳng', 'hai mặt phẳng', 'các mặt phẳng', 'mặt phẳng vuông góc', 'mặt phẳng song song', 'theo đoạn chắn', 'song song với mặt phẳng', 'vuông góc với mặt phẳng', 'tích có hướng', 'đồng phẳng', 'mặt phẳng đi qua', 'mặt phẳng chứa', 'mái kính', 'vách ngăn', 'bức tường phẳng'],
+    'm12-b15': ['phương trình đường thẳng', 'đường thẳng d', 'vectơ chỉ phương', 'phương trình tham số', 'phương trình chính tắc', 'hai đường thẳng chéo nhau', 'góc giữa đường thẳng'],
+    'm12-b17': ['phương trình mặt cầu', 'mặt cầu (s)', 'tâm và bán kính', 'tọa độ tâm i và bán kính'],
     'm12-b18': ['xác suất có điều kiện', 'toàn phần', 'bayes', 'biến cố'],
     // Tin học 12 ICT
     'it12-b1': ['trí tuệ nhân tạo', 'ai', 'ani', 'agi', 'deepfake', 'học máy', 'trợ lí ảo'],
@@ -1141,6 +1141,15 @@ window.ExamApp = window.ExamApp || {};
     'it12-b22': ['hdmi', 'usb', 'bluetooth', 'máy chiếu', 'máy in', 'driver', 'chia sẻ máy in', 'thiết bị số'],
     'it12-b24': ['website', 'header', 'footer', 'navigation', 'google sites', 'wordpress', 'xuất bản']
   };
+
+  const UNIT_TOKEN_STOPWORDS = new Set([
+    'trong', 'không', 'gian', 'được', 'tính', 'toán', 'thực', 'tiễn', 'nhận', 'biết',
+    'hiểu', 'dụng', 'giải', 'viết', 'biểu', 'thức', 'công', 'điểm', 'phép', 'hình',
+    'bằng', 'giữa', 'theo', 'dạng', 'nhau', 'xác', 'định', 'điều', 'kiện', 'tổng',
+    'hiệu', 'cách', 'khối', 'chất', 'liệu', 'lượng', 'trình', 'phương', 'trục', 'người',
+    'quyết', 'thông', 'trường', 'nhiều', 'khác', 'thành', 'chính', 'cơ', 'bản', 'đơn',
+    'giản', 'phân', 'tích', 'tiến', 'hành', 'dưới', 'trên', 'phần', 'một', 'bài', 'chương'
+  ]);
 
   function classifyLevel(text, type, hint) {
     if (hint) return hint;
@@ -1170,23 +1179,25 @@ window.ExamApp = window.ExamApp || {};
 
   function classifyQuestionsOffline(questions, profile) {
     const chapters = ExamApp.Store.getCurriculumForProfile(profile);
-    const sem = profile.meta.semester || 'hk1';
+    const sem = profile.meta.semester || 'all';
     const units = [];
     chapters.forEach(ch => {
       ch.units.forEach(u => {
-        const kws = new Set(DOMAIN_KEYWORDS[u.id] || []);
+        const kws = new Set();
         [ch.name, u.name, ...(u.yccd.biet || []), ...(u.yccd.hieu || []), ...(u.yccd.vd || [])]
           .join(' ')
           .toLowerCase()
           .split(/[\s,\.;:\(\)\-\/]+/)
-          .filter(w => w.length >= 4)
+          .filter(w => w.length >= 4 && !UNIT_TOKEN_STOPWORDS.has(w))
           .forEach(w => kws.add(w));
+        const unitShortTitle = String(u.name || '').toLowerCase().replace(/^bài\s+\d+\.?\s*/i, '').trim();
         units.push({
           chapterId: ch.id,
           chapterName: ch.name,
           semester: ch.semester,
           unitId: u.id,
           unitName: u.name,
+          unitShortTitle,
           keywords: Array.from(kws)
         });
       });
@@ -1198,20 +1209,33 @@ window.ExamApp = window.ExamApp || {};
 
     return questions.map(q => {
       const fullTxt = [q.content, ...(q.options || []), ...((q.tfItems || []).map(i => i.text))].join(' ');
-      const low = fullTxt.toLowerCase();
-      const noAcc = stripAccents(fullTxt);
+      const low = fullTxt.toLowerCase().replace(/\$/g, '');
+      const noAcc = stripAccents(low);
+
+      // Tín hiệu phương trình mặt phẳng chuẩn ax + by + cz + d = 0 trong Oxyz
+      const hasPlaneEq3D = /\((?:[pqrαβ]|\\alpha|\\beta)\)\s*:\s*[^,;]{0,40}[xyz][^,;]{0,40}=/.test(low)
+        || (/(?:mặt\s*phẳng|bức\s*tường\s*phẳng|mái\s*kính)/.test(low) && /\boxyz\b/.test(low));
 
       let bestUnit = fallbackUnit;
       let bestScore = -1;
 
       units.forEach(u => {
         let score = (sem === 'all' || u.semester === sem) ? 1 : 0;
-        const explicitKws = DOMAIN_KEYWORDS[u.id] || [];
+        if (u.unitShortTitle && u.unitShortTitle.length >= 7 && low.includes(u.unitShortTitle)) {
+          score += 28;
+        }
+        const explicitKws = DOMAIN_KEYWORDS[u.unitId] || [];
         explicitKws.forEach(kw => {
-          if (low.includes(kw.toLowerCase()) || noAcc.includes(stripAccents(kw))) score += 10;
+          const kLow = kw.toLowerCase();
+          if (low.includes(kLow) || noAcc.includes(stripAccents(kw))) {
+            score += kLow.length >= 12 ? 30 : 22;
+          }
         });
+        if (u.unitId === 'm12-b14' && hasPlaneEq3D) {
+          score += 26;
+        }
         u.keywords.forEach(kw => {
-          if (low.includes(kw)) score += 2;
+          if (low.includes(kw)) score += 1;
         });
         if (score > bestScore) {
           bestScore = score;
@@ -1253,110 +1277,409 @@ window.ExamApp = window.ExamApp || {};
   }
 
   // ================= 6. DỰNG TỰ ĐỘNG MA TRẬN, ĐẶC TẢ & ĐỀ GỐC =================
-  function applyImportedToProfile(profile, classifiedList, opts) {
-    const o = Object.assign({ updateMatrix: true, saveToBank: true }, opts || {});
-    const chapters = ExamApp.Store.getCurriculumForProfile(profile);
+  const GRADE_SIGNATURE_PATTERNS = {
+    math: {
+      12: [
+        /\boxyz\b/i, /trong\s*không\s*gian\s*\$?oxyz/i, /phương\s*trình\s*mặt\s*phẳng/i, /vect[ơo]\s*pháp\s*tuyến/i,
+        /phương\s*trình\s*mặt\s*cầu/i, /mặt\s*phẳng\s*\([pqrαβ]/i, /nguyên\s*hàm/i, /tích\s*phân|\\int/i,
+        /tiệm\s*cận\s*(?:đứng|ngang|xiên)/i, /bảng\s*biến\s*thiên|cực\s*đại|cực\s*tiểu|đồng\s*biến|nghịch\s*biến/i,
+        /xác\s*suất\s*có\s*điều\s*kiện|công\s*thức\s*bayes|xác\s*suất\s*toàn\s*phần/i,
+        /tọa\s*độ\s*trong\s*không\s*gian|tích\s*có\s*hướng|đoạn\s*chắn/i
+      ],
+      11: [
+        /cấp\s*số\s*cộng|cấp\s*số\s*nhân/i, /giới\s*hạn\s*của\s*(?:dãy|hàm)|\\lim/i,
+        /hàm\s*số\s*liên\s*tục/i, /phương\s*trình\s*lượng\s*giác|hàm\s*số\s*lượng\s*giác/i,
+        /logarit|hàm\s*số\s*mũ|lũy\s*thừa/i, /đạo\s*hàm\s*của\s*hàm\s*số|tiếp\s*tuyến\s*của\s*đồ\s*thị/i,
+        /giao\s*tuyến|hai\s*đường\s*thẳng\s*chéo\s*nhau|góc\s*nhị\s*diện/i
+      ],
+      10: [
+        /mệnh\s*đề\s*(?:phủ\s*định|kéo\s*theo|đảo|tương\s*đương)/i,
+        /bất\s*phương\s*trình\s*bậc\s*nhất\s*hai\s*ẩn|hệ\s*bất\s*phương\s*trình\s*bậc\s*nhất\s*hai\s*ẩn/i,
+        /trong\s*mặt\s*phẳng\s*(?:tọa\s*độ\s*)?\$?oxy\b/i, /nhị\s*thức\s*newton|chỉnh\s*hợp|tổ\s*hợp|hoán\s*vị/i,
+        /đường\s*conic|elip|hypebol|parabol|tam\s*thức\s*bậc\s*hai/i
+      ],
+      9: [
+        /căn\s*bậc\s*hai|căn\s*thức\s*bậc\s*hai|hệ\s*hai\s*phương\s*trình\s*bậc\s*nhất\s*hai\s*ẩn/i,
+        /định\s*lí\s*vi[èe]te|phương\s*trình\s*bậc\s*hai\s*một\s*ẩn/i,
+        /đường\s*tròn\s*ngoại\s*tiếp|tứ\s*giác\s*nội\s*tiếp|góc\s*nội\s*tiếp/i
+      ]
+    },
+    it: {
+      12: [/trí\s*tuệ\s*nhân\s*tạo|deepfake|html|css|<table>|<form>|router|switch|tcp\/ip|dns/i],
+      11: [/cơ\s*sở\s*dữ\s*liệu|sql|khóa\s*chính|khóa\s*ngoài|select\s+.+\s+from|hệ\s*quản\s*trị/i],
+      10: [/python|def\s+\w+|for\s+\w+\s+in\s+range|lưu\s*đồ|mã\s*hóa\s*nhị\s*phân|hệ\s*nhị\s*phân/i]
+    }
+  };
+
+  function detectBestGradeFromQuestions(questions, subject, fallbackGrade) {
+    if (!Array.isArray(questions) || questions.length === 0) return Number(fallbackGrade) || 12;
+    const subj = subject || 'math';
+    const allowedGrades = (ExamApp.Presets && typeof ExamApp.Presets.getAllowedGrades === 'function')
+      ? ExamApp.Presets.getAllowedGrades(subj)
+      : [6, 7, 8, 9, 10, 11, 12];
+    if (!allowedGrades || allowedGrades.length <= 1) {
+      return Number(allowedGrades && allowedGrades[0]) || Number(fallbackGrade) || 12;
+    }
+
+    const qTexts = questions.map(q => {
+      const raw = [
+        q && q.content,
+        ...((q && q.options) || []),
+        ...(((q && q.tfItems) || []).map(i => i && i.text))
+      ].join(' ');
+      const cleanLow = raw.toLowerCase().replace(/\$/g, '');
+      return { low: cleanLow, noAcc: stripAccents(cleanLow) };
+    });
+
+    let bestGrade = Number(fallbackGrade) || allowedGrades[0];
+    let bestScore = -1;
+    let fallbackScore = 0;
+
+    allowedGrades.forEach(gr => {
+      const fakeProf = { meta: { subject: subj, grade: gr, semester: 'all' } };
+      const chs = ExamApp.Store.getCurriculumForProfile(fakeProf) || [];
+      const sigPats = (GRADE_SIGNATURE_PATTERNS[subj] && GRADE_SIGNATURE_PATTERNS[subj][gr]) || [];
+      let score = 0;
+
+      // 1) Điểm chữ ký đặc trưng theo từng câu hỏi (rất chính xác để phân biệt lớp 10 / 11 / 12)
+      qTexts.forEach(qt => {
+        sigPats.forEach(rx => {
+          if (rx.test(qt.low)) score += 35;
+        });
+      });
+
+      // 2) Điểm cụm từ chuyên đề theo từng câu hỏi (ưu tiên cụm nhiều từ dài >= 8 kí tự)
+      chs.forEach(ch => {
+        (ch.units || []).forEach(u => {
+          const explicitKws = (DOMAIN_KEYWORDS[u.id] || []).filter(kw => String(kw).trim().length >= 5);
+          const uLow = String(u.name || '').toLowerCase().replace(/^bài\s+\d+\.?\s*/i, '').trim();
+          qTexts.forEach(qt => {
+            if (uLow.length >= 8 && qt.low.includes(uLow)) score += 20;
+            explicitKws.forEach(kw => {
+              const kLow = kw.toLowerCase();
+              const weight = kLow.length >= 10 ? 14 : (kLow.length >= 7 ? 7 : 3);
+              if (qt.low.includes(kLow) || qt.noAcc.includes(stripAccents(kw))) score += weight;
+            });
+          });
+        });
+      });
+
+      if (gr === Number(fallbackGrade)) fallbackScore = score;
+      if (score > bestScore) {
+        bestScore = score;
+        bestGrade = gr;
+      }
+    });
+
+    // Đổi khối lớp khi khối mới vượt trội rõ rệt so với khối đang chọn
+    if (bestGrade !== Number(fallbackGrade) && bestScore >= Math.max(40, fallbackScore * 1.45)) {
+      return bestGrade;
+    }
+    return Number(fallbackGrade) || bestGrade;
+  }
+
+  function normalizeAndVerifyClassifiedItems(items, profile) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const chapters = ExamApp.Store.getCurriculumForProfile(profile) || [];
+    const unitLookup = new Map();
+    chapters.forEach(ch => {
+      (ch.units || []).forEach(u => {
+        unitLookup.set(u.id, { chapterId: ch.id, chapterName: ch.name, semester: ch.semester || 'all', unit: u });
+      });
+    });
+    const comps = (ExamApp.Presets && ExamApp.Presets.getCompetenciesBySubject)
+      ? ExamApp.Presets.getCompetenciesBySubject(profile.meta.subject)
+      : [];
+    const validCompCodes = new Set(comps.map(c => c.code));
+    const defaultComp = (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode)
+      ? ExamApp.Presets.getDefaultCompCode(profile.meta.subject)
+      : 'TD';
+    const validLevels = new Set(['biet', 'hieu', 'vd']);
+
+    return items.map(raw => {
+      const q = Object.assign({}, raw);
+      if (!['mcq', 'tf', 'short', 'essay'].includes(q.type)) q.type = 'mcq';
+
+      let info = q.unitId ? unitLookup.get(q.unitId) : null;
+      if (!info) {
+        const offlineOne = classifyQuestionsOffline([q], profile)[0];
+        if (offlineOne) {
+          q.chapterId = offlineOne.chapterId;
+          q.chapterName = offlineOne.chapterName;
+          q.unitId = offlineOne.unitId;
+          q.unitName = offlineOne.unitName;
+          info = unitLookup.get(q.unitId);
+          if (!validLevels.has(q.level)) q.level = offlineOne.level;
+          if (!validCompCodes.has(q.competency)) q.competency = offlineOne.competency;
+        }
+      }
+      if (info) {
+        q.chapterId = info.chapterId;
+        q.chapterName = info.chapterName;
+        q.unitId = info.unit.id;
+        q.unitName = info.unit.name;
+      }
+      if (!validLevels.has(q.level)) {
+        const fullTxt = [q.content, ...(q.options || []), ...((q.tfItems || []).map(i => i && i.text))].join(' ');
+        q.level = classifyLevel(fullTxt, q.type, q.levelHint);
+      }
+      if (!validCompCodes.has(q.competency)) {
+        q.competency = classifyCompetency(String(q.content || ''), profile.meta.subject, q.level) || defaultComp;
+      }
+      if (q.type === 'tf') {
+        const rawTf = Array.isArray(q.tfItems) ? q.tfItems : [];
+        q.tfItems = [0, 1, 2, 3].map(idx => {
+          const it = rawTf[idx] || {};
+          const lv = validLevels.has(it.level) ? it.level : (['biet', 'hieu', 'hieu', 'vd'][idx] || 'hieu');
+          const comp = validCompCodes.has(it.competency)
+            ? it.competency
+            : (classifyCompetency(String(q.content || '') + ' ' + String(it.text || ''), profile.meta.subject, lv) || q.competency || defaultComp);
+          return {
+            text: String(it.text || `Ý ${String.fromCharCode(97 + idx)})`),
+            correct: Boolean(it.correct),
+            level: lv,
+            competency: comp
+          };
+        });
+      }
+      return q;
+    });
+  }
+
+  function calibrateWeightsForExam(counts, currentWeights) {
+    const mcqCnt = Number(counts.mcq || 0);
+    const tfCnt = Number(counts.tf || 0);
+    const shortCnt = Number(counts.short || 0);
+    const essayCnt = Number(counts.essay || 0);
+    const cur = Object.assign({ mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 }, currentWeights || {});
+
+    const totalTn = (w) => ExamApp.Store.round2(mcqCnt * w.mcq + tfCnt * 4 * w.tf + shortCnt * w.short);
+
+    // Nếu không có Tự luận -> ưu tiên tổ hợp thang điểm chuẩn CV 7991 sao cho tổng = 10,00 điểm
+    if (essayCnt === 0) {
+      const candidates = [
+        { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 },
+        { mcq: 0.25, tf: 0.25, short: 0.25, essayDefault: cur.essayDefault || 1.0 },
+        { mcq: 0.2, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 },
+        { mcq: 0.5, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 },
+        { mcq: 0.3, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 },
+        cur
+      ];
+      for (const cand of candidates) {
+        if (Math.abs(totalTn(cand) - 10) < 0.01) return cand;
+      }
+      // Thử căn chỉnh điểm NLC nếu chỉ có NLC hoặc NLC+Đ/S
+      if (mcqCnt > 0 && shortCnt === 0) {
+        const rem = 10 - tfCnt * 4 * 0.25;
+        const perMcq = Math.round((rem / mcqCnt) * 100) / 100;
+        if (perMcq > 0 && Math.abs(perMcq * mcqCnt + tfCnt * 4 * 0.25 - 10) < 0.05) {
+          return { mcq: perMcq, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 };
+        }
+      }
+      return candidates[0];
+    }
+
+    // Có Tự luận -> giữ chuẩn 0.25 / 0.25 / 0.5 nếu phần TN < 10đ để dành phần còn lại cho Tự luận
+    const std = { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: cur.essayDefault || 1.0 };
+    if (totalTn(std) < 9.75) return std;
+    if (totalTn(cur) < 9.75) return cur;
+    return { mcq: 0.25, tf: 0.25, short: 0.25, essayDefault: cur.essayDefault || 1.0 };
+  }
+
+  function buildProposedMatrixAndSpec(profile, classifiedList) {
+    const verified = normalizeAndVerifyClassifiedItems(classifiedList || [], profile);
+    const chapters = ExamApp.Store.getCurriculumForProfile(profile) || [];
     const unitOrder = new Map();
     const unitLookup = new Map();
     let ord = 0;
     chapters.forEach(ch => {
-      ch.units.forEach(u => {
+      (ch.units || []).forEach(u => {
         unitOrder.set(u.id, ord++);
-        unitLookup.set(u.id, { chapterId: ch.id, chapterName: ch.name, unit: u });
+        unitLookup.set(u.id, { chapterId: ch.id, chapterName: ch.name, semester: ch.semester || 'all', unit: u });
       });
     });
 
-    if (o.updateMatrix) {
-      const rowMap = new Map();
-      const getOrCreateRow = (q) => {
-        const key = q.unitId || q.unitName || 'custom';
-        if (rowMap.has(key)) return rowMap.get(key);
-        const info = unitLookup.get(q.unitId);
-        const uObj = info ? info.unit : null;
-        const yccd = uObj && uObj.yccd ? {
-          biet: (uObj.yccd.biet || []).map(s => '- ' + s).join('\n'),
-          hieu: (uObj.yccd.hieu || []).map(s => '- ' + s).join('\n'),
-          vd: (uObj.yccd.vd || []).map(s => '- ' + s).join('\n')
-        } : { biet: '', hieu: '', vd: '' };
+    const rowMap = new Map();
+    const semSet = new Set();
+    const qNumsByType = { mcq: 0, tf: 0, short: 0, essay: 0 };
 
-        const row = {
-          id: ExamApp.Store.uid('row'),
-          chapterId: (info && info.chapterId) || q.chapterId || 'custom',
-          chapterName: (info && info.chapterName) || q.chapterName || 'Chủ đề bổ sung',
-          unitId: q.unitId || key,
-          unitName: (uObj && uObj.name) || q.unitName || 'Đơn vị kiến thức',
-          counts: {
-            mcq: { biet: 0, hieu: 0, vd: 0 },
-            tf: { biet: 0, hieu: 0, vd: 0 },
-            short: { biet: 0, hieu: 0, vd: 0 },
-            essay: { biet: 0, hieu: 0, vd: 0 }
-          },
-          essayPoints: 0,
-          yccd,
-          compCodes: {}
-        };
-        rowMap.set(key, row);
-        return row;
+    const getOrCreateRow = (q) => {
+      const key = q.unitId || q.unitName || 'custom';
+      if (rowMap.has(key)) return rowMap.get(key);
+      const info = unitLookup.get(q.unitId);
+      const uObj = info ? info.unit : null;
+      if (info && info.semester && info.semester !== 'all') semSet.add(info.semester);
+      const fmtYccdList = (arr) => Array.isArray(arr)
+        ? arr.map(s => '- ' + String(s || '').replace(/^-\s*/, '').trim()).filter(s => s.length > 2).join('\n')
+        : (typeof arr === 'string' ? arr.trim() : '');
+      const yccd = uObj && uObj.yccd ? {
+        biet: fmtYccdList(uObj.yccd.biet),
+        hieu: fmtYccdList(uObj.yccd.hieu),
+        vd: fmtYccdList(uObj.yccd.vd)
+      } : { biet: '', hieu: '', vd: '' };
+
+      const row = {
+        id: ExamApp.Store.uid('row'),
+        chapterId: (info && info.chapterId) || q.chapterId || 'custom',
+        chapterName: (info && info.chapterName) || q.chapterName || 'Chủ đề bổ sung',
+        unitId: q.unitId || key,
+        unitName: (uObj && uObj.name) || q.unitName || 'Đơn vị kiến thức',
+        counts: {
+          mcq: { biet: 0, hieu: 0, vd: 0 },
+          tf: { biet: 0, hieu: 0, vd: 0 },
+          short: { biet: 0, hieu: 0, vd: 0 },
+          essay: { biet: 0, hieu: 0, vd: 0 }
+        },
+        essayPoints: 0,
+        yccd,
+        compCodes: {},
+        _qRefs: {
+          mcq: { biet: [], hieu: [], vd: [] },
+          tf: { biet: [], hieu: [], vd: [] },
+          short: { biet: [], hieu: [], vd: [] },
+          essay: { biet: [], hieu: [], vd: [] }
+        }
       };
+      rowMap.set(key, row);
+      return row;
+    };
 
-      let mcqCnt = 0, tfCnt = 0, shortCnt = 0, essayCnt = 0;
-
-      classifiedList.forEach(q => {
-        const row = getOrCreateRow(q);
-        if (q.type === 'tf') {
-          tfCnt++;
-          (q.tfItems || []).forEach(it => {
-            const lv = it.level || 'hieu';
-            row.counts.tf[lv] = (row.counts.tf[lv] || 0) + 1;
-            row.compCodes[`tf-${lv}`] = it.competency || q.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject);
-          });
-        } else {
-          if (q.type === 'mcq') mcqCnt++;
-          else if (q.type === 'short') shortCnt++;
-          else essayCnt++;
-
-          const lv = q.level || 'hieu';
-          row.counts[q.type][lv] = (row.counts[q.type][lv] || 0) + 1;
-          row.compCodes[`${q.type}-${lv}`] = q.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject);
-        }
-
-        // Bổ sung YCCĐ gợi ý từ AI nếu ô YCCĐ hiện tại đang trống
-        if (q.yccdHint && q.level && !row.yccd[q.level]) {
-          row.yccd[q.level] = '- ' + q.yccdHint;
-        }
-      });
-
-      const sortedRows = Array.from(rowMap.values()).sort((a, b) => {
-        const oa = unitOrder.has(a.unitId) ? unitOrder.get(a.unitId) : 9999;
-        const ob = unitOrder.has(b.unitId) ? unitOrder.get(b.unitId) : 9999;
-        return oa - ob;
-      });
-
-      // Tự cân đối điểm Tự luận sao cho tổng điểm hướng tới 10,0
-      const w = profile.meta.weights || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
-      const tnPts = mcqCnt * (Number(w.mcq) || 0) + tfCnt * 4 * (Number(w.tf) || 0) + shortCnt * (Number(w.short) || 0);
-      if (essayCnt > 0 && tnPts < 10) {
-        const perEssay = Math.round(((10 - tnPts) / essayCnt) * 4) / 4;
-        if (perEssay > 0) {
-          sortedRows.forEach(r => {
-            const c = r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd;
-            if (c > 0) r.essayPoints = ExamApp.Store.round2(c * perEssay);
-          });
-        }
+    let mcqCnt = 0, tfCnt = 0, shortCnt = 0, essayCnt = 0;
+    verified.forEach(q => {
+      const row = getOrCreateRow(q);
+      if (q.type === 'tf') {
+        tfCnt++;
+        qNumsByType.tf++;
+        const qNum = qNumsByType.tf;
+        (q.tfItems || []).forEach((it, ii) => {
+          const lv = it.level || 'hieu';
+          row.counts.tf[lv] = (row.counts.tf[lv] || 0) + 1;
+          row.compCodes[`tf-${lv}`] = it.competency || q.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject);
+          row._qRefs.tf[lv].push(`C${qNum}${String.fromCharCode(97 + ii)}`);
+        });
+      } else {
+        if (q.type === 'mcq') { mcqCnt++; qNumsByType.mcq++; }
+        else if (q.type === 'short') { shortCnt++; qNumsByType.short++; }
+        else { essayCnt++; qNumsByType.essay++; }
+        const qNum = qNumsByType[q.type];
+        const lv = q.level || 'hieu';
+        row.counts[q.type][lv] = (row.counts[q.type][lv] || 0) + 1;
+        row.compCodes[`${q.type}-${lv}`] = q.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject);
+        row._qRefs[q.type][lv].push(`C${qNum}`);
       }
+      if (q.yccdHint && q.level && !row.yccd[q.level]) {
+        row.yccd[q.level] = '- ' + String(q.yccdHint).replace(/^-\s*/, '').trim();
+      }
+    });
 
-      profile.matrixRows = sortedRows;
-      profile.meta.targets = {
-        mcqCount: mcqCnt,
-        tfCount: tfCnt,
-        shortCount: shortCnt,
-        essayCount: essayCnt
-      };
+    const sortedRows = Array.from(rowMap.values()).sort((a, b) => {
+      const oa = unitOrder.has(a.unitId) ? unitOrder.get(a.unitId) : 9999;
+      const ob = unitOrder.has(b.unitId) ? unitOrder.get(b.unitId) : 9999;
+      return oa - ob;
+    });
+
+    const weights = calibrateWeightsForExam({ mcq: mcqCnt, tf: tfCnt, short: shortCnt, essay: essayCnt }, profile.meta.weights);
+    const tnPts = ExamApp.Store.round2(mcqCnt * weights.mcq + tfCnt * 4 * weights.tf + shortCnt * weights.short);
+    if (essayCnt > 0 && tnPts < 10) {
+      const remEssay = ExamApp.Store.round2(10 - tnPts);
+      const perEssay = Math.round((remEssay / essayCnt) * 4) / 4;
+      let distributed = 0;
+      const essayRows = sortedRows.filter(r => (r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd) > 0);
+      essayRows.forEach((r, idx) => {
+        const c = r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd;
+        if (idx === essayRows.length - 1) {
+          r.essayPoints = ExamApp.Store.round2(Math.max(0.25, remEssay - distributed));
+        } else {
+          r.essayPoints = ExamApp.Store.round2(Math.max(0.25, c * perEssay));
+          distributed = ExamApp.Store.round2(distributed + r.essayPoints);
+        }
+      });
+    }
+
+    // Tính tổng điểm & tỷ lệ % Biết / Hiểu / Vận dụng đúng theo đề nhập
+    const byTypePts = {
+      mcq: ExamApp.Store.round2(mcqCnt * weights.mcq),
+      tf: ExamApp.Store.round2(tfCnt * 4 * weights.tf),
+      short: ExamApp.Store.round2(shortCnt * weights.short),
+      essay: ExamApp.Store.round2(sortedRows.reduce((s, r) => s + (Number(r.essayPoints) || 0), 0))
+    };
+    const totalPoints = ExamApp.Store.round2(byTypePts.mcq + byTypePts.tf + byTypePts.short + byTypePts.essay);
+
+    const byLevelPts = { biet: 0, hieu: 0, vd: 0 };
+    sortedRows.forEach(r => {
+      const eCnt = r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd;
+      const ePer = eCnt > 0 ? ((Number(r.essayPoints) || 0) / eCnt) : 0;
+      ['biet', 'hieu', 'vd'].forEach(lv => {
+        byLevelPts[lv] += (r.counts.mcq[lv] || 0) * weights.mcq
+          + (r.counts.tf[lv] || 0) * weights.tf
+          + (r.counts.short[lv] || 0) * weights.short
+          + (r.counts.essay[lv] || 0) * ePer;
+      });
+    });
+    const byLevelPct = {
+      biet: totalPoints > 0 ? Math.round((byLevelPts.biet / totalPoints) * 100) : 0,
+      hieu: totalPoints > 0 ? Math.round((byLevelPts.hieu / totalPoints) * 100) : 0,
+      vd: totalPoints > 0 ? Math.round((byLevelPts.vd / totalPoints) * 100) : 0
+    };
+    const pctDiff = 100 - (byLevelPct.biet + byLevelPct.hieu + byLevelPct.vd);
+    if (totalPoints > 0 && Math.abs(pctDiff) <= 2) {
+      if (byLevelPts.hieu > 0) byLevelPct.hieu += pctDiff;
+      else if (byLevelPts.biet > 0) byLevelPct.biet += pctDiff;
+      else byLevelPct.vd += pctDiff;
+    }
+
+    const detectedSemester = semSet.size === 1 ? Array.from(semSet)[0] : (semSet.size > 1 ? 'all' : (profile.meta.semester || 'all'));
+    const warnings = [];
+    if (Math.abs(totalPoints - 10) >= 0.05) {
+      warnings.push(`Tổng điểm hiện tại là ${totalPoints.toFixed(2)}đ (khác 10,00đ) — thầy/cô có thể tinh chỉnh lại thang điểm ở Tab 1.`);
+    }
+
+    return {
+      verifiedItems: verified,
+      matrixRows: sortedRows,
+      targets: { mcqCount: mcqCnt, tfCount: tfCnt, shortCount: shortCnt, essayCount: essayCnt },
+      weights,
+      totalPoints,
+      byTypePts,
+      byLevelPts: {
+        biet: ExamApp.Store.round2(byLevelPts.biet),
+        hieu: ExamApp.Store.round2(byLevelPts.hieu),
+        vd: ExamApp.Store.round2(byLevelPts.vd)
+      },
+      byLevelPct,
+      detectedSemester,
+      warnings
+    };
+  }
+
+  function applyImportedToProfile(profile, classifiedList, opts) {
+    const o = Object.assign({ updateMatrix: true, saveToBank: true }, opts || {});
+    const proposal = buildProposedMatrixAndSpec(profile, classifiedList);
+    const verifiedList = proposal.verifiedItems;
+
+    if (o.updateMatrix) {
+      // Bỏ trường nội bộ _qRefs trước khi lưu vào profile.matrixRows
+      profile.matrixRows = proposal.matrixRows.map(r => {
+        const cleanRow = Object.assign({}, r);
+        delete cleanRow._qRefs;
+        return cleanRow;
+      });
+      profile.meta.targets = proposal.targets;
+      profile.meta.weights = Object.assign({}, profile.meta.weights || {}, proposal.weights);
+      if (proposal.detectedSemester && proposal.detectedSemester !== profile.meta.semester) {
+        profile.meta.semester = proposal.detectedSemester;
+      }
+      if (o.duration && Number(o.duration) >= 15 && Number(o.duration) <= 180) {
+        profile.meta.duration = Number(o.duration);
+      }
+      if (o.examTitle && String(o.examTitle).trim()) {
+        profile.meta.examName = String(o.examTitle).trim();
+      }
     }
 
     if (o.saveToBank) {
       const assigned = { mcq: [], tf: [], short: [], essay: [] };
-      classifiedList.forEach(q => {
+      verifiedList.forEach(q => {
         const saved = ExamApp.Store.upsertQuestion({
           subject: profile.meta.subject,
           grade: Number(profile.meta.grade),
@@ -1372,7 +1695,8 @@ window.ExamApp = window.ExamApp || {};
           rubric: q.rubric,
           solution: q.solution,
           svg: q.svg || '',
-          imageDataUrl: q.imageDataUrl || ''
+          imageDataUrl: q.imageDataUrl || '',
+          sourceFile: o.sourceFile || q.sourceFile || ''
         });
         if (assigned[q.type]) assigned[q.type].push(saved.id);
       });
@@ -1382,6 +1706,7 @@ window.ExamApp = window.ExamApp || {};
 
     profile.updatedAt = new Date().toISOString();
     ExamApp.Store.save();
+    return proposal;
   }
 
   const SUBJECT_DETECT_PATTERNS = [
@@ -1422,7 +1747,25 @@ window.ExamApp = window.ExamApp || {};
     }
     if (subject && ['phy', 'chem', 'bio', 'hist', 'geo', 'ktpl'].includes(subject) && grade && grade < 10) grade = 10;
     if (subject && ['khtn', 'lsdl', 'gdcd'].includes(subject) && grade && grade > 9) grade = 9;
-    return { subject, grade };
+
+    let duration = null;
+    const durM = head.match(/thời\s*gian\s*(?:làm\s*bài)?\s*[:\-]?\s*(\d{2,3})\s*phút/i)
+      || combined.match(/\b(15|30|45|50|60|90|120)\s*phút\b/i);
+    if (durM) {
+      const d = Number(durM[1]);
+      if (d >= 15 && d <= 180) duration = d;
+    }
+
+    let examTitle = '';
+    const headLines = String(text || '').split('\n').slice(0, 20).map(l => l.trim()).filter(Boolean);
+    for (const line of headLines) {
+      if (/^(?:đề\s*(?:kiểm\s*tra|thi|ôn\s*tập|tham\s*khảo|minh\s*họa)|kiểm\s*tra\s*(?:giữa|cuối|định\s*kì|thường\s*xuyên))/i.test(line) && line.length <= 120) {
+        examTitle = line.replace(/\s+/g, ' ').trim();
+        break;
+      }
+    }
+
+    return { subject, grade, duration, examTitle };
   }
 
   function detectPdfMathTypeHint(text) {
@@ -1554,12 +1897,23 @@ window.ExamApp = window.ExamApp || {};
       classified = classifyQuestionsOffline(normalizedParsed, fakeProfile);
     }
 
+    let effectiveGrade = grade;
+    if (o.grade === 'auto' && !hm.grade && Array.isArray(classified) && classified.length > 0) {
+      const detectedGr = detectBestGradeFromQuestions(classified, subject, effectiveGrade);
+      if (detectedGr && detectedGr !== effectiveGrade) {
+        effectiveGrade = detectedGr;
+        fakeProfile.meta.grade = effectiveGrade;
+        classified = classifyQuestionsOffline(classified, fakeProfile);
+      }
+    }
+    classified = normalizeAndVerifyClassifiedItems(classified, fakeProfile);
+
     const defaultComp = (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode)
       ? ExamApp.Presets.getDefaultCompCode(subject)
       : 'TD';
     const questions = classified.map(q => ({
       subject,
-      grade,
+      grade: effectiveGrade,
       chapterId: q.chapterId || '',
       unitId: q.unitId || '',
       type: q.type || 'mcq',
@@ -1577,13 +1931,13 @@ window.ExamApp = window.ExamApp || {};
     }));
 
     const subjName = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subject) : subject;
-    const statusMsg = `${fileName}: tách được ${questions.length} câu (${subjName} ${grade})${usedAi ? ' [AI OCR]' : ''}${statsNote ? ` · ${statsNote}` : ''}.`;
+    const statusMsg = `${fileName}: tách được ${questions.length} câu (${subjName} ${effectiveGrade})${usedAi ? ' [AI OCR]' : ''}${statsNote ? ` · ${statsNote}` : ''}.`;
 
     return {
       fileName,
       fileType: ext,
       subject,
-      grade,
+      grade: effectiveGrade,
       questions,
       usedAi,
       statusMsg
@@ -1600,6 +1954,10 @@ window.ExamApp = window.ExamApp || {};
     detectPdfMathTypeHint,
     parseExamContent,
     classifyQuestionsOffline,
+    detectBestGradeFromQuestions,
+    normalizeAndVerifyClassifiedItems,
+    calibrateWeightsForExam,
+    buildProposedMatrixAndSpec,
     applyImportedToProfile,
     autoIngestFile
   };
