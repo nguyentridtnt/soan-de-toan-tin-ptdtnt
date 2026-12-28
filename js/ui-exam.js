@@ -1139,6 +1139,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return `${slotReq.unitName || 'Bài học'} · ${lvLabelMap[slotReq.level] || slotReq.level}${compStr}`;
       };
 
+      const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+        ? ExamApp.MathRenderer.detectQuestionLatexErrors
+        : () => [];
+
       const list = [];
       for (let i = 0; i < needCount; i++) {
         const slotReq = (matrixReqs[type] || [])[i] || null;
@@ -1151,11 +1155,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <div>
                 <strong>Câu ${i + 1}.</strong> <em style="color:#b91c1c;">Chưa có câu khớp [${esc(specDesc || 'Ma trận')}] trong Ngân hàng</em>
               </div>
-              <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
+              <div class="btn-group" style="flex-shrink:0;">
+                <button class="btn btn-xs btn-primary btn-slot-create" data-type="${type}" data-idx="${i}" title="Soạn trực tiếp câu hỏi mới vào vị trí này">+ Soạn câu</button>
+                <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
+              </div>
             </div>
           </div>`);
           continue;
         }
+        const latexErrs = detectErrs(q);
+        const formulaErrBadge = latexErrs.length > 0
+          ? `<span style="padding:1px 6px;border-radius:4px;font-weight:700;background:#fef2f2;color:#dc2626;border:1px solid #fca5a5;" title="${esc(latexErrs.map(e => `${e.field}: ${e.message}`).join(' | '))}">⚠️ Lỗi công thức (${latexErrs.length})</span>`
+          : '';
         let matchBadgeHtml = '';
         let isMismatchedSlot = false;
         if (slotReq) {
@@ -1173,7 +1184,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           matchBadgeHtml = `<div style="margin:2px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;">
             <span style="color:#475569;">📚 ${esc(specDesc)}</span>
             <span style="padding:1px 6px;border-radius:4px;font-weight:600;${badgeStyle}">${badgeTxt}</span>
+            ${formulaErrBadge}
           </div>`;
+        } else if (formulaErrBadge) {
+          matchBadgeHtml = `<div style="margin:2px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px;">${formulaErrBadge}</div>`;
         }
         let bodyExtra = '';
         if (type === 'mcq' && Array.isArray(q.options)) {
@@ -1194,6 +1208,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>
             <div class="btn-group" style="flex-shrink:0;">
               ${isMismatchedSlot ? `<button class="btn btn-xs btn-warning btn-slot-ai-fix" data-type="${type}" data-idx="${i}">✨ AI sửa khớp Ma trận</button>` : ''}
+              <button class="btn btn-xs btn-primary btn-slot-edit" data-type="${type}" data-idx="${i}" title="Chỉnh sửa trực tiếp nội dung, công thức LaTeX, đáp án và lời giải câu hỏi này">✏️ Sửa câu</button>
               <button class="btn btn-xs btn-soft btn-slot-copy" data-type="${type}" data-idx="${i}">📋 Copy</button>
               <button class="btn btn-xs btn-outline btn-slot-pick" data-type="${type}" data-idx="${i}">Chọn lại</button>
             </div>
@@ -1646,50 +1661,107 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
     if (normBtn) {
-      normBtn.addEventListener('click', () => {
+      normBtn.addEventListener('click', async () => {
         const allQ = [...origData.mcq, ...origData.tf, ...origData.short, ...origData.essay];
         if (allQ.length === 0) {
           ExamApp.App.showToast('Đề gốc chưa có câu hỏi nào để chuẩn hóa.', 'warn');
           return;
         }
-        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+        const normSgk = (v) => (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function')
+          ? ExamApp.MathRenderer.normalizeSgkMathText(v)
+          : String(v || '');
+        const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+          ? ExamApp.MathRenderer.detectQuestionLatexErrors
+          : () => [];
+
+        const snapshotQ = (q) => JSON.stringify({
+          content: q.content || '',
+          options: q.options || [],
+          tfItems: (q.tfItems || []).map(i => ({ text: i.text || '', correct: Boolean(i.correct) })),
+          answer: q.answer || '',
+          rubric: q.rubric || [],
+          solution: q.solution || ''
+        });
+
+        const applyNormalizedToQ = (cur, fx) => {
+          const beforeSnap = snapshotQ(cur);
+          const src = fx || cur;
+          if (src.content !== undefined) cur.content = normSgk(src.content);
+          if (cur.type === 'mcq' && Array.isArray(src.options) && src.options.length === 4) {
+            cur.options = src.options.map(o => normSgk(cleanOptText(o)));
+            if (src.answer && /^[A-D]$/i.test(String(src.answer).trim())) cur.answer = String(src.answer).trim().toUpperCase();
+          } else if (cur.type === 'tf' && Array.isArray(src.tfItems) && src.tfItems.length === 4) {
+            cur.tfItems = src.tfItems.map((it, ii) => ({
+              text: normSgk(cleanTfText(it.text || '')),
+              correct: Boolean(it.correct),
+              level: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].level) || it.level || 'hieu',
+              competency: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].competency) || cur.competency
+            }));
+          } else if (cur.type === 'short' && src.answer !== undefined) {
+            cur.answer = normSgk(String(src.answer));
+          } else if (cur.type === 'essay' && Array.isArray(src.rubric) && src.rubric.length > 0) {
+            cur.rubric = src.rubric.map(r => ({ step: normSgk(r.step || ''), point: Number(r.point) || 0.25 }));
+          }
+          if (src.solution !== undefined) cur.solution = normSgk(src.solution);
+          return snapshotQ(cur) !== beforeSnap;
+        };
+
+        const runFullNormalize = async (useAi) => {
           normBtn.disabled = true;
-          normBtn.textContent = 'AI đang chuẩn hóa công thức...';
+          normBtn.textContent = useAi ? '🔧 Đang quét & AI chuẩn hóa công thức...' : '🔧 Đang chuẩn hóa công thức SGK...';
           try {
-            const fixedList = await ExamApp.GeminiAI.fixFormulasAndAnswersWithAI(allQ, profile.meta.subject, profile.meta.grade);
-            const updatedObjs = [];
-            fixedList.forEach(fx => {
-              const cur = ExamApp.Store.getQuestionById(fx.id);
-              if (!cur) return;
-              if (fx.content) cur.content = fx.content;
-              if (cur.type === 'mcq' && Array.isArray(fx.options) && fx.options.length === 4) {
-                cur.options = fx.options.map(o => cleanOptText(o));
-                if (fx.answer && /^[A-D]$/i.test(String(fx.answer).trim())) cur.answer = String(fx.answer).trim().toUpperCase();
-              } else if (cur.type === 'tf' && Array.isArray(fx.tfItems) && fx.tfItems.length === 4) {
-                cur.tfItems = fx.tfItems.map((it, ii) => ({
-                  text: cleanTfText(it.text || ''),
-                  correct: Boolean(it.correct),
-                  level: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].level) || it.level || 'hieu',
-                  competency: (cur.tfItems && cur.tfItems[ii] && cur.tfItems[ii].competency) || cur.competency
-                }));
-              } else if (cur.type === 'short' && fx.answer !== undefined) {
-                cur.answer = String(fx.answer);
-              } else if (cur.type === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
-                cur.rubric = fx.rubric;
+            const errsBefore = allQ.reduce((sum, q) => sum + detectErrs(q).length, 0);
+            const aiById = new Map();
+            let aiErrorMsg = '';
+            if (useAi) {
+              try {
+                const fixedList = await ExamApp.GeminiAI.fixFormulasAndAnswersWithAI(allQ, profile.meta.subject, profile.meta.grade);
+                (fixedList || []).forEach(fx => { if (fx && fx.id) aiById.set(fx.id, fx); });
+              } catch (aiErr) {
+                aiErrorMsg = (aiErr && aiErr.message) ? aiErr.message : String(aiErr);
+                console.warn('AI normalize fallback sang chuẩn hóa SGK cục bộ:', aiErr);
               }
-              if (fx.solution !== undefined) cur.solution = fx.solution;
-              updatedObjs.push(cur);
+            }
+
+            const updatedObjs = [];
+            allQ.forEach(item => {
+              const cur = ExamApp.Store.getQuestionById(item.id);
+              if (!cur) return;
+              const changed = applyNormalizedToQ(cur, aiById.get(cur.id) || null);
+              if (changed) updatedObjs.push(cur);
             });
-            ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
-            persistExamQuestionsToBank(updatedObjs);
-            ExamApp.App.showToast(`AI đã rà soát & chuẩn hóa công thức cho ${updatedObjs.length} câu hỏi (${activeSetLabel}) và cập nhật vào Ngân hàng!`, 'success');
+
+            const errsAfter = allQ.reduce((sum, q) => sum + detectErrs(ExamApp.Store.getQuestionById(q.id) || q).length, 0);
+            const fixedErrCnt = Math.max(0, errsBefore - errsAfter);
+
+            if (updatedObjs.length > 0) {
+              ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+              persistExamQuestionsToBank(updatedObjs);
+            }
+
+            if (aiErrorMsg && updatedObjs.length === 0) {
+              ExamApp.App.showToast(`Lỗi AI chuẩn hóa: ${aiErrorMsg}`, 'error');
+            } else if (updatedObjs.length > 0) {
+              const errNote = fixedErrCnt > 0 ? ` (đã sửa ${fixedErrCnt} lỗi hiển thị KaTeX)` : '';
+              const modeNote = (!useAi || aiErrorMsg) ? ' [Chuẩn hóa SGK nhanh]' : '';
+              ExamApp.App.showToast(`✅ Đã chuẩn hóa công thức cho ${updatedObjs.length}/${allQ.length} câu hỏi${errNote}${modeNote} (${activeSetLabel}) và cập nhật Ngân hàng!`, 'success');
+            } else {
+              ExamApp.App.showToast(`✅ Đã rà soát ${allQ.length} câu hỏi (${activeSetLabel}) — toàn bộ công thức đã đúng chuẩn SGK${errsAfter > 0 ? ` (còn ${errsAfter} lỗi cần bấm "✏️ Sửa câu" để chỉnh tay)` : ''}!`, errsAfter > 0 ? 'warn' : 'success');
+            }
             render(container);
-          } catch (err) {
-            ExamApp.App.showToast(err.message, 'error');
+          } finally {
             normBtn.disabled = false;
             normBtn.textContent = '🔧 AI chuẩn hóa công thức';
           }
-        });
+        };
+
+        const hasKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
+        if (hasKey) {
+          await runFullNormalize(true);
+        } else {
+          // Chưa có API Key -> vẫn chạy chuẩn hóa SGK & sửa lỗi KaTeX (\bvec, \tg, \hoac, tọa độ...) ngay lập tức!
+          await runFullNormalize(false);
+        }
       });
     }
 
@@ -1714,6 +1786,72 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       await copyTextToClipboard(blocks.join('\n\n'));
       ExamApp.App.showToast(`Đã copy toàn bộ đề (${showSolutionsInSlots ? 'kèm đáp án & lời giải' : 'không kèm đáp án'}) vào bộ nhớ tạm!`, 'success');
+    });
+
+    container.querySelectorAll('.btn-slot-edit').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-type');
+        const idx = Number(btn.getAttribute('data-idx'));
+        const curAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+        const qid = (curAssigned[t] || [])[idx];
+        const q = qid ? ExamApp.Store.getQuestionById(qid) : null;
+        if (!q || !ExamApp.UI.Bank || typeof ExamApp.UI.Bank.openQuestionEditor !== 'function') return;
+        ExamApp.UI.Bank.openQuestionEditor(q, (savedQ) => {
+          if (savedQ && savedQ.id && savedQ.id !== q.id) {
+            const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+            if (!Array.isArray(targetAssigned[t])) targetAssigned[t] = [];
+            targetAssigned[t][idx] = savedQ.id;
+            ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+          }
+          ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          render(container);
+        });
+      });
+    });
+
+    container.querySelectorAll('.btn-slot-create').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-type');
+        const idx = Number(btn.getAttribute('data-idx'));
+        if (!ExamApp.UI.Bank || typeof ExamApp.UI.Bank.openQuestionEditor !== 'function') return;
+        const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+          ? ExamApp.Mixer.getMatrixRequirements(profile)
+          : { mcq: [], tf: [], short: [], essay: [] };
+        const slotReq = (reqs[t] || [])[idx] || {};
+        const draft = {
+          subject: profile.meta.subject,
+          grade: Number(profile.meta.grade),
+          chapterId: slotReq.chapterId || (slotReq.chapterIds ? Array.from(slotReq.chapterIds)[0] : '') || '',
+          unitId: slotReq.unitId || (slotReq.unitIds ? Array.from(slotReq.unitIds)[0] : '') || '',
+          type: t,
+          level: slotReq.level || 'hieu',
+          competency: slotReq.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject),
+          content: '',
+          options: t === 'mcq' ? ['', '', '', ''] : undefined,
+          answer: t === 'mcq' ? 'A' : '',
+          tfItems: t === 'tf' ? [
+            { text: '', correct: true, level: (slotReq.tfLevels && slotReq.tfLevels[0]) || 'biet' },
+            { text: '', correct: true, level: (slotReq.tfLevels && slotReq.tfLevels[1]) || 'hieu' },
+            { text: '', correct: false, level: (slotReq.tfLevels && slotReq.tfLevels[2]) || 'hieu' },
+            { text: '', correct: false, level: (slotReq.tfLevels && slotReq.tfLevels[3]) || 'vd' }
+          ] : undefined,
+          rubric: t === 'essay' ? [{ step: '', point: 0.5 }, { step: '', point: 0.5 }] : undefined
+        };
+        ExamApp.UI.Bank.openQuestionEditor(draft, (savedQ) => {
+          if (savedQ && savedQ.id) {
+            const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+            if (!Array.isArray(targetAssigned[t])) targetAssigned[t] = [];
+            targetAssigned[t][idx] = savedQ.id;
+            ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+            ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+            ExamApp.Store.save();
+          }
+          ExamApp.App.refreshHeader();
+          render(container);
+        });
+      });
     });
 
     container.querySelectorAll('.btn-slot-copy').forEach(btn => {

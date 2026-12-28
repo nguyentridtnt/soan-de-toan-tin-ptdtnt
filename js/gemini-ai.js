@@ -1406,28 +1406,44 @@ Hãy trả về duy nhất đối tượng JSON (KHÔNG thêm chữ thừa ngoà
   }
 
   async function fixFormulasAndAnswersWithAI(questions, subject, grade) {
-    const subjLabel = ExamApp.Presets.getSubjectName(subject);
+    const subjId = (subject && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
+    const subjLabel = ExamApp.Presets.getSubjectName(subjId);
     const targetList = (questions || []).filter(Boolean);
     if (targetList.length === 0) return [];
-    const out = [];
-    for (let start = 0; start < targetList.length; start += 8) {
-      const batch = targetList.slice(start, start + 8).map(q => ({
-        id: q.id,
-        type: q.type,
-        content: q.content || '',
-        options: q.type === 'mcq' ? (q.options || []) : undefined,
-        answer: q.answer,
-        tfItems: q.type === 'tf' ? (q.tfItems || []) : undefined,
-        rubric: q.type === 'essay' ? (q.rubric || []) : undefined,
-        solution: q.solution || ''
-      }));
+    const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+      ? ExamApp.MathRenderer.detectQuestionLatexErrors
+      : () => [];
 
-      const prompt = `Bạn là chuyên gia Toán/Tin học lớp ${grade} (${subjLabel}), hãy RÀ SOÁT VÀ CHUẨN HÓA toàn bộ công thức toán học (LaTeX), lỗi ký tự và kiểm tra tính khớp giữa đáp án với lời giải cho từng câu hỏi dưới đây:
+    const out = [];
+    for (let start = 0; start < targetList.length; start += 6) {
+      const slice = targetList.slice(start, start + 6);
+      const batch = slice.map((q, bIdx) => {
+        const qId = q.id || `tmp_fix_${start + bIdx}`;
+        const errs = detectErrs(q);
+        return {
+          id: qId,
+          type: q.type,
+          content: q.content || '',
+          options: q.type === 'mcq' ? (q.options || []) : undefined,
+          answer: q.answer,
+          tfItems: q.type === 'tf' ? (q.tfItems || []) : undefined,
+          rubric: q.type === 'essay' ? (q.rubric || []) : undefined,
+          solution: q.solution || '',
+          detectedFormulaErrors: errs.length > 0 ? errs.slice(0, 8).map(e => `${e.field}: ${e.message} (${e.expr})`) : undefined
+        };
+      });
+
+      const prompt = `Bạn là chuyên gia Toán/Tin học lớp ${grade} (${subjLabel}), hãy RÀ SOÁT VÀ CHUẨN HÓA toàn bộ công thức toán học (LaTeX chuẩn KaTeX & SGK GDPT 2018), lỗi hiển thị ký tự và đối chiếu tính khớp giữa đáp án với lời giải cho TẤT CẢ các câu hỏi dưới đây:
 QUY TẮC BẮT BUỘC:
-1. Sửa triệt để mọi công thức bị lỗi cú pháp (ví dụ thiếu dấu \`\\\` như \`rac{...}\` thành \`\\frac{...}\`, \`lim\`, \`\\in\`, \`\\mathbb{R}\`, \`\\overrightarrow{...}\`, dính chữ tiếng Việt trong \`$...$\` như \`đường thẳng x = -1 là\`).
-2. Mọi công thức toán học PHẢI bọc chuẩn trong cặp \`$...$\`; trong JSON nhớ escape hai dấu gạch chéo ngược \`\\\\\`.
-3. KHÔNG làm thay đổi dạng toán, nội dung cốt lõi, số liệu của đề gốc trừ phần sửa lỗi hiển thị công thức hoặc lỗi chính tả/đáp án sai rõ ràng so với lời giải. Nếu bảng số liệu dùng \`\\begin{array}\`, giữ nguyên đầy đủ dữ kiện hoặc chuẩn hóa lại sạch sẽ.
-4. Trả về duy nhất mảng JSON cùng các phần tử:
+1. Sửa triệt để MỌI lệnh LaTeX bị lỗi hoặc không được KaTeX hỗ trợ (thường hiển thị chữ màu đỏ):
+   - Sửa \`\\bvec{x}\`, \`\\bvec x\`, \`\\bvecb\`, \`\\vecb\` -> \`\\vec{b}\` (1 chữ cái) hoặc \`\\overrightarrow{AB}\` (2 chữ cái/tên đoạn thẳng).
+   - Sửa \`\\tg\` -> \`\\tan\`, \`\\cotg\` -> \`\\cot\`, \`\\dint\` -> \`\\displaystyle\\int\`, \`\\heva{...}\` -> \`\\begin{cases}...\\end{cases}\`, \`\\hoac{...}\` -> \`\\left[\\begin{aligned}...\\end{aligned}\\right.\`, \`\\mathbbR\` -> \`\\mathbb{R}\`.
+   - Sửa các lệnh bị thiếu dấu \`\\\` như \`rac{...}\` -> \`\\frac{...}\`, \`sqrt{...}\` -> \`\\sqrt{...}\`, \`ext{...}\` -> \`\\text{...}\`, \`overrightarrow{...}\` -> \`\\overrightarrow{...}\`, thiếu ngoặc \`{}\` hoặc thiếu dấu \`$\`.
+   - Đặc biệt ưu tiên sửa toàn bộ các lỗi được liệt kê trong trường \`detectedFormulaErrors\` (nếu có).
+2. Xóa bỏ các cụm ghi chú lặp/tự sửa thừa bị sinh lỗi trong đề (ví dụ: \`và \\bvecb = (-2; 4; 1) (hoặc $\\vec{b} = (-2; 4; 1)$)\` -> sửa gọn thành \`và $\\vec{b} = (-2; 4; 1)$\`).
+3. Mọi công thức toán học, tọa độ, vectơ, phương trình PHẢI bọc chuẩn trong cặp \`$...$\` (tọa độ dùng dấu chấm phẩy \`(1; -2; 3)\`; trong JSON nhớ escape hai dấu gạch chéo ngược \`\\\\\`). Không để chữ tiếng Việt dính bên trong \`$...$\`.
+4. KHÔNG làm thay đổi dạng toán, số liệu hay ý nghĩa của đề gốc trừ phần sửa lỗi công thức/hiển thị hoặc lỗi đáp án sai rõ ràng so với lời giải.
+5. Trả về DUY NHẤT mảng JSON giữ nguyên ĐÚNG trường \`"id"\` cho đủ ${batch.length} câu hỏi:
 [
   {
     "id": "...",
@@ -1443,24 +1459,57 @@ QUY TẮC BẮT BUỘC:
 Danh sách câu hỏi cần chuẩn hóa:
 ${JSON.stringify(batch)}`;
 
-      const arr = await callGemini(prompt, true);
-      if (Array.isArray(arr)) {
-        arr.forEach(item => {
-          if (!item || !item.id) return;
-          const cleaned = Object.assign({}, item);
-          if (cleaned.content !== undefined) cleaned.content = normalizeAiLatex(cleaned.content);
-          if (Array.isArray(cleaned.options)) cleaned.options = cleaned.options.map(o => normalizeAiLatex(o));
-          if (Array.isArray(cleaned.tfItems)) {
-            cleaned.tfItems = cleaned.tfItems.map(it => Object.assign({}, it, { text: normalizeAiLatex(it.text || '') }));
-          }
-          if (typeof cleaned.answer === 'string') cleaned.answer = normalizeAiLatex(cleaned.answer);
-          if (Array.isArray(cleaned.rubric)) {
-            cleaned.rubric = cleaned.rubric.map(r => Object.assign({}, r, { step: normalizeAiLatex(r.step || '') }));
-          }
-          if (cleaned.solution !== undefined) cleaned.solution = normalizeAiLatex(cleaned.solution);
-          out.push(cleaned);
-        });
+      const rawResp = await callGemini(prompt, true, { maxOutputTokens: 32768 });
+      let arr = [];
+      if (Array.isArray(rawResp)) {
+        arr = rawResp;
+      } else if (rawResp && typeof rawResp === 'object') {
+        const wrapped = rawResp.questions || rawResp.items || rawResp.data || rawResp.results;
+        if (Array.isArray(wrapped)) arr = wrapped;
       }
+
+      const returnedById = new Map();
+      arr.forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const matchedId = (item.id && batch.some(b => b.id === item.id))
+          ? item.id
+          : (arr.length === batch.length && batch[idx] ? batch[idx].id : item.id);
+        if (!matchedId) return;
+        returnedById.set(matchedId, item);
+      });
+
+      slice.forEach((origQ, bIdx) => {
+        const qId = origQ.id || `tmp_fix_${start + bIdx}`;
+        const aiItem = returnedById.get(qId);
+        const src = aiItem ? Object.assign({}, origQ, aiItem, { id: origQ.id || qId }) : Object.assign({}, origQ, { id: origQ.id || qId });
+        const cleaned = {
+          id: src.id,
+          content: normalizeFieldWithSgk(src.content !== undefined ? src.content : (origQ.content || ''), subjId),
+          solution: normalizeFieldWithSgk(src.solution !== undefined ? src.solution : (origQ.solution || ''), subjId)
+        };
+        if (origQ.type === 'mcq') {
+          const opts = Array.isArray(src.options) && src.options.length === 4 ? src.options : (origQ.options || []);
+          cleaned.options = opts.map(o => normalizeFieldWithSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, ''), subjId));
+          cleaned.answer = String(src.answer || origQ.answer || 'A').trim().toUpperCase().replace(/^([A-D]).*$/, '$1');
+        } else if (origQ.type === 'tf') {
+          const rawTf = Array.isArray(src.tfItems) && src.tfItems.length === 4 ? src.tfItems : (origQ.tfItems || []);
+          cleaned.tfItems = rawTf.map((it, ii) => ({
+            text: normalizeFieldWithSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, ''), subjId),
+            correct: Boolean(it && it.correct),
+            level: (origQ.tfItems && origQ.tfItems[ii] && origQ.tfItems[ii].level) || (it && it.level) || 'hieu',
+            competency: (origQ.tfItems && origQ.tfItems[ii] && origQ.tfItems[ii].competency) || (it && it.competency) || origQ.competency
+          }));
+        } else if (origQ.type === 'short') {
+          cleaned.answer = normalizeFieldWithSgk(String(src.answer !== undefined ? src.answer : (origQ.answer || '')), subjId);
+        } else if (origQ.type === 'essay') {
+          const rb = Array.isArray(src.rubric) && src.rubric.length > 0 ? src.rubric : (origQ.rubric || []);
+          cleaned.rubric = rb.map(r => ({
+            step: normalizeFieldWithSgk((r && r.step) || '', subjId),
+            point: Number(r && r.point) || 0.25
+          }));
+        }
+        out.push(cleaned);
+      });
     }
     return out;
   }

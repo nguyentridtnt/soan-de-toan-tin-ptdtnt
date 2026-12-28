@@ -100,9 +100,37 @@ window.ExamApp = window.ExamApp || {};
 
     const fixInsideMath = (expr) => String(expr || '')
       .replace(/(^|[^\\a-zA-Z])rac\{/g, '$1\\frac{')
+      .replace(/(^|[^\\a-zA-Z])frac\{/g, '$1\\frac{')
+      .replace(/(^|[^\\a-zA-Z])dfrac\{/g, '$1\\dfrac{')
+      .replace(/(^|[^\\a-zA-Z])sqrt(\{|\[)/g, '$1\\sqrt$2')
+      .replace(/(^|[^\\a-zA-Z])overrightarrow\{/g, '$1\\overrightarrow{')
+      .replace(/(^|[^\\a-zA-Z])widehat\{/g, '$1\\widehat{')
+      .replace(/(^|[^\\a-zA-Z])mathbb\{/g, '$1\\mathbb{')
       .replace(/(^|[^\\a-zA-Z])ext\{/g, '$1\\text{')
       .replace(/(^|[^\\a-zA-Z])egin\{(array|tabular|tabularx|cases|pmatrix|bmatrix|vmatrix|aligned|align\*?)\}/g, '$1\\begin{$2}')
-      .replace(/(^|[^\\a-zA-Z])nd\{(array|tabular|tabularx|cases|pmatrix|bmatrix|vmatrix|aligned|align\*?)\}/g, '$1\\end{$2}');
+      .replace(/(^|[^\\a-zA-Z])nd\{(array|tabular|tabularx|cases|pmatrix|bmatrix|vmatrix|aligned|align\*?)\}/g, '$1\\end{$2}')
+      // Sửa các macro không được KaTeX hỗ trợ (\bvec, \bvecb, \vecb, \tg, \cotg, \dint, \heva, \hoac...)
+      .replace(/\\bvec\s*\{([^{}]+)\}/g, (_, inner) => {
+        const lettersOnly = inner.replace(/[^A-Za-z]/g, '');
+        return (lettersOnly.length >= 2 || /^[A-Z]/.test(inner.trim())) ? `\\overrightarrow{${inner}}` : `\\vec{${inner}}`;
+      })
+      .replace(/\\bvec\s+([A-Za-z])(?![a-zA-Z])/g, '\\vec{$1}')
+      .replace(/\\bvec([a-z])(?![a-zA-Z])/g, '\\vec{$1}')
+      .replace(/\\bvec([A-Z][A-Z0-9']*)(?![a-zA-Z])/g, (_, v) => (v.length >= 2 ? `\\overrightarrow{${v}}` : `\\vec{${v}}`))
+      .replace(/\\vec([a-z])(?![a-zA-Z])/g, '\\vec{$1}')
+      .replace(/\\vec([A-Z][A-Z0-9']+)(?![a-zA-Z])/g, '\\overrightarrow{$1}')
+      .replace(/\\overrightarrow([A-Z][A-Z0-9']+)(?![a-zA-Z])/g, '\\overrightarrow{$1}')
+      .replace(/\\widehat([A-Z][A-Z0-9']{2,})(?![a-zA-Z])/g, '\\widehat{$1}')
+      .replace(/\\mathbb([RNZQC])(?![a-zA-Z])/g, '\\mathbb{$1}')
+      .replace(/\\dint(?![a-zA-Z])/g, '\\displaystyle\\int')
+      .replace(/\\dsum(?![a-zA-Z])/g, '\\displaystyle\\sum')
+      .replace(/\\dlim(?![a-zA-Z])/g, '\\displaystyle\\lim')
+      .replace(/\\arccotg(?![a-zA-Z])/g, '\\operatorname{arccot}')
+      .replace(/\\arctg(?![a-zA-Z])/g, '\\arctan')
+      .replace(/\\cotg(?![a-zA-Z])/g, '\\cot')
+      .replace(/\\tg(?![a-zA-Z])/g, '\\tan')
+      .replace(/\\heva\s*\{([\s\S]*?)\}/g, '\\begin{cases}$1\\end{cases}')
+      .replace(/\\hoac\s*\{([\s\S]*?)\}/g, '\\left[\\begin{aligned}$1\\end{aligned}\\right.');
 
     // Tách chữ tiếng Việt trần bị dính trong $...$ (ngoài \text{...}) để không mất khoảng trắng
     const splitVnWordsInMath = (tex) => {
@@ -282,7 +310,26 @@ window.ExamApp = window.ExamApp || {};
 
       const wrapOutsideMath = (plain) => {
         if (!plain) return '';
-        let p = plain;
+        let p = plain
+          .replace(/\\bvec\s*\{([^{}]+)\}/g, (_, inner) => {
+            const lettersOnly = inner.replace(/[^A-Za-z]/g, '');
+            return (lettersOnly.length >= 2 || /^[A-Z]/.test(inner.trim())) ? `\\overrightarrow{${inner}}` : `\\vec{${inner}}`;
+          })
+          .replace(/\\bvec\s+([A-Za-z])(?![a-zA-Z])/g, '\\vec{$1}')
+          .replace(/\\bvec([a-z])(?![a-zA-Z])/g, '\\vec{$1}')
+          .replace(/\\bvec([A-Z][A-Z0-9']*)(?![a-zA-Z])/g, (_, v) => (v.length >= 2 ? `\\overrightarrow{${v}}` : `\\vec{${v}}`))
+          .replace(/\\vec([a-z])(?![a-zA-Z])/g, '\\vec{$1}')
+          .replace(/\\vec([A-Z][A-Z0-9']+)(?![a-zA-Z])/g, '\\overrightarrow{$1}')
+          .replace(/\\overrightarrow([A-Z][A-Z0-9']+)(?![a-zA-Z])/g, '\\overrightarrow{$1}')
+          .replace(/\\widehat([A-Z][A-Z0-9']{2,})(?![a-zA-Z])/g, '\\widehat{$1}')
+          .replace(/\\mathbb([RNZQC])(?![a-zA-Z])/g, '\\mathbb{$1}')
+          .replace(/\\dint(?![a-zA-Z])/g, '\\displaystyle\\int')
+          .replace(/\\dsum(?![a-zA-Z])/g, '\\displaystyle\\sum')
+          .replace(/\\dlim(?![a-zA-Z])/g, '\\displaystyle\\lim')
+          .replace(/\\arccotg(?![a-zA-Z])/g, '\\operatorname{arccot}')
+          .replace(/\\arctg(?![a-zA-Z])/g, '\\arctan')
+          .replace(/\\cotg(?![a-zA-Z])/g, '\\cot')
+          .replace(/\\tg(?![a-zA-Z])/g, '\\tan');
         const protectedMath = [];
         const holdMath = (tex) => {
           const id = protectedMath.length;
@@ -355,10 +402,100 @@ window.ExamApp = window.ExamApp || {};
           return `$${a} ${opTex} ${numTex}$`;
         });
       }
+      // Loại bỏ cụm tự sửa lặp thừa kiểu "$\vec{b} = (-2; 4; 1)$ (hoặc $\vec{b} = (-2; 4; 1)$)"
+      joined = joined.replace(/\$([^$\n]+?)\$\s*\(\s*hoặc\s*\$([^$\n]+?)\$\s*\)/gi, (all, m1, m2) => {
+        const n1 = m1.replace(/\s+/g, '');
+        const n2 = m2.replace(/\s+/g, '');
+        return n1 === n2 ? `$${m1}$` : all;
+      });
       return ensureMathSpacing(joined);
     };
 
     return segments.map((seg, idx) => (idx % 2 === 1 ? seg : normSegment(seg))).join('');
+  }
+
+  // Phát hiện tất cả lỗi công thức KaTeX / LaTeX bị đỏ hoặc chưa đóng ngoặc trong một chuỗi
+  function detectLatexErrors(str) {
+    const errors = [];
+    if (str === null || str === undefined) return errors;
+    const raw = String(str);
+    if (!raw.trim()) return errors;
+
+    const codeSegs = raw.split(/(```[a-zA-Z0-9]*\n[\s\S]*?```)/g);
+    const hasKatex = Boolean(typeof window !== 'undefined' && window.katex && typeof window.katex.renderToString === 'function');
+    const knownBadMacroRe = /\\(?:bvec[a-zA-Z]*|hoac|heva|tg|cotg|arctg|arccotg|dint|dsum|dlim|vec[a-zA-Z]+|overrightarrow[A-Z]+|widehat[A-Z]+|mathbb[RNZQC])\b/;
+    const brokenNoSlashRe = /(^|[^\\a-zA-Z])(?:rac|ext|egin|nd)\{/;
+
+    codeSegs.forEach((seg, cIdx) => {
+      if (cIdx % 2 === 1 || !seg) return;
+
+      // Kiểm tra lẻ dấu $ (công thức chưa đóng)
+      const withoutDouble = seg.replace(/\$\$[\s\S]*?\$\$/g, '');
+      const dollarMatches = withoutDouble.match(/(^|[^\\])\$/g);
+      if (dollarMatches && dollarMatches.length % 2 === 1) {
+        errors.push({ expr: '$', message: 'Thiếu dấu $ đóng/mở công thức LaTeX' });
+      }
+
+      // Kiểm tra từng biểu thức $...$ và $$...$$
+      const tokens = seg.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+      for (let i = 1; i < tokens.length; i += 2) {
+        const tok = tokens[i];
+        const isDisplay = tok.startsWith('$$') && tok.endsWith('$$');
+        const inner = (isDisplay ? tok.slice(2, -2) : tok.slice(1, -1)).trim();
+        if (!inner) continue;
+        if (hasKatex) {
+          try {
+            window.katex.renderToString(formatTexForSgkDisplay(inner), { displayMode: isDisplay, throwOnError: true, strict: 'ignore' });
+          } catch (err) {
+            errors.push({ expr: inner.slice(0, 80), message: String((err && err.message) || err).replace(/^KaTeX parse error:\s*/i, '') });
+          }
+        } else {
+          const badM = inner.match(knownBadMacroRe);
+          if (badM) {
+            errors.push({ expr: inner.slice(0, 80), message: `Lệnh LaTeX không hợp lệ trong KaTeX: ${badM[0]}` });
+          } else if (brokenNoSlashRe.test(inner)) {
+            errors.push({ expr: inner.slice(0, 80), message: 'Lệnh LaTeX bị thiếu dấu \\ (ví dụ rac{, ext{)' });
+          } else {
+            let depth = 0;
+            for (let k = 0; k < inner.length; k++) {
+              if (inner[k] === '\\') { k++; continue; }
+              if (inner[k] === '{') depth++;
+              else if (inner[k] === '}') depth--;
+              if (depth < 0) break;
+            }
+            if (depth !== 0) {
+              errors.push({ expr: inner.slice(0, 80), message: 'Dấu ngoặc nhọn { } không cân xứng trong công thức' });
+            }
+          }
+        }
+      }
+
+      // Kiểm tra lệnh LaTeX lỗi rơi hẳn ra ngoài $...$
+      for (let i = 0; i < tokens.length; i += 2) {
+        const plain = tokens[i] || '';
+        const badPlain = plain.match(knownBadMacroRe);
+        if (badPlain) {
+          errors.push({ expr: badPlain[0], message: `Lệnh LaTeX lỗi ngoài cặp $: ${badPlain[0]}` });
+        }
+      }
+    });
+    return errors;
+  }
+
+  function detectQuestionLatexErrors(q) {
+    if (!q || typeof q !== 'object') return [];
+    const out = [];
+    const scan = (field, val) => {
+      if (!val) return;
+      detectLatexErrors(val).forEach(e => out.push(Object.assign({ field }, e)));
+    };
+    scan('content', q.content);
+    if (Array.isArray(q.options)) q.options.forEach((o, i) => scan(`options[${i}]`, o));
+    if (Array.isArray(q.tfItems)) q.tfItems.forEach((it, i) => scan(`tfItems[${i}]`, it && it.text));
+    if (q.type === 'short' && q.answer) scan('answer', q.answer);
+    if (Array.isArray(q.rubric)) q.rubric.forEach((r, i) => scan(`rubric[${i}]`, r && r.step));
+    scan('solution', q.solution);
+    return out;
   }
 
   function readBracedArgAt(str, startPos) {
@@ -1708,6 +1845,8 @@ window.ExamApp = window.ExamApp || {};
     ensureMathSpacing,
     formatTexForSgkDisplay,
     normalizeSgkMathText,
+    detectLatexErrors,
+    detectQuestionLatexErrors,
     parseMarkdownPipeRow,
     parseLatexTable,
     splitContentAndLatexTables,

@@ -1117,60 +1117,61 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           try {
             const draft = collectCurrentEditorDraft();
             const payload = Object.assign({}, draft, {
-              id: draft.id || 'qe_live_draft',
-              slotLabel: 'Câu hỏi đang chỉnh sửa'
+              id: draft.id || 'qe_live_draft'
             });
-            const resArr = await ExamApp.GeminiAI.auditAndFixBankQuestions([payload], null, {
-              mode: 'exam_original',
-              subject: draft.subject,
-              grade: draft.grade,
-              examTitle: 'Chuẩn hóa công thức Toán chuẩn Sách giáo khoa'
-            });
-            const itemRes = Array.isArray(resArr) ? resArr[0] : null;
+            const fixedArr = await ExamApp.GeminiAI.fixFormulasAndAnswersWithAI([payload], draft.subject, draft.grade);
+            const fx = Array.isArray(fixedArr) ? fixedArr[0] : null;
             let updatedCnt = 0;
-            if (itemRes && itemRes.fixed) {
-              const fx = itemRes.fixed;
+            if (fx) {
+              const setIfChanged = (el, nextVal) => {
+                if (!el) return;
+                const clean = normSgkFn(nextVal);
+                if (clean !== el.value) {
+                  el.value = clean;
+                  updatedCnt++;
+                }
+              };
               if (fx.content && String(fx.content).trim()) {
-                modal.querySelector('#qeContent').value = normSgkFn(fx.content);
-                updatedCnt++;
+                setIfChanged(modal.querySelector('#qeContent'), fx.content);
               }
               if (fx.solution !== undefined) {
-                modal.querySelector('#qeSolution').value = normSgkFn(fx.solution || '');
-                updatedCnt++;
+                setIfChanged(modal.querySelector('#qeSolution'), fx.solution || '');
               }
               if (draft.type === 'mcq' && Array.isArray(fx.options) && fx.options.length === 4) {
                 modal.querySelectorAll('.qe-opt').forEach((el, i) => {
-                  el.value = normSgkFn(cleanOptText(fx.options[i] || ''));
+                  setIfChanged(el, cleanOptText(fx.options[i] || ''));
                 });
                 if (fx.answer && ['A', 'B', 'C', 'D'].includes(String(fx.answer).toUpperCase())) {
-                  modal.querySelector('#qeMcqAns').value = String(fx.answer).toUpperCase();
+                  const ansEl = modal.querySelector('#qeMcqAns');
+                  if (ansEl && ansEl.value !== String(fx.answer).toUpperCase()) {
+                    ansEl.value = String(fx.answer).toUpperCase();
+                    updatedCnt++;
+                  }
                 }
-                updatedCnt++;
               } else if (draft.type === 'tf' && Array.isArray(fx.tfItems) && fx.tfItems.length === 4) {
                 const txtEls = modal.querySelectorAll('.qe-tf-text');
                 const ansEls = modal.querySelectorAll('.qe-tf-ans');
                 fx.tfItems.forEach((it, i) => {
-                  if (txtEls[i]) txtEls[i].value = normSgkFn(cleanTfText(it.text || ''));
-                  if (ansEls[i] && typeof it.correct === 'boolean') ansEls[i].value = it.correct ? 'true' : 'false';
+                  if (txtEls[i]) setIfChanged(txtEls[i], cleanTfText(it.text || ''));
+                  if (ansEls[i] && typeof it.correct === 'boolean') {
+                    const nv = it.correct ? 'true' : 'false';
+                    if (ansEls[i].value !== nv) { ansEls[i].value = nv; updatedCnt++; }
+                  }
                 });
-                updatedCnt++;
               } else if (draft.type === 'short' && fx.answer !== undefined) {
-                const sEl = modal.querySelector('#qeShortAns');
-                if (sEl) sEl.value = normSgkFn(String(fx.answer));
-                updatedCnt++;
+                setIfChanged(modal.querySelector('#qeShortAns'), String(fx.answer));
               } else if (draft.type === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
                 const stEls = modal.querySelectorAll('.qe-rb-step');
                 fx.rubric.forEach((r, i) => {
-                  if (stEls[i]) stEls[i].value = normSgkFn(r.step || '');
+                  if (stEls[i]) setIfChanged(stEls[i], r.step || '');
                 });
-                updatedCnt++;
               }
               renderLivePreview();
             } else {
               updatedCnt = applyNormalizedFields(normSgkFn);
             }
             ExamApp.App.showToast(
-              updatedCnt > 0 ? 'AI đã kiểm tra & chuẩn hóa công thức đúng chuẩn SGK!' : 'AI xác nhận toàn bộ công thức & đáp án câu hỏi đã chuẩn SGK!',
+              updatedCnt > 0 ? `✅ AI đã chuẩn hóa công thức chuẩn SGK cho ${updatedCnt} mục nội dung!` : '✅ AI xác nhận toàn bộ công thức & đáp án câu hỏi đã chuẩn SGK!',
               'success'
             );
           } catch (err) {
@@ -1312,10 +1313,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           })).filter(r => r.step);
         }
 
+        let forkedLocalCopy = false;
         if (isEdit && q._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(q)) {
-          ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể sửa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
-          ExamApp.App.closeModal();
-          return;
+          // Tạo bản sao chỉnh sửa riêng để giáo viên luôn sửa được câu ngay trên đề mà không ghi đè bản gốc của đồng nghiệp
+          q = Object.assign({}, q, {
+            id: undefined,
+            _source: 'local',
+            authorUid: undefined,
+            authorName: undefined
+          });
+          forkedLocalCopy = true;
         }
         // Tự động phân loại bổ sung Bài học, Chương, Mức độ, Mã năng lực nếu thầy/cô để trống
         if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
@@ -1328,7 +1335,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
         }
         // Kiểm tra trùng lặp với Ngân hàng câu hỏi dùng chung trước khi đồng bộ
-        let allowCloudPush = true;
+        let allowCloudPush = !forkedLocalCopy;
         if (!isEdit && ExamApp.CloudBank && typeof ExamApp.CloudBank.findSharedBankDuplicate === 'function') {
           const dupHit = ExamApp.CloudBank.findSharedBankDuplicate(q, null, 0.80);
           if (dupHit) {
@@ -1338,19 +1345,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             allowCloudPush = false;
           }
         }
-        ExamApp.Store.upsertQuestion(q);
+        const savedQ = ExamApp.Store.upsertQuestion(q);
         ExamApp.App.closeModal();
         if (allowCloudPush && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
-          if (ExamApp.CloudBank.canModifyQuestion(q)) {
-            ExamApp.CloudBank.upsertCloudQuestion(q)
+          if (ExamApp.CloudBank.canModifyQuestion(savedQ)) {
+            ExamApp.CloudBank.upsertCloudQuestion(savedQ)
               .then(ok => {
                 if (ok) ExamApp.App.showToast('☁️ Đã kiểm tra, phân loại & tự động cập nhật vào Ngân hàng câu hỏi dùng chung!', 'success');
               })
               .catch(err => console.warn('Shared bank sync question failed:', err));
           }
         }
-        ExamApp.App.showToast(isEdit ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi mới vào Ngân hàng.', 'success');
-        onSaved();
+        ExamApp.App.showToast(
+          forkedLocalCopy
+            ? 'Đã lưu bản chỉnh sửa riêng của câu hỏi và cập nhật lên đề!'
+            : (isEdit ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi mới vào Ngân hàng.'),
+          'success'
+        );
+        if (typeof onSaved === 'function') onSaved(savedQ);
       });
     });
   }
