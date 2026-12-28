@@ -1,6 +1,6 @@
 {
   "version": "2026.12.26.2",
-  "updatedAt": "2026-12-26T03:34:52Z",
+  "updatedAt": "2026-12-28T10:33:30.434Z",
   "source": "built-in-ptdtnt",
   "questions": [
     {
@@ -1442,6 +1442,509 @@
         }
       ],
       "contentHash": "33ab451e6ab6b5079bcc69f7aafb618a3f924de62d95d37e928b928c9e2451ad"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, một vectơ pháp tuyến của mặt phẳng $(P): 2x - 3y + z - 5 = 0$ có tọa độ là",
+      "options": [
+        "$\\overrightarrow{n_4} = (-3; 1; -5)$",
+        "$\\overrightarrow{n_1} = (2; 3; 1)$",
+        "$\\overrightarrow{n_3} = (2; -3; 1)$",
+        "$\\overrightarrow{n_2} = (2; -3; -5)$"
+      ],
+      "answer": "C",
+      "solution": "Mặt phẳng $(P): Ax + By + Cz + D = 0$ có một vectơ pháp tuyến là $\\vec{n} = (A; B; C)$. Từ phương trình mặt phẳng $(P)$, ta có một vectơ pháp tuyến là $\\overrightarrow{n_3} = (2; -3; 1)$. Chọn C.",
+      "contentHash": "d7da8728bff4886c97f5494fcbe72d8d594b818a00d84f34adafca8120c6ffbd"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Trong không gian $Oxyz$, cho $(P): 3x - 4y + 2z + 4 = 0$ và điểm $A(1; -2; 3)$. Tính khoảng cách từ $A$ đến $(P)$.",
+      "options": [
+        "$\\frac{\\sqrt{5}}{3}$",
+        "$\\frac{5}{9}$",
+        "$\\frac{5}{\\sqrt{29}}$",
+        "$\\frac{21}{\\sqrt{29}}$"
+      ],
+      "answer": "D",
+      "solution": "$\\mathrm{d}(A, (P)) = \\frac{|3\\cdot 1 - 4\\cdot(-2) + 2\\cdot 3 + 4|}{\\sqrt{3^2 + (-4)^2 + 2^2}} = \\frac{21}{\\sqrt{29}}$. Chọn D.",
+      "contentHash": "7b3b51629688d9b676009360465f081cbd65c2962c0dc58a02883caff0e5a121"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Phương trình nào dưới đây là phương trình của mặt phẳng $(Oyz)$?",
+      "options": [
+        "$x = 0$",
+        "$y - z = 0$",
+        "$z = 0$",
+        "$y = 0$"
+      ],
+      "answer": "A",
+      "solution": "Phương trình của mặt phẳng $(Oyz)$ là $x = 0$. Chọn A.",
+      "contentHash": "282275f78e002dc0a3a61cd57df6f39adf51d8e687deb4bf08b78332681cc36f"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_4",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, phương trình nào sau đây là phương trình của mặt phẳng $(Oyz)$?",
+      "options": [
+        "$x = 0$",
+        "$z = 0$",
+        "$x + 1 = 0$",
+        "$y = 0$"
+      ],
+      "answer": "A",
+      "solution": "Theo lý thuyết phương trình mặt phẳng dạng đặc biệt, phương trình mặt phẳng $(Oyz)$ là $x = 0$. Chọn A.",
+      "contentHash": "63ab60de12fd7a257095b8e0dee273642e40dbd7c4196ea8bc79a4ef23160a4c"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_5",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, phương trình của mặt phẳng tọa độ $(Oxy)$ là",
+      "options": [
+        "$y = 0$",
+        "$z = 0$",
+        "$x = 0$",
+        "$x + y = 0$"
+      ],
+      "answer": "B",
+      "solution": "Mặt phẳng tọa độ $(Oxy)$ đi qua gốc tọa độ $O(0; 0; 0)$ và có vectơ pháp tuyến $\\vec{k} = (0; 0; 1)$ nên có phương trình là $z = 0$. Chọn B.",
+      "contentHash": "8fa7727b0faffc2a8ffe9a666efccf069c20c57b89e9e6425db130fc3038b8fe"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_6",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho mặt phẳng $(P): 3x + 4y + 2z + 4 = 0$ và điểm $A(1; -2; 3)$. Khoảng cách từ $A$ đến $(P)$ bằng",
+      "options": [
+        "$\\frac{5}{29}$",
+        "$\\frac{5}{9}$",
+        "$\\frac{5}{\\sqrt{29}}$",
+        "$\\frac{\\sqrt{5}}{3}$"
+      ],
+      "answer": "C",
+      "solution": "Khoảng cách từ $A$ đến $(P)$ là $\\mathrm{d}(A, (P)) = \\frac{|3\\cdot 1 + 4\\cdot(-2) + 2\\cdot 3 + 4|}{\\sqrt{3^2 + 4^2 + 2^2}} = \\frac{5}{\\sqrt{29}}$. Chọn C.",
+      "contentHash": "c140898e3894e4b0b447b14be4d6cc3362621ccf538ca64cb8f38c32cb3fa7a7"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_7",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Trong không gian $Oxyz$, khoảng cách từ điểm $M(1; 2; 3)$ đến mặt phẳng $(P): 2x - 2y + z + 5 = 0$ bằng",
+      "options": [
+        "$4$",
+        "$1$",
+        "$2$",
+        "$3$"
+      ],
+      "answer": "C",
+      "solution": "Khoảng cách từ $M(1; 2; 3)$ đến $(P)$ là $d(M, (P)) = \\frac{|2(1) - 2(2) + 1(3) + 5|}{\\sqrt{2^2 + (-2)^2 + 1^2}} = \\frac{|2 - 4 + 3 + 5|}{\\sqrt{9}} = \\frac{6}{3} = 2$. Chọn C.",
+      "contentHash": "3e61acccfa48542403b87f205ab81ad47b9e17b5a26dcddc91b8ae6ac056ad63"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_8",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Trong không gian với hệ tọa độ $Oxyz$, phương trình nào dưới đây là phương trình mặt phẳng đi qua điểm $A(1; 2; -3)$ và có vectơ pháp tuyến $\\vec{n} = (1; -2; 3)$?",
+      "options": [
+        "$x - 2y + 3z - 12 = 0$",
+        "$x - 2y + 3z + 12 = 0$",
+        "$x - 2y - 3z + 6 = 0$",
+        "$x - 2y - 3z - 6 = 0$"
+      ],
+      "answer": "B",
+      "solution": "Phương trình mặt phẳng đi qua điểm $A(1; 2; -3)$ và có vectơ pháp tuyến $\\vec{n} = (1; -2; 3)$ là $1(x - 1) - 2(y - 2) + 3(z + 3) = 0 \\Leftrightarrow x - 2y + 3z + 12 = 0$. Chọn B.",
+      "contentHash": "245bb229268ff8905b695c401c991787045779437951737e7d02db71a5fba9a4"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_9",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, mặt phẳng đi qua điểm $M(1; 2; 3)$ và song song với mặt phẳng tọa độ $(Oxy)$ có phương trình là",
+      "options": [
+        "$x + y + z - 6 = 0$",
+        "$y - 2 = 0$",
+        "$z - 3 = 0$",
+        "$x - 1 = 0$"
+      ],
+      "answer": "C",
+      "solution": "Mặt phẳng song song với $(Oxy)$ có vectơ pháp tuyến $\\vec{k} = (0; 0; 1)$. Phương trình mặt phẳng đi qua $M(1; 2; 3)$ là $0(x - 1) + 0(y - 2) + 1(z - 3) = 0 \\Leftrightarrow z - 3 = 0$. Chọn C.",
+      "contentHash": "dd8b9f820d2329602a4bd5c55e804496c013a45e51d51b680e52af81f346982c"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_10",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, mặt phẳng đi qua ba điểm $A(4; 0; 0)$, $B(0; -2; 0)$, $C(0; 0; 5)$ có phương trình theo đoạn chắn là",
+      "options": [
+        "$\\frac{x}{-2} + \\frac{y}{4} + \\frac{z}{5} = 1$",
+        "$\\frac{x}{4} + \\frac{y}{-2} + \\frac{z}{5} = 1$",
+        "$\\frac{x}{4} + \\frac{y}{2} + \\frac{z}{5} = 1$",
+        "$\\frac{x}{4} + \\frac{y}{5} + \\frac{z}{-2} = 1$"
+      ],
+      "answer": "B",
+      "solution": "Theo công thức phương trình mặt phẳng theo đoạn chắn: $\\frac{x}{a} + \\frac{y}{b} + \\frac{z}{c} = 1 \\Rightarrow \\frac{x}{4} + \\frac{y}{-2} + \\frac{z}{5} = 1$. Chọn B.",
+      "contentHash": "de57a659e2e4ae8c08331c00ea5d8334487eb5a345e4e979d776400deb3dd799"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_11",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, mặt phẳng $(P): x + 2y - 2z + 1 = 0$ đi qua điểm nào dưới đây?",
+      "options": [
+        "$P(-1; 2; -3)$",
+        "$N(1; 2; -2)$",
+        "$M(1; 2; 3)$",
+        "$Q(2; -2; 1)$"
+      ],
+      "answer": "C",
+      "solution": "Thay tọa độ các điểm $M, N, P, Q$ vào phương trình mặt phẳng $(P)$ ta thấy chỉ có điểm $M(1; 2; 3)$ thỏa mãn: $1 + 2\\cdot 2 - 2\\cdot 3 + 1 = 0$. Chọn C.",
+      "contentHash": "7b8c23c447253aa2f8a7b8c86333e3157848f6d65efeac8826820343126de579"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_12",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Trong không gian $Oxyz$, khoảng cách từ điểm $M(1; 1; 1)$ đến mặt phẳng $(P): x + 2y - 2z + 8 = 0$ bằng",
+      "options": [
+        "$1$",
+        "$3$",
+        "$2$",
+        "$4$"
+      ],
+      "answer": "B",
+      "solution": "Khoảng cách từ $M(1; 1; 1)$ đến $(P)$ là $d(M, (P)) = \\frac{|1(1) + 2(1) - 2(1) + 8|}{\\sqrt{1^2 + 2^2 + (-2)^2}} = \\frac{|1 + 2 - 2 + 8|}{\\sqrt{9}} = \\frac{9}{3} = 3$. Chọn B.",
+      "contentHash": "b565ab10100b0b190eb21c12ef928e6a1e6fb8044da2887f07be55e6760810b1"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_13",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Trong không gian với hệ tọa độ $Oxyz$, cho bốn điểm $A(1; 0; 0)$, $B(0; 1; 0)$, $C(0; 0; 1)$ và $D(1; 1; 1)$.",
+      "tfItems": [
+        {
+          "text": "Tam giác $ABC$ là tam giác vuông cân",
+          "correct": false,
+          "level": "hieu",
+          "competency": "TD"
+        },
+        {
+          "text": "Vectơ $\\overrightarrow{AB} = (-1; 1; 0)$ và vectơ $\\overrightarrow{AC} = (-1; 0; 1)$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "Tích có hướng $[\\overrightarrow{AB}, \\overrightarrow{AC}] = (1; 1; 1)$",
+          "correct": true,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Bốn điểm $A, B, C, D$ không đồng phẳng và tạo thành một tứ diện",
+          "correct": true,
+          "level": "vd",
+          "competency": "GQ"
+        }
+      ],
+      "solution": "a) Sai: $AB = AC = BC = \\sqrt{2}$ nên tam giác $ABC$ đều, không phải vuông cân.\nb) Đúng: $\\overrightarrow{AB} = (-1; 1; 0)$ và $\\overrightarrow{AC} = (-1; 0; 1)$.\nc) Đúng: $[\\overrightarrow{AB}, \\overrightarrow{AC}] = (1; 1; 1)$.\nd) Đúng: $\\overrightarrow{AD} = (0; 1; 1)$, tích hỗn tạp $[\\overrightarrow{AB}, \\overrightarrow{AC}]\\cdot\\overrightarrow{AD} = 2 \\ne 0$ nên $A, B, C, D$ không đồng phẳng và tạo thành tứ diện.",
+      "contentHash": "4de9e910303b6abf10c2c9abfe79773c5f6834cc49be4c46bf1a7351bc165c8c"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_14",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Trong một thiết kế trung tâm triển lãm, mái kính lấy sáng hình tam giác được đặt trong mặt phẳng $(P)$ của hệ tọa độ $Oxyz$ (đơn vị: mét). Mái kính tựa vào ba điểm liên kết khung thép là $A(0; 0; 6)$, $B(9; 0; 3)$ và $C(0; 12; 3)$.",
+      "tfItems": [
+        {
+          "text": "Phương trình của mặt phẳng $(P)$ là $4x + 3y + 12z - 36 = 0$",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Một vectơ pháp tuyến của mặt phẳng mái kính $(P)$ là $\\vec{n} = (4; 3; 12)$",
+          "correct": true,
+          "level": "hieu",
+          "competency": "TD"
+        },
+        {
+          "text": "Điểm $A$ nằm trên trục cao $Oz$ và cách mặt sàn $Oxy$ một khoảng bằng $6\\text{ m}$",
+          "correct": true,
+          "level": "biet",
+          "competency": "MH"
+        },
+        {
+          "text": "Khoảng cách từ tâm sàn $O(0; 0; 0)$ đến mặt phẳng mái kính $(P)$ bằng $\\frac{72}{13}\\text{ m}$",
+          "correct": true,
+          "level": "vd",
+          "competency": "MH"
+        }
+      ],
+      "solution": "a) Sai: Mặt phẳng $(P)$ đi qua $A(0; 0; 6)$ có phương trình $4(x - 0) + 3(y - 0) + 12(z - 6) = 0 \\Leftrightarrow 4x + 3y + 12z - 72 = 0$.\nb) Đúng: $\\overrightarrow{AB} = (9; 0; -3)$, $\\overrightarrow{AC} = (0; 12; -3) \\Rightarrow [\\overrightarrow{AB}, \\overrightarrow{AC}] = (36; 27; 108) = 9(4; 3; 12)$, nên $\\vec{n} = (4; 3; 12)$.\nc) Đúng: $A(0; 0; 6) \\in Oz$ và cách mặt sàn $Oxy$ là $6\\text{ m}$.\nd) Đúng: $d(O, (P)) = \\frac{|-72|}{\\sqrt{4^2 + 3^2 + 12^2}} = \\frac{72}{13}\\text{ m}$.",
+      "contentHash": "d2fa435f3385d9141ade04a3b3b2279fc8cfaa6ded82e0be93a640f0e7ab9095"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_15",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "MH",
+      "content": "Một dự án hầm giao thông đường bộ xuyên núi cần thiết kế vách ngăn chống thấm là một mặt phẳng $(\\beta)$. Các kỹ sư khảo sát thực địa trong hệ trục $Oxyz$ (đơn vị: mét) và ghi nhận tọa độ ba điểm mốc nằm trên vách ngăn: $P_1(20; 0; 0)$, $P_2(0; 30; 0)$, $P_3(0; 0; 15)$. Một vòi phun bê tông gia cố tự động được đặt tại vị trí $E(10; 15; 10)$.",
+      "tfItems": [
+        {
+          "text": "Khoảng cách từ vị trí vòi phun $E$ đến mặt phẳng vách ngăn $(\\beta)$ bằng $\\frac{40}{\\sqrt{29}}\\text{ m}$",
+          "correct": true,
+          "level": "vd",
+          "competency": "MH"
+        },
+        {
+          "text": "Phương trình tổng quát của mặt phẳng $(\\beta)$ là $3x + 2y + 4z - 30 = 0$",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "Phương trình theo đoạn chắn của mặt phẳng $(\\beta)$ là $\\frac{x}{20} + \\frac{y}{30} + \\frac{z}{15} = 1$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "Mặt phẳng vách ngăn $(\\beta)$ đi qua ba điểm nằm trên ba trục tọa độ của hệ trục $Oxyz$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        }
+      ],
+      "solution": "a) Đúng: $d(E, (\\beta)) = \\frac{|3(10) + 2(15) + 4(10) - 60|}{\\sqrt{3^2 + 2^2 + 4^2}} = \\frac{40}{\\sqrt{29}}\\text{ m}$.\nb) Sai: Quy đồng mẫu số chung $60$ được $3x + 2y + 4z - 60 = 0$.\nc) Đúng: Phương trình theo đoạn chắn là $\\frac{x}{20} + \\frac{y}{30} + \\frac{z}{15} = 1$.\nd) Đúng: $P_1 \\in Ox, P_2 \\in Oy, P_3 \\in Oz$.",
+      "contentHash": "d05372f4a2edd5d38744956ba6e8ad63dfc7923dae475b69704b8e52d1c74110"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_16",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Trong không gian $Oxyz$, cho mặt phẳng $(P): 3x + 2y - 4z + 1 = 0$.",
+      "tfItems": [
+        {
+          "text": "$\\vec{n} = (3; 2; -4)$ là một vectơ pháp tuyến của $(P)$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        },
+        {
+          "text": "$(P)$ vuông góc với mặt phẳng $(R): 2x + y - z + 3 = 0$",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "$(P)$ song song với mặt phẳng $(Q): 6x + 4y + 8z = 0$",
+          "correct": false,
+          "level": "hieu",
+          "competency": "GQ"
+        },
+        {
+          "text": "$A(-1; -1; -1)$ là một điểm nằm trên $(P)$",
+          "correct": true,
+          "level": "biet",
+          "competency": "TD"
+        }
+      ],
+      "solution": "a) Đúng: $\\vec{n}_{(P)} = (3; 2; -4)$.\nb) Sai: $\\vec{n}_{(P)}\\cdot\\vec{n}_{(R)} = 3\\cdot 2 + 2\\cdot 1 + (-4)(-1) = 12 \\ne 0$.\nc) Sai: $\\frac{3}{6} = \\frac{2}{4} \\ne \\frac{-4}{8}$ nên hai vectơ pháp tuyến không cùng phương.\nd) Đúng: $3(-1) + 2(-1) - 4(-1) + 1 = 0$.",
+      "contentHash": "ed808c1179bb919137749b0d6a8631f10459dbc1e56e72e125e8daf0f792e350"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_17",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một nắp cửa giếng trời hình chữ nhật $ABCD$ có kích thước $13{,}5\\text{ dm} \\times 18\\text{ dm}$ của một ngôi nhà được lắp sát bức tường thẳng đứng. Nắp cửa giếng trời có thể quay quanh cạnh bản lề $AD$ nằm ngang trên mặt sàn phẳng. Để cố định nắp cửa ở một độ mở nhất định nhằm đón gió và ánh sáng, người ta dùng một dây cáp dài $22{,}5\\text{ dm}$ căng thẳng nối từ đỉnh $C$ của nắp cửa đến điểm $M$ nằm trên bức tường vuông góc với mặt sàn, sao cho $AM = 13{,}5\\text{ dm}$ và đoạn thẳng $AM$ vuông góc với mặt sàn. Chọn hệ trục tọa độ $Oxyz$ (đơn vị trên các trục tính bằng đề-xi-mét, $A \\equiv O(0;0;0)$, $D(0;18;0)$, $M(0;0;13{,}5)$). Khi nắp cửa giếng trời mở và tạo với mặt sàn một góc $\\alpha$ (coi nắp cửa là tấm phẳng mỏng, bỏ qua bề dày), mặt phẳng chứa nắp cửa có phương trình dạng $x + by + cz + d = 0$. Tính giá trị của biểu thức $27b - 11c^2 - 26d$.",
+      "answer": "-33",
+      "solution": "Với $A \\equiv O(0; 0; 0)$, $D(0; 18; 0)$, $M(0; 0; 13{,}5)$ và $C(x; 18; z)$ ($x, z > 0$). Ta có $CD = 13{,}5 \\Rightarrow x^2 + z^2 = 13{,}5^2$. Lại có $MC = 22{,}5 \\Rightarrow x^2 + 18^2 + (z - 13{,}5)^2 = 22{,}5^2 \\Leftrightarrow 2\\cdot 13{,}5^2 + 18^2 - 27z = 22{,}5^2 \\Rightarrow z = 6{,}75$, suy ra $x = \\sqrt{13{,}5^2 - 6{,}75^2} = 6{,}75\\sqrt{3}$. Mặt phẳng $(ADC)$ đi qua $O, D$ nên $d = 0, b = 0$; thay $C(6{,}75\\sqrt{3}; 18; 6{,}75)$ được $6{,}75\\sqrt{3} + 6{,}75c = 0 \\Rightarrow c = -\\sqrt{3}$. Vậy $27b - 11c^2 - 26d = 0 - 11\\cdot 3 - 0 = -33$.",
+      "contentHash": "4f77214804512b4187f76820713795105a838a835a800dbd4ea1a96da83a5df6"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_18",
+      "type": "short",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Trong một khung lưới ô vuông gồm các hình lập phương, người ta đưa ra một cách kiểm tra bốn nút lưới (đỉnh hình lập phương) bất kì có đồng phẳng hay không bằng cách gắn hệ trục tọa độ $Oxyz$ vào khung lưới ô vuông và lập phương trình mặt phẳng đi qua ba nút lưới trong bốn nút lưới đã cho. Giả sử có ba nút lưới mà tọa độ lần lượt là $(1; 1; 10)$, $(4; 3; 1)$, $(3; 2; 5)$ và mặt phẳng đi qua ba nút lưới đó có phương trình $x + my + nz + p = 0$. Giá trị của $m + n + p$ là bao nhiêu?",
+      "answer": "-10",
+      "solution": "Xét ba điểm $A(1; 1; 10)$, $B(4; 3; 1)$, $C(3; 2; 5)$. Ta có $\\overrightarrow{AB} = (3; 2; -9)$, $\\overrightarrow{AC} = (2; 1; -5) \\Rightarrow [\\overrightarrow{AB}, \\overrightarrow{AC}] = (-1; -3; -1)$. Phương trình mặt phẳng $(ABC)$ là $(-1)(x - 1) + (-3)(y - 1) + (-1)(z - 10) = 0 \\Leftrightarrow x + 3y + z - 14 = 0$. Suy ra $m = 3, n = 1, p = -14$. Vậy $m + n + p = -10$.",
+      "contentHash": "bde615cc8500674ab6230926675ce1d0e71f9123358ba34b8316d2fc77f1487b"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_19",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Gắn hệ tọa độ $Oxyz$ (đơn vị $\\text{dm}$) vào một ngôi nhà một tầng diện tích $50\\text{ m}^2$. Mặt dưới và mặt trên của mái nhà nằm trên các mặt phẳng vuông góc $Oz$. Biết $A(3; 4; 33)$ thuộc mặt dưới và $B(9; 8; 35)$ thuộc mặt trên. Độ dày mái là khoảng cách giữa hai mặt phẳng ấy. Giá $1\\text{ m}^3$ bê tông tươi: $1\\,100\\,000$ đồng; tiền công: $100\\,000$ đồng trên $1\\text{ m}^2$. Chi phí làm mái nhà bằng bao nhiêu triệu đồng?",
+      "answer": "16",
+      "solution": "Vì mặt dưới mái nhà vuông góc với trục $Oz$ và đi qua $A(3; 4; 33)$ nên có phương trình $(P): z - 33 = 0$. Khoảng cách giữa mặt trên và mặt dưới của mái nhà là $d(B, (P)) = \\frac{|35 - 33|}{1} = 2\\text{ dm} = 0{,}2\\text{ m}$. Thể tích bê tông cần đổ mái là $50 \\cdot 0{,}2 = 10\\text{ m}^3$. Tiền bê tông là $10 \\cdot 1\\,100\\,000 = 11\\,000\\,000$ đồng; tiền công là $50 \\cdot 100\\,000 = 5\\,000\\,000$ đồng. Tổng chi phí là $16\\,000\\,000$ đồng ($16$ triệu đồng).",
+      "contentHash": "5ee9d186c696c75f35c3856a20a1866b0d0cda39d69286cf536fb775a0d21fa3"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_20",
+      "type": "short",
+      "level": "vd",
+      "competency": "GQ",
+      "content": "Trong không gian $Oxyz$ (đơn vị: mét), một mái kính nghiêng nằm trên mặt phẳng $(P): x + 2y + 2z - 9 = 0$. Hai trạm phát tín hiệu đặt cố định tại $A(2; 3; 4)$ và $B(2; 6; 4)$. Tìm giá trị nhỏ nhất của độ dài vectơ tổng $|\\overrightarrow{MA} + 2\\overrightarrow{MB}|$ khi điểm thu sóng $M$ thay đổi trên mặt phẳng mái kính $(P)$.",
+      "answer": "11",
+      "solution": "Xác định điểm $K$ thỏa mãn $\\overrightarrow{KA} + 2\\overrightarrow{KB} = \\vec{0} \\Rightarrow K\\left(\\frac{2 + 2\\cdot 2}{3}; \\frac{3 + 2\\cdot 6}{3}; \\frac{4 + 2\\cdot 4}{3}\\right) = (2; 5; 4)$. Chèn điểm $K$, ta có $|\\overrightarrow{MA} + 2\\overrightarrow{MB}| = 3MK$. Vì $M \\in (P)$ nên $MK_{\\min} = d(K, (P)) = \\frac{|2 + 2\\cdot 5 + 2\\cdot 4 - 9|}{\\sqrt{1^2 + 2^2 + 2^2}} = \\frac{11}{3}$. Vậy giá trị nhỏ nhất là $3\\cdot\\frac{11}{3} = 11$.",
+      "contentHash": "c3cf34feae263a86a10b4032e709dca526a02210af38c1701a5ae1e7a08f0599"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_21",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Trong giờ thể dục học về kỹ thuật chuyền bóng hơi, Bình và An tập chuyền bóng cho nhau. Ở một động tác Bình chuyền bóng cho An, quả bóng bay lên cao nhưng lại lệch sang bên trái của An và rơi xuống vị trí cách chỗ An đứng $0{,}5\\text{ m}$ và cách chỗ Bình $4{,}5\\text{ m}$. Chọn hệ trục tọa độ $Oxyz$ sao cho gốc tọa độ $O$ tại vị trí của Bình, vị trí của An nằm trên tia $Ox$ và mặt phẳng $Oxy$ là mặt đất. Biết rằng quỹ đạo của quả bóng nằm trong mặt phẳng $(\\alpha): x + by + cz + d = 0$ và $(\\alpha)$ vuông góc với mặt đất. Khi đó, giá trị của $T = b^2 + c + d$ bằng bao nhiêu?",
+      "answer": "80",
+      "solution": "Gọi $H$ là vị trí của An, $M$ là vị trí bóng rơi. Ta có $MH \\perp Ox$, $MH = 0{,}5$ và $OM = 4{,}5$ nên $OH = \\sqrt{4{,}5^2 - 0{,}5^2} = 2\\sqrt{5} \\Rightarrow M(2\\sqrt{5}; 0{,}5; 0)$. Mặt phẳng $(\\alpha)$ chứa trục $Oz$ và điểm $M$ nên $c = 0, d = 0$. Thay $M \\in (\\alpha)$ được $2\\sqrt{5} + 0{,}5b = 0 \\Leftrightarrow b = -4\\sqrt{5}$. Vậy $T = b^2 + c + d = 80 + 0 + 0 = 80$.",
+      "contentHash": "f2411f7dc650016521fbbefa4879bb3ba6eed71e683ca3086a307161a3298393"
+    },
+    {
+      "subject": "math",
+      "grade": 12,
+      "chapterId": "m12-c5",
+      "unitId": "m12-b14",
+      "sourceFile": "TongHop_LoiGiai.pdf",
+      "id": "q_m12_iexam6303_22",
+      "type": "short",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Một camera an ninh có góc quan sát ngang $116^\\circ$ được gắn cố định trong không gian $Oxyz$ tại điểm $A(2; 1; 5)$ và chiếu thẳng vuông góc vào một bức tường phẳng $(P)$ có phương trình $2x - y - 2z + 13 = 0$. Vùng quan sát được của camera trên bức tường $(P)$ là một hình tròn. Đường kính của hình tròn đó bằng bao nhiêu đơn vị độ dài (làm tròn kết quả đến hàng phần mười)?",
+      "answer": "6,4",
+      "solution": "Khoảng cách từ camera $A(2; 1; 5)$ đến bức tường $(P)$ là $AO' = \\frac{|2\\cdot 2 - 1 - 2\\cdot 5 + 13|}{\\sqrt{2^2 + (-1)^2 + (-2)^2}} = \\frac{6}{3} = 2$. Do góc mở là $\\widehat{BAC} = 116^\\circ$, trong tam giác vuông $AO'B$ có $\\widehat{BAO'} = 58^\\circ$, nên bán kính $O'B = AO'\\tan 58^\\circ = 2\\tan 58^\\circ$. Đường kính vùng quan sát là $BC = 2O'B = 4\\tan 58^\\circ \\approx 6{,}4$.",
+      "contentHash": "d6d97b2c13f9f34cf56e0ff26840d041a9b71fe66f7583996773e684311a64c2"
     }
-  ]
+  ],
+  "totalQuestions": 86
 }
