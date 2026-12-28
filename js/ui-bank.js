@@ -4933,16 +4933,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <div style="display:flex;align-items:flex-start;gap:8px;">
                 <input type="checkbox" class="chk-presync-item" data-idx="${it.index}" ${it.selected ? 'checked' : ''} ${isBlocked ? 'disabled' : ''} style="margin-top:3px;">
                 <div style="min-width:0;flex:1;">
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
-                    <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(q.subject))} ${q.grade || ''}</span>
-                    <span class="badge badge-type">${typeLbl[q.type] || q.type}</span>
-                    ${isDup
-                      ? `<span class="badge badge-vd">🔁 ${esc(it.duplicateOf ? it.duplicateOf.reason : 'Trùng nội dung')}</span>`
-                      : (isBlocked
-                          ? '<span class="badge badge-vd">🚫 Không hợp lệ / Ngoài phạm vi</span>'
-                          : '<span class="badge badge-biet">✅ Sẵn sàng</span>')}
-                    ${it.autoClassified ? '<span class="badge badge-cloud">🧭 Đã tự phân loại</span>' : ''}
-                    ${(it.issues || []).map(iss => `<span class="badge badge-hieu">⚠️ ${esc(iss)}</span>`).join('')}
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                      <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(q.subject))} ${q.grade || ''}</span>
+                      <span class="badge badge-type">${typeLbl[q.type] || q.type}</span>
+                      ${isDup
+                        ? `<span class="badge badge-vd">🔁 ${esc(it.duplicateOf ? it.duplicateOf.reason : 'Trùng nội dung')}</span>`
+                        : (isBlocked
+                            ? '<span class="badge badge-vd">🚫 Không hợp lệ / Ngoài phạm vi</span>'
+                            : '<span class="badge badge-biet">✅ Sẵn sàng</span>')}
+                      ${it.autoClassified ? '<span class="badge badge-cloud">🧭 Đã tự phân loại</span>' : ''}
+                      ${(it.issues || []).map(iss => `<span class="badge badge-hieu">⚠️ ${esc(iss)}</span>`).join('')}
+                    </div>
+                    ${isDup ? `<button type="button" class="btn btn-xs btn-danger btn-presync-del-one" data-idx="${it.index}" title="Xóa câu cục bộ bị trùng này khỏi máy (giữ nguyên câu đã có trong Ngân hàng dùng chung)">🗑️ Xóa câu trùng</button>` : ''}
                   </div>
                   <div style="font-size:12.5px;color:#0f172a;line-height:1.4;margin-bottom:6px;">${esc(shortSnip || '(Trống)')}</div>
                   ${isDup && it.duplicateOf ? `
@@ -4977,7 +4980,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return `
         <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#1e3a8a;margin-bottom:10px;line-height:1.45;">
           <strong>🛡️ Hệ thống đã kiểm tra trước khi đồng bộ lên Ngân hàng câu hỏi dùng chung:</strong>
-          tự động đối chiếu trùng lặp nội dung (≥ 80% với kho dùng chung &amp; trong cùng đợt) và tự động phân loại đúng <strong>Bài học, Chương, Mức độ nhận thức</strong>. Thầy/cô có thể chỉnh nhanh hoặc dùng AI phân loại sâu trước khi bấm Xác nhận.
+          tự động đối chiếu trùng lặp nội dung (≥ 80% với kho dùng chung &amp; trong cùng đợt) và tự động phân loại đúng <strong>Bài học, Chương, Mức độ nhận thức</strong>. Thầy/cô có thể chỉnh nhanh, <strong>xóa bỏ các câu bị trùng</strong> hoặc dùng AI phân loại sâu trước khi bấm Xác nhận.
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;text-align:center;">
@@ -5006,7 +5009,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button type="button" class="btn btn-xs ${tabFilter === 'duplicate' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="duplicate">🔁 Bị trùng (${s.duplicate})</button>
             <button type="button" class="btn btn-xs ${tabFilter === 'warn' ? 'btn-primary' : 'btn-outline'} btn-presync-tab" data-tab="warn">⚠️ Lưu ý (${s.withWarnings + s.blocked + s.invalid})</button>
           </div>
-          <button type="button" class="btn btn-xs btn-warning" id="btnPreSyncAiClassify">🤖 AI phân loại lại Bài học &amp; Mức độ</button>
+          <div class="btn-group" style="gap:5px;">
+            ${s.duplicate > 0 ? `<button type="button" class="btn btn-xs btn-danger" id="btnPreSyncDeleteAllDups">🗑️ Xóa tất cả ${s.duplicate} câu trùng</button>` : ''}
+            <button type="button" class="btn btn-xs btn-warning" id="btnPreSyncAiClassify">🤖 AI phân loại lại Bài học &amp; Mức độ</button>
+          </div>
         </div>
 
         <div style="max-height:380px;overflow-y:auto;padding-right:4px;">${rowsHtml}</div>
@@ -5033,12 +5039,75 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         bind(modal);
       };
 
+      const deleteLocalDuplicateItems = (targets) => {
+        if (!Array.isArray(targets) || targets.length === 0) return 0;
+        const removeIdxSet = new Set();
+        let removedStore = 0;
+        targets.forEach(it => {
+          removeIdxSet.add(it.index);
+          const origId = (it.original && it.original.id) || (it.prepared && it.prepared.id) || '';
+          const keepId = (it.duplicateOf && it.duplicateOf.id) ? it.duplicateOf.id : '';
+          if (origId && ExamApp.Store && typeof ExamApp.Store.deleteQuestion === 'function') {
+            const existsInBank = ExamApp.Store.getQuestionById && ExamApp.Store.getQuestionById(origId);
+            if (existsInBank && existsInBank._source !== 'cloud') {
+              ExamApp.Store.deleteQuestion(origId, {
+                replaceWithId: (keepId && keepId !== origId) ? keepId : '',
+                skipSave: true,
+                skipEmit: true
+              });
+              removedStore++;
+            }
+          }
+        });
+        report.items = report.items.filter(it => !removeIdxSet.has(it.index));
+        if (removedStore > 0 && ExamApp.Store) {
+          if (typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+          if (ExamApp.App && typeof ExamApp.App.refreshHeader === 'function') ExamApp.App.refreshHeader();
+          if (typeof o.onSynced === 'function') o.onSynced({ uploaded: 0, deletedDuplicates: removedStore });
+        }
+        return targets.length;
+      };
+
       modal.querySelectorAll('.btn-presync-tab').forEach(btn => {
         btn.addEventListener('click', () => {
           tabFilter = btn.getAttribute('data-tab') || 'all';
           refreshModal();
         });
       });
+
+      modal.querySelectorAll('.btn-presync-del-one').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-idx'));
+          const hit = report.items.find(x => x.index === idx);
+          if (!hit) return;
+          deleteLocalDuplicateItems([hit]);
+          ExamApp.App.showToast('🗑️ Đã xóa 1 câu cục bộ bị trùng (giữ nguyên câu trong Ngân hàng dùng chung).', 'success');
+          if (report.items.length === 0) {
+            ExamApp.App.closeModal();
+            return;
+          }
+          refreshModal();
+        });
+      });
+
+      const delAllDupsBtn = modal.querySelector('#btnPreSyncDeleteAllDups');
+      if (delAllDupsBtn) {
+        delAllDupsBtn.addEventListener('click', () => {
+          const dupTargets = report.items.filter(it => it.status === 'duplicate');
+          if (dupTargets.length === 0) return;
+          if (!confirm(`Xóa tất cả ${dupTargets.length} câu cục bộ bị trùng khỏi máy?\n(Nếu câu nào đang dùng trong đề kiểm tra, hệ thống sẽ tự chuyển sang câu tương ứng đã có trong Ngân hàng dùng chung để không làm hỏng đề.)`)) {
+            return;
+          }
+          const cnt = deleteLocalDuplicateItems(dupTargets);
+          ExamApp.App.showToast(`🗑️ Đã xóa sạch ${cnt} câu hỏi cục bộ bị trùng!`, 'success');
+          if (report.items.length === 0) {
+            ExamApp.App.closeModal();
+            return;
+          }
+          if (tabFilter === 'duplicate') tabFilter = 'all';
+          refreshModal();
+        });
+      }
 
       modal.querySelectorAll('.chk-presync-item').forEach(chk => {
         chk.addEventListener('change', () => {
@@ -5168,7 +5237,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           confirmBtn.disabled = true;
           confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu...`;
           try {
-            const payloadList = chosenItems.map(it => it.prepared);
+            const payloadList = chosenItems.map(it => it.status === 'duplicate'
+              ? Object.assign({}, it.prepared, { _allowDuplicate: true })
+              : it.prepared);
             const res = await ExamApp.CloudBank.uploadQuestions(payloadList, {
               fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
               fileType: o.fileType || 'sync',

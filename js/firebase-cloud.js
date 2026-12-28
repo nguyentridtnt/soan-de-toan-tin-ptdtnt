@@ -1626,11 +1626,13 @@ window.ExamApp = window.ExamApp || {};
       }
 
       // 2. Kiểm tra trùng sâu (khớp chính xác 100% hoặc độ tương đồng >= 80%) với kho dùng chung và trong cùng lô
-      const dupHit = findSharedBankDuplicate(prepared, acceptedPrepared, 0.80);
-      if (dupHit) {
-        skipped++;
-        duplicatesSkipped++;
-        continue;
+      if (!q._allowDuplicate) {
+        const dupHit = findSharedBankDuplicate(prepared, acceptedPrepared, 0.80);
+        if (dupHit) {
+          skipped++;
+          duplicatesSkipped++;
+          continue;
+        }
       }
 
       const built = await buildCreateQuestionPayload(prepared, currentUser, {
