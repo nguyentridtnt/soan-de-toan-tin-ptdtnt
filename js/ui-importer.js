@@ -804,6 +804,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const savedRaw = rawTa.value;
           refreshModalBody(modal);
           modal.querySelector('#impRawText').value = savedRaw;
+          const modalBody = modal.querySelector('.modal-body');
+          if (modalBody) modalBody.scrollTop = 0;
         });
       });
 

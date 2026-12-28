@@ -157,6 +157,35 @@ window.ExamApp = window.ExamApp || {};
     document.body.classList.toggle('sidebar-drawer-open', isOpen);
   }
 
+  function scrollPageToTop() {
+    const doScroll = () => {
+      try {
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          try {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          } catch (_) {
+            window.scrollTo(0, 0);
+          }
+        }
+        if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+        const mainEl = document.querySelector('.main-content');
+        if (mainEl) mainEl.scrollTop = 0;
+        const wsEl = document.getElementById('workspace');
+        if (wsEl) wsEl.scrollTop = 0;
+      } catch (e) {}
+    };
+    doScroll();
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        doScroll();
+        window.requestAnimationFrame(doScroll);
+      });
+    }
+    setTimeout(doScroll, 60);
+  }
+
   function switchTab(tabKey) {
     const state = ExamApp.Store.getState();
     state.activeTab = TAB_VIEWS[tabKey] ? tabKey : 'setup';
@@ -173,11 +202,8 @@ window.ExamApp = window.ExamApp || {};
     if (mod && typeof mod.render === 'function') {
       mod.render(workspace);
     }
-    try {
-      if (document.documentElement) document.documentElement.scrollTop = 0;
-      if (document.body) document.body.scrollTop = 0;
-    } catch (e) {}
     refreshHeader();
+    scrollPageToTop();
   }
 
   function renderAll() {
@@ -913,6 +939,7 @@ window.ExamApp = window.ExamApp || {};
   ExamApp.App = {
     bootstrap,
     switchTab,
+    scrollPageToTop,
     refreshHeader,
     refreshProfileSelect,
     renderAll,

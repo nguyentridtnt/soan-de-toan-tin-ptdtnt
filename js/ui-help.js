@@ -1325,6 +1325,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           modal.querySelectorAll('.guide-section').forEach(p => {
             p.classList.toggle('active', p.getAttribute('data-guide-panel') === targetId);
           });
+          const modalBody = modal.querySelector('.modal-body');
+          if (modalBody) modalBody.scrollTop = 0;
         });
       });
 
