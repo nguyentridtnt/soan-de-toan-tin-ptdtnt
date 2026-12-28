@@ -5131,10 +5131,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               grade: 0
             });
             const totalDupSkipped = report.summary.duplicate + (res.duplicatesSkipped || 0);
+            const failNote = res.failedCount > 0 ? ` · ⚠️ ${res.failedCount} câu lỗi định dạng` : '';
             ExamApp.App.closeModal();
             ExamApp.App.showToast(
-              `☁️ Đã đồng bộ +${res.uploaded} câu lên Ngân hàng câu hỏi dùng chung${totalDupSkipped > 0 ? ` (đã lọc bỏ ${totalDupSkipped} câu trùng)` : ''}!`,
-              'success'
+              `☁️ Đã đồng bộ +${res.uploaded} câu lên Ngân hàng câu hỏi dùng chung${totalDupSkipped > 0 ? ` (đã lọc bỏ ${totalDupSkipped} câu trùng)` : ''}${failNote}!`,
+              res.failedCount > 0 ? 'warn' : 'success'
             );
             if (typeof o.onSynced === 'function') o.onSynced(res);
           } catch (err) {

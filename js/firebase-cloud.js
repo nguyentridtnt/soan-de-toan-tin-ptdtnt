@@ -334,11 +334,11 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function sanitizeSvg(svg) {
-    const s = String(svg || '').trim();
+    const s = String(svg || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
     if (!s || s.length > 30000) return '';
     if (!/^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s)) return '';
     if (/<\/svg[\s\S]*</i.test(s)) return '';
-    if (/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i.test(s)) {
+    if (/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x1f\x7f])/i.test(s)) {
       return '';
     }
     if (/url\s*\(\s*("[^#]|"\s|[^#"\s)])/i.test(s.replace(/'/g, '"'))) return '';
@@ -368,7 +368,7 @@ window.ExamApp = window.ExamApp || {};
     if (raw.length < 40 || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(raw)) {
       return Promise.resolve('');
     }
-    if (raw.length <= limit && !/^data:image\/jpg;/i.test(raw)) return Promise.resolve(raw);
+    if (raw.length <= limit && !/^data:image\/jpg;/i.test(raw) && isSafeImageDataUrl(raw)) return Promise.resolve(raw);
 
     return new Promise((resolve) => {
       try {
@@ -392,7 +392,7 @@ window.ExamApp = window.ExamApp || {};
             ctx.drawImage(img, 0, 0, w, h);
             for (const qual of [0.78, 0.62, 0.48, 0.34]) {
               const out = canvas.toDataURL('image/jpeg', qual);
-              if (out.length <= limit) {
+              if (out.length <= limit && isSafeImageDataUrl(out)) {
                 resolve(out);
                 return;
               }
@@ -401,7 +401,7 @@ window.ExamApp = window.ExamApp || {};
             canvas.height = Math.max(1, Math.round(h * 0.6));
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
             const tiny = canvas.toDataURL('image/jpeg', 0.42);
-            resolve(tiny.length <= 145000 ? tiny : '');
+            resolve((tiny.length <= 145000 && isSafeImageDataUrl(tiny)) ? tiny : '');
           } catch (e) {
             resolve('');
           }
@@ -1699,12 +1699,16 @@ window.ExamApp = window.ExamApp || {};
         throw handleFirestoreError(err, OperationType.CREATE, `import_batches/${batchId}`);
       }
 
-      // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 5 câu/batch
-      const CHUNK = 5;
+      // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 4 câu/batch (<= 8 get)
+      // Nếu 1 lô gặp lỗi quyền/định dạng từ 1 câu cá biệt, tự động tách ghi từng câu và thử bỏ SVG/ảnh lỗi để không làm hỏng toàn bộ đợt đồng bộ
+      const CHUNK = 4;
       let committedCount = 0;
-      try {
-        for (let i = 0; i < toWrite.length; i += CHUNK) {
-          const chunk = toWrite.slice(i, i + CHUNK);
+      const failedItems = [];
+      let lastWriteErr = null;
+
+      for (let i = 0; i < toWrite.length; i += CHUNK) {
+        const chunk = toWrite.slice(i, i + CHUNK);
+        try {
           const batch = fsMod.writeBatch(db);
           chunk.forEach(({ docId, payload }) => {
             const ref = fsMod.doc(db, 'shared_questions', docId);
@@ -1712,19 +1716,76 @@ window.ExamApp = window.ExamApp || {};
           });
           await batch.commit();
           committedCount += chunk.length;
+        } catch (batchErr) {
+          lastWriteErr = batchErr;
+          for (const item of chunk) {
+            const { docId, payload } = item;
+            const ref = fsMod.doc(db, 'shared_questions', docId);
+            try {
+              await fsMod.setDoc(ref, payload);
+              committedCount++;
+            } catch (singleErr) {
+              // Thử lại bỏ SVG/ảnh nếu hình nhúng vi phạm luật kiểm tra chuỗi chặt trên Firestore
+              let recovered = false;
+              if (payload.svg || payload.imageDataUrl) {
+                try {
+                  const fallbackPayload = Object.assign({}, payload, {
+                    svg: '',
+                    imageDataUrl: '',
+                    createdAt: fsMod.serverTimestamp(),
+                    updatedAt: fsMod.serverTimestamp()
+                  });
+                  await fsMod.setDoc(ref, fallbackPayload);
+                  committedCount++;
+                  recovered = true;
+                } catch (retryErr) {
+                  lastWriteErr = retryErr;
+                }
+              }
+              if (!recovered) {
+                lastWriteErr = singleErr;
+                const diag = `${payload.subject}/L${payload.grade}/${payload.type}` + (payload.svg ? '/svg' : '') + (payload.imageDataUrl ? '/img' : '');
+                console.warn('Firestore shared_questions write failed for item:', docId, diag, singleErr);
+                failedItems.push({
+                  id: docId,
+                  diag,
+                  message: (singleErr && singleErr.message) ? singleErr.message : String(singleErr)
+                });
+              }
+            }
+          }
         }
-      } catch (err) {
-        if (committedCount === 0) {
-          fsMod.deleteDoc(batchRef).catch(() => {});
-        }
-        throw handleFirestoreError(err, OperationType.WRITE, 'shared_questions');
       }
+
+      if (committedCount === 0 && failedItems.length > 0) {
+        fsMod.deleteDoc(batchRef).catch(() => {});
+        const firstDiag = failedItems[0] ? ` [${failedItems[0].diag}]` : '';
+        const errToReport = lastWriteErr || new Error('Không thể ghi câu hỏi lên Ngân hàng dùng chung.');
+        throw handleFirestoreError(
+          new Error(`${(errToReport && errToReport.message) ? errToReport.message : String(errToReport)}${firstDiag}`),
+          OperationType.WRITE,
+          'shared_questions'
+        );
+      }
+
+      return {
+        uploaded: committedCount,
+        skipped: skipped + failedItems.length,
+        duplicatesSkipped,
+        failedCount: failedItems.length,
+        failedItems,
+        autoClassified: autoClassifiedCount,
+        total: questions.length,
+        batchId
+      };
     }
 
     return {
-      uploaded: toWrite.length,
+      uploaded: 0,
       skipped,
       duplicatesSkipped,
+      failedCount: 0,
+      failedItems: [],
       autoClassified: autoClassifiedCount,
       total: questions.length,
       batchId
