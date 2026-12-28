@@ -428,6 +428,9 @@ window.ExamApp = window.ExamApp || {};
                   if (s.endsWith('|')) s = s.slice(0, -1);
                   return s.split('|').map(c => c.trim());
                 });
+            const hasOuterPipe = (ExamApp.MathRenderer && ExamApp.MathRenderer.hasPipeOutsideMath)
+              ? ExamApp.MathRenderer.hasPipeOutsideMath
+              : ((ln) => /\|/.test(String(ln || '').replace(/\$\$[^$\n]*\$\$|\$[^$\n]*\$/g, '')));
             let buf = [];
             const flushBuf = () => {
               if (buf.length > 0) {
@@ -436,15 +439,15 @@ window.ExamApp = window.ExamApp || {};
               }
             };
             for (let i = 0; i < lines.length; i++) {
-              if (/\|/.test(lines[i])) {
+              if (hasOuterPipe(lines[i])) {
                 const rowLines = [];
                 let j = i;
-                while (j < lines.length && /\|/.test(lines[j]) && lines[j].trim().length > 0) {
+                while (j < lines.length && hasOuterPipe(lines[j]) && lines[j].trim().length > 0) {
                   rowLines.push(lines[j]);
                   j++;
                 }
                 const parsedRows = rowLines.map(parseRow);
-                if (rowLines.length >= 2 && parsedRows[0].length >= 2) {
+                if (rowLines.length >= 2 && parsedRows[0].length >= 2 && parsedRows.every(r => r.length >= 2)) {
                   flushBuf();
                   if (prefixBold && !usedPrefix) {
                     this.p(prefixBold, { bold: true, sizePt: 12, before: 60, after: 20 });
@@ -595,12 +598,17 @@ window.ExamApp = window.ExamApp || {};
                   if (sVal.includes('|')) {
                     const lines = sVal.split('\n');
                     const isSep = (ln) => /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?:\s*:?-{2,}:?\s*\|?)?\s*$/.test(ln);
-                    const parseLn = (ln) => {
-                      let s = ln.trim();
-                      if (s.startsWith('|')) s = s.slice(1);
-                      if (s.endsWith('|')) s = s.slice(0, -1);
-                      return s.split('|').map(x => x.trim());
-                    };
+                    const hasOuterPipe = (ExamApp.MathRenderer && ExamApp.MathRenderer.hasPipeOutsideMath)
+                      ? ExamApp.MathRenderer.hasPipeOutsideMath
+                      : ((ln) => /\|/.test(String(ln || '').replace(/\$\$[^$\n]*\$\$|\$[^$\n]*\$/g, '')));
+                    const parseLn = (ExamApp.MathRenderer && ExamApp.MathRenderer.parseMarkdownPipeRow)
+                      ? ExamApp.MathRenderer.parseMarkdownPipeRow
+                      : ((ln) => {
+                          let s = ln.trim();
+                          if (s.startsWith('|')) s = s.slice(1);
+                          if (s.endsWith('|')) s = s.slice(0, -1);
+                          return s.split('|').map(x => x.trim());
+                        });
                     let buf = [];
                     const flush = () => {
                       if (buf.length > 0) {
@@ -609,15 +617,15 @@ window.ExamApp = window.ExamApp || {};
                       }
                     };
                     for (let i = 0; i < lines.length; i++) {
-                      if (/\|/.test(lines[i])) {
+                      if (hasOuterPipe(lines[i])) {
                         const rowLines = [];
                         let j = i;
-                        while (j < lines.length && /\|/.test(lines[j]) && lines[j].trim().length > 0) {
+                        while (j < lines.length && hasOuterPipe(lines[j]) && lines[j].trim().length > 0) {
                           rowLines.push(lines[j]);
                           j++;
                         }
                         const parsed = rowLines.map(parseLn);
-                        if (rowLines.length >= 2 && parsed[0].length >= 2) {
+                        if (rowLines.length >= 2 && parsed[0].length >= 2 && parsed.every(r => r.length >= 2)) {
                           flush();
                           const hasSep = isSep(rowLines[1]);
                           const cc = parsed[0].length;

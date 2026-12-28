@@ -893,14 +893,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       <div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div style="font-size:12.5px;color:#166534;">
-          <strong>📐 Chuẩn hóa công thức Toán hiển thị đúng chuẩn Sách giáo khoa</strong>
-          <div style="font-size:11.5px;color:#334155;">Chuẩn hóa vectơ (<code>\\overrightarrow{AB}</code>), góc (<code>\\widehat{ABC}</code>), phân số, tọa độ dấu <code>;</code>, bất đẳng thức và kiểm tra hiển thị KaTeX toàn câu.</div>
+          <strong>📐 Chuẩn hóa công thức &amp; Kiểm định tính chính xác (Đề · Đáp án · Lời giải)</strong>
+          <div style="font-size:11.5px;color:#334155;">Chuẩn hóa vectơ (<code>\\overrightarrow{AB}</code>), tích phân (<code>\\Big|_a^b</code>), phân số, tọa độ dấu <code>;</code> và tự giải lại kiểm tra đáp án + lời giải chi tiết.</div>
         </div>
         <div class="btn-group">
           <button type="button" class="btn btn-xs btn-success" id="btnQeNormOffline">⚡ Chuẩn hóa công thức chuẩn SGK</button>
           <button type="button" class="btn btn-xs btn-warning" id="btnQeNormAi">✨ AI chuẩn hóa công thức SGK</button>
+          <button type="button" class="btn btn-xs" id="btnQeVerifyAi" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="AI tự giải lại từ đầu để kiểm tra tính chính xác của đề bài, đáp án, từng ý Đúng–Sai, lời giải và công thức">🛡️ AI kiểm tra tính chính xác</button>
         </div>
       </div>
+
+      <div id="qeVerifyBox" style="display:none;margin-top:8px;padding:10px 12px;border-radius:6px;font-size:12.5px;line-height:1.45;"></div>
 
       <div id="qeLivePreview" style="margin-top:8px;padding:10px;background:#f8fafc;border:1px dashed #94a3b8;border-radius:6px;font-size:13px;"></div>
 
@@ -908,7 +911,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       <div class="form-group" style="margin-top:10px;">
         <label>Lời giải chi tiết / Ghi chú đáp án</label>
-        <textarea class="form-control" id="qeSolution" rows="2">${esc(q.solution || '')}</textarea>
+        <textarea class="form-control" id="qeSolution" rows="4">${esc(q.solution || '')}</textarea>
       </div>
     `;
 
@@ -973,10 +976,25 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             extraHtml += `<div style="margin-top:6px;font-size:12px;"><strong>Hướng dẫn chấm:</strong><ul style="margin:3px 0 0 18px;padding:0;">${steps.map((st, i) => st ? `<li>${renderRich(st)} (<em>${pts[i]}đ</em>)</li>` : '').join('')}</ul></div>`;
           }
         }
-        const solHtml = sol ? `<div style="margin-top:6px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;"><strong>Lời giải:</strong> ${renderRich(sol)}</div>` : '';
+        const solHtml = sol ? `<div style="margin-top:6px;padding-top:5px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;"><div><strong>Lời giải:</strong></div><div style="margin-top:2px;line-height:1.55;">${renderRich(sol)}</div></div>` : '';
+        const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+          ? ExamApp.MathRenderer.detectQuestionLatexErrors
+          : () => [];
+        const liveErrs = detectErrs({
+          type: t,
+          content: stem,
+          solution: sol,
+          options: t === 'mcq' ? Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value) : undefined,
+          tfItems: t === 'tf' ? Array.from(modal.querySelectorAll('.qe-tf-text')).map(el => ({ text: el.value })) : undefined,
+          answer: t === 'short' ? (modal.querySelector('#qeShortAns') ? modal.querySelector('#qeShortAns').value : '') : undefined,
+          rubric: t === 'essay' ? Array.from(modal.querySelectorAll('.qe-rb-step')).map(el => ({ step: el.value })) : undefined
+        });
+        const liveErrHtml = liveErrs.length > 0
+          ? `<div style="margin-bottom:6px;padding:5px 8px;border-radius:5px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-size:11.5px;"><strong>⚠️ Phát hiện ${liveErrs.length} lỗi cú pháp KaTeX:</strong> ${esc(liveErrs.slice(0, 3).map(e => `${e.field}: ${e.message}`).join(' · '))}</div>`
+          : '';
 
         previewEl.innerHTML = `<div style="font-size:11px;color:#0f766e;font-weight:700;margin-bottom:4px;">👁️ Xem trước hiển thị chuẩn Sách giáo khoa (KaTeX):</div>
-          <div>${renderRich(stem)}</div>${extraHtml}${solHtml}`;
+          ${liveErrHtml}<div>${renderRich(stem)}</div>${extraHtml}${solHtml}`;
       };
 
       const renderTypeSpecific = () => {
@@ -1182,6 +1200,144 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
         });
       });
+
+      const applyFixedObjToEditor = (fx, draftType) => {
+        if (!fx || typeof fx !== 'object') return 0;
+        let updatedCnt = 0;
+        const setIfChanged = (el, nextVal) => {
+          if (!el) return;
+          const clean = normSgkFn(nextVal);
+          if (clean !== el.value) {
+            el.value = clean;
+            updatedCnt++;
+          }
+        };
+        if (fx.content && String(fx.content).trim()) setIfChanged(modal.querySelector('#qeContent'), fx.content);
+        if (fx.solution !== undefined) setIfChanged(modal.querySelector('#qeSolution'), fx.solution || '');
+        if (draftType === 'mcq' && Array.isArray(fx.options) && fx.options.length === 4) {
+          modal.querySelectorAll('.qe-opt').forEach((el, i) => setIfChanged(el, cleanOptText(fx.options[i] || '')));
+          if (fx.answer && ['A', 'B', 'C', 'D'].includes(String(fx.answer).toUpperCase())) {
+            const ansEl = modal.querySelector('#qeMcqAns');
+            if (ansEl && ansEl.value !== String(fx.answer).toUpperCase()) {
+              ansEl.value = String(fx.answer).toUpperCase();
+              updatedCnt++;
+            }
+          }
+        } else if (draftType === 'tf' && Array.isArray(fx.tfItems) && fx.tfItems.length === 4) {
+          const txtEls = modal.querySelectorAll('.qe-tf-text');
+          const ansEls = modal.querySelectorAll('.qe-tf-ans');
+          fx.tfItems.forEach((it, i) => {
+            if (txtEls[i]) setIfChanged(txtEls[i], cleanTfText(it.text || ''));
+            if (ansEls[i] && typeof it.correct === 'boolean') {
+              const nv = it.correct ? 'true' : 'false';
+              if (ansEls[i].value !== nv) { ansEls[i].value = nv; updatedCnt++; }
+            }
+          });
+        } else if (draftType === 'short' && fx.answer !== undefined) {
+          setIfChanged(modal.querySelector('#qeShortAns'), String(fx.answer));
+        } else if (draftType === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
+          const stEls = modal.querySelectorAll('.qe-rb-step');
+          const ptEls = modal.querySelectorAll('.qe-rb-pt');
+          fx.rubric.forEach((r, i) => {
+            if (stEls[i]) setIfChanged(stEls[i], r.step || '');
+            if (ptEls[i] && Number(r.point) > 0 && Number(ptEls[i].value) !== Number(r.point)) {
+              ptEls[i].value = Number(r.point);
+              updatedCnt++;
+            }
+          });
+        }
+        renderLivePreview();
+        return updatedCnt;
+      };
+
+      const btnVerifyAi = modal.querySelector('#btnQeVerifyAi');
+      if (btnVerifyAi) {
+        btnVerifyAi.addEventListener('click', () => {
+          ExamApp.App.ensureAiKeyOrPrompt(async () => {
+            const verifyBox = modal.querySelector('#qeVerifyBox');
+            const oldTxt = btnVerifyAi.textContent;
+            btnVerifyAi.disabled = true;
+            btnVerifyAi.textContent = '🛡️ Đang tự giải & kiểm định...';
+            if (verifyBox) {
+              verifyBox.style.display = 'block';
+              verifyBox.style.background = '#eff6ff';
+              verifyBox.style.border = '1px solid #bfdbfe';
+              verifyBox.style.color = '#1e3a8a';
+              verifyBox.innerHTML = '⏳ <strong>AI đang tự giải độc lập từng bước</strong> để kiểm tra độ chính xác của đề bài, đáp án, từng ý Đúng–Sai, lời giải chi tiết và công thức KaTeX...';
+            }
+            try {
+              const draft = collectCurrentEditorDraft();
+              const res = await ExamApp.GeminiAI.verifySingleQuestionWithAI(draft);
+              const isOk = res.status === 'ok';
+              const isErr = res.status === 'error';
+              const bg = isOk ? '#f0fdf4' : (isErr ? '#fef2f2' : '#fffbeb');
+              const bd = isOk ? '#86efac' : (isErr ? '#fca5a5' : '#fcd34d');
+              const titleColor = isOk ? '#166534' : (isErr ? '#b91c1c' : '#92400e');
+              const badgeTxt = isOk ? '✅ CHÍNH XÁC' : (isErr ? '❌ PHÁT HIỆN SAI SÓT' : '⚠️ CẦN LƯU Ý / CHỈNH SỬA');
+
+              const chkItem = (lbl, obj) => {
+                const ok = obj && obj.ok !== false;
+                return `<div style="padding:4px 7px;border-radius:5px;background:#ffffff;border:1px solid ${ok ? '#bbf7d0' : '#fecaca'};">
+                  <strong style="color:${ok ? '#15803d' : '#dc2626'};">${ok ? '✓' : '✗'} ${lbl}:</strong>
+                  <span style="color:#1e293b;">${ExamApp.MathRenderer.renderRichContent((obj && obj.note) || '')}</span>
+                </div>`;
+              };
+              const c = res.checks || {};
+              const issuesHtml = (res.issues && res.issues.length > 0)
+                ? `<ul style="margin:6px 0 0 18px;padding:0;color:#991b1b;">${res.issues.map(it => `<li>${ExamApp.MathRenderer.renderRichContent(it)}</li>`).join('')}</ul>`
+                : '';
+
+              if (verifyBox) {
+                verifyBox.style.display = 'block';
+                verifyBox.style.background = bg;
+                verifyBox.style.border = `1px solid ${bd}`;
+                verifyBox.style.color = '#1e293b';
+                verifyBox.innerHTML = `
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                    <strong style="color:${titleColor};">${badgeTxt} — ${esc(res.summary)}</strong>
+                    ${res.fixed ? `<button type="button" class="btn btn-xs btn-primary" id="btnQeApplyVerifyFix">🔧 Áp dụng bản sửa của AI</button>` : ''}
+                  </div>
+                  <div class="grid-2" style="gap:6px;font-size:12px;">
+                    ${chkItem('Đề bài', c.stem)}
+                    ${chkItem('Đáp án', c.answer)}
+                    ${chkItem('Lời giải', c.solution)}
+                    ${chkItem('Công thức SGK', c.formula)}
+                  </div>
+                  ${issuesHtml}
+                `;
+                const applyFixBtn = verifyBox.querySelector('#btnQeApplyVerifyFix');
+                if (applyFixBtn && res.fixed) {
+                  applyFixBtn.addEventListener('click', () => {
+                    const cnt = applyFixedObjToEditor(res.fixed, draft.type);
+                    ExamApp.App.showToast(
+                      cnt > 0
+                        ? `✅ Đã áp dụng bản sửa chính xác của AI vào ${cnt} mục! Thầy/cô xem trước rồi bấm "Lưu thay đổi".`
+                        : '✅ Nội dung câu hỏi đã khớp với bản chuẩn hóa của AI!',
+                      'success'
+                    );
+                  });
+                }
+              }
+              ExamApp.App.showToast(
+                isOk ? '✅ AI kiểm định: Đề bài, đáp án, lời giải và công thức đều chính xác!' : `⚠️ AI phát hiện ${res.issues.length || 1} điểm cần chỉnh sửa — xem chi tiết trong khung kiểm định.`,
+                isOk ? 'success' : 'warn'
+              );
+            } catch (err) {
+              if (verifyBox) {
+                verifyBox.style.display = 'block';
+                verifyBox.style.background = '#fef2f2';
+                verifyBox.style.border = '1px solid #fca5a5';
+                verifyBox.style.color = '#b91c1c';
+                verifyBox.textContent = 'Lỗi AI kiểm định câu hỏi: ' + err.message;
+              }
+              ExamApp.App.showToast('Lỗi AI kiểm tra tính chính xác: ' + err.message, 'error');
+            } finally {
+              btnVerifyAi.disabled = false;
+              btnVerifyAi.textContent = oldTxt;
+            }
+          });
+        });
+      }
 
       modal.querySelectorAll('[data-ins]').forEach(btn => {
         btn.addEventListener('click', () => {

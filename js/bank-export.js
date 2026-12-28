@@ -545,12 +545,15 @@ window.ExamApp = window.ExamApp || {};
           out.push(`\\begin{center}\n${ch.rawLatex}\n\\end{center}`);
           return;
         }
+        const hasOuterPipe = (ExamApp.MathRenderer && ExamApp.MathRenderer.hasPipeOutsideMath)
+          ? ExamApp.MathRenderer.hasPipeOutsideMath
+          : ((ln) => /\|/.test(String(ln || '').replace(/\$\$[^$\n]*\$\$|\$[^$\n]*\$/g, '')));
         const lines = String(ch.value || '').split('\n');
         for (let i = 0; i < lines.length; i++) {
-          if (lines[i].includes('|')) {
+          if (hasOuterPipe(lines[i])) {
             const tblLines = [];
             let j = i;
-            while (j < lines.length && lines[j].includes('|') && lines[j].trim().length > 0) {
+            while (j < lines.length && hasOuterPipe(lines[j]) && lines[j].trim().length > 0) {
               tblLines.push(lines[j]);
               j++;
             }

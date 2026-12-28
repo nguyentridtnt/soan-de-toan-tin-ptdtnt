@@ -2090,6 +2090,134 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     });
   }
 
+  async function verifySingleQuestionWithAI(question) {
+    if (!question || typeof question !== 'object') {
+      throw new Error('Không có dữ liệu câu hỏi để kiểm tra.');
+    }
+    const subjId = (question.subject && ExamApp.Presets.isValidSubject(question.subject)) ? question.subject : 'math';
+    const subjLabel = ExamApp.Presets.getSubjectName(subjId);
+    const grade = Number(question.grade) || 12;
+    const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+      ? ExamApp.MathRenderer.detectQuestionLatexErrors
+      : () => [];
+    const localLatexErrs = detectErrs(question);
+
+    const payload = {
+      subject: subjLabel,
+      grade,
+      type: question.type || 'mcq',
+      level: question.level || 'hieu',
+      competency: question.competency || '',
+      content: question.content || '',
+      options: question.type === 'mcq' ? (question.options || []) : undefined,
+      answer: (question.type === 'mcq' || question.type === 'short') ? (question.answer || '') : undefined,
+      tfItems: question.type === 'tf' ? (question.tfItems || []) : undefined,
+      rubric: question.type === 'essay' ? (question.rubric || []) : undefined,
+      solution: question.solution || '',
+      detectedLatexErrors: localLatexErrs.length > 0 ? localLatexErrs.map(e => `${e.field}: ${e.message} (${e.expr})`) : []
+    };
+
+    const prompt = `Bạn là Tổ trưởng chuyên môn môn ${subjLabel} lớp ${grade} (Chương trình GDPT 2018 – SGK Kết nối tri thức với cuộc sống, CV 7991).
+Hãy KIỂM ĐỊNH ĐỘC LẬP TOÀN DIỆN câu hỏi dưới đây bằng cách TỰ GIẢI LẠI TỪ ĐẦU (tuyệt đối không tin mặc định vào đáp án hay lời giải sẵn có):
+
+4 HẠNG MỤC BẮT BUỘC PHẢI KIỂM TRA:
+1. "stem" (Đề bài): Giả thiết có đầy đủ, chặt chẽ, rõ ràng, không mâu thuẫn, đúng chương trình lớp ${grade} không?
+2. "answer" (Đáp án):
+   - Nếu "mcq": tự tính lại và đối chiếu đáp án A/B/C/D; kiểm tra xem có đúng 1 phương án đúng duy nhất và 3 phương án nhiễu đều sai không.
+   - Nếu "tf": tự giải và kiểm định ĐỘC LẬP từng mệnh đề a), b), c), d) xem Đúng/Sai đã chính xác chưa.
+   - Nếu "short": tự tính kết quả cuối cùng, kiểm tra quy tắc làm tròn và định dạng đáp số.
+   - Nếu "essay": kiểm tra tính hợp lí và phân bổ điểm (bội số 0,25đ) của biểu điểm hướng dẫn chấm.
+3. "solution" (Lời giải chi tiết): Kiểm tra từng phép tính, dấu, cận tích phân, đạo hàm, tọa độ, kết luận trong lời giải; nếu lời giải thiếu hoặc có bước tính sai, viết lại lời giải chuẩn mực, rõ ràng (mỗi ý a, b, c, d trên một dòng riêng cho câu Đúng–Sai).
+4. "formula" (Công thức LaTeX / KaTeX chuẩn SGK): Kiểm tra và sửa mọi lỗi hiển thị LaTeX (như \`\\bvec\`, \`\\tg\`, \`\\hoac\`, thiếu \`$\`, thiếu \`\\\`, tọa độ dùng dấu \`;\` như \`(1; -2; 3)\`).
+
+Dữ liệu câu hỏi cần kiểm định:
+${JSON.stringify(payload)}
+
+Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngoài JSON):
+{
+  "status": "ok | warning | error",
+  "summary": "1–2 câu tóm tắt kết luận kiểm định rõ ràng",
+  "checks": {
+    "stem": { "ok": true, "note": "Nhận xét ngắn gọn về đề bài" },
+    "answer": { "ok": true, "note": "Kết quả tự giải lại & đối chiếu đáp án" },
+    "solution": { "ok": true, "note": "Nhận xét độ chính xác từng bước lời giải" },
+    "formula": { "ok": true, "note": "Nhận xét hiển thị công thức LaTeX/SGK" }
+  },
+  "issues": ["Liệt kê cụ thể từng sai sót nếu có (mảng rỗng nếu hoàn toàn chính xác)"],
+  "fixed": {
+    "content": "Nội dung đề bài đã chuẩn hóa/sửa (giữ nguyên nếu đã chuẩn)",
+    "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
+    "answer": "Đáp án đúng (A/B/C/D cho mcq hoặc đáp số cho short)",
+    "tfItems": [{"text": "...", "correct": true, "level": "biet|hieu|vd"}],
+    "rubric": [{"step": "...", "point": 0.5}],
+    "solution": "Lời giải chi tiết chuẩn xác, công thức LaTeX $...$ đầy đủ"
+  }
+}`;
+
+    const res = await callGemini(prompt, true, { maxOutputTokens: 16384 });
+    if (!res || typeof res !== 'object') {
+      throw new Error('AI không trả về kết quả kiểm định hợp lệ.');
+    }
+
+    const checks = res.checks && typeof res.checks === 'object' ? res.checks : {};
+    const normCheck = (c, fallback) => ({
+      ok: c && typeof c.ok === 'boolean' ? c.ok : true,
+      note: String((c && c.note) || fallback || '').trim()
+    });
+    const cleanChecks = {
+      stem: normCheck(checks.stem, 'Đề bài rõ ràng, đủ giả thiết.'),
+      answer: normCheck(checks.answer, 'Đáp án khớp với kết quả tính toán.'),
+      solution: normCheck(checks.solution, 'Lời giải chi tiết và chính xác.'),
+      formula: normCheck(checks.formula, localLatexErrs.length > 0 ? `Phát hiện ${localLatexErrs.length} lỗi cú pháp KaTeX.` : 'Công thức hiển thị chuẩn SGK.')
+    };
+    if (localLatexErrs.length > 0) cleanChecks.formula.ok = false;
+
+    const issues = Array.isArray(res.issues) ? res.issues.map(x => String(x || '').trim()).filter(Boolean) : [];
+    localLatexErrs.forEach(e => {
+      const msg = `Lỗi công thức KaTeX (${e.field}): ${e.message}`;
+      if (!issues.some(it => it.includes(e.expr))) issues.push(msg);
+    });
+
+    const rawFixed = (res.fixed && typeof res.fixed === 'object') ? res.fixed : {};
+    const cleanFixed = {
+      content: normalizeFieldWithSgk(rawFixed.content !== undefined ? rawFixed.content : (question.content || ''), subjId),
+      solution: normalizeFieldWithSgk(rawFixed.solution !== undefined ? rawFixed.solution : (question.solution || ''), subjId)
+    };
+    if (question.type === 'mcq') {
+      const opts = Array.isArray(rawFixed.options) && rawFixed.options.length === 4 ? rawFixed.options : (question.options || []);
+      cleanFixed.options = opts.map(o => normalizeFieldWithSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, ''), subjId));
+      cleanFixed.answer = String(rawFixed.answer || question.answer || 'A').trim().toUpperCase().replace(/^([A-D]).*$/, '$1');
+    } else if (question.type === 'tf') {
+      const rawTf = Array.isArray(rawFixed.tfItems) && rawFixed.tfItems.length === 4 ? rawFixed.tfItems : (question.tfItems || []);
+      cleanFixed.tfItems = rawTf.map((it, ii) => ({
+        text: normalizeFieldWithSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, ''), subjId),
+        correct: Boolean(it && it.correct),
+        level: (question.tfItems && question.tfItems[ii] && question.tfItems[ii].level) || (it && it.level) || 'hieu'
+      }));
+    } else if (question.type === 'short') {
+      cleanFixed.answer = normalizeFieldWithSgk(String(rawFixed.answer !== undefined ? rawFixed.answer : (question.answer || '')), subjId);
+    } else if (question.type === 'essay') {
+      const rb = Array.isArray(rawFixed.rubric) && rawFixed.rubric.length > 0 ? rawFixed.rubric : (question.rubric || []);
+      cleanFixed.rubric = rb.map(r => ({
+        step: normalizeFieldWithSgk((r && r.step) || '', subjId),
+        point: Number(r && r.point) || 0.25
+      }));
+    }
+
+    const allOk = cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && issues.length === 0;
+    const status = ['ok', 'warning', 'error'].includes(res.status)
+      ? (allOk ? 'ok' : (res.status === 'ok' ? 'warning' : res.status))
+      : (allOk ? 'ok' : (!cleanChecks.answer.ok || !cleanChecks.stem.ok ? 'error' : 'warning'));
+
+    return {
+      status,
+      summary: String(res.summary || (status === 'ok' ? 'Câu hỏi, đáp án, lời giải và công thức đều chính xác, chuẩn SGK.' : 'Phát hiện một số điểm cần điều chỉnh trong câu hỏi/lời giải.')).trim(),
+      checks: cleanChecks,
+      issues,
+      fixed: cleanFixed
+    };
+  }
+
   ExamApp.GeminiAI = {
     DEFAULT_MODEL_BY_PROVIDER,
     PROVIDER_LABEL_MAP,
@@ -2122,6 +2250,7 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     generateSimilarExam,
     resolveAuditWarningsWithAI,
     fixFormulasAndAnswersWithAI,
+    verifySingleQuestionWithAI,
     quickAuditBankQuestionsOffline,
     auditAndFixBankQuestions,
     suggestMatrixFromWebWithAI

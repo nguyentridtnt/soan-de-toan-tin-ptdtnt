@@ -915,14 +915,22 @@ window.ExamApp = window.ExamApp || {};
     return out;
   }
 
+  function hasPipeOutsideMath(line) {
+    const s = String(line || '');
+    if (!s.includes('|')) return false;
+    const outside = s.replace(/\$\$[^$\n]*\$\$|\$[^$\n]*\$/g, '');
+    return /\|/.test(outside);
+  }
+
   function parseMarkdownPipeRow(line) {
     let s = String(line || '').trim();
     if (s.startsWith('|')) s = s.slice(1);
     if (s.endsWith('|')) s = s.slice(0, -1);
-    s = s.replace(/\$([^$\n]*)\$/g, (m) => m.replace(/\|\|/g, '__BBT_DP__'));
+    // Bảo vệ mọi ký tự '|' nằm trong công thức LaTeX $...$ / $$...$$ (VD: \Big|_0^1, |x|, P(A|B), ||)
+    s = s.replace(/\$\$[^$\n]*\$\$|\$[^$\n]*\$/g, (m) => m.replace(/\|/g, '__MATH_PIPE__'));
     s = s.replace(/\|\s+\|\|\s+\|/g, '| __BBT_DP__ |');
     s = s.replace(/([^|\s])\s+\|\|\s+([^|\s])/g, '$1 __BBT_DP__ $2');
-    return s.split('|').map(c => c.trim().replace(/__BBT_DP__/g, '||'));
+    return s.split('|').map(c => c.trim().replace(/__MATH_PIPE__/g, '|').replace(/__BBT_DP__/g, '||'));
   }
 
   function parseMarkdownTableBlock(lines, startIdx) {
@@ -931,14 +939,14 @@ window.ExamApp = window.ExamApp || {};
 
     const rowLines = [];
     let j = startIdx;
-    while (j < lines.length && /\|/.test(lines[j]) && lines[j].trim().length > 0) {
+    while (j < lines.length && hasPipeOutsideMath(lines[j]) && lines[j].trim().length > 0) {
       rowLines.push(lines[j]);
       j++;
     }
     if (rowLines.length < 2) return null;
     const parsedRows = rowLines.map(parseRow);
     const colCnt = parsedRows[0].length;
-    if (colCnt < 2) return null;
+    if (colCnt < 2 || parsedRows.some(r => r.length < 2)) return null;
 
     const hasSep = rowLines.length >= 2 && isSepRow(rowLines[1]);
     const headerRow = hasSep ? parsedRows[0] : null;
@@ -1011,7 +1019,7 @@ window.ExamApp = window.ExamApp || {};
       }
     };
     for (let i = 0; i < lines.length; i++) {
-      if (/\|/.test(lines[i])) {
+      if (hasPipeOutsideMath(lines[i])) {
         const tbl = parseMarkdownTableBlock(lines, i);
         if (tbl) {
           flushText();
@@ -1812,10 +1820,10 @@ window.ExamApp = window.ExamApp || {};
           const lines = String(ch.value).split('\n');
           const isSep = (ln) => /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?:\s*:?-{2,}:?\s*\|?)?\s*$/.test(ln);
           for (let i = 0; i < lines.length; i++) {
-            if (/\|/.test(lines[i])) {
+            if (hasPipeOutsideMath(lines[i])) {
               const rLines = [];
               let j = i;
-              while (j < lines.length && /\|/.test(lines[j]) && lines[j].trim().length > 0) {
+              while (j < lines.length && hasPipeOutsideMath(lines[j]) && lines[j].trim().length > 0) {
                 rLines.push(lines[j]);
                 j++;
               }
@@ -1847,6 +1855,7 @@ window.ExamApp = window.ExamApp || {};
     normalizeSgkMathText,
     detectLatexErrors,
     detectQuestionLatexErrors,
+    hasPipeOutsideMath,
     parseMarkdownPipeRow,
     parseLatexTable,
     splitContentAndLatexTables,

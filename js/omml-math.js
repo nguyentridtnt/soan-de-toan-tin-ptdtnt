@@ -86,7 +86,8 @@ window.ExamApp = window.ExamApp || {};
 
   const IGNORE_CMDS = new Set([
     'displaystyle', 'textstyle', 'scriptstyle', 'scriptscriptstyle',
-    'limits', 'nolimits', 'mathstrut', 'strut'
+    'limits', 'nolimits', 'mathstrut', 'strut',
+    'big', 'Big', 'bigg', 'Bigg', 'bigl', 'bigr', 'Bigl', 'Bigr', 'biggl', 'biggr', 'Biggl', 'Biggr'
   ]);
 
   const SPACE_CMDS = {
