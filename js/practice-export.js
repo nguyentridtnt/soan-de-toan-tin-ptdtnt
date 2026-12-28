@@ -641,22 +641,17 @@ window.ExamApp = window.ExamApp || {};
       </div>
       <div id="gateErr" style="color:#dc2626;font-size:13px;font-weight:600;margin-bottom:8px;display:none;"></div>
       <button type="button" class="btn btn-primary" id="btnStartExam" style="width:100%;padding:13px;font-size:15.5px;">🚀 Bắt đầu làm bài</button>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:#64748b;">Đề sinh ngẫu nhiên khớp Ma trận · Hiển thị từng câu</span>
-        <button type="button" class="btn btn-outline" id="btnToggleStatsGate" style="padding:6px 11px;font-size:12.5px;">📊 Thống kê Lớp &amp; Điểm</button>
-      </div>
     </div>
     <div id="topicsRoot"></div>
   </div>
 
-  <!-- KHU VỰC LÀM BÀI TỪNG CÂU (KHÔNG TIÊU ĐỀ RƯỜM RÀ, CHỈ HIỆN SAU KHI BẤM BẮT ĐẦU) -->
+  <!-- KHU VỰC LÀM BÀI TỪNG CÂU (KHÔNG TIÊU ĐỀ, KHÔNG NÚT THỐNG KÊ Ở PHÍA HỌC SINH) -->
   <div id="examArea" style="display:none;">
     <div class="exam-bar" id="examBar">
       <div class="exam-bar-inner">
         <button type="button" class="bar-btn" id="btnOpenGrid">☰ <span id="barCounter">1/1</span> <span id="barDoneBadge" style="font-size:11.5px;color:#2563eb;">(0)</span></button>
         <span class="timer-pill" id="timerBox">⏱️ ${durationMin}:00</span>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button type="button" class="bar-btn" id="btnToggleStats" title="Thống kê Lớp & Điểm">📊</button>
           <button type="button" class="bar-btn bar-btn-submit" id="btnSubmitTop">Nộp bài</button>
           <button type="button" class="bar-btn bar-btn-new" id="btnNewTop" style="display:none;">🔄 Đề mới</button>
         </div>
@@ -678,11 +673,6 @@ window.ExamApp = window.ExamApp || {};
     </div>
   </div>
 
-  <!-- BẢNG THỐNG KÊ LỚP · ĐIỂM · SỐ LẦN LÀM BÀI -->
-  <div id="statsPanelWrap" style="max-width:760px;margin:0 auto;padding:0 12px 92px;display:none;">
-    <div id="statsPanel" class="card" style="border-top:3px solid #0284c7;"></div>
-  </div>
-
   <!-- BẢNG CHỌN NHANH CÂU HỎI -->
   <div class="modal-bg" id="qGridModal">
     <div class="modal-sheet">
@@ -693,7 +683,6 @@ window.ExamApp = window.ExamApp || {};
       <div id="gridStudentMeta" style="font-size:12.5px;color:#475569;margin-bottom:8px;"></div>
       <div id="qGridBody"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-        <button type="button" class="btn btn-outline" id="btnToggleViewMode" style="flex:1;font-size:13px;">👁️ Xem tất cả câu</button>
         <button type="button" class="btn btn-primary" id="btnSubmitFromGrid" style="flex:1;font-size:13px;">✅ Nộp bài ngay</button>
       </div>
     </div>
@@ -1300,7 +1289,6 @@ window.ExamApp = window.ExamApp || {};
     submitted = false;
     secLeft = DATA.durationMin * 60;
     document.getElementById('startGate').style.display = 'none';
-    document.getElementById('statsPanelWrap').style.display = 'none';
     document.getElementById('examArea').style.display = 'block';
     document.getElementById('btnSubmitTop').style.display = 'inline-flex';
     document.getElementById('btnNewTop').style.display = 'none';
@@ -1371,20 +1359,17 @@ window.ExamApp = window.ExamApp || {};
       + '<div style="font-size:13px;opacity:0.95;margin-bottom:10px;"><strong>' + esc(rec.name) + '</strong> · Lớp <strong>' + esc(rec.className) + '</strong> · Đã làm <strong>' + attemptNo + ' lần</strong> · Cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong><br>NLC: ' + rightMcq + '/' + currentAttempt.mcq.length + ' · Đ/S trọn: ' + tfFull + '/' + currentAttempt.tf.length + ' · TLN: ' + rightShort + '/' + currentAttempt.short.length + '</div>'
       + '<div style="display:flex;gap:7px;flex-wrap:wrap;">'
       + '<button type="button" class="btn" id="btnCopyMyResult" style="background:#fff;color:#0b2239;padding:8px 12px;font-size:13px;">📋 Copy gửi Zalo GV</button>'
-      + '<button type="button" class="btn" id="btnOpenStatsAfter" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);padding:8px 12px;font-size:13px;">📊 Thống kê Lớp</button>'
       + '<button type="button" class="btn" id="btnNewAttempt" style="background:#facc15;color:#0f172a;padding:8px 12px;font-size:13px;">🔄 Làm đề mới</button>'
       + '</div>';
     document.getElementById('btnCopyMyResult').addEventListener('click', () => {
       copyTextSafe(reportLine, 'Đã copy kết quả! Học sinh dán gửi vào nhóm Zalo cho thầy/cô.');
     });
-    document.getElementById('btnOpenStatsAfter').addEventListener('click', () => toggleStatsPanel(true));
     document.getElementById('btnNewAttempt').addEventListener('click', startNewAttempt);
 
     document.getElementById('btnSubmitTop').style.display = 'none';
     document.getElementById('btnNewTop').style.display = 'inline-flex';
     document.getElementById('qGridModal').style.display = 'none';
     renderExam();
-    if (document.getElementById('statsPanelWrap').style.display !== 'none') renderStatsPanel();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -1431,17 +1416,10 @@ window.ExamApp = window.ExamApp || {};
       startNewAttempt();
     });
 
-    document.getElementById('btnToggleStatsGate').addEventListener('click', () => toggleStatsPanel());
-    document.getElementById('btnToggleStats').addEventListener('click', () => toggleStatsPanel());
     document.getElementById('btnOpenGrid').addEventListener('click', openQuestionGrid);
     document.getElementById('btnMidGrid').addEventListener('click', openQuestionGrid);
     document.getElementById('btnCloseGrid').addEventListener('click', () => { document.getElementById('qGridModal').style.display = 'none'; });
     document.getElementById('qGridModal').addEventListener('click', (e) => { if (e.target.id === 'qGridModal') e.target.style.display = 'none'; });
-    document.getElementById('btnToggleViewMode').addEventListener('click', () => {
-      viewAllMode = !viewAllMode;
-      document.getElementById('qGridModal').style.display = 'none';
-      renderExam();
-    });
     document.getElementById('btnSubmitTop').addEventListener('click', gradeExam);
     document.getElementById('btnSubmitFromGrid').addEventListener('click', gradeExam);
     document.getElementById('btnNewTop').addEventListener('click', startNewAttempt);

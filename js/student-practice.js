@@ -602,7 +602,7 @@ window.ExamApp = window.ExamApp || {};
     const syncBadge = syncState === 'saving'
       ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.2);font-size:12px;font-weight:700;">⏳ Đang gửi điểm về web thầy/cô...</span>'
       : (syncState === 'saved'
-        ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#bbf7d0;color:#14532d;font-size:12px;font-weight:700;">☁️ Đã tự động thống kê về web thầy/cô ✓</span>'
+        ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#bbf7d0;color:#14532d;font-size:12px;font-weight:700;">☁️ Đã tự động thống kê gửi về giáo viên giao bài ✓</span>'
         : '<button type="button" id="spBtnRetrySync" style="padding:4px 10px;border-radius:999px;border:none;background:#fde047;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">⚠️ Chưa đồng bộ — Bấm gửi lại</button>');
 
     banner.style.display = 'block';
@@ -617,17 +617,10 @@ window.ExamApp = window.ExamApp || {};
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="sp-btn" id="spBtnNewFromBanner" style="background:#facc15;color:#0f172a;padding:8px 13px;font-size:13px;">🔄 Làm đề tương tự mới</button>
-        <button type="button" class="sp-btn" id="spBtnToggleAllAfter" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.35);padding:8px 13px;font-size:13px;">${viewAllMode ? '🎯 Xem từng câu' : '👁️ Xem tất cả lời giải'}</button>
       </div>
     `;
     const btnNew = banner.querySelector('#spBtnNewFromBanner');
     if (btnNew) btnNew.addEventListener('click', startNewAttempt);
-    const btnAll = banner.querySelector('#spBtnToggleAllAfter');
-    if (btnAll) btnAll.addEventListener('click', () => {
-      viewAllMode = !viewAllMode;
-      renderResultBanner(lastSubmitRec, lastSubmitSaved ? 'saved' : 'error');
-      renderStage();
-    });
     const btnRetry = banner.querySelector('#spBtnRetrySync');
     if (btnRetry) btnRetry.addEventListener('click', () => syncAttemptToCloud(lastSubmitRec));
   }
@@ -780,7 +773,6 @@ window.ExamApp = window.ExamApp || {};
           <div id="spGridMeta" style="font-size:12.5px;color:#475569;margin-bottom:8px;"></div>
           <div id="spGridBody"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="sp-btn sp-btn-outline" id="spBtnToggleMode" style="flex:1;font-size:13px;padding:9px;">👁️ Xem tất cả câu</button>
             <button type="button" class="sp-btn sp-btn-primary" id="spBtnSubGrid" style="flex:1;font-size:13px;padding:9px;">✅ Nộp bài ngay</button>
           </div>
         </div>
@@ -791,11 +783,6 @@ window.ExamApp = window.ExamApp || {};
     rootEl.querySelector('#spMidGrid').addEventListener('click', openGridModal);
     rootEl.querySelector('#spBtnCloseGrid').addEventListener('click', () => { rootEl.querySelector('#spGridModal').style.display = 'none'; });
     rootEl.querySelector('#spGridModal').addEventListener('click', (e) => { if (e.target.id === 'spGridModal') e.target.style.display = 'none'; });
-    rootEl.querySelector('#spBtnToggleMode').addEventListener('click', () => {
-      viewAllMode = !viewAllMode;
-      rootEl.querySelector('#spGridModal').style.display = 'none';
-      renderStage();
-    });
     rootEl.querySelector('#spBtnSubmitTop').addEventListener('click', gradeExam);
     rootEl.querySelector('#spBtnSubGrid').addEventListener('click', gradeExam);
     rootEl.querySelector('#spBtnNewTop').addEventListener('click', startNewAttempt);
