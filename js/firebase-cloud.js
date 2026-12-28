@@ -775,13 +775,20 @@ window.ExamApp = window.ExamApp || {};
           cloudSigSet = new Set();
           recentBatches = [];
           prevScopeKey = '';
+        } else if (st === 'pending') {
+          accessStatus = 'pending';
+          detachBankListeners();
+          cloudDocsById = new Map();
+          cloudSigSet = new Set();
+          recentBatches = [];
+          prevScopeKey = '';
         } else {
           const allowed = normalizeSubjectList(d.allowedSubjects, true);
           const levels = normalizeLevelList(d.allowedLevels);
           const hasSubj = allowed.length > 0;
           const hasLvl = levels.length > 0;
           if (st !== 'approved' || !hasSubj || !hasLvl) {
-            // Tài khoản cũ chưa hoàn tất chọn môn / khối -> mở màn hình chọn để tự kích hoạt ngay
+            // Tài khoản cũ đã được duyệt nhưng chưa có khối dạy -> mở màn hình chọn bổ sung khối
             accessStatus = 'onboarding';
             detachBankListeners();
             cloudDocsById = new Map();
@@ -815,7 +822,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function completeTeacherOnboarding(subjects, levels, note) {
-    if (!sdk || !currentUser || isAdmin(currentUser)) return true;
+    if (!sdk || !currentUser || isAdmin(currentUser)) return { status: 'approved' };
     const cleanSubjs = normalizeSubjectList(subjects, false);
     const cleanLvls = normalizeLevelList(levels);
     const { db, fsMod } = sdk;
@@ -827,49 +834,39 @@ window.ExamApp = window.ExamApp || {};
       if (myAccessRecord && myAccessRecord.status === 'rejected') {
         throw new Error('Tài khoản của thầy/cô hiện đang bị Quản trị viên tạm khóa.');
       }
+
+      // Kiểm tra email có trong danh sách mời giáo viên /teacher_invites/{emailLower} của Admin hay không
+      let isInvitedTeacher = false;
+      if (emailLower) {
+        try {
+          const invSnap = await fsMod.getDoc(fsMod.doc(db, 'teacher_invites', emailLower));
+          isInvitedTeacher = invSnap.exists();
+        } catch (e) {
+          isInvitedTeacher = false;
+        }
+      }
+
       if (myAccessRecord) {
         const oldStatus = myAccessRecord.status;
         const oldSubjs = normalizeSubjectList(myAccessRecord.allowedSubjects, true);
         const oldLvls = normalizeLevelList(myAccessRecord.allowedLevels);
-        const isPendingOrApproved = oldStatus === 'approved' || oldStatus === 'pending';
-        if (isPendingOrApproved && oldSubjs.length > 0 && oldLvls.length === 0) {
+        if (oldStatus === 'approved' && oldSubjs.length > 0 && oldLvls.length === 0) {
           if (cleanLvls.length === 0) {
             throw new Error('Vui lòng chọn ít nhất 1 khối dạy: THCS (Lớp 6–9) hoặc THPT (Lớp 10–12).');
           }
           if (!hasCompatibleSubjectGrade(oldSubjs, cleanLvls)) {
             throw new Error('Khối dạy vừa chọn chưa khớp với môn đã được phân công. Vui lòng chọn khối phù hợp (THCS hoặc THPT)!');
           }
-          const upd = {
+          await fsMod.updateDoc(ref, {
             allowedLevels: cleanLvls,
             note: safeNote,
             updatedAt: fsMod.serverTimestamp()
-          };
-          if (oldStatus === 'pending') upd.status = 'approved';
-          await fsMod.updateDoc(ref, upd);
-        } else if (isPendingOrApproved && oldSubjs.length === 0 && oldLvls.length > 0) {
-          if (cleanSubjs.length === 0) {
-            throw new Error('Vui lòng chọn ít nhất 1 môn giảng dạy trước khi bắt đầu sử dụng.');
-          }
-          if (!hasCompatibleSubjectGrade(cleanSubjs, oldLvls)) {
-            throw new Error('Môn học vừa chọn chưa khớp với khối dạy đã được phân công!');
-          }
-          const upd = {
-            allowedSubjects: cleanSubjs,
-            requestedSubjects: cleanSubjs,
-            note: safeNote,
-            updatedAt: fsMod.serverTimestamp()
-          };
-          if (oldStatus === 'pending') upd.status = 'approved';
-          await fsMod.updateDoc(ref, upd);
-        } else {
-          if (cleanLvls.length === 0) {
-            throw new Error('Vui lòng chọn ít nhất 1 khối dạy: THCS (Lớp 6–9) hoặc THPT (Lớp 10–12).');
-          }
-          if (cleanSubjs.length === 0) {
-            throw new Error('Vui lòng chọn ít nhất 1 môn giảng dạy trước khi bắt đầu sử dụng.');
-          }
-          if (!hasCompatibleSubjectGrade(cleanSubjs, cleanLvls)) {
-            throw new Error('Môn học đã chọn không thuộc cấp học vừa tích (VD: Vật lí/Hóa/Sinh/Sử/Địa/KTPL thuộc THPT; KHTN/LS&ĐL/GDCD thuộc THCS). Vui lòng chọn khớp nhau!');
+          });
+          return { status: 'approved' };
+        }
+        if (oldStatus === 'pending' && isInvitedTeacher && oldSubjs.length === 0 && oldLvls.length === 0) {
+          if (cleanLvls.length === 0 || cleanSubjs.length === 0 || !hasCompatibleSubjectGrade(cleanSubjs, cleanLvls)) {
+            throw new Error('Vui lòng chọn môn học và khối dạy khớp nhau!');
           }
           await fsMod.updateDoc(ref, {
             status: 'approved',
@@ -879,17 +876,28 @@ window.ExamApp = window.ExamApp || {};
             note: safeNote,
             updatedAt: fsMod.serverTimestamp()
           });
+          return { status: 'approved' };
         }
-      } else {
-        if (cleanLvls.length === 0) {
-          throw new Error('Vui lòng chọn ít nhất 1 khối dạy: THCS (Lớp 6–9) hoặc THPT (Lớp 10–12).');
-        }
-        if (cleanSubjs.length === 0) {
-          throw new Error('Vui lòng chọn ít nhất 1 môn giảng dạy trước khi bắt đầu sử dụng.');
-        }
-        if (!hasCompatibleSubjectGrade(cleanSubjs, cleanLvls)) {
-          throw new Error('Môn học đã chọn không thuộc cấp học vừa tích (VD: Vật lí/Hóa/Sinh/Sử/Địa/KTPL thuộc THPT; KHTN/LS&ĐL/GDCD thuộc THCS). Vui lòng chọn khớp nhau!');
-        }
+        const pendingNote = safeStr(cleanLvls.length > 0 ? `[Khối: ${cleanLvls.join(', ')}] ${safeNote}`.trim() : safeNote, 300);
+        await fsMod.updateDoc(ref, {
+          requestedSubjects: cleanSubjs,
+          note: pendingNote,
+          updatedAt: fsMod.serverTimestamp()
+        });
+        return { status: 'pending' };
+      }
+
+      if (cleanLvls.length === 0) {
+        throw new Error('Vui lòng chọn ít nhất 1 khối dạy: THCS (Lớp 6–9) hoặc THPT (Lớp 10–12).');
+      }
+      if (cleanSubjs.length === 0) {
+        throw new Error('Vui lòng chọn ít nhất 1 môn giảng dạy trước khi gửi đăng ký.');
+      }
+      if (!hasCompatibleSubjectGrade(cleanSubjs, cleanLvls)) {
+        throw new Error('Môn học đã chọn không thuộc cấp học vừa tích (VD: Vật lí/Hóa/Sinh/Sử/Địa/KTPL thuộc THPT; KHTN/LS&ĐL/GDCD thuộc THCS). Vui lòng chọn khớp nhau!');
+      }
+
+      if (isInvitedTeacher) {
         await fsMod.setDoc(ref, {
           uid: currentUser.uid,
           email: emailLower,
@@ -906,8 +914,26 @@ window.ExamApp = window.ExamApp || {};
           createdAt: fsMod.serverTimestamp(),
           updatedAt: fsMod.serverTimestamp()
         });
+        return { status: 'approved' };
       }
-      return true;
+
+      const pendingNote = safeStr(`[Khối đề nghị: ${cleanLvls.join(', ')}] ${safeNote}`.trim(), 300);
+      await fsMod.setDoc(ref, {
+        uid: currentUser.uid,
+        email: emailLower,
+        displayName: sanitizeAuthorName(currentUser),
+        photoURL: isSafeHttpUrl(currentUser.photoURL) ? safeStr(currentUser.photoURL, 2048) : '',
+        status: 'pending',
+        role: 'teacher',
+        note: pendingNote,
+        requestedSubjects: cleanSubjs,
+        allowedSubjects: [],
+        reviewNote: '',
+        reviewedBy: '',
+        createdAt: fsMod.serverTimestamp(),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return { status: 'pending' };
     } catch (err) {
       throw handleFirestoreError(err, myAccessRecord ? OperationType.UPDATE : OperationType.CREATE, `user_access/${currentUser.uid}`);
     }
@@ -1096,10 +1122,23 @@ window.ExamApp = window.ExamApp || {};
         const auth = authMod.getAuth(app);
         sdk = { app, db, auth, authMod, fsMod };
 
+        const isStudentPracticeUrl = () => {
+          try {
+            return Boolean(window.location && new URLSearchParams(window.location.search).get('practice'));
+          } catch (e) { return false; }
+        };
+
         authMod.onAuthStateChanged(auth, (user) => {
           const verifiedUser = (user && user.emailVerified === true && user.isAnonymous !== true) ? user : null;
           currentUser = verifiedUser;
           lastError = '';
+          if (isStudentPracticeUrl()) {
+            detachAllListeners();
+            status = currentUser ? 'signed_in' : 'ready';
+            accessStatus = currentUser ? 'student' : 'signed_out';
+            emit();
+            return;
+          }
           if (currentUser) {
             status = 'signed_in';
             if (isAdmin(currentUser)) {
@@ -2199,6 +2238,348 @@ window.ExamApp = window.ExamApp || {};
     return { updated, total: list.length, status: st };
   }
 
+  function getSharePracticeUrl(roomId) {
+    const rid = String(roomId || '').trim();
+    if (!rid) return '';
+    if (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol)) {
+      const base = window.location.origin + window.location.pathname;
+      return `${base}?practice=${encodeURIComponent(rid)}`;
+    }
+    return `https://nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt/?practice=${encodeURIComponent(rid)}`;
+  }
+
+  function sanitizePracticeName(str, maxLen) {
+    return String(str || '')
+      .replace(/@/g, '')
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, maxLen || 100);
+  }
+
+  function formatAttemptTimestamp(tsVal) {
+    let d = null;
+    if (tsVal && typeof tsVal.toDate === 'function') {
+      d = tsVal.toDate();
+    } else if (typeof tsVal === 'number' && tsVal > 0) {
+      d = new Date(tsVal);
+    } else {
+      d = new Date();
+    }
+    const pad2 = (n) => String(n).padStart(2, '0');
+    return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  async function publishPracticeRoom(profile, payloadObj) {
+    if (!sdk || !currentUser || !isApproved()) {
+      throw new Error('Cần đăng nhập tài khoản Gmail giáo viên trước khi tạo Link tự luyện Online.');
+    }
+    if (!profile || !payloadObj) {
+      throw new Error('Thiếu dữ liệu đề luyện tập.');
+    }
+    const subj = String(profile.meta && profile.meta.subject || payloadObj.subjectId || 'math');
+    const gr = Math.max(6, Math.min(12, Math.round(Number(profile.meta && profile.meta.grade || payloadObj.grade) || 12)));
+    if (!VALID_SUBJECTS.has(subj)) throw new Error('Mã môn học không hợp lệ.');
+    if (!isSubjectAllowed(subj) || !isGradeAllowed(gr)) {
+      throw new Error('Tài khoản của bạn chưa được phân công môn/khối này.');
+    }
+
+    const { db, fsMod } = sdk;
+    let roomId = String(profile._practiceRoomId || '').trim();
+    const isValidExisting = /^PR_[a-zA-Z0-9_-]{4,60}$/.test(roomId);
+    if (!isValidExisting) {
+      const uidPart = String(currentUser.uid || 'gv').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'gv';
+      const randPart = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      roomId = `PR_${uidPart}_${randPart}`.slice(0, 60);
+    }
+
+    // Bảo đảm kích thước JSON <= 450000 byte (nếu nhiều hình nặng thì cắt gọn hình ảnh trước)
+    let safePayload = Object.assign({}, payloadObj);
+    let payloadJson = JSON.stringify(safePayload);
+    if (payloadJson.length > 440000 && safePayload.pool) {
+      const stripHeavyImg = (arr) => (arr || []).map(q => {
+        if (q && q.visualHtml && q.visualHtml.length > 12000) {
+          return Object.assign({}, q, { visualHtml: '' });
+        }
+        return q;
+      });
+      safePayload = Object.assign({}, safePayload, {
+        pool: {
+          mcq: stripHeavyImg(safePayload.pool.mcq),
+          tf: stripHeavyImg(safePayload.pool.tf),
+          short: stripHeavyImg(safePayload.pool.short),
+          essay: stripHeavyImg(safePayload.pool.essay)
+        }
+      });
+      payloadJson = JSON.stringify(safePayload);
+    }
+    if (payloadJson.length > 450000) {
+      throw new Error('Bộ câu hỏi vượt quá dung lượng cho phép (450KB). Thầy/cô hãy giảm bớt số lượng câu hỏi xuất đề cương.');
+    }
+
+    const title = sanitizePracticeName(safePayload.title || `Luyện tập ${subj} lớp ${gr}`, 200) || 'Đề tự luyện chuẩn Ma trận';
+    const durationMin = Math.max(5, Math.min(180, Math.round(Number(safePayload.durationMin) || 45)));
+    const tfScoringMode = safePayload.tfScoringMode === 'per_item' ? 'per_item' : 'tnthpt_2026';
+    const ec = safePayload.examCounts || {};
+    const pq = safePayload.pointsPerQ || { mcq: 0.25, tf: 1.0, short: 0.5 };
+    const computedMaxScore = Math.max(0, Math.min(100, Math.round((
+      (Number(ec.mcq) || 0) * (Number(pq.mcq) || 0.25)
+      + (Number(ec.tf) || 0) * (Number(pq.tf) || 1.0)
+      + (Number(ec.short) || 0) * (Number(pq.short) || 0.5)
+    ) * 100) / 100));
+    const ref = fsMod.doc(db, 'practice_rooms', roomId);
+
+    let existsRoom = false;
+    if (isValidExisting) {
+      try {
+        const snap = await fsMod.getDoc(ref);
+        if (snap.exists() && snap.data().ownerId === currentUser.uid) {
+          existsRoom = true;
+        } else if (snap.exists()) {
+          // Đã thuộc tài khoản khác -> tạo mã phòng mới cho giáo viên này
+          const uidPart = String(currentUser.uid || 'gv').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'gv';
+          roomId = `PR_${uidPart}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.slice(0, 60);
+        }
+      } catch (e) {
+        // Nếu roomId thuộc giáo viên khác đang đóng (permission-denied) -> xoay sang mã phòng mới
+        const uidPart = String(currentUser.uid || 'gv').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'gv';
+        roomId = `PR_${uidPart}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.slice(0, 60);
+      }
+    }
+
+    const targetRef = fsMod.doc(db, 'practice_rooms', roomId);
+    try {
+      if (existsRoom) {
+        await fsMod.updateDoc(targetRef, {
+          profileId: safeStr(profile.id || 'default', 100),
+          subject: subj,
+          grade: gr,
+          title,
+          durationMin,
+          maxScore: computedMaxScore,
+          tfScoringMode,
+          active: true,
+          payloadJson,
+          updatedAt: fsMod.serverTimestamp()
+        });
+      } else {
+        await fsMod.setDoc(targetRef, {
+          id: roomId,
+          profileId: safeStr(profile.id || 'default', 100),
+          ownerId: currentUser.uid,
+          authorName: sanitizeAuthorName(currentUser),
+          subject: subj,
+          grade: gr,
+          title,
+          durationMin,
+          maxScore: computedMaxScore,
+          tfScoringMode,
+          active: true,
+          payloadJson,
+          createdAt: fsMod.serverTimestamp(),
+          updatedAt: fsMod.serverTimestamp()
+        });
+      }
+      profile._practiceRoomId = roomId;
+      profile._practiceUpdatedAt = new Date().toISOString();
+      if (ExamApp.Store && ExamApp.Store.save) ExamApp.Store.save();
+      emit();
+      return { roomId, shareUrl: getSharePracticeUrl(roomId), updated: existsRoom };
+    } catch (err) {
+      throw handleFirestoreError(err, existsRoom ? OperationType.UPDATE : OperationType.CREATE, `practice_rooms/${roomId}`);
+    }
+  }
+
+  async function loadPracticeRoom(roomId) {
+    if (!sdk || !currentUser) {
+      throw new Error('Vui lòng đăng nhập Gmail trước khi mở đề tự luyện.');
+    }
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) {
+      throw new Error('Mã phòng tự luyện không hợp lệ.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      const snap = await fsMod.getDoc(fsMod.doc(db, 'practice_rooms', rid));
+      if (!snap.exists()) {
+        throw new Error('Không tìm thấy đề tự luyện này (thầy/cô có thể đã xóa hoặc đường link chưa đúng).');
+      }
+      const d = snap.data() || {};
+      if (d.active !== true && d.ownerId !== currentUser.uid && !isAdmin(currentUser)) {
+        throw new Error('Phòng tự luyện này hiện đang tạm đóng.');
+      }
+      let payload = null;
+      try { payload = JSON.parse(d.payloadJson || '{}'); } catch (e) {}
+      if (!payload || !payload.pool) {
+        throw new Error('Dữ liệu đề tự luyện bị lỗi định dạng.');
+      }
+      return {
+        id: rid,
+        title: d.title || payload.title || 'Đề tự luyện chuẩn Ma trận',
+        subject: d.subject || payload.subjectId || 'math',
+        grade: Number(d.grade) || 12,
+        durationMin: Number(d.durationMin) || 45,
+        maxScore: Number(d.maxScore) || 10,
+        tfScoringMode: d.tfScoringMode === 'per_item' ? 'per_item' : 'tnthpt_2026',
+        active: Boolean(d.active),
+        authorName: d.authorName || 'Giáo viên',
+        payload
+      };
+    } catch (err) {
+      const msg = String((err && err.message) || '');
+      if (/Không tìm thấy|đang tạm đóng|không hợp lệ|lỗi định dạng/.test(msg)) throw err;
+      if ((err && err.code === 'permission-denied') || /permission-denied|Missing or insufficient permissions/i.test(msg)) {
+        throw new Error('Không tìm thấy phòng tự luyện này hoặc phòng hiện đang tạm đóng.');
+      }
+      throw handleFirestoreError(err, OperationType.GET, `practice_rooms/${rid}`);
+    }
+  }
+
+  async function loadMyPracticeAttempts(roomId) {
+    if (!sdk || !currentUser) return [];
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) return [];
+    const { db, fsMod } = sdk;
+    try {
+      const q = fsMod.query(
+        fsMod.collection(db, 'practice_rooms', rid, 'attempts'),
+        fsMod.where('studentUid', '==', currentUser.uid),
+        fsMod.limit(50)
+      );
+      const snap = await fsMod.getDocs(q);
+      const list = [];
+      snap.forEach(docSnap => {
+        const d = docSnap.data() || {};
+        list.push({
+          id: docSnap.id,
+          name: d.studentName || '',
+          className: d.className || '',
+          attemptNo: Number(d.attemptNo) || 1,
+          score: Number(d.score) || 0,
+          maxScore: Number(d.maxScore) || 10,
+          examCode: d.examCode || '',
+          submittedAt: formatAttemptTimestamp(d.createdAt),
+          createdAtMs: d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : 0
+        });
+      });
+      list.sort((a, b) => a.createdAtMs - b.createdAtMs || a.attemptNo - b.attemptNo);
+      return list;
+    } catch (err) {
+      console.warn('Không tải được lịch sử lượt làm bài của học sinh:', err);
+      return [];
+    }
+  }
+
+  async function submitPracticeAttempt(roomId, rec) {
+    if (!sdk || !currentUser) {
+      throw new Error('Cần đăng nhập Gmail để tự động lưu kết quả về bảng thống kê của thầy/cô.');
+    }
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) {
+      throw new Error('Mã phòng tự luyện không hợp lệ.');
+    }
+    const { db, fsMod } = sdk;
+    const attemptNo = Math.max(1, Math.min(50, Math.round(Number(rec.attemptNo) || 1)));
+    const attemptId = `PA_${currentUser.uid}_${attemptNo}`;
+
+    const maxScore = Math.max(0, Math.min(100, Math.round((Number(rec.maxScore) || 0) * 100) / 100));
+    const score = Math.max(0, Math.min(maxScore, Math.round((Number(rec.score) || 0) * 100) / 100));
+    const clampInt = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
+    const cleanCode = String(rec.examCode || '1001').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || '1001';
+
+    const payload = {
+      id: attemptId,
+      roomId: rid,
+      studentUid: currentUser.uid,
+      studentName: sanitizePracticeName(rec.name || currentUser.displayName || 'Học sinh', 100) || 'Học sinh',
+      className: sanitizePracticeName(rec.className || 'CHUA_RO', 30).toUpperCase().replace(/\s+/g, '') || 'CHUA_RO',
+      attemptNo,
+      score,
+      maxScore,
+      rightMcq: clampInt(rec.rightMcq, 150),
+      totalMcq: clampInt(rec.totalMcq, 150),
+      tfFull: clampInt(rec.tfFull, 50),
+      totalTf: clampInt(rec.totalTf, 50),
+      rightShort: clampInt(rec.rightShort, 60),
+      totalShort: clampInt(rec.totalShort, 60),
+      examCode: cleanCode,
+      createdAt: fsMod.serverTimestamp()
+    };
+
+    try {
+      await fsMod.setDoc(fsMod.doc(db, 'practice_rooms', rid, 'attempts', attemptId), payload);
+      return { id: attemptId, payload };
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.CREATE, `practice_rooms/${rid}/attempts/${attemptId}`);
+    }
+  }
+
+  function subscribePracticeRoomAttempts(roomId, onUpdate) {
+    if (!sdk || !currentUser || !isApproved()) return () => {};
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) return () => {};
+    const { db, fsMod } = sdk;
+    try {
+      const q = fsMod.query(
+        fsMod.collection(db, 'practice_rooms', rid, 'attempts'),
+        fsMod.limit(500)
+      );
+      return fsMod.onSnapshot(q, (snap) => {
+        const list = [];
+        snap.forEach(docSnap => {
+          const d = docSnap.data() || {};
+          list.push({
+            id: docSnap.id,
+            name: d.studentName || 'Học sinh',
+            className: d.className || 'CHƯA RÕ',
+            attemptNo: Number(d.attemptNo) || 1,
+            score: Number(d.score) || 0,
+            maxScore: Number(d.maxScore) || 10,
+            rightMcq: Number(d.rightMcq) || 0,
+            totalMcq: Number(d.totalMcq) || 0,
+            tfFull: Number(d.tfFull) || 0,
+            totalTf: Number(d.totalTf) || 0,
+            rightShort: Number(d.rightShort) || 0,
+            totalShort: Number(d.totalShort) || 0,
+            examCode: d.examCode || '',
+            submittedAt: formatAttemptTimestamp(d.createdAt),
+            createdAtMs: d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : 0,
+            _cloud: true
+          });
+        });
+        list.sort((a, b) => a.createdAtMs - b.createdAtMs || a.attemptNo - b.attemptNo);
+        if (typeof onUpdate === 'function') onUpdate(list);
+      }, (err) => {
+        console.warn('Lỗi theo dõi thống kê tự luyện:', err);
+      });
+    } catch (e) {
+      return () => {};
+    }
+  }
+
+  async function clearPracticeRoomAttempts(roomId) {
+    if (!sdk || !currentUser || !isApproved()) return 0;
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) return 0;
+    const { db, fsMod } = sdk;
+    try {
+      const snap = await fsMod.getDocs(fsMod.query(
+        fsMod.collection(db, 'practice_rooms', rid, 'attempts'),
+        fsMod.limit(500)
+      ));
+      const docs = [];
+      snap.forEach(d => docs.push(d.ref));
+      for (let i = 0; i < docs.length; i += 5) {
+        const batch = fsMod.writeBatch(db);
+        docs.slice(i, i + 5).forEach(r => batch.delete(r));
+        await batch.commit();
+      }
+      return docs.length;
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.DELETE, `practice_rooms/${rid}/attempts`);
+    }
+  }
+
   const DRIVE_BANK = {
     folderId: '18S-At7bc00p9usOWWZ8Acz9RZIa3CHAF',
     folderName: 'Ngân hàng câu hỏi dùng chung - PTDTNT Tây Ninh',
@@ -2264,6 +2645,13 @@ window.ExamApp = window.ExamApp || {};
     reviewCloudProfile,
     deleteCloudProfile,
     setQuestionsApprovalStatus,
+    getSharePracticeUrl,
+    publishPracticeRoom,
+    loadPracticeRoom,
+    loadMyPracticeAttempts,
+    submitPracticeAttempt,
+    subscribePracticeRoomAttempts,
+    clearPracticeRoomAttempts,
     onStateChange
   };
 })();

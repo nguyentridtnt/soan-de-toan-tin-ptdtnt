@@ -417,6 +417,14 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function bootstrap() {
+    const practiceRoomId = (typeof window !== 'undefined' && window.location)
+      ? (new URLSearchParams(window.location.search).get('practice') || '').trim()
+      : '';
+    if (practiceRoomId && ExamApp.StudentPractice && typeof ExamApp.StudentPractice.init === 'function') {
+      ExamApp.StudentPractice.init(practiceRoomId);
+      return;
+    }
+
     ExamApp.Store.init();
 
     document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -798,10 +806,14 @@ window.ExamApp = window.ExamApp || {};
           btnOnboard.disabled = true;
           btnOnboard.textContent = '⏳ Đang kích hoạt tài khoản...';
           try {
-            await ExamApp.CloudBank.completeTeacherOnboarding(pickedSubjs, pickedLvls, noteVal);
+            const res = await ExamApp.CloudBank.completeTeacherOnboarding(pickedSubjs, pickedLvls, noteVal);
             const subjLbl = ExamApp.CloudBank.getAllowedSubjectsLabel(pickedSubjs);
             const lvlLbl = ExamApp.CloudBank.getAllowedLevelsLabel(pickedLvls);
-            showToast(`Chào mừng thầy/cô! Đã kích hoạt quyền soạn đề: ${subjLbl} (${lvlLbl}).`, 'success');
+            if (res && res.status === 'pending') {
+              showToast(`⏳ Đã gửi yêu cầu đăng ký giáo viên (${subjLbl} · ${lvlLbl}) đến Quản trị viên duyệt!`, 'info');
+            } else {
+              showToast(`Chào mừng thầy/cô! Đã kích hoạt quyền soạn đề: ${subjLbl} (${lvlLbl}).`, 'success');
+            }
           } catch (err) {
             showToast('Không thể kích hoạt tài khoản: ' + (err && err.message ? err.message : String(err)), 'error');
             renderAuthGate();

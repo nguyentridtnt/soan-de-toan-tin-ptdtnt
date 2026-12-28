@@ -392,8 +392,8 @@ body.sidebar-drawer-open {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding-bottom: 11px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border-light);
 }
 
@@ -405,11 +405,17 @@ body.sidebar-drawer-open {
   color: var(--bg-header);
 }
 
-.card-subtitle {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  margin: 3px 0 0;
-  line-height: 1.45;
+/* Ẩn toàn bộ đoạn mô tả phụ / chú thích dài dòng trên toàn trang để giao diện tinh gọn, dễ nhìn */
+.card-subtitle,
+.q-card > p,
+#exportExcelNote,
+.verbose-note {
+  display: none !important;
+}
+
+.q-card > strong:first-child {
+  display: block;
+  margin-bottom: 8px;
 }
 
 .grid-2 {

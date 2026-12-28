@@ -71,13 +71,53 @@ rules_version = '2';
 //      questionCount (int 0..200),
 //      totalPoints (number 0..20)
 //
+// 5. Collection /teacher_invites/{emailId} (ID: lowercase email, Admin-managed allowlist for instant teacher self-onboarding)
+//    - Required (only allowed): email (lowercase valid email == emailId, immutable),
+//      createdBy (string 1..100), createdAt (timestamp == request.time on create, immutable)
+//
+// 6. Collection /practice_rooms/{roomId} (ID: ^PR_[a-zA-Z0-9_-]{4,60}$)
+//    - Teacher-published student practice room (matrix-matched pool, no official exam questions, no email/PII)
+//    - Required (only allowed): id (string == roomId, immutable),
+//      profileId (string 1..100, no control chars),
+//      ownerId (string 1..128, == request.auth.uid on create, immutable),
+//      authorName (string 1..100, displayName only, no '@'/control chars, immutable),
+//      subject (enum 14 subjects), grade (int 6..12),
+//      title (string 1..200, non-whitespace, no control chars),
+//      durationMin (int 5..180),
+//      maxScore (number 0..100),
+//      tfScoringMode (enum: tnthpt_2026 | per_item),
+//      active (bool),
+//      payloadJson (string 2..450000 serialized practice pool + matrixSlots + examCounts),
+//      createdAt (timestamp == request.time on create, immutable),
+//      updatedAt (timestamp == request.time on create/update)
+//
+// 7. Subcollection /practice_rooms/{roomId}/attempts/{attemptId} (ID: ^PA_[a-zA-Z0-9_-]{1,128}_[0-9]{1,2}$)
+//    - Immutable student practice attempt results for automatic teacher statistics (no email/PII)
+//    - Required (only allowed): id (string == attemptId == 'PA_' + studentUid + '_' + string(attemptNo), immutable),
+//      roomId (string == roomId, immutable),
+//      studentUid (string 1..128, == request.auth.uid on create, immutable),
+//      studentName (string 1..100, non-whitespace, no '@'/control chars),
+//      className (string 1..30, non-whitespace, no '@'/control chars),
+//      attemptNo (int 1..50; deterministic ID caps each student to at most 50 attempts per room),
+//      score (number 0..maxScore), maxScore (number 0..parent.maxScore),
+//      rightMcq (int 0..totalMcq), totalMcq (int 0..150),
+//      tfFull (int 0..totalTf), totalTf (int 0..50),
+//      rightShort (int 0..totalShort), totalShort (int 0..60),
+//      examCode (string ^[a-zA-Z0-9_-]{1,12}$),
+//      createdAt (timestamp == request.time on create, immutable)
+//
 // Access Matrix:
+// - /teacher_invites/{emailId} (Admin-managed teacher email allowlist):
+//     get: admin OR verified Google user checking ONLY own lowercase email (email == emailId)
+//     list/create/update/delete: admin ONLY
 // - /user_access/{userId} (contains user email PII):
 //     get: single verified admin OR owner (request.auth.uid == userId)
 //     list: single verified admin ONLY (request.query.limit <= 200)
-//     create: verified Google user self-onboarding OWN teacher profile (uid == userId, email == token email, status == 'approved', role == 'teacher', >= 1 allowedSubjects without '*', >= 1 allowedLevels in ['THCS','THPT']) OR admin
+//     create: admin OR verified Google user creating OWN doc:
+//             - if email is in /teacher_invites/{emailLower}: may self-approve (status == 'approved', role == 'teacher', >= 1 allowedSubjects without '*', valid allowedLevels)
+//             - otherwise (any uninvited Gmail including students): MUST create status == 'pending', role == 'teacher', allowedSubjects == [], no allowedLevels
 //     update: single verified admin (can change allowedSubjects, allowedLevels, status='approved'/'rejected', reviewNote; uid/email/createdAt immutable)
-//             OR owner ONCE ONLY if legacy doc is pending or missing allowedSubjects/allowedLevels (already-assigned scope fields are strictly immutable, preserving legacy ['*']; NEVER if status == 'rejected'; cannot change role or set '*')
+//             OR owner: (a) pending user updating requestedSubjects/note while staying pending, (b) already-approved legacy teacher completing missing allowedLevels once, or (c) invited pending teacher completing onboarding
 //     delete: single verified admin ONLY
 // - /shared_questions/{questionId} (no PII stored; all reads & writes scoped per subject AND THCS/THPT grade using (subject, grade) composite index):
 //     get: admin OR active user whose allowedSubjects covers resource.data.subject (or ['*']) AND allowedLevels covers resource.data.grade
@@ -97,6 +137,18 @@ rules_version = '2';
 //     create: admin OR active owner allowed for request.resource.data.subject AND request.resource.data.grade (reviewStatus in [draft, pending_review], empty reviewNote/reviewedBy, no reviewedAt)
 //     update: admin (any valid reviewStatus/reviewNote/reviewedBy/reviewedAt) OR active owner allowed for BOTH old/new subject AND old/new grade AND resource.data.reviewStatus != 'approved' (reviewStatus in [draft, pending_review]; reviewNote/reviewedBy/reviewedAt immutable)
 //     delete: admin OR (active owner allowed for resource.data.subject AND resource.data.grade AND reviewStatus != 'approved')
+// - /practice_rooms/{roomId} (join-by-ID active room for verified Google students; no PII):
+//     get: admin OR (resource != null && (resource.data.active == true || (isApprovedUser() && resource.data.ownerId == request.auth.uid)))
+//     list: admin OR active teacher listing ONLY own rooms (resource.data.ownerId == request.auth.uid), request.query.limit <= 100
+//     create: admin OR active teacher allowed for d.subject & d.grade with ownerId == request.auth.uid, id == roomId, normalized authorName, valid schema
+//     update: admin OR active owner allowed for BOTH old/new subject & grade, immutable id/ownerId/authorName/createdAt, valid schema
+//     delete: admin OR active owner allowed for resource.data.subject & resource.data.grade
+// - /practice_rooms/{roomId}/attempts/{attemptId} (immutable student attempt records; no PII):
+//     get: admin OR (resource != null && (student owner OR active approved parent room owner teacher))
+//     list: (student owner where studentUid == request.auth.uid OR admin OR active approved parent room owner teacher), request.query.limit <= 500
+//     create: any verified Google user into an EXISTING ACTIVE parent room with deterministic id == 'PA_' + studentUid + '_' + string(attemptNo), roomId == roomId, studentUid == request.auth.uid, maxScore <= parent.maxScore, createdAt == request.time, valid schema
+//     update: denied (immutable score log)
+//     delete: admin OR active approved parent room owner teacher (to clear room statistics)
 // - All other paths: denied
 
 service cloud.firestore {
@@ -505,6 +557,23 @@ service cloud.firestore {
         );
     }
 
+    function isValidTeacherInvite(d) {
+      let allowed = ['email', 'createdBy', 'createdAt'];
+      return d.keys().hasAll(allowed)
+        && d.keys().hasOnly(allowed)
+        && isValidEmail(d.email)
+        && d.email == d.email.lower()
+        && d.createdBy is string && d.createdBy.size() >= 1 && d.createdBy.size() <= 100
+        && !d.createdBy.matches('(?s).*[[:cntrl:]].*')
+        && d.createdAt is timestamp;
+    }
+
+    function hasTeacherInvite() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') is string
+        && exists(/databases/$(database)/documents/teacher_invites/$(request.auth.token.get('email', '').lower()));
+    }
+
     function canSelfCompleteLegacyUserAccess() {
       let old = resource.data;
       let d = request.resource.data;
@@ -512,44 +581,56 @@ service cloud.firestore {
       let oldStatus = old.get('status', '');
       let hasOldSubjs = old.get('allowedSubjects', []) is list && old.get('allowedSubjects', []).size() >= 1;
       let hasOldLvls = old.get('allowedLevels', []) is list && old.get('allowedLevels', []).size() >= 1;
-      return oldStatus in ['pending', 'approved']
-        && d.status == 'approved'
-        && (
-          // Case 1: Legacy user who already has Admin-assigned allowedSubjects (including ['*']), missing ONLY allowedLevels
-          (
-            hasOldSubjs
-            && !hasOldLvls
-            && ('allowedLevels' in d)
-            && isValidAllowedLevels(d.allowedLevels)
-            && (
-              (oldStatus == 'approved' && changed.hasOnly(['allowedLevels', 'note', 'updatedAt']))
-              || (oldStatus == 'pending' && changed.hasOnly(['status', 'allowedLevels', 'note', 'updatedAt']))
-            )
-          )
-          // Case 2: Legacy user who already has allowedLevels, missing ONLY allowedSubjects
-          || (
-            !hasOldSubjs
-            && hasOldLvls
-            && ('allowedSubjects' in d)
-            && isValidRequestedSubjects(d.allowedSubjects)
-            && d.allowedSubjects.size() >= 1
-            && (
-              (oldStatus == 'approved' && changed.hasOnly(['allowedSubjects', 'requestedSubjects', 'note', 'updatedAt']))
-              || (oldStatus == 'pending' && changed.hasOnly(['status', 'allowedSubjects', 'requestedSubjects', 'note', 'updatedAt']))
-            )
-          )
-          // Case 3: Legacy pending or approved user missing BOTH allowedSubjects and allowedLevels
-          || (
-            !hasOldSubjs
-            && !hasOldLvls
-            && ('allowedSubjects' in d)
-            && isValidRequestedSubjects(d.allowedSubjects)
-            && d.allowedSubjects.size() >= 1
-            && ('allowedLevels' in d)
-            && isValidAllowedLevels(d.allowedLevels)
-            && changed.hasOnly(['status', 'allowedSubjects', 'allowedLevels', 'requestedSubjects', 'note', 'updatedAt'])
-          )
+      return (
+        // Case 1: Pending user updating requested subjects / note while remaining strictly pending
+        (
+          oldStatus == 'pending'
+          && d.status == 'pending'
+          && changed.hasOnly(['requestedSubjects', 'note', 'updatedAt'])
+        )
+        // Case 2: Legacy ALREADY-approved teacher with Admin-assigned allowedSubjects, completing missing allowedLevels once
+        || (
+          oldStatus == 'approved'
+          && d.status == 'approved'
+          && hasOldSubjs
+          && !hasOldLvls
+          && ('allowedLevels' in d)
+          && isValidAllowedLevels(d.allowedLevels)
+          && changed.hasOnly(['allowedLevels', 'note', 'updatedAt'])
+        )
+        // Case 3: Pending teacher whose email is on Admin-managed /teacher_invites allowlist
+        || (
+          oldStatus == 'pending'
+          && hasTeacherInvite()
+          && d.status == 'approved'
+          && !hasOldSubjs
+          && !hasOldLvls
+          && ('allowedSubjects' in d)
+          && isValidRequestedSubjects(d.allowedSubjects)
+          && d.allowedSubjects.size() >= 1
+          && ('allowedLevels' in d)
+          && isValidAllowedLevels(d.allowedLevels)
+          && changed.hasOnly(['status', 'allowedSubjects', 'allowedLevels', 'requestedSubjects', 'note', 'updatedAt'])
+        )
+      );
+    }
+
+    match /teacher_invites/{emailId} {
+      allow get: if isAdmin()
+        || (
+          isAuthenticated()
+          && request.auth.token.get('email', '') is string
+          && request.auth.token.get('email', '').lower() == emailId
         );
+      allow list: if isAdmin() && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 200;
+      allow create: if isAdmin()
+        && isValidTeacherInvite(request.resource.data)
+        && request.resource.data.email == emailId
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidTeacherInvite(request.resource.data)
+        && areImmutableFieldsUnchanged(['email', 'createdAt']);
+      allow delete: if isAdmin();
     }
 
     match /user_access/{userId} {
@@ -570,16 +651,26 @@ service cloud.firestore {
             && request.auth.token.get('email', '') is string
             && request.resource.data.email == request.auth.token.get('email', '').lower()
             && isValidAuthorNameOnCreate(request.resource.data.displayName)
-            && request.resource.data.status == 'approved'
             && request.resource.data.role == 'teacher'
-            && ('allowedSubjects' in request.resource.data)
-            && isValidRequestedSubjects(request.resource.data.allowedSubjects)
-            && request.resource.data.allowedSubjects.size() >= 1
-            && ('allowedLevels' in request.resource.data)
-            && isValidAllowedLevels(request.resource.data.allowedLevels)
             && request.resource.data.get('reviewNote', '') == ''
             && request.resource.data.get('reviewedBy', '') == ''
             && !('reviewedAt' in request.resource.data)
+            && (
+              (
+                hasTeacherInvite()
+                && request.resource.data.status == 'approved'
+                && ('allowedSubjects' in request.resource.data)
+                && isValidRequestedSubjects(request.resource.data.allowedSubjects)
+                && request.resource.data.allowedSubjects.size() >= 1
+                && ('allowedLevels' in request.resource.data)
+                && isValidAllowedLevels(request.resource.data.allowedLevels)
+              )
+              || (
+                request.resource.data.status == 'pending'
+                && request.resource.data.get('allowedSubjects', []).size() == 0
+                && !('allowedLevels' in request.resource.data)
+              )
+            )
           )
         );
       allow update: if isValidUserAccess(request.resource.data)
@@ -685,6 +776,155 @@ service cloud.firestore {
           && resource.data.get('reviewStatus', '') != 'approved'
           && canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
         );
+    }
+
+    function isValidPracticeRoom(d) {
+      let allowed = [
+        'id', 'profileId', 'ownerId', 'authorName', 'subject', 'grade',
+        'title', 'durationMin', 'maxScore', 'tfScoringMode', 'active', 'payloadJson',
+        'createdAt', 'updatedAt'
+      ];
+      return d.keys().hasAll(allowed)
+        && d.keys().hasOnly(allowed)
+        && d.id is string && d.id.matches('^PR_[a-zA-Z0-9_-]{4,60}$')
+        && d.profileId is string && d.profileId.size() >= 1 && d.profileId.size() <= 100
+        && !d.profileId.matches('(?s).*[[:cntrl:]].*')
+        && d.ownerId is string && d.ownerId.size() >= 1 && d.ownerId.size() <= 128
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 100
+        && !d.authorName.matches('(?s).*@.*')
+        && !d.authorName.matches('(?s).*[[:cntrl:]].*')
+        && isValidSubject(d.subject)
+        && d.grade is int && d.grade >= 6 && d.grade <= 12
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && !d.title.matches('(?s).*[[:cntrl:]].*')
+        && !d.title.matches('^\\s+$')
+        && d.durationMin is int && d.durationMin >= 5 && d.durationMin <= 180
+        && d.maxScore is number && d.maxScore >= 0 && d.maxScore <= 100
+        && d.tfScoringMode is string && d.tfScoringMode in ['tnthpt_2026', 'per_item']
+        && d.active is bool
+        && d.payloadJson is string && d.payloadJson.size() >= 2 && d.payloadJson.size() <= 450000
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidPracticeAttempt(d) {
+      let allowed = [
+        'id', 'roomId', 'studentUid', 'studentName', 'className', 'attemptNo',
+        'score', 'maxScore', 'rightMcq', 'totalMcq', 'tfFull', 'totalTf',
+        'rightShort', 'totalShort', 'examCode', 'createdAt'
+      ];
+      return d.keys().hasAll(allowed)
+        && d.keys().hasOnly(allowed)
+        && d.id is string && d.id.matches('^PA_[a-zA-Z0-9_-]{1,128}_[0-9]{1,2}$')
+        && d.roomId is string && d.roomId.matches('^PR_[a-zA-Z0-9_-]{4,60}$')
+        && d.studentUid is string && d.studentUid.size() >= 1 && d.studentUid.size() <= 128
+        && d.studentName is string && d.studentName.size() >= 1 && d.studentName.size() <= 100
+        && !d.studentName.matches('(?s).*@.*')
+        && !d.studentName.matches('(?s).*[[:cntrl:]].*')
+        && !d.studentName.matches('^\\s+$')
+        && d.className is string && d.className.size() >= 1 && d.className.size() <= 30
+        && !d.className.matches('(?s).*@.*')
+        && !d.className.matches('(?s).*[[:cntrl:]].*')
+        && !d.className.matches('^\\s+$')
+        && d.attemptNo is int && d.attemptNo >= 1 && d.attemptNo <= 50
+        && d.maxScore is number && d.maxScore >= 0 && d.maxScore <= 100
+        && d.score is number && d.score >= 0 && d.score <= d.maxScore
+        && d.totalMcq is int && d.totalMcq >= 0 && d.totalMcq <= 150
+        && d.rightMcq is int && d.rightMcq >= 0 && d.rightMcq <= d.totalMcq
+        && d.totalTf is int && d.totalTf >= 0 && d.totalTf <= 50
+        && d.tfFull is int && d.tfFull >= 0 && d.tfFull <= d.totalTf
+        && d.totalShort is int && d.totalShort >= 0 && d.totalShort <= 60
+        && d.rightShort is int && d.rightShort >= 0 && d.rightShort <= d.totalShort
+        && d.examCode is string && d.examCode.matches('^[a-zA-Z0-9_-]{1,12}$')
+        && d.createdAt is timestamp;
+    }
+
+    match /practice_rooms/{roomId} {
+      allow get: if isAuthenticated()
+        && (
+          isAdminToken()
+          || (
+            resource != null
+            && (
+              resource.data.get('active', false) == true
+              || (isApprovedUser() && resource.data.get('ownerId', '') == request.auth.uid)
+            )
+          )
+        );
+      allow list: if isApprovedUser()
+        && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 100
+        && (isAdminToken() || resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated()
+        && isValidPracticeRoom(request.resource.data)
+        && (isAdminToken() || canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, request.resource.data.subject, request.resource.data.grade))
+        && request.resource.data.id == roomId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidAuthorNameOnCreate(request.resource.data.authorName);
+      allow update: if isValidPracticeRoom(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'authorName', 'createdAt'])
+        && request.resource.data.updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isAuthenticated()
+            && resource.data.get('ownerId', '') == request.auth.uid
+            && canCallerUseTwoSubjectGrades(resource.data.get('subject', ''), resource.data.get('grade', 0), request.resource.data.subject, request.resource.data.grade)
+          )
+        );
+      allow delete: if isAdmin()
+        || (
+          isAuthenticated()
+          && resource.data.get('ownerId', '') == request.auth.uid
+          && canUserUseSubjectAndGrade(get(/databases/$(database)/documents/user_access/$(request.auth.uid)).data, resource.data.get('subject', ''), resource.data.get('grade', 0))
+        );
+
+      match /attempts/{attemptId} {
+        allow get: if isAuthenticated()
+          && (
+            isAdminToken()
+            || (
+              resource != null
+              && (
+                resource.data.get('studentUid', '') == request.auth.uid
+                || (
+                  isApprovedUser()
+                  && exists(/databases/$(database)/documents/practice_rooms/$(roomId))
+                  && get(/databases/$(database)/documents/practice_rooms/$(roomId)).data.get('ownerId', '') == request.auth.uid
+                )
+              )
+            )
+          );
+        allow list: if isAuthenticated()
+          && request.query.limit is int && request.query.limit >= 1 && request.query.limit <= 500
+          && (
+            resource.data.studentUid == request.auth.uid
+            || isAdminToken()
+            || (
+              isApprovedUser()
+              && exists(/databases/$(database)/documents/practice_rooms/$(roomId))
+              && get(/databases/$(database)/documents/practice_rooms/$(roomId)).data.get('ownerId', '') == request.auth.uid
+            )
+          );
+        allow create: if isAuthenticated()
+          && isValidPracticeAttempt(request.resource.data)
+          && exists(/databases/$(database)/documents/practice_rooms/$(roomId))
+          && get(/databases/$(database)/documents/practice_rooms/$(roomId)).data.get('active', false) == true
+          && attemptId == 'PA_' + request.auth.uid + '_' + string(request.resource.data.attemptNo)
+          && request.resource.data.id == attemptId
+          && request.resource.data.roomId == roomId
+          && request.resource.data.studentUid == request.auth.uid
+          && request.resource.data.maxScore <= get(/databases/$(database)/documents/practice_rooms/$(roomId)).data.get('maxScore', 100)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isAdmin()
+          || (
+            isApprovedUser()
+            && exists(/databases/$(database)/documents/practice_rooms/$(roomId))
+            && get(/databases/$(database)/documents/practice_rooms/$(roomId)).data.get('ownerId', '') == request.auth.uid
+          );
+      }
     }
 
     match /{document=**} {

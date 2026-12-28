@@ -11,6 +11,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let studyGuideAiExtra = [];
   const sgCustomCountsByProfile = {};
   let pracLogFilterClass = 'all';
+  const cloudPracAttemptsByRoom = {};
+  let activePracRoomSubId = '';
+  let unsubPracRoomAttempts = null;
+  let lastRenderContainer = null;
 
   function parseScoresFromLines(raw) {
     const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -290,7 +294,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ? 'Đang lấy đúng bộ câu của Đề Chính thức'
           : (st.overlapOfficial === 0 ? '0 câu trùng Đề Chính thức (an toàn, không lộ đề)' : `Trùng ${st.overlapOfficial} câu với Đề Chính thức`);
 
-        const pracLogs = Array.isArray(profile.practiceLogs) ? profile.practiceLogs : [];
+        const roomId = String(profile._practiceRoomId || '').trim();
+        const cloudReady = Boolean(ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().approved && ExamApp.CloudBank.getStatus().signedIn);
+        const shareUrl = roomId && ExamApp.CloudBank && ExamApp.CloudBank.getSharePracticeUrl
+          ? ExamApp.CloudBank.getSharePracticeUrl(roomId)
+          : '';
+        const localLogs = Array.isArray(profile.practiceLogs) ? profile.practiceLogs : [];
+        const cloudLogs = roomId && Array.isArray(cloudPracAttemptsByRoom[roomId]) ? cloudPracAttemptsByRoom[roomId] : [];
+        const mergedMap = new Map();
+        [...cloudLogs, ...localLogs].forEach(r => {
+          if (!r || !r.name) return;
+          const k = r.id ? `id:${r.id}` : `${r.className}|${String(r.name).toLowerCase()}|${r.attemptNo}|${r.score}|${r.submittedAt || ''}`;
+          if (!mergedMap.has(k)) mergedMap.set(k, r);
+        });
+        const pracLogs = Array.from(mergedMap.values());
         const pracSum = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.summarizeStudentPracticeLogs === 'function')
           ? ExamApp.PracticeExport.summarizeStudentPracticeLogs(pracLogs, pracLogFilterClass)
           : { allClasses: [], totalStudents: 0, totalAttempts: 0, byClass: [], students: [] };
@@ -299,8 +316,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <div class="card" style="border-top:3px solid #0284c7;">
         <div class="card-header">
           <div>
-            <h3>2. 📚 Xuất Đề cương ôn tập &amp; Đề tự luyện Online chuẩn Ma trận</h3>
-            <p class="card-subtitle">Tự nhập số lượng câu hỏi xuất Đề cương ôn tập theo Ma trận; riêng bản <strong>Tự luyện Online (.html)</strong> ẩn toàn bộ câu hỏi trước khi làm, tự sinh đề tương tự đề thi đúng Ma trận và thống kê <strong>Lớp · Điểm · Số lần làm bài</strong>.</p>
+            <h3>2. 📚 Đề cương ôn tập &amp; Link tự luyện Online (tự động thống kê)</h3>
+            <p class="card-subtitle">Nhập số lượng câu hỏi xuất Đề cương ôn tập; tạo Link tự luyện gửi Zalo để học sinh làm từng câu và web tự động thống kê.</p>
           </div>
         </div>
 
@@ -309,21 +326,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div style="flex:1;min-width:240px;">
               <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Nguồn câu hỏi Đề cương ôn tập</label>
               <select class="form-control" id="exportStudyGuideMode" style="font-size:12.5px;">
-                <option value="similar" ${effectiveMode === 'similar' ? 'selected' : ''}>🎯 Câu tương tự từ Ngân hàng (tránh trùng Đề Chính thức – không lộ đề)</option>
-                <option value="backup" ${effectiveMode === 'backup' ? 'selected' : ''} ${hasBackup ? '' : 'disabled'}>📙 Dùng Đề DỰ PHÒNG (cùng Ma trận – không trùng Đề Chính thức)</option>
-                <option value="official" ${effectiveMode === 'official' ? 'selected' : ''}>📘 Dùng bộ câu Đề CHÍNH THỨC (làm đề ôn tập / đề minh họa)</option>
+                <option value="similar" ${effectiveMode === 'similar' ? 'selected' : ''}>🎯 Câu tương tự từ Ngân hàng (tránh trùng Đề Chính thức)</option>
+                <option value="backup" ${effectiveMode === 'backup' ? 'selected' : ''} ${hasBackup ? '' : 'disabled'}>📙 Dùng Đề DỰ PHÒNG (cùng Ma trận)</option>
+                <option value="official" ${effectiveMode === 'official' ? 'selected' : ''}>📘 Dùng bộ câu Đề CHÍNH THỨC</option>
               </select>
             </div>
             <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#0f294a;cursor:pointer;margin-top:14px;">
               <input type="checkbox" id="chkStudyGuideSummary" ${studyGuideIncludeSummary ? 'checked' : ''}>
-              Kèm PHẦN A: Trọng tâm kiến thức (YCCĐ)
+              Kèm Trọng tâm kiến thức (YCCĐ)
             </label>
           </div>
 
           ${effectiveMode === 'similar' ? `
           <div style="padding-top:8px;border-top:1px dashed #cbd5e1;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-              <span style="font-size:12px;font-weight:700;color:#0f294a;">🔢 Nhập số lượng câu hỏi xuất Đề cương ôn tập (phân bổ đúng tỉ lệ Ma trận):</span>
+              <span style="font-size:12px;font-weight:700;color:#0f294a;">🔢 Số lượng câu hỏi xuất Đề cương:</span>
               <div class="btn-group">
                 <button type="button" class="btn btn-xs btn-outline sg-preset-mult" data-mult="1">= 1 Đề (${baseCounts.mcq + baseCounts.tf + baseCounts.short + baseCounts.essay} câu)</button>
                 <button type="button" class="btn btn-xs btn-outline sg-preset-mult" data-mult="2">× 2 Đề</button>
@@ -353,61 +370,57 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;${statusBg}">
           <div>
-            <strong>${missCnt === 0 && st.totalPicked > 0 ? '✅' : '⚠️'} Kho câu Đề cương hiện có: ${st.totalPicked}/${st.totalNeed} câu</strong>
+            <strong>${missCnt === 0 && st.totalPicked > 0 ? '✅' : '⚠️'} Kho câu Đề cương: ${st.totalPicked}/${st.totalNeed} câu</strong>
             ${partsSummary ? ` (${esc(partsSummary)})` : ''} · <span>${esc(overlapText)}</span>
-            ${missCnt > 0 ? `<div style="font-size:11.5px;margin-top:2px;">Ngân hàng còn thiếu <strong>${missCnt}</strong> câu tương tự chưa nằm trong Đề Chính thức — bấm nút bên phải để AI sinh bổ sung hoặc giảm số lượng.</div>` : ''}
           </div>
-          ${missCnt > 0 ? `<button type="button" class="btn btn-warning btn-xs" id="btnAiFillStudyGuide">✨ AI sinh bổ sung ${Math.min(8, missCnt)} câu ôn tập tương tự</button>` : ''}
+          ${missCnt > 0 ? `<button type="button" class="btn btn-warning btn-xs" id="btnAiFillStudyGuide">✨ AI sinh bổ sung ${Math.min(8, missCnt)} câu</button>` : ''}
         </div>
 
         <div class="grid-3">
           <div class="q-card" style="margin-bottom:0;border-color:#93c5fd;background:#f8fbff;">
             <strong>📄 Đề cương ôn tập Word (.docx)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Xuất đủ <strong>${st.totalPicked} câu</strong> vừa thiết lập, chuẩn Thông tư 30, công thức OMML/MathType, gồm Trọng tâm YCCĐ &amp; Bộ câu hỏi ôn tập.</p>
             <div class="btn-group">
-              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuideDocxStudent">📄 Bản học sinh (.docx)</button>
-              <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideDocxKey">📘 Kèm Đáp án &amp; Lời giải</button>
+              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuideDocxStudent">📄 Bản học sinh</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideDocxKey">📘 Kèm Lời giải</button>
             </div>
           </div>
           <div class="q-card" style="margin-bottom:0;border-color:#86efac;background:#f0fdf4;">
-            <strong>🌐 Đề tự luyện Online chuẩn Ma trận (.html)</strong>
-            <p style="font-size:12px;color:#334155;margin:6px 0 10px;"><strong>Không hiển thị trước câu hỏi.</strong> Học sinh nhập <em>Họ tên + Lớp</em> → tự sinh đề tương tự đề thi (${baseCounts.mcq + baseCounts.tf + baseCounts.short + baseCounts.essay} câu đúng Ma trận, đảo câu/phương án mỗi lượt) &amp; <strong>thống kê Lớp, Điểm, Số lần làm bài</strong>.</p>
-            <button type="button" class="btn btn-success btn-sm" id="exStudyGuideHtml">🌐 Tải Đề tự luyện Online (.html)</button>
+            <strong>🌐 Tự luyện Online (tự động thống kê)</strong>
+            <div class="btn-group" style="margin-bottom:${shareUrl ? '8px' : '0'};">
+              <button type="button" class="btn btn-success btn-sm" id="btnPublishPracticeLink">${roomId ? '🔄 Cập nhật Link' : '🔗 Tạo Link gửi HS'}</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideHtml" title="Tải file chạy ngoại tuyến không cần mạng">⬇️ Offline (.html)</button>
+            </div>
+            ${shareUrl ? `
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+              <input type="text" class="form-control" id="inpPracticeShareUrl" value="${esc(shareUrl)}" readonly style="flex:1;min-width:140px;font-size:11.5px;padding:4px 7px;background:#fff;">
+              <button type="button" class="btn btn-primary btn-xs" id="btnCopyPracticeLink">📋 Copy</button>
+              <a class="btn btn-outline btn-xs" href="${esc(shareUrl)}" target="_blank" rel="noopener">👁️ Mở</a>
+            </div>` : ''}
           </div>
           <div class="q-card" style="margin-bottom:0;">
-            <strong>🖨️ Xem trước A4 / Xuất bảng CSV</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Mở bản xem trước Đề cương (${st.totalPicked} câu) chuẩn khổ A4 để in/lưu PDF (ẩn/hiện đáp án), hoặc xuất CSV Google Forms / Quizizz.</p>
+            <strong>🖨️ In A4 / Xuất CSV</strong>
             <div class="btn-group">
-              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuidePrint">🖨️ Mở in / PDF A4</button>
+              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuidePrint">🖨️ In / PDF A4</button>
               <button type="button" class="btn btn-outline btn-sm" id="exGoogleCsv">📊 Tải (.csv)</button>
             </div>
           </div>
         </div>
 
-        <!-- BẢNG THỐNG KÊ HỌC SINH TỰ LUYỆN (LỚP · ĐIỂM · SỐ LẦN LÀM BÀI) -->
+        <!-- BẢNG THỐNG KÊ TỰ ĐỘNG HỌC SINH TỰ LUYỆN (LỚP · ĐIỂM · SỐ LẦN LÀM BÀI) -->
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-            <div>
-              <strong style="color:#0f294a;font-size:13.5px;">📊 Thống kê kết quả tự luyện của học sinh (Lớp · Điểm · Số lần làm bài)</strong>
-              <div style="font-size:11.5px;color:#475569;">Dán tin nhắn kết quả học sinh copy gửi qua Zalo (dạng <code>KQ|12A1|Họ tên|Lan 2|8.50/10.00|...</code>) hoặc nhập tệp CSV từ trang làm bài.</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong style="color:#0f294a;font-size:13.5px;">📊 Thống kê tự luyện (Lớp · Điểm · Số lần làm bài)</strong>
+              ${roomId && cloudReady ? `<span class="badge" style="background:#dcfce7;color:#15803d;font-weight:700;">🟢 Tự động cập nhật</span>` : ''}
             </div>
             <div class="btn-group">
-              <label class="btn btn-outline btn-xs" style="margin:0;cursor:pointer;">
-                📂 Nhập CSV kết quả
-                <input type="file" id="inpPracLogsCsv" accept=".csv,.txt" style="display:none;">
-              </label>
               ${pracLogs.length > 0 ? `<button type="button" class="btn btn-success btn-xs" id="btnExportPracStatsCsv">📥 Xuất Excel (.csv)</button>` : ''}
               ${pracLogs.length > 0 ? `<button type="button" class="btn btn-danger btn-xs" id="btnClearPracLogs">🗑️ Xóa bảng</button>` : ''}
             </div>
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-bottom:10px;">
-            <textarea class="form-control" id="taPracLogsPaste" rows="2" style="flex:1;min-width:240px;font-size:12px;" placeholder="Dán 1 hoặc nhiều dòng kết quả học sinh gửi qua Zalo vào đây... VD:&#10;KQ|12A1|Nguyễn Văn An|Lan 1|7.50/10.00|28/12 19:30&#10;KQ|12A1|Nguyễn Văn An|Lan 2|8.75/10.00|28/12 20:05"></textarea>
-            <button type="button" class="btn btn-primary btn-sm" id="btnImportPracLogsText">➕ Cộng dồn vào Thống kê</button>
-          </div>
-
           ${pracLogs.length === 0
-            ? '<div style="font-size:12px;color:#64748b;padding:6px 8px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:6px;">Chưa có dữ liệu tự luyện. Khi học sinh nộp bài trên file <strong>Đề tự luyện Online (.html)</strong>, các em bấm <em>"Copy kết quả gửi Zalo GV"</em> hoặc xuất CSV — thầy/cô dán vào ô trên để thống kê tự động theo Lớp, Điểm và Số lần làm bài.</div>'
+            ? `<div style="font-size:12.5px;color:#475569;padding:8px 10px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:8px;">${roomId ? 'Đang chờ học sinh nộp bài qua Link tự luyện — kết quả sẽ <strong>tự động hiện ngay tại đây</strong>.' : 'Bấm <strong>🔗 Tạo Link gửi HS</strong> ở trên và gửi vào nhóm Zalo lớp; khi học sinh nộp bài, web sẽ <strong>tự động thống kê</strong> tại đây.'}</div>`
             : `
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -425,8 +438,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 <thead>
                   <tr>
                     <th>Lớp</th>
-                    <th>Số HS tham gia</th>
-                    <th>Tổng số lần làm bài</th>
+                    <th>Số HS</th>
+                    <th>Số lần làm bài</th>
                     <th>Điểm TB (cao nhất)</th>
                     <th>Cao nhất / Thấp nhất</th>
                     <th>Đạt (≥ 5,0đ)</th>
@@ -446,7 +459,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 </tbody>
               </table>
             </div>
-            <div class="table-scroll" style="max-height:240px;overflow-y:auto;">
+            <div class="table-scroll" style="max-height:250px;overflow-y:auto;">
               <table class="cv-table" style="min-width:640px;font-size:12px;">
                 <thead>
                   <tr>
@@ -457,7 +470,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     <th style="width:86px;">Gần nhất</th>
                     <th style="width:86px;">Cao nhất</th>
                     <th style="width:80px;">Điểm TB</th>
-                    <th>Lịch sử các lần</th>
+                    <th>Chi tiết các lần</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -477,6 +490,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </table>
             </div>
           `}
+
+          <details style="margin-top:8px;">
+            <summary style="cursor:pointer;font-size:12px;color:#475569;font-weight:600;">📂 Nhập bổ sung thủ công (từ file Offline .html / Zalo / CSV)</summary>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:8px;">
+              <textarea class="form-control" id="taPracLogsPaste" rows="2" style="flex:1;min-width:220px;font-size:12px;" placeholder="Dán dòng kết quả KQ|12A1|Họ tên|Lan 1|8.50/10.00|..."></textarea>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <button type="button" class="btn btn-primary btn-xs" id="btnImportPracLogsText">➕ Cộng dồn</button>
+                <label class="btn btn-outline btn-xs" style="margin:0;cursor:pointer;text-align:center;">
+                  📂 Nhập CSV
+                  <input type="file" id="inpPracLogsCsv" accept=".csv,.txt" style="display:none;">
+                </label>
+              </div>
+            </div>
+          </details>
         </div>
       </div>`;
       })()}
@@ -749,6 +776,105 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnSgKey = container.querySelector('#exStudyGuideDocxKey');
     if (btnSgKey) btnSgKey.addEventListener('click', () => exportSgDocx(true, btnSgKey));
 
+    // Tự động đăng ký lắng nghe kết quả tự luyện trực tuyến (Firestore) của hồ sơ hiện tại
+    lastRenderContainer = container;
+    const activeRoomId = String(profile._practiceRoomId || '').trim();
+    if (activeRoomId && ExamApp.CloudBank && typeof ExamApp.CloudBank.subscribePracticeRoomAttempts === 'function') {
+      const cbSt = ExamApp.CloudBank.getStatus ? ExamApp.CloudBank.getStatus() : {};
+      if (cbSt.signedIn && cbSt.approved && activePracRoomSubId !== activeRoomId) {
+        if (typeof unsubPracRoomAttempts === 'function') {
+          try { unsubPracRoomAttempts(); } catch (e) {}
+        }
+        activePracRoomSubId = activeRoomId;
+        unsubPracRoomAttempts = ExamApp.CloudBank.subscribePracticeRoomAttempts(activeRoomId, (cloudList) => {
+          cloudPracAttemptsByRoom[activeRoomId] = Array.isArray(cloudList) ? cloudList : [];
+          if (lastRenderContainer && document.body.contains(lastRenderContainer)) {
+            const activeTab = document.querySelector('.nav-item.active');
+            if (!activeTab || activeTab.getAttribute('data-tab') === 'export') {
+              render(lastRenderContainer);
+            }
+          }
+        });
+      }
+    }
+
+    const getMergedPracticeLogs = () => {
+      const rid = String(profile._practiceRoomId || '').trim();
+      const localArr = Array.isArray(profile.practiceLogs) ? profile.practiceLogs : [];
+      const cloudArr = rid && Array.isArray(cloudPracAttemptsByRoom[rid]) ? cloudPracAttemptsByRoom[rid] : [];
+      const mp = new Map();
+      [...cloudArr, ...localArr].forEach(r => {
+        if (!r || !r.name) return;
+        const k = r.id ? `id:${r.id}` : `${r.className}|${String(r.name).toLowerCase()}|${r.attemptNo}|${r.score}|${r.submittedAt || ''}`;
+        if (!mp.has(k)) mp.set(k, r);
+      });
+      return Array.from(mp.values());
+    };
+
+    const btnPublishLink = container.querySelector('#btnPublishPracticeLink');
+    if (btnPublishLink) {
+      btnPublishLink.addEventListener('click', async () => {
+        syncCustomCountsFromInputs();
+        const sg = getCurrentStudyGuide();
+        const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
+        if (total === 0) {
+          ExamApp.App.showToast('Chưa có câu hỏi nào để tạo Link tự luyện Online.', 'warn');
+          return;
+        }
+        if (!ExamApp.CloudBank || !ExamApp.CloudBank.publishPracticeRoom) {
+          ExamApp.App.showToast('Tính năng Link trực tuyến cần chạy trên trang web (HTTPS).', 'warn');
+          return;
+        }
+        const cbSt = ExamApp.CloudBank.getStatus ? ExamApp.CloudBank.getStatus() : {};
+        if (!cbSt.signedIn || !cbSt.approved) {
+          ExamApp.App.showToast('Vui lòng đăng nhập Gmail giáo viên (Tab Tài khoản) trước khi tạo Link trực tuyến.', 'warn');
+          return;
+        }
+        const oldTxt = btnPublishLink.textContent;
+        btnPublishLink.disabled = true;
+        btnPublishLink.textContent = 'Đang tạo Link...';
+        try {
+          const subjName = ExamApp.Presets.getSubjectFullName(profile.meta.subject);
+          const title = `Luyện tập – ${subjName} Lớp ${profile.meta.grade}`;
+          const payload = ExamApp.PracticeExport.buildPracticeRoomPayload(profile, 'official', sg, title, {
+            includeSummary: studyGuideIncludeSummary,
+            examCounts: sg.stats && sg.stats.examCounts
+          });
+          const res = await ExamApp.CloudBank.publishPracticeRoom(profile, payload);
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(res.shareUrl).catch(() => {});
+          }
+          activePracRoomSubId = ''; // kích hoạt subscribe ngay khi re-render
+          ExamApp.App.showToast(`✅ Đã ${res.updated ? 'cập nhật' : 'tạo'} Link tự luyện & copy sẵn — gửi vào Zalo lớp để học sinh làm bài, web tự thống kê!`, 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast(`Lỗi tạo Link tự luyện: ${err.message}`, 'error');
+          btnPublishLink.disabled = false;
+          btnPublishLink.textContent = oldTxt;
+        }
+      });
+    }
+
+    const btnCopyLink = container.querySelector('#btnCopyPracticeLink');
+    if (btnCopyLink) {
+      btnCopyLink.addEventListener('click', () => {
+        const inp = container.querySelector('#inpPracticeShareUrl');
+        const url = inp ? inp.value : '';
+        if (!url) return;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(url).then(() => {
+            ExamApp.App.showToast('✅ Đã copy Link tự luyện — dán vào nhóm Zalo cho học sinh!', 'success');
+          }).catch(() => {
+            if (inp) { inp.select(); document.execCommand('copy'); }
+            ExamApp.App.showToast('✅ Đã copy Link tự luyện!', 'success');
+          });
+        } else {
+          if (inp) { inp.select(); document.execCommand('copy'); }
+          ExamApp.App.showToast('✅ Đã copy Link tự luyện!', 'success');
+        }
+      });
+    }
+
     const btnSgHtml = container.querySelector('#exStudyGuideHtml');
     if (btnSgHtml) {
       btnSgHtml.addEventListener('click', () => {
@@ -756,16 +882,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const sg = getCurrentStudyGuide();
         const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
         if (total === 0) {
-          ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề tự luyện Online.', 'warn');
+          ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề tự luyện.', 'warn');
           return;
         }
         const subjName = ExamApp.Presets.getSubjectFullName(profile.meta.subject);
-        const title = `Luyện thi trực tuyến chuẩn Ma trận – ${profile.meta.examType || ''} – ${subjName} Lớp ${profile.meta.grade}`;
+        const title = `Luyện tập – ${subjName} Lớp ${profile.meta.grade}`;
         const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', sg, title, {
           includeSummary: studyGuideIncludeSummary,
           examCounts: sg.stats && sg.stats.examCounts
         });
-        ExamApp.App.showToast(`✅ Đã xuất Đề tự luyện Online (${fname}) — ẩn câu hỏi trước khi làm, tự sinh đề đúng Ma trận & thống kê Lớp/Điểm/Số lần làm!`, 'success');
+        ExamApp.App.showToast(`✅ Đã tải file Tự luyện Offline (${fname})!`, 'success');
       });
     }
 
@@ -821,7 +947,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
       ExamApp.Store.save();
       ExamApp.App.showToast(
-        added > 0 ? `✅ Đã cộng dồn +${added} lượt làm bài vào bảng thống kê (tổng ${profile.practiceLogs.length} lượt)!` : 'Các lượt làm bài này đã có sẵn trong bảng thống kê.',
+        added > 0 ? `✅ Đã cộng dồn +${added} lượt làm bài vào bảng thống kê (tổng ${getMergedPracticeLogs().length} lượt)!` : 'Các lượt làm bài này đã có sẵn trong bảng thống kê.',
         'success'
       );
       render(container);
@@ -855,14 +981,23 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnExpPracCsv = container.querySelector('#btnExportPracStatsCsv');
     if (btnExpPracCsv) {
       btnExpPracCsv.addEventListener('click', () => {
-        const fname = ExamApp.PracticeExport.exportStudentPracticeStatsCsv(profile, profile.practiceLogs || [], pracLogFilterClass);
+        const fname = ExamApp.PracticeExport.exportStudentPracticeStatsCsv(profile, getMergedPracticeLogs(), pracLogFilterClass);
         ExamApp.App.showToast(`✅ Đã xuất báo cáo thống kê học sinh tự luyện: ${fname}`, 'success');
       });
     }
     const btnClearPrac = container.querySelector('#btnClearPracLogs');
     if (btnClearPrac) {
-      btnClearPrac.addEventListener('click', () => {
+      btnClearPrac.addEventListener('click', async () => {
         if (!confirm('Xóa toàn bộ bảng thống kê kết quả tự luyện của hồ sơ này?')) return;
+        const rid = String(profile._practiceRoomId || '').trim();
+        if (rid && ExamApp.CloudBank && typeof ExamApp.CloudBank.clearPracticeRoomAttempts === 'function') {
+          try {
+            await ExamApp.CloudBank.clearPracticeRoomAttempts(rid);
+            cloudPracAttemptsByRoom[rid] = [];
+          } catch (err) {
+            ExamApp.App.showToast(`Cảnh báo khi xóa dữ liệu Đám mây: ${err.message}`, 'warn');
+          }
+        }
         profile.practiceLogs = [];
         pracLogFilterClass = 'all';
         ExamApp.Store.save();

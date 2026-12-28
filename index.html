@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=20261226_rbac1">
+  <link rel="stylesheet" href="css/styles.css?v=20261228_cleanui1">
   <!-- KaTeX, pdf.js và html2canvas từ CDN (defer, hoàn toàn không chặn hoạt động khi chạy offline) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -21,7 +21,11 @@
 <body>
   <script>
     if (location.protocol === 'http:' || location.protocol === 'https:') {
-      document.body.classList.add('auth-gate-locked');
+      if (new URLSearchParams(location.search).get('practice')) {
+        document.body.classList.add('student-practice-mode');
+      } else {
+        document.body.classList.add('auth-gate-locked');
+      }
     }
   </script>
   <div id="authGateOverlay" class="auth-gate-overlay no-print" style="display:none;"></div>
@@ -136,7 +140,7 @@
   <script src="js/docx-export.js?v=20261228_studyguide1"></script>
   <script src="js/pdf-export.js?v=20261226_audit2"></script>
   <script src="js/omr-export.js?v=20261226_tt30"></script>
-  <script src="js/practice-export.js?v=20261228_studyguide2"></script>
+  <script src="js/practice-export.js?v=20261228_autostat1"></script>
   <script src="js/bank-export.js?v=20261228_fixpipe1"></script>
   <script src="js/xlsx-export.js?v=20261228_studyguide1"></script>
   <script src="js/mathtype-mtef.js?v=20261208_fix25"></script>
@@ -148,12 +152,13 @@
   <script src="js/ui-spec.js?v=20261208_fix25"></script>
   <script src="js/ui-bank.js?v=20261228_studyguide1"></script>
   <script src="js/ui-exam.js?v=20261228_fixkatex1"></script>
-  <script src="js/ui-export.js?v=20261228_studyguide2"></script>
+  <script src="js/ui-export.js?v=20261228_autostat1"></script>
   <script src="js/ui-importer.js?v=20261228_impmatrix1"></script>
   <script src="js/ui-help.js?v=20261228_studyguide1"></script>
-  <script src="js/firebase-cloud.js?v=20261228_driveauto1"></script>
+  <script src="js/firebase-cloud.js?v=20261228_autostat1"></script>
+  <script src="js/student-practice.js?v=20261228_autostat1"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="js/google-drive-bank.js?v=20261228_driveauto2"></script>
-  <script src="js/app.js?v=20261228_impmatrix1"></script>
+  <script src="js/app.js?v=20261228_autostat1"></script>
 </body>
 </html>
