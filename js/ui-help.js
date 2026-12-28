@@ -99,6 +99,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       title: 'Kiểm tra & Đồng bộ lên Ngân hàng câu hỏi dùng chung',
       desc: 'Mở bảng kiểm tra trước khi đồng bộ: tự động phát hiện câu trùng nội dung (≥ 80%), tự phân loại đúng Bài học & Mức độ nhận thức (Biết / Hiểu / Vận dụng) trước khi đẩy vào Ngân hàng câu hỏi dùng chung.'
     },
+    btnAccOpenDriveBank: {
+      title: 'Mở Kho Ngân hàng câu hỏi trên Google Drive',
+      desc: 'Tải về tệp Ngân hàng câu hỏi dùng chung (.json) theo môn hoặc xuất câu hỏi của thầy/cô để tải lên thư mục Google Drive chia sẻ cho mọi người.'
+    },
     accAiApiKey: {
       title: 'Ô nhập API Key AI dùng chung',
       desc: 'Dán 1 khóa duy nhất (Google Gemini AIza..., ChatGPT sk-..., Claude sk-ant-..., Groq hoặc OpenRouter). Hệ thống tự nhận diện nhà cung cấp & lưu cục bộ trên trình duyệt.'
@@ -546,6 +550,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     btnSyncLocalToCloud: {
       title: 'Kiểm tra & Đồng bộ lên Ngân hàng câu hỏi dùng chung',
       desc: 'Mở bảng kiểm tra trước khi đồng bộ: tự động phát hiện câu trùng nội dung (≥ 80%), tự phân loại đúng Bài học & Mức độ nhận thức rồi đẩy lên Ngân hàng câu hỏi dùng chung cho giáo viên cùng môn.'
+    },
+    btnOpenDriveBankModal: {
+      title: 'Kho Ngân hàng câu hỏi dùng chung trên Google Drive',
+      desc: 'Tải về tệp Ngân hàng (.json) tổng hợp hoặc theo môn từ Google Drive, nạp vào web tự lọc trùng, hoặc xuất câu hỏi mới tải lên thư mục đóng góp Drive cho mọi người cùng dùng.'
     },
     chkAutoAiOcr: {
       title: 'Tự động dùng AI OCR & rà soát khi thả PDF',

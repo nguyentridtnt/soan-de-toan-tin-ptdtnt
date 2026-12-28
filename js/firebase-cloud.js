@@ -2197,8 +2197,22 @@ window.ExamApp = window.ExamApp || {};
     return { updated, total: list.length, status: st };
   }
 
+  const DRIVE_BANK = {
+    folderId: '18S-At7bc00p9usOWWZ8Acz9RZIa3CHAF',
+    folderName: 'Ngân hàng câu hỏi dùng chung - PTDTNT Tây Ninh',
+    folderUrl: 'https://drive.google.com/drive/folders/18S-At7bc00p9usOWWZ8Acz9RZIa3CHAF',
+    bySubjectFolderId: '1gqGjn_OX54fcYxz-5mj9pAoYxliTwW29',
+    bySubjectFolderUrl: 'https://drive.google.com/drive/folders/1gqGjn_OX54fcYxz-5mj9pAoYxliTwW29',
+    contributeFolderId: '1ynYlCf8eilAB7J7tT_DeCI_bW4-k6llm',
+    contributeFolderUrl: 'https://drive.google.com/drive/folders/1ynYlCf8eilAB7J7tT_DeCI_bW4-k6llm',
+    mainFileId: '1nZ8HylYQiQ-B8Hju1rmc1mQLTBrtSkqG',
+    mainDownloadUrl: 'https://drive.google.com/uc?export=download&id=1nZ8HylYQiQ-B8Hju1rmc1mQLTBrtSkqG',
+    mainViewUrl: 'https://drive.google.com/file/d/1nZ8HylYQiQ-B8Hju1rmc1mQLTBrtSkqG/view'
+  };
+
   ExamApp.CloudBank = {
     OperationType,
+    DRIVE_BANK,
     init,
     signIn,
     signOut,

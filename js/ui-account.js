@@ -356,6 +356,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>
             <div class="btn-group">
               <button type="button" class="btn btn-primary btn-sm" id="btnAccSyncCloud" ${localUnsynced === 0 ? 'disabled' : ''}>🛡️ Kiểm tra &amp; Đồng bộ ${localUnsynced} câu lên Ngân hàng dùng chung</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnAccOpenDriveBank">📁 Kho Google Drive dùng chung</button>
               <button type="button" class="btn btn-soft btn-sm" id="btnAccSwitchAccount">🔄 Đổi tài khoản Gmail</button>
               <button type="button" class="btn btn-danger btn-sm" id="btnAccSignOut">🚪 Đăng xuất</button>
             </div>
@@ -500,6 +501,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.showToast('Lỗi đồng bộ: ' + err.message, 'error');
           btnSyncCloud.disabled = false;
           btnSyncCloud.textContent = oldTxt;
+        }
+      });
+    }
+
+    const btnAccDrive = container.querySelector('#btnAccOpenDriveBank');
+    if (btnAccDrive) {
+      btnAccDrive.addEventListener('click', () => {
+        if (ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.openDriveBankModal === 'function') {
+          ExamApp.UI.Bank.openDriveBankModal(() => render(container));
+        } else if (ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK) {
+          window.open(ExamApp.CloudBank.DRIVE_BANK.folderUrl, '_blank', 'noopener');
         }
       });
     }
