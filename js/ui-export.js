@@ -7,9 +7,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let lastWrongMap = {};
   let lastAnalysis = null;
   let studyGuideMode = 'similar';
-  let studyGuideMult = 1;
   let studyGuideIncludeSummary = true;
   let studyGuideAiExtra = [];
+  const sgCustomCountsByProfile = {};
+  let pracLogFilterClass = 'all';
 
   function parseScoresFromLines(raw) {
     const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -255,13 +256,26 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>
 
       ${(() => {
+        const statsBase = (ExamApp.Store && ExamApp.Store.computeMatrixStats)
+          ? ExamApp.Store.computeMatrixStats(profile)
+          : { counters: { mcq: 0, short: 0, essay: 0 }, tfQuestionCount: 0 };
+        const baseCounts = {
+          mcq: statsBase.counters.mcq || 0,
+          tf: statsBase.tfQuestionCount || 0,
+          short: statsBase.counters.short || 0,
+          essay: statsBase.counters.essay || 0
+        };
+        if (!sgCustomCountsByProfile[profile.id]) {
+          sgCustomCountsByProfile[profile.id] = Object.assign({}, baseCounts);
+        }
+        const curCounts = sgCustomCountsByProfile[profile.id];
         const sg = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.buildStudyGuideQuestions === 'function')
           ? ExamApp.PracticeExport.buildStudyGuideQuestions(profile, {
               mode: studyGuideMode === 'backup' && !hasBackup ? 'similar' : studyGuideMode,
-              multiplier: studyGuideMult,
+              customCounts: curCounts,
               extraQuestions: studyGuideAiExtra
             })
-          : { mcq: [], tf: [], short: [], essay: [], stats: { needMcq: 0, needTf: 0, needShort: 0, needEssay: 0, totalNeed: 0, totalPicked: 0, missingSlots: [], overlapOfficial: 0 } };
+          : { mcq: [], tf: [], short: [], essay: [], stats: { examCounts: baseCounts, needMcq: 0, needTf: 0, needShort: 0, needEssay: 0, totalNeed: 0, totalPicked: 0, missingSlots: [], overlapOfficial: 0 } };
         const st = sg.stats || {};
         const effectiveMode = st.mode || 'similar';
         const partsSummary = [
@@ -275,43 +289,73 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const overlapText = effectiveMode === 'official'
           ? 'Đang lấy đúng bộ câu của Đề Chính thức'
           : (st.overlapOfficial === 0 ? '0 câu trùng Đề Chính thức (an toàn, không lộ đề)' : `Trùng ${st.overlapOfficial} câu với Đề Chính thức`);
+
+        const pracLogs = Array.isArray(profile.practiceLogs) ? profile.practiceLogs : [];
+        const pracSum = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.summarizeStudentPracticeLogs === 'function')
+          ? ExamApp.PracticeExport.summarizeStudentPracticeLogs(pracLogs, pracLogFilterClass)
+          : { allClasses: [], totalStudents: 0, totalAttempts: 0, byClass: [], students: [] };
+
         return `
       <div class="card" style="border-top:3px solid #0284c7;">
         <div class="card-header">
           <div>
-            <h3>2. 📚 Xuất Đề cương ôn tập cho học sinh (số lượng câu hỏi tương tự đề kiểm tra)</h3>
-            <p class="card-subtitle">Tự động lắp ghép Đề cương ôn tập khớp đúng Ma trận – Đặc tả &amp; số lượng câu hỏi của đề kiểm tra (kèm Trọng tâm kiến thức YCCĐ), ưu tiên chọn câu tương tự từ Ngân hàng để không lộ đề thi.</p>
+            <h3>2. 📚 Xuất Đề cương ôn tập &amp; Đề tự luyện Online chuẩn Ma trận</h3>
+            <p class="card-subtitle">Tự nhập số lượng câu hỏi xuất Đề cương ôn tập theo Ma trận; riêng bản <strong>Tự luyện Online (.html)</strong> ẩn toàn bộ câu hỏi trước khi làm, tự sinh đề tương tự đề thi đúng Ma trận và thống kê <strong>Lớp · Điểm · Số lần làm bài</strong>.</p>
           </div>
         </div>
 
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;">
-          <div style="flex:1;min-width:240px;">
-            <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Nguồn câu hỏi Đề cương ôn tập</label>
-            <select class="form-control" id="exportStudyGuideMode" style="font-size:12.5px;">
-              <option value="similar" ${effectiveMode === 'similar' ? 'selected' : ''}>🎯 Câu tương tự từ Ngân hàng (tránh trùng Đề Chính thức – không lộ đề)</option>
-              <option value="backup" ${effectiveMode === 'backup' ? 'selected' : ''} ${hasBackup ? '' : 'disabled'}>📙 Dùng Đề DỰ PHÒNG (cùng Ma trận – không trùng Đề Chính thức)</option>
-              <option value="official" ${effectiveMode === 'official' ? 'selected' : ''}>📘 Dùng bộ câu Đề CHÍNH THỨC (làm đề ôn tập / đề minh họa)</option>
-            </select>
+        <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:${effectiveMode === 'similar' ? '10px' : '0'};">
+            <div style="flex:1;min-width:240px;">
+              <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Nguồn câu hỏi Đề cương ôn tập</label>
+              <select class="form-control" id="exportStudyGuideMode" style="font-size:12.5px;">
+                <option value="similar" ${effectiveMode === 'similar' ? 'selected' : ''}>🎯 Câu tương tự từ Ngân hàng (tránh trùng Đề Chính thức – không lộ đề)</option>
+                <option value="backup" ${effectiveMode === 'backup' ? 'selected' : ''} ${hasBackup ? '' : 'disabled'}>📙 Dùng Đề DỰ PHÒNG (cùng Ma trận – không trùng Đề Chính thức)</option>
+                <option value="official" ${effectiveMode === 'official' ? 'selected' : ''}>📘 Dùng bộ câu Đề CHÍNH THỨC (làm đề ôn tập / đề minh họa)</option>
+              </select>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#0f294a;cursor:pointer;margin-top:14px;">
+              <input type="checkbox" id="chkStudyGuideSummary" ${studyGuideIncludeSummary ? 'checked' : ''}>
+              Kèm PHẦN A: Trọng tâm kiến thức (YCCĐ)
+            </label>
           </div>
+
           ${effectiveMode === 'similar' ? `
-          <div style="width:230px;">
-            <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Quy mô số lượng câu hỏi</label>
-            <select class="form-control" id="exportStudyGuideMult" style="font-size:12.5px;">
-              <option value="1" ${studyGuideMult === 1 ? 'selected' : ''}>1× — Bằng đúng số câu đề kiểm tra</option>
-              <option value="2" ${studyGuideMult === 2 ? 'selected' : ''}>2× — Gấp đôi số câu để ôn kỹ</option>
-            </select>
+          <div style="padding-top:8px;border-top:1px dashed #cbd5e1;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+              <span style="font-size:12px;font-weight:700;color:#0f294a;">🔢 Nhập số lượng câu hỏi xuất Đề cương ôn tập (phân bổ đúng tỉ lệ Ma trận):</span>
+              <div class="btn-group">
+                <button type="button" class="btn btn-xs btn-outline sg-preset-mult" data-mult="1">= 1 Đề (${baseCounts.mcq + baseCounts.tf + baseCounts.short + baseCounts.essay} câu)</button>
+                <button type="button" class="btn btn-xs btn-outline sg-preset-mult" data-mult="2">× 2 Đề</button>
+                <button type="button" class="btn btn-xs btn-outline sg-preset-mult" data-mult="3">× 3 Đề</button>
+              </div>
+            </div>
+            <div class="grid-4" style="gap:8px;">
+              <div class="form-group" style="margin:0;">
+                <label for="sgCountMcq" style="font-size:11.5px;">Phần I – NLC (Đề: ${baseCounts.mcq})</label>
+                <input type="number" class="form-control sg-count-inp" id="sgCountMcq" min="0" max="150" value="${curCounts.mcq}" style="font-size:13px;font-weight:700;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="sgCountTf" style="font-size:11.5px;">Phần II – Đúng/Sai (Đề: ${baseCounts.tf})</label>
+                <input type="number" class="form-control sg-count-inp" id="sgCountTf" min="0" max="50" value="${curCounts.tf}" style="font-size:13px;font-weight:700;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="sgCountShort" style="font-size:11.5px;">Phần III – TL ngắn (Đề: ${baseCounts.short})</label>
+                <input type="number" class="form-control sg-count-inp" id="sgCountShort" min="0" max="60" value="${curCounts.short}" style="font-size:13px;font-weight:700;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="sgCountEssay" style="font-size:11.5px;">Phần IV – Tự luận (Đề: ${baseCounts.essay})</label>
+                <input type="number" class="form-control sg-count-inp" id="sgCountEssay" min="0" max="30" value="${curCounts.essay}" style="font-size:13px;font-weight:700;">
+              </div>
+            </div>
           </div>` : ''}
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#0f294a;cursor:pointer;margin-top:14px;">
-            <input type="checkbox" id="chkStudyGuideSummary" ${studyGuideIncludeSummary ? 'checked' : ''}>
-            Kèm PHẦN A: Trọng tâm kiến thức (YCCĐ)
-          </label>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;${statusBg}">
           <div>
-            <strong>${missCnt === 0 && st.totalPicked > 0 ? '✅' : '⚠️'} Cấu trúc Đề cương: ${st.totalPicked}/${st.totalNeed} câu</strong>
+            <strong>${missCnt === 0 && st.totalPicked > 0 ? '✅' : '⚠️'} Kho câu Đề cương hiện có: ${st.totalPicked}/${st.totalNeed} câu</strong>
             ${partsSummary ? ` (${esc(partsSummary)})` : ''} · <span>${esc(overlapText)}</span>
-            ${missCnt > 0 ? `<div style="font-size:11.5px;margin-top:2px;">Ngân hàng hiện còn thiếu <strong>${missCnt}</strong> câu tương tự chưa nằm trong Đề Chính thức — bấm nút bên phải để AI sinh bổ sung hoặc chọn nguồn khác.</div>` : ''}
+            ${missCnt > 0 ? `<div style="font-size:11.5px;margin-top:2px;">Ngân hàng còn thiếu <strong>${missCnt}</strong> câu tương tự chưa nằm trong Đề Chính thức — bấm nút bên phải để AI sinh bổ sung hoặc giảm số lượng.</div>` : ''}
           </div>
           ${missCnt > 0 ? `<button type="button" class="btn btn-warning btn-xs" id="btnAiFillStudyGuide">✨ AI sinh bổ sung ${Math.min(8, missCnt)} câu ôn tập tương tự</button>` : ''}
         </div>
@@ -319,25 +363,120 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="grid-3">
           <div class="q-card" style="margin-bottom:0;border-color:#93c5fd;background:#f8fbff;">
             <strong>📄 Đề cương ôn tập Word (.docx)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Chuẩn hành chính Thông tư 30, công thức OMML/MathType, gồm Trọng tâm YCCĐ &amp; Bộ câu hỏi tương tự đề kiểm tra.</p>
+            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Xuất đủ <strong>${st.totalPicked} câu</strong> vừa thiết lập, chuẩn Thông tư 30, công thức OMML/MathType, gồm Trọng tâm YCCĐ &amp; Bộ câu hỏi ôn tập.</p>
             <div class="btn-group">
               <button type="button" class="btn btn-primary btn-sm" id="exStudyGuideDocxStudent">📄 Bản học sinh (.docx)</button>
               <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideDocxKey">📘 Kèm Đáp án &amp; Lời giải</button>
             </div>
           </div>
-          <div class="q-card" style="margin-bottom:0;">
-            <strong>🌐 Đề cương tự luyện Online (.html)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">1 file duy nhất gửi Zalo cho học sinh tự ôn trên điện thoại/máy tính, có Tóm tắt trọng tâm, đồng hồ, tự chấm CV 7991 &amp; hiện lời giải.</p>
-            <button type="button" class="btn btn-success btn-sm" id="exStudyGuideHtml">🌐 Tải Đề cương Online (.html)</button>
+          <div class="q-card" style="margin-bottom:0;border-color:#86efac;background:#f0fdf4;">
+            <strong>🌐 Đề tự luyện Online chuẩn Ma trận (.html)</strong>
+            <p style="font-size:12px;color:#334155;margin:6px 0 10px;"><strong>Không hiển thị trước câu hỏi.</strong> Học sinh nhập <em>Họ tên + Lớp</em> → tự sinh đề tương tự đề thi (${baseCounts.mcq + baseCounts.tf + baseCounts.short + baseCounts.essay} câu đúng Ma trận, đảo câu/phương án mỗi lượt) &amp; <strong>thống kê Lớp, Điểm, Số lần làm bài</strong>.</p>
+            <button type="button" class="btn btn-success btn-sm" id="exStudyGuideHtml">🌐 Tải Đề tự luyện Online (.html)</button>
           </div>
           <div class="q-card" style="margin-bottom:0;">
             <strong>🖨️ Xem trước A4 / Xuất bảng CSV</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Mở bản xem trước Đề cương chuẩn khổ A4 để in/lưu PDF (có công tắc ẩn/hiện đáp án), hoặc xuất CSV Google Forms / Quizizz.</p>
+            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Mở bản xem trước Đề cương (${st.totalPicked} câu) chuẩn khổ A4 để in/lưu PDF (ẩn/hiện đáp án), hoặc xuất CSV Google Forms / Quizizz.</p>
             <div class="btn-group">
               <button type="button" class="btn btn-primary btn-sm" id="exStudyGuidePrint">🖨️ Mở in / PDF A4</button>
               <button type="button" class="btn btn-outline btn-sm" id="exGoogleCsv">📊 Tải (.csv)</button>
             </div>
           </div>
+        </div>
+
+        <!-- BẢNG THỐNG KÊ HỌC SINH TỰ LUYỆN (LỚP · ĐIỂM · SỐ LẦN LÀM BÀI) -->
+        <div style="margin-top:14px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div>
+              <strong style="color:#0f294a;font-size:13.5px;">📊 Thống kê kết quả tự luyện của học sinh (Lớp · Điểm · Số lần làm bài)</strong>
+              <div style="font-size:11.5px;color:#475569;">Dán tin nhắn kết quả học sinh copy gửi qua Zalo (dạng <code>KQ|12A1|Họ tên|Lan 2|8.50/10.00|...</code>) hoặc nhập tệp CSV từ trang làm bài.</div>
+            </div>
+            <div class="btn-group">
+              <label class="btn btn-outline btn-xs" style="margin:0;cursor:pointer;">
+                📂 Nhập CSV kết quả
+                <input type="file" id="inpPracLogsCsv" accept=".csv,.txt" style="display:none;">
+              </label>
+              ${pracLogs.length > 0 ? `<button type="button" class="btn btn-success btn-xs" id="btnExportPracStatsCsv">📥 Xuất Excel (.csv)</button>` : ''}
+              ${pracLogs.length > 0 ? `<button type="button" class="btn btn-danger btn-xs" id="btnClearPracLogs">🗑️ Xóa bảng</button>` : ''}
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-bottom:10px;">
+            <textarea class="form-control" id="taPracLogsPaste" rows="2" style="flex:1;min-width:240px;font-size:12px;" placeholder="Dán 1 hoặc nhiều dòng kết quả học sinh gửi qua Zalo vào đây... VD:&#10;KQ|12A1|Nguyễn Văn An|Lan 1|7.50/10.00|28/12 19:30&#10;KQ|12A1|Nguyễn Văn An|Lan 2|8.75/10.00|28/12 20:05"></textarea>
+            <button type="button" class="btn btn-primary btn-sm" id="btnImportPracLogsText">➕ Cộng dồn vào Thống kê</button>
+          </div>
+
+          ${pracLogs.length === 0
+            ? '<div style="font-size:12px;color:#64748b;padding:6px 8px;background:#ffffff;border:1px dashed #cbd5e1;border-radius:6px;">Chưa có dữ liệu tự luyện. Khi học sinh nộp bài trên file <strong>Đề tự luyện Online (.html)</strong>, các em bấm <em>"Copy kết quả gửi Zalo GV"</em> hoặc xuất CSV — thầy/cô dán vào ô trên để thống kê tự động theo Lớp, Điểm và Số lần làm bài.</div>'
+            : `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <span class="badge" style="background:#dbeafe;color:#1e40af;font-weight:700;">🏫 ${pracSum.allClasses.length} lớp</span>
+                <span class="badge" style="background:#dcfce7;color:#15803d;font-weight:700;">👨‍🎓 ${pracSum.totalStudents} học sinh</span>
+                <span class="badge" style="background:#fef3c7;color:#92400e;font-weight:700;">🔁 ${pracSum.totalAttempts} lượt làm bài</span>
+              </div>
+              <select class="form-control" id="selPracLogClass" style="width:auto;font-size:12px;padding:4px 8px;">
+                <option value="all" ${pracLogFilterClass === 'all' ? 'selected' : ''}>Tất cả các lớp (${pracSum.allClasses.length})</option>
+                ${pracSum.allClasses.map(c => `<option value="${esc(c)}" ${pracLogFilterClass === c ? 'selected' : ''}>Lớp ${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="table-scroll" style="margin-bottom:10px;">
+              <table class="cv-table" style="min-width:560px;font-size:12px;">
+                <thead>
+                  <tr>
+                    <th>Lớp</th>
+                    <th>Số HS tham gia</th>
+                    <th>Tổng số lần làm bài</th>
+                    <th>Điểm TB (cao nhất)</th>
+                    <th>Cao nhất / Thấp nhất</th>
+                    <th>Đạt (≥ 5,0đ)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pracSum.byClass.map(c => `
+                    <tr>
+                      <td style="font-weight:700;text-align:center;">${esc(c.className)}</td>
+                      <td style="text-align:center;">${c.studentCount} HS</td>
+                      <td style="text-align:center;font-weight:700;color:#1d4ed8;">${c.totalAttempts} lượt</td>
+                      <td style="text-align:center;font-weight:700;">${fmt(c.avgBest)}</td>
+                      <td style="text-align:center;">${fmt(c.maxScore)} / ${fmt(c.minScore)}</td>
+                      <td style="text-align:center;font-weight:700;color:${c.passedPct >= 80 ? '#15803d' : '#b45309'};">${c.passedPct}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            <div class="table-scroll" style="max-height:240px;overflow-y:auto;">
+              <table class="cv-table" style="min-width:640px;font-size:12px;">
+                <thead>
+                  <tr>
+                    <th style="width:36px;">STT</th>
+                    <th>Họ và tên</th>
+                    <th style="width:76px;">Lớp</th>
+                    <th style="width:96px;">Số lần làm</th>
+                    <th style="width:86px;">Gần nhất</th>
+                    <th style="width:86px;">Cao nhất</th>
+                    <th style="width:80px;">Điểm TB</th>
+                    <th>Lịch sử các lần</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pracSum.students.map((st, idx) => `
+                    <tr>
+                      <td style="text-align:center;">${idx + 1}</td>
+                      <td style="font-weight:600;">${esc(st.name)}</td>
+                      <td style="text-align:center;font-weight:700;">${esc(st.className)}</td>
+                      <td style="text-align:center;font-weight:700;color:#1d4ed8;">${st.attemptCount} lần</td>
+                      <td style="text-align:center;">${fmt(st.latestScore)}</td>
+                      <td style="text-align:center;font-weight:700;color:#15803d;">${fmt(st.bestScore)}</td>
+                      <td style="text-align:center;">${fmt(st.avgScore)}</td>
+                      <td style="font-size:11.5px;color:#475569;">${esc(st.attempts.map((a, i) => `L${i + 1}: ${fmt(a.score)}`).join(' · '))}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `}
         </div>
       </div>`;
       })()}
@@ -480,11 +619,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     });
 
-    // ===== Bind Study Guide (Đề cương ôn tập) events =====
+    // ===== Bind Study Guide (Đề cương ôn tập) & Student Practice Stats events =====
     const getCurrentStudyGuide = () => (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.buildStudyGuideQuestions === 'function')
       ? ExamApp.PracticeExport.buildStudyGuideQuestions(profile, {
           mode: studyGuideMode === 'backup' && !hasBackup ? 'similar' : studyGuideMode,
-          multiplier: studyGuideMult,
+          customCounts: sgCustomCountsByProfile[profile.id] || null,
           extraQuestions: studyGuideAiExtra
         })
       : { mcq: [], tf: [], short: [], essay: [], stats: { totalPicked: 0, missingSlots: [] } };
@@ -496,13 +635,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         render(container);
       });
     }
-    const sgMultSel = container.querySelector('#exportStudyGuideMult');
-    if (sgMultSel) {
-      sgMultSel.addEventListener('change', () => {
-        studyGuideMult = Number(sgMultSel.value) || 1;
-        render(container);
-      });
-    }
     const sgSumChk = container.querySelector('#chkStudyGuideSummary');
     if (sgSumChk) {
       sgSumChk.addEventListener('change', () => {
@@ -510,13 +642,51 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
 
+    const syncCustomCountsFromInputs = () => {
+      const mEl = container.querySelector('#sgCountMcq');
+      const tEl = container.querySelector('#sgCountTf');
+      const sEl = container.querySelector('#sgCountShort');
+      const eEl = container.querySelector('#sgCountEssay');
+      if (!mEl && !tEl && !sEl && !eEl) return;
+      sgCustomCountsByProfile[profile.id] = {
+        mcq: Math.max(0, Math.min(150, Math.floor(Number(mEl ? mEl.value : 0) || 0))),
+        tf: Math.max(0, Math.min(50, Math.floor(Number(tEl ? tEl.value : 0) || 0))),
+        short: Math.max(0, Math.min(60, Math.floor(Number(sEl ? sEl.value : 0) || 0))),
+        essay: Math.max(0, Math.min(30, Math.floor(Number(eEl ? eEl.value : 0) || 0)))
+      };
+    };
+
+    container.querySelectorAll('.sg-count-inp').forEach(inp => {
+      inp.addEventListener('change', () => {
+        syncCustomCountsFromInputs();
+        render(container);
+      });
+    });
+
+    container.querySelectorAll('.sg-preset-mult').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mult = Math.max(1, Number(btn.getAttribute('data-mult')) || 1);
+        const sb = (ExamApp.Store && ExamApp.Store.computeMatrixStats)
+          ? ExamApp.Store.computeMatrixStats(profile)
+          : { counters: { mcq: 0, short: 0, essay: 0 }, tfQuestionCount: 0 };
+        sgCustomCountsByProfile[profile.id] = {
+          mcq: (sb.counters.mcq || 0) * mult,
+          tf: (sb.tfQuestionCount || 0) * mult,
+          short: (sb.counters.short || 0) * mult,
+          essay: (sb.counters.essay || 0) * mult
+        };
+        render(container);
+      });
+    });
+
     const btnAiFillSg = container.querySelector('#btnAiFillStudyGuide');
     if (btnAiFillSg) {
       btnAiFillSg.addEventListener('click', () => {
+        syncCustomCountsFromInputs();
         const sg = getCurrentStudyGuide();
         const gaps = (sg.stats && sg.stats.missingSlots) || [];
         if (gaps.length === 0) {
-          ExamApp.App.showToast('Đề cương ôn tập đã đủ 100% câu hỏi tương tự đề kiểm tra!', 'success');
+          ExamApp.App.showToast('Đề cương ôn tập đã đủ 100% số lượng câu hỏi yêu cầu!', 'success');
           return;
         }
         ExamApp.App.ensureAiKeyOrPrompt(async () => {
@@ -552,6 +722,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     }
 
     const exportSgDocx = async (withKey, btnEl) => {
+      syncCustomCountsFromInputs();
       const sg = getCurrentStudyGuide();
       const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
       if (total === 0) {
@@ -581,24 +752,27 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnSgHtml = container.querySelector('#exStudyGuideHtml');
     if (btnSgHtml) {
       btnSgHtml.addEventListener('click', () => {
+        syncCustomCountsFromInputs();
         const sg = getCurrentStudyGuide();
         const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
         if (total === 0) {
-          ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề cương tự luyện Online.', 'warn');
+          ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề tự luyện Online.', 'warn');
           return;
         }
         const subjName = ExamApp.Presets.getSubjectFullName(profile.meta.subject);
-        const title = `Đề cương ôn tập ${profile.meta.examType || ''} – ${subjName} Lớp ${profile.meta.grade}`;
+        const title = `Luyện thi trực tuyến chuẩn Ma trận – ${profile.meta.examType || ''} – ${subjName} Lớp ${profile.meta.grade}`;
         const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', sg, title, {
-          includeSummary: studyGuideIncludeSummary
+          includeSummary: studyGuideIncludeSummary,
+          examCounts: sg.stats && sg.stats.examCounts
         });
-        ExamApp.App.showToast(`✅ Đã xuất Đề cương tự luyện Online (${total} câu): ${fname} — gửi thẳng cho học sinh!`, 'success');
+        ExamApp.App.showToast(`✅ Đã xuất Đề tự luyện Online (${fname}) — ẩn câu hỏi trước khi làm, tự sinh đề đúng Ma trận & thống kê Lớp/Điểm/Số lần làm!`, 'success');
       });
     }
 
     const btnSgPrint = container.querySelector('#exStudyGuidePrint');
     if (btnSgPrint) {
       btnSgPrint.addEventListener('click', () => {
+        syncCustomCountsFromInputs();
         const sg = getCurrentStudyGuide();
         const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
         if (total === 0) {
@@ -616,11 +790,84 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnGoogleCsv = container.querySelector('#exGoogleCsv');
     if (btnGoogleCsv) {
       btnGoogleCsv.addEventListener('click', () => {
+        syncCustomCountsFromInputs();
         const sg = getCurrentStudyGuide();
         if (ExamApp.PracticeExport) {
           const fname = ExamApp.PracticeExport.exportGoogleFormsCsv(profile, 'official', sg);
           ExamApp.App.showToast(`Đã xuất CSV Đề cương ôn tập (Google Forms / Quizizz): ${fname}`, 'success');
         }
+      });
+    }
+
+    // Nhập / Cộng dồn kết quả tự luyện của học sinh (Lớp · Điểm · Số lần làm bài)
+    const appendParsedPracticeLogs = (rawTxt) => {
+      const parsed = (ExamApp.PracticeExport && ExamApp.PracticeExport.parseStudentPracticeLogs)
+        ? ExamApp.PracticeExport.parseStudentPracticeLogs(rawTxt)
+        : [];
+      if (parsed.length === 0) {
+        ExamApp.App.showToast('Không tìm thấy dòng kết quả hợp lệ (dạng KQ|Lớp|Họ tên|Lan 1|8.50/10.00|... hoặc file CSV thống kê).', 'warn');
+        return;
+      }
+      if (!Array.isArray(profile.practiceLogs)) profile.practiceLogs = [];
+      const existingSig = new Set(profile.practiceLogs.map(r => `${r.className}|${String(r.name).toLowerCase()}|${r.attemptNo}|${r.score}|${r.submittedAt || ''}`));
+      let added = 0;
+      parsed.forEach(item => {
+        const sig = `${item.className}|${String(item.name).toLowerCase()}|${item.attemptNo}|${item.score}|${item.submittedAt || ''}`;
+        if (!existingSig.has(sig)) {
+          profile.practiceLogs.push(item);
+          existingSig.add(sig);
+          added++;
+        }
+      });
+      ExamApp.Store.save();
+      ExamApp.App.showToast(
+        added > 0 ? `✅ Đã cộng dồn +${added} lượt làm bài vào bảng thống kê (tổng ${profile.practiceLogs.length} lượt)!` : 'Các lượt làm bài này đã có sẵn trong bảng thống kê.',
+        'success'
+      );
+      render(container);
+    };
+
+    const btnImpPracTxt = container.querySelector('#btnImportPracLogsText');
+    if (btnImpPracTxt) {
+      btnImpPracTxt.addEventListener('click', () => {
+        const ta = container.querySelector('#taPracLogsPaste');
+        appendParsedPracticeLogs(ta ? ta.value : '');
+      });
+    }
+    const inpPracCsv = container.querySelector('#inpPracLogsCsv');
+    if (inpPracCsv) {
+      inpPracCsv.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => appendParsedPracticeLogs(String(reader.result || ''));
+        reader.readAsText(f);
+        e.target.value = '';
+      });
+    }
+    const selPracCls = container.querySelector('#selPracLogClass');
+    if (selPracCls) {
+      selPracCls.addEventListener('change', () => {
+        pracLogFilterClass = selPracCls.value || 'all';
+        render(container);
+      });
+    }
+    const btnExpPracCsv = container.querySelector('#btnExportPracStatsCsv');
+    if (btnExpPracCsv) {
+      btnExpPracCsv.addEventListener('click', () => {
+        const fname = ExamApp.PracticeExport.exportStudentPracticeStatsCsv(profile, profile.practiceLogs || [], pracLogFilterClass);
+        ExamApp.App.showToast(`✅ Đã xuất báo cáo thống kê học sinh tự luyện: ${fname}`, 'success');
+      });
+    }
+    const btnClearPrac = container.querySelector('#btnClearPracLogs');
+    if (btnClearPrac) {
+      btnClearPrac.addEventListener('click', () => {
+        if (!confirm('Xóa toàn bộ bảng thống kê kết quả tự luyện của hồ sơ này?')) return;
+        profile.practiceLogs = [];
+        pracLogFilterClass = 'all';
+        ExamApp.Store.save();
+        ExamApp.App.showToast('Đã xóa bảng thống kê tự luyện.', 'info');
+        render(container);
       });
     }
 
@@ -646,7 +893,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
           const subjName = ExamApp.Presets.getSubjectName(profile.meta.subject);
           const title = `Phiếu bài tập phụ đạo – ${subjName} Lớp ${profile.meta.grade}`;
-          const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', qs, title, { includeSummary: false });
+          const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', qs, title, {
+            includeSummary: false,
+            examCounts: { mcq: qs.mcq.length, tf: qs.tf.length, short: qs.short.length, essay: qs.essay.length }
+          });
           ExamApp.App.showToast(`Đã sinh Phiếu phụ đạo (${total} câu đúng phần kiến thức yếu): ${fname}`, 'success');
         });
       }

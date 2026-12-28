@@ -69,18 +69,19 @@ window.ExamApp = window.ExamApp || {};
     return Array.from(chapMap.values());
   }
 
-  // Dựng bộ câu hỏi Đề cương ôn tập có số lượng & cấu trúc tương tự đề kiểm tra
+  // Dựng bộ câu hỏi Đề cương ôn tập theo số lượng tùy chỉnh (phân bổ đúng tỉ lệ Ma trận)
   function buildStudyGuideQuestions(profile, opts) {
     const o = Object.assign({
       mode: 'similar', // 'similar' | 'backup' | 'official'
       multiplier: 1,
-      extraQuestions: [] // câu hỏi vừa được AI sinh bổ sung riêng cho đề cương
+      customCounts: null, // { mcq, tf, short, essay } — khi giáo viên tự nhập số lượng câu
+      extraQuestions: []
     }, opts || {});
 
     const state = ExamApp.Store ? ExamApp.Store.getState() : { questionBank: [] };
     const bank = (state.questionBank || []).slice();
     const m = (profile && profile.meta) || {};
-    const mult = Math.max(1, Math.min(3, Number(o.multiplier) || 1));
+    const mult = Math.max(1, Math.min(5, Number(o.multiplier) || 1));
 
     const officialData = resolveExamPayload(profile, 'official');
     const officialIds = new Set(
@@ -92,11 +93,26 @@ window.ExamApp = window.ExamApp || {};
       ? ExamApp.Store.computeMatrixStats(profile)
       : { counters: { mcq: officialData.mcq.length, short: officialData.short.length, essay: officialData.essay.length }, tfQuestionCount: officialData.tf.length };
 
-    const needMcq = (statsBase.counters.mcq || officialData.mcq.length) * (o.mode === 'similar' ? mult : 1);
-    const needTf = (statsBase.tfQuestionCount || officialData.tf.length) * (o.mode === 'similar' ? mult : 1);
-    const needShort = (statsBase.counters.short || officialData.short.length) * (o.mode === 'similar' ? mult : 1);
-    const needEssay = (statsBase.counters.essay || officialData.essay.length) * (o.mode === 'similar' ? mult : 1);
+    const examNeedMcq = statsBase.counters.mcq || officialData.mcq.length;
+    const examNeedTf = statsBase.tfQuestionCount || officialData.tf.length;
+    const examNeedShort = statsBase.counters.short || officialData.short.length;
+    const examNeedEssay = statsBase.counters.essay || officialData.essay.length;
+
+    const cc = o.customCounts && typeof o.customCounts === 'object' ? o.customCounts : null;
+    const clampCnt = (v, maxV) => Math.max(0, Math.min(maxV, Math.floor(Number(v) || 0)));
+
+    const needMcq = (o.mode === 'similar' && cc && cc.mcq !== undefined) ? clampCnt(cc.mcq, 150) : examNeedMcq * (o.mode === 'similar' ? mult : 1);
+    const needTf = (o.mode === 'similar' && cc && cc.tf !== undefined) ? clampCnt(cc.tf, 50) : examNeedTf * (o.mode === 'similar' ? mult : 1);
+    const needShort = (o.mode === 'similar' && cc && cc.short !== undefined) ? clampCnt(cc.short, 60) : examNeedShort * (o.mode === 'similar' ? mult : 1);
+    const needEssay = (o.mode === 'similar' && cc && cc.essay !== undefined) ? clampCnt(cc.essay, 30) : examNeedEssay * (o.mode === 'similar' ? mult : 1);
     const totalNeed = needMcq + needTf + needShort + needEssay;
+
+    const examCounts = {
+      mcq: examNeedMcq,
+      tf: examNeedTf,
+      short: examNeedShort,
+      essay: examNeedEssay
+    };
 
     if (o.mode === 'official') {
       const totalPicked = officialData.mcq.length + officialData.tf.length + officialData.short.length + officialData.essay.length;
@@ -108,6 +124,7 @@ window.ExamApp = window.ExamApp || {};
         stats: {
           mode: 'official',
           multiplier: 1,
+          examCounts,
           needMcq, needTf, needShort, needEssay, totalNeed,
           totalPicked,
           missingSlots: [],
@@ -128,6 +145,7 @@ window.ExamApp = window.ExamApp || {};
         stats: {
           mode: 'backup',
           multiplier: 1,
+          examCounts,
           needMcq, needTf, needShort, needEssay, totalNeed,
           totalPicked,
           missingSlots: [],
@@ -136,10 +154,21 @@ window.ExamApp = window.ExamApp || {};
       };
     }
 
-    // Mode 'similar': bốc tự động câu hỏi tương tự từ Ngân hàng theo đúng Ma trận – Đặc tả, TRÁNH TRÙNG Đề Chính thức
+    // Mode 'similar': bốc tự động đúng số lượng câu yêu cầu, phân bổ theo Ma trận – Đặc tả, TRÁNH TRÙNG Đề Chính thức
     const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
       ? ExamApp.Mixer.getMatrixRequirements(profile)
       : { mcq: [], tf: [], short: [], essay: [] };
+
+    const activeRows = (profile.matrixRows || []).filter(r => r && r.unitId);
+    const fallbackSlot = activeRows.length > 0
+      ? {
+          unitId: activeRows[0].unitId,
+          chapterId: activeRows[0].chapterId || '',
+          unitName: activeRows[0].unitName || 'Đơn vị kiến thức theo Ma trận',
+          level: 'hieu',
+          competency: ExamApp.Presets.getDefaultCompCode(m.subject || 'math')
+        }
+      : null;
 
     const subj = m.subject || 'math';
     const grade = Number(m.grade) || 12;
@@ -153,29 +182,35 @@ window.ExamApp = window.ExamApp || {};
     const out = { mcq: [], tf: [], short: [], essay: [] };
     const missingSlots = [];
 
-    const pickForType = (typeKey, baseSlots) => {
-      const expanded = [];
-      for (let k = 0; k < mult; k++) {
-        (baseSlots || []).forEach(sl => expanded.push(sl));
-      }
-      expanded.forEach((slotReq, idx) => {
+    const pickForType = (typeKey, baseSlots, targetCount) => {
+      if (targetCount <= 0) return;
+      const templateSlots = (baseSlots && baseSlots.length > 0)
+        ? baseSlots
+        : (activeRows.length > 0
+          ? activeRows.map(r => ({
+              unitId: r.unitId,
+              chapterId: r.chapterId || '',
+              unitName: r.unitName || '',
+              level: 'hieu',
+              competency: ExamApp.Presets.getDefaultCompCode(subj)
+            }))
+          : (fallbackSlot ? [fallbackSlot] : []));
+
+      for (let idx = 0; idx < targetCount; idx++) {
+        const slotReq = templateSlots.length > 0 ? templateSlots[idx % templateSlots.length] : null;
         const unitSet = typeKey === 'tf'
-          ? new Set(slotReq && slotReq.unitIds ? Array.from(slotReq.unitIds) : [])
+          ? new Set(slotReq && slotReq.unitIds ? Array.from(slotReq.unitIds) : (slotReq && slotReq.unitId ? [slotReq.unitId] : []))
           : new Set(slotReq && slotReq.unitId ? [slotReq.unitId] : []);
         const chapSet = typeKey === 'tf'
-          ? new Set(slotReq && slotReq.chapterIds ? Array.from(slotReq.chapterIds) : [])
+          ? new Set(slotReq && slotReq.chapterIds ? Array.from(slotReq.chapterIds) : (slotReq && slotReq.chapterId ? [slotReq.chapterId] : []))
           : new Set(slotReq && slotReq.chapterId ? [slotReq.chapterId] : []);
         const targetLv = (slotReq && slotReq.level) || (typeKey === 'tf' && slotReq && slotReq.tfLevels && slotReq.tfLevels[0]) || 'hieu';
 
         const avail = candidatePool.filter(q => q && q.type === typeKey && !usedIds.has(q.id));
-        let chosen =
-          // Ưu tiên 1: đúng Bài học + đúng Mức độ
+        const chosen =
           avail.find(q => unitSet.has(q.unitId) && (typeKey === 'tf' || q.level === targetLv)) ||
-          // Ưu tiên 2: đúng Bài học (mức gần nhất)
           avail.find(q => unitSet.has(q.unitId)) ||
-          // Ưu tiên 3: cùng Chương + đúng Mức độ
           avail.find(q => chapSet.has(q.chapterId) && (typeKey === 'tf' || q.level === targetLv)) ||
-          // Ưu tiên 4: cùng Chương
           avail.find(q => chapSet.has(q.chapterId));
 
         if (chosen) {
@@ -195,13 +230,13 @@ window.ExamApp = window.ExamApp || {};
             tfLevels: typeKey === 'tf' && slotReq && slotReq.tfLevels ? slotReq.tfLevels : undefined
           });
         }
-      });
+      }
     };
 
-    pickForType('mcq', reqs.mcq);
-    pickForType('tf', reqs.tf);
-    pickForType('short', reqs.short);
-    pickForType('essay', reqs.essay);
+    pickForType('mcq', reqs.mcq, needMcq);
+    pickForType('tf', reqs.tf, needTf);
+    pickForType('short', reqs.short, needShort);
+    pickForType('essay', reqs.essay, needEssay);
 
     const totalPicked = out.mcq.length + out.tf.length + out.short.length + out.essay.length;
     return {
@@ -212,6 +247,7 @@ window.ExamApp = window.ExamApp || {};
       stats: {
         mode: 'similar',
         multiplier: mult,
+        examCounts,
         needMcq, needTf, needShort, needEssay, totalNeed,
         totalPicked,
         missingSlots,
@@ -220,19 +256,168 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  // 1. Xuất Đề cương luyện tập Online tự chấm điểm chuẩn CV 7991 (.html độc lập — gửi qua Zalo/Drive cho học sinh tự ôn)
+  // ===== PARSE & TỔNG HỢP THỐNG KÊ KẾT QUẢ HỌC SINH TỰ LUYỆN (Lớp · Điểm · Số lần làm bài) =====
+  function normalizeClassName(cls) {
+    return String(cls || '').trim().toUpperCase().replace(/\s+/g, '') || 'CHƯA RÕ LỚP';
+  }
+
+  function normalizeStudentKey(name, className) {
+    const n = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const c = normalizeClassName(className);
+    return `${c}__${n}`;
+  }
+
+  function parseStudentPracticeLogs(rawText) {
+    const lines = String(rawText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const out = [];
+    for (const ln of lines) {
+      // Định dạng chuẩn copy từ Zalo: KQ|12A1|Nguyen Van A|Lan 2|8.50/10.00|28/12 19:45|Ma:1204
+      if (/^KQ\|/i.test(ln)) {
+        const parts = ln.split('|').map(s => s.trim());
+        const className = normalizeClassName(parts[1] || '');
+        const name = String(parts[2] || '').trim();
+        const attM = String(parts[3] || '').match(/(\d+)/);
+        const attemptNo = attM ? Number(attM[1]) : 1;
+        const scParts = String(parts[4] || '').split('/');
+        const score = parseFloat(String(scParts[0] || '').replace(',', '.'));
+        const maxScore = parseFloat(String(scParts[1] || '10').replace(',', '.')) || 10;
+        const submittedAt = parts[5] || '';
+        const examCode = (parts[6] || '').replace(/^M[aã]:\s*/i, '');
+        if (name && !isNaN(score)) {
+          out.push({ name, className, attemptNo, score, maxScore, submittedAt, examCode });
+        }
+        continue;
+      }
+      // Định dạng CSV xuất từ trang tự luyện Online: HoTen,Lop,SoLanLam,Diem,DiemToiDa,MaDe,ThoiGian
+      if (ln.includes(',') && !/^STT|^HoTen|^Họ/i.test(ln)) {
+        const cells = ln.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+        // Hỗ trợ cả định dạng 7 cột chi tiết lượt làm (HoTen,Lop,Lan,Diem,Max,MaDe,ThoiGian) và dạng có STT ở cột 0
+        let offset = /^\d+$/.test(cells[0]) ? 1 : 0;
+        const name = cells[offset] || '';
+        const className = normalizeClassName(cells[offset + 1] || '');
+        const attNum = Number(String(cells[offset + 2] || '1').replace(/[^\d]/g, '')) || 1;
+        const score = parseFloat(String(cells[offset + 3] || '').replace(',', '.'));
+        const maxScore = parseFloat(String(cells[offset + 4] || '10').replace(',', '.')) || 10;
+        const examCode = cells[offset + 5] || '';
+        const submittedAt = cells[offset + 6] || '';
+        if (name && !isNaN(score) && score >= 0 && score <= 100) {
+          out.push({ name, className, attemptNo: attNum, score, maxScore, submittedAt, examCode });
+        }
+      }
+    }
+    return out;
+  }
+
+  function summarizeStudentPracticeLogs(logs, filterClass) {
+    const list = (Array.isArray(logs) ? logs : []).filter(r => r && r.name && !isNaN(Number(r.score)));
+    const allClasses = Array.from(new Set(list.map(r => normalizeClassName(r.className)))).sort();
+    const scoped = (filterClass && filterClass !== 'all')
+      ? list.filter(r => normalizeClassName(r.className) === normalizeClassName(filterClass))
+      : list;
+
+    const studentMap = new Map();
+    scoped.forEach(rec => {
+      const cls = normalizeClassName(rec.className);
+      const key = normalizeStudentKey(rec.name, cls);
+      if (!studentMap.has(key)) {
+        studentMap.set(key, {
+          key,
+          name: String(rec.name).trim(),
+          className: cls,
+          attempts: []
+        });
+      }
+      studentMap.get(key).attempts.push({
+        attemptNo: Number(rec.attemptNo) || (studentMap.get(key).attempts.length + 1),
+        score: Number(rec.score),
+        maxScore: Number(rec.maxScore) || 10,
+        submittedAt: rec.submittedAt || '',
+        examCode: rec.examCode || ''
+      });
+    });
+
+    const students = Array.from(studentMap.values()).map(st => {
+      const scores = st.attempts.map(a => a.score);
+      const maxAtt = st.attempts.reduce((mx, a) => Math.max(mx, Number(a.attemptNo) || 0), st.attempts.length);
+      const bestScore = Math.max(...scores);
+      const latestScore = scores[scores.length - 1];
+      const avgScore = Math.round((scores.reduce((s, x) => s + x, 0) / scores.length) * 100) / 100;
+      return {
+        name: st.name,
+        className: st.className,
+        attemptCount: Math.max(st.attempts.length, maxAtt),
+        recordedCount: st.attempts.length,
+        latestScore,
+        bestScore,
+        avgScore,
+        attempts: st.attempts
+      };
+    }).sort((a, b) => a.className.localeCompare(b.className, 'vi') || b.bestScore - a.bestScore || a.name.localeCompare(b.name, 'vi'));
+
+    const classMap = new Map();
+    students.forEach(st => {
+      if (!classMap.has(st.className)) {
+        classMap.set(st.className, {
+          className: st.className,
+          studentCount: 0,
+          totalAttempts: 0,
+          bestScores: [],
+          passedCount: 0
+        });
+      }
+      const c = classMap.get(st.className);
+      c.studentCount++;
+      c.totalAttempts += st.attemptCount;
+      c.bestScores.push(st.bestScore);
+      if (st.bestScore >= 5) c.passedCount++;
+    });
+
+    const byClass = Array.from(classMap.values()).map(c => ({
+      className: c.className,
+      studentCount: c.studentCount,
+      totalAttempts: c.totalAttempts,
+      avgBest: c.bestScores.length > 0 ? Math.round((c.bestScores.reduce((s, x) => s + x, 0) / c.bestScores.length) * 100) / 100 : 0,
+      maxScore: c.bestScores.length > 0 ? Math.max(...c.bestScores) : 0,
+      minScore: c.bestScores.length > 0 ? Math.min(...c.bestScores) : 0,
+      passedPct: c.studentCount > 0 ? Math.round((c.passedCount / c.studentCount) * 100) : 0
+    })).sort((a, b) => a.className.localeCompare(b.className, 'vi'));
+
+    return {
+      allClasses,
+      totalStudents: students.length,
+      totalAttempts: students.reduce((s, st) => s + st.attemptCount, 0),
+      byClass,
+      students
+    };
+  }
+
+  // 1. Xuất Đề tự luyện Online KHÔNG hiển thị câu hỏi trước — sinh đề tương tự đề thi đúng Ma trận + Thống kê Lớp / Điểm / Số lần làm bài
   function buildOnlinePracticeHtml(profile, examSet, customQuestions, customTitle, opts) {
     const o = opts || {};
     const m = (profile && profile.meta) || {};
     const subjName = (ExamApp.Presets && ExamApp.Presets.getSubjectFullName)
       ? ExamApp.Presets.getSubjectFullName(m.subject)
       : (m.subject || 'Toán');
-    const orig = customQuestions || resolveExamPayload(profile, examSet);
+    const pool = customQuestions || resolveExamPayload(profile, examSet);
     const w = (m.weights) || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
     const tfScoringMode = m.tfScoringMode === 'per_item' ? 'per_item' : 'tnthpt_2026';
-    const title = customTitle || `Đề cương ôn tập – ${m.examType || 'Kiểm tra'} – ${subjName} Lớp ${m.grade || 12}`;
+    const title = customTitle || `Luyện thi trực tuyến chuẩn Ma trận – ${m.examType || 'Kiểm tra'} – ${subjName} Lớp ${m.grade || 12}`;
     const durationMin = Math.max(5, Number(m.duration) || 45);
     const topics = o.includeSummary ? buildStudyGuideTopics(profile) : [];
+
+    const statsBase = (ExamApp.Store && ExamApp.Store.computeMatrixStats)
+      ? ExamApp.Store.computeMatrixStats(profile)
+      : { counters: { mcq: (pool.mcq || []).length, short: (pool.short || []).length, essay: (pool.essay || []).length }, tfQuestionCount: (pool.tf || []).length };
+
+    // Số câu cho mỗi lượt thi = đúng cấu trúc Ma trận 1 đề kiểm tra (nhưng không vượt quá kho hiện có)
+    const examCounts = {
+      mcq: Math.min((pool.mcq || []).length, (o.examCounts && o.examCounts.mcq !== undefined) ? o.examCounts.mcq : (statsBase.counters.mcq || (pool.mcq || []).length)),
+      tf: Math.min((pool.tf || []).length, (o.examCounts && o.examCounts.tf !== undefined) ? o.examCounts.tf : (statsBase.tfQuestionCount || (pool.tf || []).length)),
+      short: Math.min((pool.short || []).length, (o.examCounts && o.examCounts.short !== undefined) ? o.examCounts.short : (statsBase.counters.short || (pool.short || []).length)),
+      essay: Math.min((pool.essay || []).length, (o.examCounts && o.examCounts.essay !== undefined) ? o.examCounts.essay : (statsBase.counters.essay || (pool.essay || []).length))
+    };
+    const totalPerAttempt = examCounts.mcq + examCounts.tf + examCounts.short + examCounts.essay;
+    const examKey = `${m.subject || 'math'}_${m.grade || 12}_${String(profile && profile.id || 'default').replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
     const safeSanitizeSvg = (svg) => {
       if (ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
@@ -241,8 +426,20 @@ window.ExamApp = window.ExamApp || {};
       return '';
     };
 
+    const rawReqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+      ? ExamApp.Mixer.getMatrixRequirements(profile)
+      : { mcq: [], tf: [], short: [], essay: [] };
+    const simplifySlots = (arr, typeKey) => (Array.isArray(arr) ? arr : []).map(s => ({
+      unitIds: typeKey === 'tf' && s.unitIds ? Array.from(s.unitIds) : (s.unitId ? [s.unitId] : []),
+      chapterIds: typeKey === 'tf' && s.chapterIds ? Array.from(s.chapterIds) : (s.chapterId ? [s.chapterId] : []),
+      level: s.level || (s.tfLevels && s.tfLevels[0]) || ''
+    }));
+
     const serializeQ = (q) => ({
       id: q.id || '',
+      chapterId: q.chapterId || '',
+      unitId: q.unitId || '',
+      level: q.level || 'hieu',
       type: q.type || 'mcq',
       content: String(q.content || ''),
       options: Array.isArray(q.options) ? q.options.map(stripOptPrefix) : [],
@@ -254,12 +451,20 @@ window.ExamApp = window.ExamApp || {};
     });
 
     const payload = {
+      examKey,
       title,
       school: m.school || 'Trường PTDTNT tỉnh Tây Ninh',
       subject: subjName,
       grade: m.grade || 12,
       durationMin,
       tfScoringMode,
+      examCounts,
+      matrixSlots: {
+        mcq: simplifySlots(rawReqs.mcq, 'mcq'),
+        tf: simplifySlots(rawReqs.tf, 'tf'),
+        short: simplifySlots(rawReqs.short, 'short'),
+        essay: simplifySlots(rawReqs.essay, 'essay')
+      },
       topics,
       pointsPerQ: {
         mcq: Number(w.mcq) > 0 ? Number(w.mcq) : 0.25,
@@ -267,10 +472,12 @@ window.ExamApp = window.ExamApp || {};
         short: Number(w.short) > 0 ? Number(w.short) : 0.5,
         essay: Number(w.essayDefault) > 0 ? Number(w.essayDefault) : 1.0
       },
-      mcq: (orig.mcq || []).map(serializeQ),
-      tf: (orig.tf || []).map(serializeQ),
-      short: (orig.short || []).map(serializeQ),
-      essay: (orig.essay || []).map(serializeQ)
+      pool: {
+        mcq: (pool.mcq || []).map(serializeQ),
+        tf: (pool.tf || []).map(serializeQ),
+        short: (pool.short || []).map(serializeQ),
+        essay: (pool.essay || []).map(serializeQ)
+      }
     };
     const jsonSafe = JSON.stringify(payload).replace(/<\/script/gi, '<\\/script');
 
@@ -286,15 +493,15 @@ window.ExamApp = window.ExamApp || {};
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.55; }
   .topbar { position: sticky; top: 0; z-index: 20; background: #0b2239; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
-  .topbar h1 { margin: 0; font-size: 16px; }
+  .topbar h1 { margin: 0; font-size: 15.5px; }
   .topbar .sub { font-size: 12px; color: #cbd5e1; }
-  .timer { background: #1d4ed8; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
-  .wrap { max-width: 880px; margin: 18px auto 48px; padding: 0 14px; }
+  .timer { background: #1d4ed8; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; display: none; }
+  .wrap { max-width: 900px; margin: 18px auto 48px; padding: 0 14px; }
   .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
   .sec-hdr { font-size: 15px; font-weight: 700; color: #0b2239; border-bottom: 2px solid #dbeafe; padding-bottom: 6px; margin-bottom: 12px; }
+  .gate-hero { background: linear-gradient(135deg, #0b2239, #1e40af); color: #fff; border-radius: 12px; padding: 20px; margin-bottom: 14px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.18); margin: 3px 4px 0 0; }
   .topic-card { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
-  .topic-card h4 { margin: 0 0 6px; color: #0f294a; font-size: 14px; }
-  .topic-unit { margin: 6px 0; font-size: 13px; }
   .q-item { padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 12px; background: #fff; }
   .q-item.is-ok { border-color: #86efac; background: #f0fdf4; }
   .q-item.is-wrong { border-color: #fca5a5; background: #fef2f2; }
@@ -309,49 +516,203 @@ window.ExamApp = window.ExamApp || {};
   .tf-btns label { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; font-size: 13px; background: #fff; }
   .sh-inp { width: 100%; max-width: 280px; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 14px; }
   .sol-box { display: none; margin-top: 10px; padding: 10px 12px; background: #ecfdf5; border-left: 4px solid #16a34a; border-radius: 6px; font-size: 13.5px; }
-  .btn { padding: 10px 18px; border-radius: 9px; border: none; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .btn { padding: 9px 16px; border-radius: 9px; border: none; font-weight: 700; font-size: 13.5px; cursor: pointer; }
   .btn-primary { background: #1d4ed8; color: #fff; }
-  .btn-primary:hover { background: #1e40af; }
+  .btn-success { background: #15803d; color: #fff; }
   .btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
-  .result-banner { display: none; padding: 18px; border-radius: 12px; background: linear-gradient(135deg, #0b2239, #1d4ed8); color: #fff; margin-bottom: 16px; }
+  .result-banner { display: none; padding: 18px; border-radius: 12px; background: linear-gradient(135deg, #0b2239, #15803d); color: #fff; margin-bottom: 16px; }
   .visual { text-align: center; margin: 8px 0; }
+  table.stat-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  table.stat-tbl th, table.stat-tbl td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+  table.stat-tbl th { background: #f1f5f9; color: #0f294a; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 50; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
 </style>
 </head>
 <body>
   <div class="topbar">
     <div>
       <h1>${escHtml(title)}</h1>
-      <div class="sub">${escHtml(payload.school)} · Đề cương ôn tập &amp; tự chấm điểm (Chuẩn CV 7991)</div>
+      <div class="sub">${escHtml(payload.school)} · Đề luyện tập tương tự đề thi (đúng Ma trận CV 7991)</div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline" id="btnToggleStats" style="padding:6px 12px;font-size:12.5px;">📊 Thống kê Lớp &amp; Điểm</button>
       <span class="timer" id="timerBox">⏱️ ${durationMin}:00</span>
-      <button type="button" class="btn btn-primary" id="btnSubmitTop" style="padding:7px 14px;font-size:13px;">✅ Nộp bài</button>
+      <button type="button" class="btn btn-primary" id="btnSubmitTop" style="display:none;padding:7px 14px;font-size:13px;">✅ Nộp bài</button>
     </div>
   </div>
+
   <div class="wrap">
-    <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-      <input type="text" id="stuName" placeholder="Nhập Họ và tên học sinh..." style="flex:1;min-width:200px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
-      <input type="text" id="stuClass" placeholder="Lớp (VD: 12A1)" style="width:140px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;">
+    <!-- MÀN HÌNH CHÀO (KHÔNG HIỂN THỊ TRƯỚC CÂU HỎI) -->
+    <div id="startGate">
+      <div class="gate-hero">
+        <h2 style="margin:0 0 6px;font-size:20px;">🎯 Phòng luyện tập trực tuyến chuẩn Ma trận đề kiểm tra</h2>
+        <div style="font-size:13.5px;opacity:0.95;margin-bottom:10px;">
+          Câu hỏi được <strong>ẩn trước khi làm bài</strong>. Khi bấm <strong>Bắt đầu</strong>, hệ thống tự sinh 1 đề tương tự đề thi thật khớp đúng Ma trận (đảo câu hỏi &amp; phương án) và tự động thống kê <strong>Lớp · Điểm · Số lần làm bài</strong>.
+        </div>
+        <div>
+          <span class="pill">⏱️ Thời gian: ${durationMin} phút</span>
+          <span class="pill">📋 Tổng: ${totalPerAttempt} câu/lượt</span>
+          ${examCounts.mcq > 0 ? `<span class="pill">NLC: ${examCounts.mcq} câu</span>` : ''}
+          ${examCounts.tf > 0 ? `<span class="pill">Đúng–Sai: ${examCounts.tf} câu</span>` : ''}
+          ${examCounts.short > 0 ? `<span class="pill">TLN: ${examCounts.short} câu</span>` : ''}
+          ${examCounts.essay > 0 ? `<span class="pill">Tự luận: ${examCounts.essay} câu</span>` : ''}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px;color:#0f294a;font-size:15px;">👤 Nhập thông tin học sinh để bắt đầu làm bài</h3>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div style="flex:2;min-width:210px;">
+            <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Họ và tên học sinh *</label>
+            <input type="text" id="stuName" placeholder="Ví dụ: Nguyễn Văn An" style="width:100%;padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:14px;">
+          </div>
+          <div style="flex:1;min-width:140px;">
+            <label style="display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">Lớp *</label>
+            <input type="text" id="stuClass" placeholder="Ví dụ: 12A1" style="width:100%;padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:14px;">
+          </div>
+        </div>
+        <div id="gateErr" style="color:#dc2626;font-size:13px;font-weight:600;margin-bottom:8px;display:none;"></div>
+        <button type="button" class="btn btn-primary" id="btnStartExam" style="width:100%;padding:12px;font-size:15px;">🚀 Bắt đầu làm bài (Tự sinh đề tương tự chuẩn Ma trận)</button>
+      </div>
+
+      <div id="topicsRoot"></div>
     </div>
-    <div id="topicsRoot"></div>
-    <div class="result-banner" id="resultBanner"></div>
-    <div id="examRoot"></div>
-    <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary" id="btnSubmitBottom">✅ Nộp bài &amp; Xem lời giải chi tiết</button>
-      <button type="button" class="btn btn-outline" id="btnRetry" style="display:none;">🔄 Làm lại bài</button>
+
+    <!-- KHU VỰC BẢNG THỐNG KÊ LỚP · ĐIỂM · SỐ LẦN LÀM BÀI -->
+    <div id="statsPanel" class="card" style="display:none;border-top:3px solid #0284c7;"></div>
+
+    <!-- KHU VỰC LÀM BÀI (CHỈ HIỆN SAU KHI BẤM BẮT ĐẦU) -->
+    <div id="examArea" style="display:none;">
+      <div class="card" id="activeStudentBar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#eff6ff;border-color:#bfdbfe;padding:10px 14px;font-size:13.5px;"></div>
+      <div class="result-banner" id="resultBanner"></div>
+      <div id="examRoot"></div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="btnSubmitBottom">✅ Nộp bài &amp; Xem lời giải chi tiết</button>
+        <button type="button" class="btn btn-success" id="btnNewAttempt" style="display:none;">🔄 Làm đề tương tự mới (Đúng Ma trận)</button>
+      </div>
     </div>
   </div>
+
+  <div class="toast" id="toastBox"></div>
+
   <script>
   const DATA = ${jsonSafe};
+  const STORAGE_KEY = 'examapp_practice_stats_' + DATA.examKey;
+  let currentAttempt = null;
+  let currentStudent = { name: '', className: '' };
+  let currentExamCode = '1001';
   let submitted = false;
   let secLeft = DATA.durationMin * 60;
   let timerId = null;
+  let statsFilterClass = 'all';
 
   function esc(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
+  function showToast(msg) {
+    const t = document.getElementById('toastBox');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => { t.style.display = 'none'; }, 2800);
+  }
+  function copyTextSafe(txt, okMsg) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(txt).then(() => showToast(okMsg)).catch(() => fallbackCopy(txt, okMsg));
+      return;
+    }
+    fallbackCopy(txt, okMsg);
+  }
+  function fallbackCopy(txt, okMsg) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(okMsg);
+    } catch (e) {
+      window.prompt('Copy dòng kết quả bên dưới để gửi Zalo thầy/cô:', txt);
+    }
+  }
+  function loadLogs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveLogs(arr) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+  function normCls(c) {
+    return String(c || '').trim().toUpperCase().replace(/\\s+/g, '') || 'CHƯA RÕ';
+  }
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+  function shuffleMcqOptions(q) {
+    const letters = ['A', 'B', 'C', 'D'];
+    const ansIdx = Math.max(0, letters.indexOf(String(q.answer || 'A').trim().toUpperCase()));
+    const pairs = letters.map((L, i) => ({ text: (q.options || [])[i] || '', isCorrect: i === ansIdx }));
+    const mixed = shuffleArr(pairs);
+    const newAns = letters[mixed.findIndex(p => p.isCorrect)] || 'A';
+    return Object.assign({}, q, { options: mixed.map(p => p.text), answer: newAns });
+  }
+  function drawMatrixAttempt() {
+    const pickByMatrix = (typeKey, poolArr, targetN) => {
+      const pool = shuffleArr(poolArr || []);
+      const n = Math.min(Number(targetN) || 0, pool.length);
+      if (n <= 0) return [];
+      const slots = (DATA.matrixSlots && Array.isArray(DATA.matrixSlots[typeKey])) ? DATA.matrixSlots[typeKey] : [];
+      if (slots.length === 0 || pool.length <= n) {
+        return pool.slice(0, n);
+      }
+      const picked = [];
+      const usedIdx = new Set();
+      const takeMatch = (pred) => {
+        for (let i = 0; i < pool.length; i++) {
+          if (!usedIdx.has(i) && pred(pool[i])) {
+            usedIdx.add(i);
+            picked.push(pool[i]);
+            return true;
+          }
+        }
+        return false;
+      };
+      for (let s = 0; s < n; s++) {
+        const slot = slots[s % slots.length];
+        const uSet = new Set(slot.unitIds || []);
+        const cSet = new Set(slot.chapterIds || []);
+        const lv = slot.level || '';
+        const ok =
+          takeMatch(q => uSet.has(q.unitId) && (typeKey === 'tf' || !lv || q.level === lv)) ||
+          takeMatch(q => uSet.has(q.unitId)) ||
+          takeMatch(q => cSet.has(q.chapterId) && (typeKey === 'tf' || !lv || q.level === lv)) ||
+          takeMatch(q => cSet.has(q.chapterId)) ||
+          takeMatch(() => true);
+        if (!ok) break;
+      }
+      return shuffleArr(picked);
+    };
+    return {
+      mcq: pickByMatrix('mcq', DATA.pool.mcq, DATA.examCounts.mcq).map(shuffleMcqOptions),
+      tf: pickByMatrix('tf', DATA.pool.tf, DATA.examCounts.tf),
+      short: pickByMatrix('short', DATA.pool.short, DATA.examCounts.short),
+      essay: pickByMatrix('essay', DATA.pool.essay, DATA.examCounts.essay)
+    };
+  }
   function renderMath(str) {
-    const parts = String(str || '').split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+    const parts = String(str || '').split(/(\\$\\$[\\s\\S]+?\\$\\$|\\$[^$\\n]+?\\$)/g);
     return parts.map(p => {
       if (p.startsWith('$$') && p.endsWith('$$')) {
         const tex = p.slice(2, -2).trim();
@@ -372,9 +733,9 @@ window.ExamApp = window.ExamApp || {};
   function renderTopics() {
     const tRoot = document.getElementById('topicsRoot');
     if (!tRoot || !Array.isArray(DATA.topics) || DATA.topics.length === 0) return;
-    tRoot.innerHTML = '<div class="card"><details open><summary style="cursor:pointer;font-size:15px;font-weight:700;color:#0b2239;">📚 PHẦN A. Trọng tâm kiến thức &amp; Yêu cầu cần đạt ôn tập (' + DATA.topics.length + ' chương/chủ đề)</summary><div style="margin-top:10px;">'
-      + DATA.topics.map((ch, idx) => '<div class="topic-card"><h4>' + (idx + 1) + '. ' + esc(ch.chapterName) + '</h4>'
-        + (ch.units || []).map(u => '<div class="topic-unit"><strong>• ' + esc(u.unitName) + '</strong>'
+    tRoot.innerHTML = '<div class="card"><details><summary style="cursor:pointer;font-size:14.5px;font-weight:700;color:#0b2239;">📚 Xem Trọng tâm kiến thức &amp; Yêu cầu cần đạt trước khi làm bài (' + DATA.topics.length + ' chủ đề)</summary><div style="margin-top:10px;">'
+      + DATA.topics.map((ch, idx) => '<div class="topic-card"><h4 style="margin:0 0 4px;">' + (idx + 1) + '. ' + esc(ch.chapterName) + '</h4>'
+        + (ch.units || []).map(u => '<div style="margin:5px 0;font-size:13px;"><strong>• ' + esc(u.unitName) + '</strong>'
           + (u.biet ? '<div style="margin-left:12px;"><em>Nhận biết:</em> ' + renderMath(u.biet) + '</div>' : '')
           + (u.hieu ? '<div style="margin-left:12px;"><em>Thông hiểu:</em> ' + renderMath(u.hieu) + '</div>' : '')
           + (u.vd ? '<div style="margin-left:12px;"><em>Vận dụng:</em> ' + renderMath(u.vd) + '</div>' : '')
@@ -384,10 +745,11 @@ window.ExamApp = window.ExamApp || {};
   }
   function renderExam() {
     const root = document.getElementById('examRoot');
+    if (!currentAttempt) return;
     let html = '';
-    if (DATA.mcq.length > 0) {
-      html += '<div class="card"><div class="sec-hdr">PHẦN I. Trắc nghiệm nhiều phương án lựa chọn (' + DATA.mcq.length + ' câu · ' + DATA.pointsPerQ.mcq + ' điểm/câu)</div>';
-      DATA.mcq.forEach((q, idx) => {
+    if (currentAttempt.mcq.length > 0) {
+      html += '<div class="card"><div class="sec-hdr">PHẦN I. Trắc nghiệm nhiều phương án lựa chọn (' + currentAttempt.mcq.length + ' câu · ' + DATA.pointsPerQ.mcq + ' điểm/câu)</div>';
+      currentAttempt.mcq.forEach((q, idx) => {
         const letters = ['A','B','C','D'];
         html += '<div class="q-item" id="mcq_' + idx + '"><div class="q-stem"><strong>Câu ' + (idx+1) + '.</strong> ' + renderMath(q.content) + '</div>'
           + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
@@ -396,12 +758,12 @@ window.ExamApp = window.ExamApp || {};
       });
       html += '</div>';
     }
-    if (DATA.tf.length > 0) {
+    if (currentAttempt.tf.length > 0) {
       const tfModeLbl = DATA.tfScoringMode === 'per_item'
         ? 'Mỗi ý đúng 25% số điểm câu'
         : 'Thang CV 7991: 1 ý=10%, 2 ý=25%, 3 ý=50%, 4 ý=100%';
-      html += '<div class="card"><div class="sec-hdr">PHẦN II. Trắc nghiệm Đúng – Sai (' + DATA.tf.length + ' câu · ' + tfModeLbl + ')</div>';
-      DATA.tf.forEach((q, idx) => {
+      html += '<div class="card"><div class="sec-hdr">PHẦN II. Trắc nghiệm Đúng – Sai (' + currentAttempt.tf.length + ' câu · ' + tfModeLbl + ')</div>';
+      currentAttempt.tf.forEach((q, idx) => {
         const subLetters = ['a','b','c','d'];
         html += '<div class="q-item" id="tf_' + idx + '"><div class="q-stem"><strong>Câu ' + (idx+1) + '.</strong> ' + renderMath(q.content) + '</div>'
           + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
@@ -410,9 +772,9 @@ window.ExamApp = window.ExamApp || {};
       });
       html += '</div>';
     }
-    if (DATA.short.length > 0) {
-      html += '<div class="card"><div class="sec-hdr">PHẦN III. Trắc nghiệm Trả lời ngắn (' + DATA.short.length + ' câu · ' + DATA.pointsPerQ.short + ' điểm/câu)</div>';
-      DATA.short.forEach((q, idx) => {
+    if (currentAttempt.short.length > 0) {
+      html += '<div class="card"><div class="sec-hdr">PHẦN III. Trắc nghiệm Trả lời ngắn (' + currentAttempt.short.length + ' câu · ' + DATA.pointsPerQ.short + ' điểm/câu)</div>';
+      currentAttempt.short.forEach((q, idx) => {
         html += '<div class="q-item" id="short_' + idx + '"><div class="q-stem"><strong>Câu ' + (idx+1) + '.</strong> ' + renderMath(q.content) + '</div>'
           + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
           + '<input type="text" class="sh-inp" id="inp_short_' + idx + '" placeholder="Nhập đáp số (VD: 12,5 hoặc -3)">'
@@ -420,9 +782,9 @@ window.ExamApp = window.ExamApp || {};
       });
       html += '</div>';
     }
-    if (DATA.essay.length > 0) {
-      html += '<div class="card"><div class="sec-hdr">PHẦN IV. Tự luận (' + DATA.essay.length + ' câu — tự làm ra giấy/khung dưới và đối chiếu biểu điểm sau khi nộp)</div>';
-      DATA.essay.forEach((q, idx) => {
+    if (currentAttempt.essay.length > 0) {
+      html += '<div class="card"><div class="sec-hdr">PHẦN IV. Tự luận (' + currentAttempt.essay.length + ' câu)</div>';
+      currentAttempt.essay.forEach((q, idx) => {
         html += '<div class="q-item" id="essay_' + idx + '"><div class="q-stem"><strong>Câu ' + (idx+1) + '.</strong> ' + renderMath(q.content) + '</div>'
           + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
           + '<textarea style="width:100%;min-height:76px;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;" placeholder="Ghi nháp ý chính bài làm tự luận..."></textarea>'
@@ -432,15 +794,102 @@ window.ExamApp = window.ExamApp || {};
     }
     root.innerHTML = html;
   }
+  function renderStatsPanel() {
+    const panel = document.getElementById('statsPanel');
+    const logs = loadLogs();
+    const classes = Array.from(new Set(logs.map(r => normCls(r.className)))).sort();
+    const scoped = statsFilterClass === 'all' ? logs : logs.filter(r => normCls(r.className) === statsFilterClass);
+
+    const stuMap = new Map();
+    scoped.forEach(r => {
+      const cls = normCls(r.className);
+      const k = cls + '__' + String(r.name || '').trim().toLowerCase();
+      if (!stuMap.has(k)) stuMap.set(k, { name: r.name, className: cls, list: [] });
+      stuMap.get(k).list.push(r);
+    });
+    const students = Array.from(stuMap.values()).map(s => {
+      const scs = s.list.map(x => Number(x.score) || 0);
+      return {
+        name: s.name,
+        className: s.className,
+        attempts: s.list.length,
+        latest: scs[scs.length - 1],
+        best: Math.max(...scs),
+        avg: Math.round((scs.reduce((a,b)=>a+b,0)/scs.length)*100)/100,
+        history: scs.map((v, i) => 'L' + (i+1) + ': ' + v.toFixed(2).replace('.', ',')).join(' · ')
+      };
+    });
+
+    const clsMap = new Map();
+    students.forEach(st => {
+      if (!clsMap.has(st.className)) clsMap.set(st.className, { className: st.className, hs: 0, turns: 0, bests: [] });
+      const c = clsMap.get(st.className);
+      c.hs++; c.turns += st.attempts; c.bests.push(st.best);
+    });
+    const byClass = Array.from(clsMap.values());
+
+    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">'
+      + '<strong style="color:#0f294a;font-size:15px;">📊 Thống kê Lớp · Điểm · Số lần làm bài (' + logs.length + ' lượt làm)</strong>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">'
+      + '<select id="selStatClass" style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;"><option value="all">Tất cả các lớp (' + classes.length + ')</option>'
+      + classes.map(c => '<option value="' + esc(c) + '"' + (statsFilterClass === c ? ' selected' : '') + '>Lớp ' + esc(c) + '</option>').join('') + '</select>'
+      + '<button type="button" class="btn btn-primary" id="btnCopyAllLogs" style="padding:5px 10px;font-size:12px;">📋 Copy gửi GV</button>'
+      + '<button type="button" class="btn btn-success" id="btnExportStatsCsv" style="padding:5px 10px;font-size:12px;">📥 Tải CSV Excel</button>'
+      + '</div></div>'
+      + (logs.length === 0
+        ? '<div style="color:#64748b;font-size:13px;">Chưa có lượt nộp bài nào trên thiết bị này.</div>'
+        : '<div style="overflow-x:auto;"><table class="stat-tbl"><thead><tr><th>Lớp</th><th>Số HS</th><th>Tổng số lần làm</th><th>Điểm TB (cao nhất)</th><th>Cao nhất</th><th>Thấp nhất</th></tr></thead><tbody>'
+          + byClass.map(c => '<tr><td><strong>' + esc(c.className) + '</strong></td><td>' + c.hs + '</td><td><strong>' + c.turns + '</strong></td><td>' + (c.bests.reduce((a,b)=>a+b,0)/c.bests.length).toFixed(2).replace('.', ',') + '</td><td>' + Math.max(...c.bests).toFixed(2).replace('.', ',') + '</td><td>' + Math.min(...c.bests).toFixed(2).replace('.', ',') + '</td></tr>').join('')
+          + '</tbody></table></div>'
+          + '<div style="overflow-x:auto;margin-top:10px;"><table class="stat-tbl"><thead><tr><th>STT</th><th>Họ và tên</th><th>Lớp</th><th>Số lần làm bài</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Chi tiết các lần</th></tr></thead><tbody>'
+          + students.map((st, idx) => '<tr><td>' + (idx+1) + '</td><td><strong>' + esc(st.name) + '</strong></td><td>' + esc(st.className) + '</td><td><strong>' + st.attempts + ' lần</strong></td><td>' + st.latest.toFixed(2).replace('.', ',') + '</td><td><strong style="color:#15803d;">' + st.best.toFixed(2).replace('.', ',') + '</strong></td><td style="font-size:12px;color:#475569;">' + esc(st.history) + '</td></tr>').join('')
+          + '</tbody></table></div>');
+
+    const sel = document.getElementById('selStatClass');
+    if (sel) sel.addEventListener('change', () => { statsFilterClass = sel.value; renderStatsPanel(); });
+    const btnCopyAll = document.getElementById('btnCopyAllLogs');
+    if (btnCopyAll) btnCopyAll.addEventListener('click', () => {
+      const txt = scoped.map(r => 'KQ|' + normCls(r.className) + '|' + r.name + '|Lan ' + r.attemptNo + '|' + Number(r.score).toFixed(2) + '/' + Number(r.maxScore || 10).toFixed(2) + '|' + (r.submittedAt || '') + '|Ma:' + (r.examCode || '')).join('\\n');
+      copyTextSafe(txt, 'Đã copy ' + scoped.length + ' lượt kết quả — dán vào Zalo hoặc Tab 5 của GV!');
+    });
+    const btnCsv = document.getElementById('btnExportStatsCsv');
+    if (btnCsv) btnCsv.addEventListener('click', () => {
+      const rows = [['HoTen', 'Lop', 'LanThu', 'Diem', 'DiemToiDa', 'MaDe', 'ThoiGian']];
+      scoped.forEach(r => rows.push([r.name, normCls(r.className), r.attemptNo, Number(r.score).toFixed(2), Number(r.maxScore || 10).toFixed(2), r.examCode || '', r.submittedAt || '']));
+      const csv = '\\uFEFF' + rows.map(r => r.map(x => '"' + String(x || '').replace(/"/g, '""') + '"').join(',')).join('\\r\\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = u; a.download = 'ThongKe_TuLuyen_' + DATA.examKey + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    });
+  }
+  function startNewAttempt() {
+    currentAttempt = drawMatrixAttempt();
+    currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
+    submitted = false;
+    secLeft = DATA.durationMin * 60;
+    const prevCount = loadLogs().filter(r => normCls(r.className) === currentStudent.className && String(r.name || '').trim().toLowerCase() === currentStudent.name.toLowerCase()).length;
+    document.getElementById('startGate').style.display = 'none';
+    document.getElementById('examArea').style.display = 'block';
+    document.getElementById('timerBox').style.display = 'inline-block';
+    document.getElementById('btnSubmitTop').style.display = 'inline-block';
+    document.getElementById('resultBanner').style.display = 'none';
+    document.getElementById('btnNewAttempt').style.display = 'none';
+    document.getElementById('activeStudentBar').innerHTML = '<span>👤 Học sinh: <strong>' + esc(currentStudent.name) + '</strong> · Lớp: <strong>' + esc(currentStudent.className) + '</strong></span><span>📋 Mã đề luyện: <strong>' + currentExamCode + '</strong> · Lần làm thứ <strong>' + (prevCount + 1) + '</strong></span>';
+    renderExam();
+    startTimer();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function gradeExam() {
-    if (submitted) return;
+    if (submitted || !currentAttempt) return;
     submitted = true;
     if (timerId) clearInterval(timerId);
     let score = 0;
     let maxAuto = 0;
     let rightMcq = 0, rightShort = 0, tfFull = 0;
 
-    DATA.mcq.forEach((q, idx) => {
+    currentAttempt.mcq.forEach((q, idx) => {
       maxAuto += DATA.pointsPerQ.mcq;
       const box = document.getElementById('mcq_' + idx);
       const sel = box.querySelector('input[type="radio"]:checked');
@@ -453,7 +902,7 @@ window.ExamApp = window.ExamApp || {};
     });
 
     const tfScale = DATA.tfScoringMode === 'per_item' ? [0, 0.25, 0.5, 0.75, 1.0] : [0, 0.1, 0.25, 0.5, 1.0];
-    DATA.tf.forEach((q, idx) => {
+    currentAttempt.tf.forEach((q, idx) => {
       maxAuto += DATA.pointsPerQ.tf;
       const box = document.getElementById('tf_' + idx);
       let cnt = 0;
@@ -468,7 +917,7 @@ window.ExamApp = window.ExamApp || {};
       document.getElementById('sol_tf_' + idx).style.display = 'block';
     });
 
-    DATA.short.forEach((q, idx) => {
+    currentAttempt.short.forEach((q, idx) => {
       maxAuto += DATA.pointsPerQ.short;
       const box = document.getElementById('short_' + idx);
       const val = document.getElementById('inp_short_' + idx).value;
@@ -478,17 +927,51 @@ window.ExamApp = window.ExamApp || {};
       document.getElementById('sol_short_' + idx).style.display = 'block';
     });
 
-    DATA.essay.forEach((q, idx) => {
+    currentAttempt.essay.forEach((q, idx) => {
       document.getElementById('sol_essay_' + idx).style.display = 'block';
     });
 
-    const stu = document.getElementById('stuName').value.trim() || 'Học sinh';
-    const cls = document.getElementById('stuClass').value.trim();
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const ts = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const logs = loadLogs();
+    const myPrev = logs.filter(r => normCls(r.className) === currentStudent.className && String(r.name || '').trim().toLowerCase() === currentStudent.name.toLowerCase());
+    const attemptNo = myPrev.length + 1;
+    const rec = {
+      name: currentStudent.name,
+      className: currentStudent.className,
+      attemptNo,
+      score: Math.round(score * 100) / 100,
+      maxScore: Math.round(maxAuto * 100) / 100,
+      examCode: currentExamCode,
+      submittedAt: ts
+    };
+    logs.push(rec);
+    saveLogs(logs);
+    const myBest = Math.max(...logs.filter(r => normCls(r.className) === currentStudent.className && String(r.name || '').trim().toLowerCase() === currentStudent.name.toLowerCase()).map(r => r.score));
+    const reportLine = 'KQ|' + rec.className + '|' + rec.name + '|Lan ' + rec.attemptNo + '|' + rec.score.toFixed(2) + '/' + rec.maxScore.toFixed(2) + '|' + rec.submittedAt + '|Ma:' + rec.examCode;
+
     const banner = document.getElementById('resultBanner');
     banner.style.display = 'block';
-    banner.innerHTML = '<h2 style="margin:0 0 6px;">🎉 Kết quả ôn tập: ' + score.toFixed(2).replace('.', ',') + ' / ' + maxAuto.toFixed(2).replace('.', ',') + ' điểm trắc nghiệm</h2>'
-      + '<div style="font-size:13.5px;opacity:0.95;">Học sinh: <strong>' + esc(stu) + (cls ? ' (' + esc(cls) + ')' : '') + '</strong> · TN đúng: ' + rightMcq + '/' + DATA.mcq.length + ' · Đ/S đúng trọn: ' + tfFull + '/' + DATA.tf.length + ' · TLN đúng: ' + rightShort + '/' + DATA.short.length + (DATA.essay.length > 0 ? ' · Tự luận: tự đối chiếu biểu điểm bên dưới' : '') + '</div>';
-    document.getElementById('btnRetry').style.display = 'inline-block';
+    banner.innerHTML = '<h2 style="margin:0 0 6px;">🎉 Kết quả lần ' + attemptNo + ': ' + rec.score.toFixed(2).replace('.', ',') + ' / ' + rec.maxScore.toFixed(2).replace('.', ',') + ' điểm</h2>'
+      + '<div style="font-size:13.5px;opacity:0.95;margin-bottom:10px;">Học sinh: <strong>' + esc(rec.name) + '</strong> · Lớp: <strong>' + esc(rec.className) + '</strong> · Số lần đã làm: <strong>' + attemptNo + ' lần</strong> · Điểm cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong><br>TN đúng: ' + rightMcq + '/' + currentAttempt.mcq.length + ' · Đ/S đúng trọn: ' + tfFull + '/' + currentAttempt.tf.length + ' · TLN đúng: ' + rightShort + '/' + currentAttempt.short.length + '</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
+      + '<button type="button" class="btn" id="btnCopyMyResult" style="background:#fff;color:#0b2239;">📋 Copy kết quả gửi Zalo GV</button>'
+      + '<button type="button" class="btn" id="btnOpenStatsAfter" style="background:rgba(255,255,255,0.2);color:#fff;border:1px solid rgba(255,255,255,0.4);">📊 Xem bảng thống kê Lớp</button>'
+      + '</div>';
+    document.getElementById('btnCopyMyResult').addEventListener('click', () => {
+      copyTextSafe(reportLine, 'Đã copy kết quả! Học sinh dán gửi vào nhóm Zalo cho thầy/cô.');
+    });
+    document.getElementById('btnOpenStatsAfter').addEventListener('click', () => {
+      const p = document.getElementById('statsPanel');
+      p.style.display = 'block';
+      renderStatsPanel();
+      p.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    document.getElementById('btnNewAttempt').style.display = 'inline-block';
+    document.getElementById('btnSubmitTop').style.display = 'none';
+    if (document.getElementById('statsPanel').style.display !== 'none') renderStatsPanel();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function startTimer() {
@@ -508,18 +991,43 @@ window.ExamApp = window.ExamApp || {};
   }
   window.addEventListener('load', () => {
     renderTopics();
-    renderExam();
-    startTimer();
+    // Khôi phục họ tên & lớp lần trước để học sinh tiện làm lại
+    try {
+      const savedStu = JSON.parse(localStorage.getItem(STORAGE_KEY + '_stu') || 'null');
+      if (savedStu) {
+        if (savedStu.name) document.getElementById('stuName').value = savedStu.name;
+        if (savedStu.className) document.getElementById('stuClass').value = savedStu.className;
+      }
+    } catch (e) {}
+
+    document.getElementById('btnStartExam').addEventListener('click', () => {
+      const name = document.getElementById('stuName').value.trim();
+      const cls = normCls(document.getElementById('stuClass').value);
+      const errEl = document.getElementById('gateErr');
+      if (!name || cls === 'CHƯA RÕ') {
+        errEl.textContent = 'Vui lòng nhập đầy đủ Họ và tên và Lớp (ví dụ: 12A1) trước khi bắt đầu!';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+      currentStudent = { name, className: cls };
+      try { localStorage.setItem(STORAGE_KEY + '_stu', JSON.stringify(currentStudent)); } catch (e) {}
+      startNewAttempt();
+    });
+
+    document.getElementById('btnToggleStats').addEventListener('click', () => {
+      const p = document.getElementById('statsPanel');
+      if (p.style.display === 'none') {
+        p.style.display = 'block';
+        renderStatsPanel();
+      } else {
+        p.style.display = 'none';
+      }
+    });
+
     document.getElementById('btnSubmitTop').addEventListener('click', gradeExam);
     document.getElementById('btnSubmitBottom').addEventListener('click', gradeExam);
-    document.getElementById('btnRetry').addEventListener('click', () => {
-      submitted = false;
-      secLeft = DATA.durationMin * 60;
-      document.getElementById('resultBanner').style.display = 'none';
-      document.getElementById('btnRetry').style.display = 'none';
-      renderExam();
-      startTimer();
-    });
+    document.getElementById('btnNewAttempt').addEventListener('click', startNewAttempt);
   });
   </script>
 </body>
@@ -529,7 +1037,7 @@ window.ExamApp = window.ExamApp || {};
   function exportOnlinePracticeHtml(profile, examSet, customQuestions, customTitle, opts) {
     const html = buildOnlinePracticeHtml(profile, examSet, customQuestions, customTitle, opts);
     const m = (profile && profile.meta) || {};
-    const prefix = customTitle && /phụ đạo/i.test(customTitle) ? 'PhieuPhuDao' : 'DeCuongOnTap_Online';
+    const prefix = customTitle && /phụ đạo/i.test(customTitle) ? 'PhieuPhuDao' : 'DeTuLuyen_ChuanMaTran';
     const fname = `${prefix}_${m.subject || 'Toan'}_Lop${m.grade || 12}.html`;
     triggerDownload(html, fname, 'text/html;charset=utf-8');
     return fname;
@@ -699,13 +1207,13 @@ window.ExamApp = window.ExamApp || {};
           <div style="font-weight:700;">ĐỀ CƯƠNG ÔN TẬP ${escHtml(String(m.examType || 'KIỂM TRA').toUpperCase())}</div>
           <div style="font-weight:700;">NĂM HỌC ${escHtml(m.schoolYear || '2025 – 2026')}</div>
           <div style="font-weight:700;">Môn: ${escHtml(subjUpper)} – Lớp ${m.grade || 12}</div>
-          <div style="font-style:italic;font-size:11pt;">Cấu trúc: ${totalQ} câu (tương tự đề kiểm tra ${m.duration || 45} phút)</div>
+          <div style="font-style:italic;font-size:11pt;">Số lượng: ${totalQ} câu ôn tập theo Ma trận đề kiểm tra</div>
         </td>
       </tr>
     </table>
     <div style="margin:6px 0 10px;font-size:12pt;">Họ và tên học sinh: ........................................................................ Lớp: ......................</div>
     ${topicsHtml}
-    <h3 class="sec-title">${topics.length > 0 ? 'PHẦN B. ' : ''}HỆ THỐNG CÂU HỎI ÔN TẬP (SỐ LƯỢNG TƯƠNG TỰ ĐỀ KIỂM TRA)</h3>
+    <h3 class="sec-title">${topics.length > 0 ? 'PHẦN B. ' : ''}HỆ THỐNG CÂU HỎI ÔN TẬP (${totalQ} CÂU)</h3>
     ${mcqHtml}${tfHtml}${shortHtml}${essayHtml}
     <div style="text-align:center;font-weight:700;margin-top:16px;">---------- HẾT ----------</div>
     ${keySectionHtml}
@@ -767,9 +1275,28 @@ window.ExamApp = window.ExamApp || {};
     return fname;
   }
 
+  function exportStudentPracticeStatsCsv(profile, logs, filterClass) {
+    const sum = summarizeStudentPracticeLogs(logs, filterClass);
+    const rows = [
+      ['STT', 'HoTen', 'Lop', 'SoLanLamBai', 'DiemGanNhat', 'DiemCaoNhat', 'DiemTrungBinh', 'ChiTietCacLan']
+    ];
+    sum.students.forEach((st, idx) => {
+      const hist = st.attempts.map((a, i) => `L${i + 1}:${a.score.toFixed(2)}`).join('; ');
+      rows.push([idx + 1, st.name, st.className, st.attemptCount, st.latestScore.toFixed(2), st.bestScore.toFixed(2), st.avgScore.toFixed(2), hist]);
+    });
+    const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+    const m = (profile && profile.meta) || {};
+    const fname = `ThongKe_TuLuyen_${m.subject || 'Toan'}_Lop${m.grade || 12}.csv`;
+    triggerDownload(csv, fname, 'text/csv;charset=utf-8');
+    return fname;
+  }
+
   ExamApp.PracticeExport = {
     buildStudyGuideTopics,
     buildStudyGuideQuestions,
+    parseStudentPracticeLogs,
+    summarizeStudentPracticeLogs,
+    exportStudentPracticeStatsCsv,
     buildOnlinePracticeHtml,
     exportOnlinePracticeHtml,
     buildStudyGuidePrintHtml,
