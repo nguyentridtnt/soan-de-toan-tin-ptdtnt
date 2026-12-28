@@ -534,8 +534,10 @@ window.ExamApp = window.ExamApp || {};
   .side-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
   .side-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
   .side-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .side-dot.part { background: #fef3c7; border-color: #d97706; color: #b45309; }
   .side-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
   .side-dot.cur.ok { background: #16a34a; color: #fff; box-shadow: 0 0 0 2.5px #15803d; }
+  .side-dot.cur.part { background: #d97706; color: #fff; box-shadow: 0 0 0 2.5px #b45309; }
   .side-dot.cur.bad { background: #dc2626; color: #fff; box-shadow: 0 0 0 2.5px #b91c1c; }
   .side-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #475569; margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
   .leg-i { display: inline-flex; align-items: center; gap: 4px; }
@@ -561,9 +563,15 @@ window.ExamApp = window.ExamApp || {};
   /* Thẻ câu hỏi tối ưu hiển thị từng câu trên điện thoại */
   .q-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(15,23,42,0.06); margin-bottom: 12px; }
   .q-card.is-ok { border-color: #4ade80; box-shadow: 0 2px 10px rgba(22,163,74,0.1); }
+  .q-card.is-part { border-color: #fbbf24; box-shadow: 0 2px 10px rgba(217,119,6,0.1); }
   .q-card.is-wrong { border-color: #f87171; box-shadow: 0 2px 10px rgba(220,38,38,0.1); }
   .q-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #475569; }
   .q-part-badge { font-weight: 700; color: #1e40af; background: #eff6ff; padding: 3px 9px; border-radius: 999px; }
+  .q-score { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+  .q-score.ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  .q-score.part { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+  .q-score.bad { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+  .q-score.essay { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
   .q-stem { font-size: 16px; line-height: 1.65; color: #0f172a; margin-bottom: 14px; overflow-x: auto; }
   .q-stem .katex-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
   .visual { text-align: center; margin: 10px 0 14px; }
@@ -587,13 +595,16 @@ window.ExamApp = window.ExamApp || {};
   .tf-row { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 9px; background: #f8fafc; }
   @media (min-width: 640px) { .tf-row { flex-direction: row; align-items: center; justify-content: space-between; } }
   .tf-text { flex: 1; font-size: 15px; line-height: 1.55; overflow-x: auto; }
-  .tf-btns { display: inline-flex; gap: 8px; flex-shrink: 0; }
+  .tf-btns { display: inline-flex; gap: 8px; flex-shrink: 0; align-items: center; flex-wrap: wrap; }
   .tf-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; padding: 7px 14px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff; font-weight: 700; font-size: 13.5px; cursor: pointer; color: #334155; }
   .tf-pill input { position: absolute; opacity: 0; pointer-events: none; }
   .tf-pill.sel-true { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
   .tf-pill.sel-false { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
   .tf-row.tf-ok { border-color: #86efac; background: #f0fdf4; }
   .tf-row.tf-bad { border-color: #fca5a5; background: #fef2f2; }
+  .tf-key-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .tf-key-tag.ok { background: #dcfce7; color: #15803d; }
+  .tf-key-tag.bad { background: #fee2e2; color: #b91c1c; }
 
   /* Trả lời ngắn & Tự luận */
   .sh-inp { width: 100%; max-width: 340px; padding: 12px 14px; border: 1.5px solid #94a3b8; border-radius: 11px; font-size: 16px; font-weight: 700; outline: none; }
@@ -601,7 +612,28 @@ window.ExamApp = window.ExamApp || {};
   .essay-ta { width: 100%; min-height: 100px; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 11px; font-family: inherit; font-size: 15px; line-height: 1.55; outline: none; }
   .essay-ta:focus { border-color: #2563eb; }
 
-  .sol-box { margin-top: 14px; padding: 12px 14px; background: #ecfdf5; border-left: 4px solid #16a34a; border-radius: 10px; font-size: 14.5px; line-height: 1.6; overflow-x: auto; }
+  .sol-box { margin-top: 14px; padding: 12px 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 10px; font-size: 14.5px; line-height: 1.6; overflow-x: auto; }
+  .sol-box.is-wrong { background: #fff7ed; border-color: #fed7aa; border-left-color: #ea580c; }
+  .sol-cmp { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed rgba(15,23,42,0.12); }
+  .sol-title { font-size: 13px; font-weight: 800; color: #0f294a; margin-bottom: 4px; }
+  .part-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin: 10px 0 12px; }
+  .ps-chip { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 7px 10px; font-size: 12.5px; line-height: 1.4; }
+  .ps-chip strong { display: block; font-size: 14px; color: #fef08a; }
+  .detail-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 15px 16px; margin-top: 12px; box-shadow: 0 2px 10px rgba(15,23,42,0.05); }
+  .detail-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+  .df-btn { padding: 6px 11px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .df-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .detail-part-hd { font-size: 12px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.02em; margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 1px dashed #cbd5e1; }
+  .detail-row { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: #f8fafc; }
+  .detail-row.ok { border-left: 4px solid #16a34a; background: #f0fdf4; }
+  .detail-row.part { border-left: 4px solid #d97706; background: #fffbeb; }
+  .detail-row.bad { border-left: 4px solid #dc2626; background: #fef2f2; }
+  .detail-row.essay { border-left: 4px solid #0284c7; background: #f0f9ff; }
+  .dr-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .dr-ans { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #1e293b; margin-top: 6px; }
+  .dr-det { margin-top: 7px; font-size: 13.5px; }
+  .dr-det summary { cursor: pointer; font-weight: 700; color: #1d4ed8; user-select: none; }
+  .dr-det-body { margin-top: 8px; padding: 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 9px; line-height: 1.6; overflow-x: auto; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px; border-radius: 11px; border: none; font-weight: 700; font-size: 14px; cursor: pointer; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-primary { background: #1d4ed8; color: #fff; }
@@ -627,6 +659,7 @@ window.ExamApp = window.ExamApp || {};
   .q-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
   .q-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
   .q-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .q-dot.part { background: #fef3c7; border-color: #d97706; color: #b45309; }
   .q-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
 
   .result-banner { display: none; padding: 16px; border-radius: 14px; background: linear-gradient(135deg, #0b2239, #15803d); color: #fff; margin-bottom: 12px; }
@@ -682,6 +715,7 @@ window.ExamApp = window.ExamApp || {};
         <div class="exam-main">
           <div class="result-banner" id="resultBanner"></div>
           <div id="examRoot"></div>
+          <div id="detailPanel" style="display:none;"></div>
         </div>
         <aside class="side-nav" id="qSideNav" aria-label="Thứ tự câu hỏi theo từng phần"></aside>
       </div>
@@ -724,9 +758,17 @@ window.ExamApp = window.ExamApp || {};
   let currentStudent = { name: '', className: '' };
   let currentExamCode = '1001';
   let submitted = false;
+  let lastSubmitRec = null;
+  let detailFilter = 'all';
+  let detailExpanded = true;
   let secLeft = DATA.durationMin * 60;
   let timerId = null;
   let statsFilterClass = 'all';
+
+  function fmtPt(v) {
+    const n = Math.round((Number(v) || 0) * 100) / 100;
+    return String(n).replace('.', ',');
+  }
 
   function esc(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -974,6 +1016,75 @@ window.ExamApp = window.ExamApp || {};
     return null;
   }
 
+  function evaluateItem(item) {
+    const q = item.q;
+    const max = Number(item.pts) || 0;
+    if (item.type === 'mcq') {
+      const chosen = String(userAnswers.mcq[item.subIdx] || '').trim().toUpperCase();
+      const ans = String(q.answer || '').trim().toUpperCase();
+      const ok = Boolean(chosen) && chosen === ans;
+      return {
+        earned: ok ? max : 0,
+        max,
+        status: ok ? 'ok' : 'bad',
+        skipped: !chosen,
+        userText: chosen ? 'Chọn ' + chosen : 'Chưa chọn',
+        ansText: ans,
+        badgeText: ok ? '✅ +' + fmtPt(max) + ' / ' + fmtPt(max) + 'đ' : '❌ 0 / ' + fmtPt(max) + 'đ'
+      };
+    }
+    if (item.type === 'tf') {
+      const subLetters = ['a', 'b', 'c', 'd'];
+      const cur = userAnswers.tf[item.subIdx] || {};
+      const items = q.tfItems || [];
+      const tfScale = DATA.tfScoringMode === 'per_item' ? [0, 0.25, 0.5, 0.75, 1.0] : [0, 0.1, 0.25, 0.5, 1.0];
+      let rightSub = 0;
+      let answeredAny = false;
+      items.forEach((it, si) => {
+        if (cur[si] === 'true' || cur[si] === 'false') answeredAny = true;
+        if (cur[si] === String(Boolean(it.correct))) rightSub++;
+      });
+      const earned = Math.round(max * (tfScale[rightSub] || 0) * 1000) / 1000;
+      const status = rightSub === items.length && items.length > 0 ? 'ok' : (rightSub > 0 ? 'part' : 'bad');
+      const userText = items.map((_, si) => subLetters[si] + ') ' + (cur[si] === 'true' ? 'Đ' : (cur[si] === 'false' ? 'S' : '—'))).join(' · ');
+      const ansText = items.map((it, si) => subLetters[si] + ') ' + (it.correct ? 'Đúng' : 'Sai')).join(' · ');
+      const icon = status === 'ok' ? '✅' : (status === 'part' ? '🟡' : '❌');
+      return {
+        earned,
+        max,
+        status,
+        skipped: !answeredAny,
+        rightSub,
+        totalSub: items.length,
+        userText: answeredAny ? userText : 'Chưa chọn',
+        ansText,
+        badgeText: icon + ' +' + fmtPt(earned) + ' / ' + fmtPt(max) + 'đ (' + rightSub + '/' + items.length + ' ý)'
+      };
+    }
+    if (item.type === 'short') {
+      const raw = String(userAnswers.short[item.subIdx] || '').trim();
+      const ok = normNum(raw) !== '' && normNum(raw) === normNum(q.answer);
+      return {
+        earned: ok ? max : 0,
+        max,
+        status: ok ? 'ok' : 'bad',
+        skipped: !raw,
+        userText: raw || 'Chưa nhập',
+        ansText: String(q.answerDisplay || q.answer || ''),
+        badgeText: ok ? '✅ +' + fmtPt(max) + ' / ' + fmtPt(max) + 'đ' : '❌ 0 / ' + fmtPt(max) + 'đ'
+      };
+    }
+    return {
+      earned: null,
+      max,
+      status: 'essay',
+      skipped: !String(userAnswers.essay[item.subIdx] || '').trim(),
+      userText: String(userAnswers.essay[item.subIdx] || '').trim() ? 'Đã ghi nháp' : 'Chưa ghi',
+      ansText: 'Xem hướng dẫn chấm',
+      badgeText: '📝 Tự luận (' + fmtPt(max) + 'đ)'
+    };
+  }
+
   function countAnswered() {
     return flatList.filter(isItemAnswered).length;
   }
@@ -1021,6 +1132,7 @@ window.ExamApp = window.ExamApp || {};
       { key: 'short', title: 'Phần III – Trả lời ngắn' },
       { key: 'essay', title: 'Phần IV – Tự luận' }
     ];
+    let hasPart = false;
     let partsHtml = '';
     groups.forEach(g => {
       const items = flatList.filter(it => it.type === g.key);
@@ -1029,9 +1141,10 @@ window.ExamApp = window.ExamApp || {};
         + items.map(it => {
           let cls = 'side-dot';
           if (submitted) {
-            const c = isItemCorrect(it);
-            if (c === true) cls += ' ok';
-            else if (c === false) cls += ' bad';
+            const ev = evaluateItem(it);
+            if (ev.status === 'ok') cls += ' ok';
+            else if (ev.status === 'part') { cls += ' part'; hasPart = true; }
+            else if (ev.status === 'bad') cls += ' bad';
             else if (isItemAnswered(it)) cls += ' done';
           } else if (isItemAnswered(it)) {
             cls += ' done';
@@ -1041,10 +1154,17 @@ window.ExamApp = window.ExamApp || {};
         }).join('') + '</div>';
     });
     const legHtml = submitted
-      ? '<div class="side-legend"><span class="leg-i"><span class="leg-sw" style="background:#dcfce7;border-color:#16a34a;"></span>Đúng</span><span class="leg-i"><span class="leg-sw" style="background:#fee2e2;border-color:#dc2626;"></span>Sai</span><span class="leg-i"><span class="leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span></div>'
+      ? '<div class="side-legend"><span class="leg-i"><span class="leg-sw" style="background:#dcfce7;border-color:#16a34a;"></span>Đúng</span>'
+        + (hasPart ? '<span class="leg-i"><span class="leg-sw" style="background:#fef3c7;border-color:#d97706;"></span>1 phần</span>' : '')
+        + '<span class="leg-i"><span class="leg-sw" style="background:#fee2e2;border-color:#dc2626;"></span>Sai</span><span class="leg-i"><span class="leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span></div>'
       : '<div class="side-legend"><span class="leg-i"><span class="leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span><span class="leg-i"><span class="leg-sw" style="background:#dbeafe;border-color:#3b82f6;"></span>Đã làm</span><span class="leg-i"><span class="leg-sw" style="background:#f8fafc;"></span>Chưa làm</span></div>';
 
-    side.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="font-size:13.5px;color:#0f294a;">📋 Thứ tự câu hỏi</strong><span style="font-size:12px;font-weight:700;color:#1d4ed8;">' + done + '/' + flatList.length + '</span></div>'
+    const sideScoreHtml = submitted && lastSubmitRec
+      ? '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:7px 10px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;"><span style="font-weight:700;color:#166534;">🎯 Điểm đạt được</span><strong style="font-size:14.5px;color:#15803d;">' + lastSubmitRec.score.toFixed(2).replace('.', ',') + ' / ' + lastSubmitRec.maxScore.toFixed(2).replace('.', ',') + '</strong></div>'
+      : '';
+
+    side.innerHTML = sideScoreHtml
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="font-size:13.5px;color:#0f294a;">📋 Thứ tự câu hỏi</strong><span style="font-size:12px;font-weight:700;color:#1d4ed8;">' + done + '/' + flatList.length + '</span></div>'
       + partsHtml + legHtml
       + '<div style="margin-top:10px;">'
       + (submitted
@@ -1062,9 +1182,9 @@ window.ExamApp = window.ExamApp || {};
 
   function buildQuestionCardHtml(item) {
     const q = item.q;
-    const corr = isItemCorrect(item);
-    const statusCls = corr === true ? ' is-ok' : (corr === false ? ' is-wrong' : '');
-    const ptsText = String(item.pts).replace('.', ',') + 'đ';
+    const ev = submitted ? evaluateItem(item) : null;
+    const statusCls = ev ? (ev.status === 'ok' ? ' is-ok' : (ev.status === 'part' ? ' is-part' : (ev.status === 'bad' ? ' is-wrong' : ''))) : '';
+    const ptsText = fmtPt(item.pts) + 'đ';
     let bodyHtml = '';
 
     if (item.type === 'mcq') {
@@ -1085,9 +1205,12 @@ window.ExamApp = window.ExamApp || {};
           + '<span class="opt-body">' + renderMath((q.options || [])[oi] || '') + '</span>'
           + '</label>';
       }).join('') + '</div>';
-      if (submitted) {
-        bodyHtml += '<div class="sol-box"><strong>' + (corr ? '✅ Chính xác!' : '❌ Đáp án đúng: ' + esc(ans)) + '</strong>'
-          + (q.solution ? '<div style="margin-top:6px;">' + renderMath(q.solution) + '</div>' : '') + '</div>';
+      if (submitted && ev) {
+        const ai = letters.indexOf(ans);
+        const ansBody = ai >= 0 && q.options && q.options[ai] ? ' — ' + renderMath(q.options[ai]) : '';
+        bodyHtml += '<div class="sol-box' + (ev.status === 'bad' ? ' is-wrong' : '') + '">'
+          + '<div class="sol-cmp"><span><strong>Bài làm của em:</strong> ' + esc(ev.userText) + '</span><span><strong>Đáp án đúng:</strong> <strong style="color:#15803d;">' + esc(ans) + '</strong>' + ansBody + '</span><span><strong>Điểm câu:</strong> ' + esc(ev.badgeText) + '</span></div>'
+          + '<div class="sol-title">💡 Lời giải chi tiết:</div><div>' + (q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Câu hỏi này chưa nhập lời giải chi tiết — học sinh đối chiếu phương án đúng ở trên.</em>') + '</div></div>';
       }
     } else if (item.type === 'tf') {
       const subLetters = ['a', 'b', 'c', 'd'];
@@ -1095,36 +1218,44 @@ window.ExamApp = window.ExamApp || {};
       bodyHtml = (q.tfItems || []).map((it, si) => {
         const picked = curAns[si] || '';
         const rightVal = String(Boolean(it.correct));
-        const rowCls = submitted ? (picked === rightVal ? 'tf-row tf-ok' : 'tf-row tf-bad') : 'tf-row';
+        const isSubOk = picked === rightVal;
+        const rowCls = submitted ? (isSubOk ? 'tf-row tf-ok' : 'tf-row tf-bad') : 'tf-row';
+        const keyBadge = submitted ? '<span class="tf-key-tag ' + (isSubOk ? 'ok' : 'bad') + '">' + (isSubOk ? '✓ Đúng' : '✗ Đáp án: ' + (it.correct ? 'Đúng' : 'Sai')) + '</span>' : '';
         return '<div class="' + rowCls + '">'
           + '<div class="tf-text"><strong>' + subLetters[si] + ')</strong> ' + renderMath(it.text) + '</div>'
           + '<div class="tf-btns">'
           + '<label class="tf-pill' + (picked === 'true' ? ' sel-true' : '') + '" data-tf-idx="' + item.subIdx + '" data-tf-sub="' + si + '" data-tf-val="true"><input type="radio" name="tf_' + item.subIdx + '_' + si + '" value="true"' + (picked === 'true' ? ' checked' : '') + (submitted ? ' disabled' : '') + '>Đúng</label>'
           + '<label class="tf-pill' + (picked === 'false' ? ' sel-false' : '') + '" data-tf-idx="' + item.subIdx + '" data-tf-sub="' + si + '" data-tf-val="false"><input type="radio" name="tf_' + item.subIdx + '_' + si + '" value="false"' + (picked === 'false' ? ' checked' : '') + (submitted ? ' disabled' : '') + '>Sai</label>'
+          + keyBadge
           + '</div></div>';
       }).join('');
-      if (submitted) {
-        bodyHtml += '<div class="sol-box"><strong>Đáp án chuẩn:</strong> '
-          + (q.tfItems || []).map((it, si) => subLetters[si] + ') ' + (it.correct ? 'Đúng' : 'Sai')).join(' · ')
-          + (q.solution ? '<div style="margin-top:6px;">' + renderMath(q.solution) + '</div>' : '') + '</div>';
+      if (submitted && ev) {
+        bodyHtml += '<div class="sol-box' + (ev.status !== 'ok' ? ' is-wrong' : '') + '">'
+          + '<div class="sol-cmp"><span><strong>Bài làm của em:</strong> ' + esc(ev.userText) + '</span><span><strong>Đáp án chuẩn:</strong> <strong style="color:#15803d;">' + esc(ev.ansText) + '</strong></span><span><strong>Điểm câu:</strong> ' + esc(ev.badgeText) + '</span></div>'
+          + '<div class="sol-title">💡 Lời giải chi tiết:</div><div>' + (q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Xem đối chiếu Đúng/Sai từng ý a, b, c, d ở trên.</em>') + '</div></div>';
       }
     } else if (item.type === 'short') {
       const curVal = userAnswers.short[item.subIdx] || '';
       bodyHtml = '<div><input type="text" inputmode="decimal" class="sh-inp" id="inp_short_' + item.subIdx + '" data-short-idx="' + item.subIdx + '" value="' + esc(curVal) + '"' + (submitted ? ' disabled' : '') + ' placeholder="Nhập đáp số (VD: 12,5 hoặc -3)"></div>';
-      if (submitted) {
-        bodyHtml += '<div class="sol-box"><strong>' + (corr ? '✅ Chính xác!' : '❌ Đáp số chuẩn:') + '</strong> ' + renderMath(q.answerDisplay || q.answer)
-          + (q.solution ? '<div style="margin-top:6px;">' + renderMath(q.solution) + '</div>' : '') + '</div>';
+      if (submitted && ev) {
+        bodyHtml += '<div class="sol-box' + (ev.status === 'bad' ? ' is-wrong' : '') + '">'
+          + '<div class="sol-cmp"><span><strong>Em đã nhập:</strong> ' + esc(ev.userText) + '</span><span><strong>Đáp số chuẩn:</strong> <strong style="color:#15803d;">' + renderMath(q.answerDisplay || q.answer) + '</strong></span><span><strong>Điểm câu:</strong> ' + esc(ev.badgeText) + '</span></div>'
+          + '<div class="sol-title">💡 Lời giải chi tiết:</div><div>' + (q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Học sinh đối chiếu đáp số chuẩn ở trên.</em>') + '</div></div>';
       }
     } else if (item.type === 'essay') {
       const curVal = userAnswers.essay[item.subIdx] || '';
       bodyHtml = '<textarea class="essay-ta" id="inp_essay_' + item.subIdx + '" data-essay-idx="' + item.subIdx + '"' + (submitted ? ' disabled' : '') + ' placeholder="Ghi nháp ý chính bài làm tự luận...">' + esc(curVal) + '</textarea>';
       if (submitted) {
-        bodyHtml += '<div class="sol-box"><strong>Hướng dẫn chấm / Lời giải:</strong><div style="margin-top:6px;">' + renderMath(q.solution || 'Xem biểu điểm chi tiết.') + '</div></div>';
+        bodyHtml += '<div class="sol-box"><div class="sol-title">📝 Hướng dẫn chấm &amp; Lời giải chi tiết (' + ptsText + '):</div><div>' + renderMath(q.solution || 'Xem biểu điểm chi tiết.') + '</div></div>';
       }
     }
 
+    const scorePillHtml = submitted && ev
+      ? '<span class="q-score ' + ev.status + '">' + esc(ev.badgeText) + '</span>'
+      : '<span><strong>' + esc(item.qNumLabel) + '</strong> (' + (item.idx + 1) + '/' + flatList.length + ') · ' + ptsText + '</span>';
+
     return '<div class="q-card' + statusCls + '" id="' + item.type + '_' + item.subIdx + '">'
-      + '<div class="q-meta"><span class="q-part-badge">' + esc(item.partLabel) + '</span><span><strong>' + esc(item.qNumLabel) + '</strong> (' + (item.idx + 1) + '/' + flatList.length + ') · ' + ptsText + '</span></div>'
+      + '<div class="q-meta"><span class="q-part-badge">' + esc(item.partLabel) + '</span>' + scorePillHtml + '</div>'
       + '<div class="q-stem"><strong>' + esc(item.qNumLabel) + '.</strong> ' + renderMath(q.content) + '</div>'
       + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
       + bodyHtml
@@ -1230,9 +1361,10 @@ window.ExamApp = window.ExamApp || {};
         + items.map(it => {
           let cls = 'q-dot';
           if (submitted) {
-            const c = isItemCorrect(it);
-            if (c === true) cls += ' ok';
-            else if (c === false) cls += ' bad';
+            const ev = evaluateItem(it);
+            if (ev.status === 'ok') cls += ' ok';
+            else if (ev.status === 'part') cls += ' part';
+            else if (ev.status === 'bad') cls += ' bad';
             else if (isItemAnswered(it)) cls += ' done';
           } else if (isItemAnswered(it)) {
             cls += ' done';
@@ -1352,6 +1484,108 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  function jumpToNextWrong() {
+    if (!submitted || flatList.length === 0) return;
+    const wrongIdxs = flatList.filter(it => {
+      const st = evaluateItem(it).status;
+      return st === 'bad' || st === 'part';
+    }).map(it => it.idx);
+    if (wrongIdxs.length === 0) return;
+    const next = wrongIdxs.find(i => i > currentIdx);
+    goToQuestion(next !== undefined ? next : wrongIdxs[0]);
+  }
+
+  function renderDetailReviewPanel() {
+    const panel = document.getElementById('detailPanel');
+    if (!panel) return;
+    if (!submitted || flatList.length === 0) {
+      panel.style.display = 'none';
+      panel.innerHTML = '';
+      return;
+    }
+    const evals = flatList.map(it => ({ item: it, ev: evaluateItem(it) }));
+    const cntAll = evals.length;
+    const cntWrong = evals.filter(x => x.ev.status === 'bad' || x.ev.status === 'part').length;
+    const cntOk = evals.filter(x => x.ev.status === 'ok').length;
+    const filtered = evals.filter(x => {
+      if (detailFilter === 'wrong') return x.ev.status === 'bad' || x.ev.status === 'part';
+      if (detailFilter === 'ok') return x.ev.status === 'ok';
+      return true;
+    });
+    const groups = [
+      { key: 'mcq', title: 'Phần I – Trắc nghiệm nhiều lựa chọn' },
+      { key: 'tf', title: 'Phần II – Trắc nghiệm Đúng / Sai' },
+      { key: 'short', title: 'Phần III – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần IV – Tự luận' }
+    ];
+    let rowsHtml = '';
+    if (detailExpanded) {
+      if (filtered.length === 0) {
+        rowsHtml = '<div style="padding:14px;text-align:center;color:#64748b;font-size:13.5px;background:#f8fafc;border-radius:10px;">Không có câu hỏi nào trong mục lọc này.</div>';
+      } else {
+        groups.forEach(g => {
+          const gItems = filtered.filter(x => x.item.type === g.key);
+          if (gItems.length === 0) return;
+          rowsHtml += '<div class="detail-part-hd">' + g.title + ' (' + gItems.length + ' câu)</div>';
+          rowsHtml += gItems.map(pair => {
+            const item = pair.item, ev = pair.ev, q = item.q;
+            const letters = ['A', 'B', 'C', 'D'];
+            let ansRich = esc(ev.ansText);
+            if (item.type === 'mcq') {
+              const ai = letters.indexOf(String(q.answer || '').trim().toUpperCase());
+              const optTxt = ai >= 0 && q.options && q.options[ai] ? ' (' + renderMath(q.options[ai]) + ')' : '';
+              ansRich = '<strong style="color:#15803d;">' + esc(ev.ansText) + '</strong>' + optTxt;
+            } else if (item.type === 'short') {
+              ansRich = '<strong style="color:#15803d;">' + renderMath(q.answerDisplay || q.answer) + '</strong>';
+            } else if (item.type === 'tf') {
+              ansRich = '<strong style="color:#15803d;">' + esc(ev.ansText) + '</strong>';
+            }
+            let detailInner = '<div style="margin-bottom:8px;"><strong>Đề bài:</strong> ' + renderMath(q.content) + '</div>';
+            if (q.visualHtml) detailInner += '<div style="text-align:center;margin:8px 0;">' + q.visualHtml + '</div>';
+            if (item.type === 'tf' && Array.isArray(q.tfItems)) {
+              const subL = ['a', 'b', 'c', 'd'];
+              const cur = userAnswers.tf[item.subIdx] || {};
+              detailInner += '<div style="margin:6px 0 8px;">' + q.tfItems.map((tfIt, si) => {
+                const picked = cur[si] === 'true' ? 'Đúng' : (cur[si] === 'false' ? 'Sai' : 'Chưa chọn');
+                const right = tfIt.correct ? 'Đúng' : 'Sai';
+                const ok = cur[si] === String(Boolean(tfIt.correct));
+                return '<div style="margin:3px 0;font-size:13px;"><strong>' + subL[si] + ')</strong> ' + renderMath(tfIt.text) + ' — <span style="color:' + (ok ? '#15803d' : '#dc2626') + ';font-weight:700;">Em: ' + picked + (ok ? ' ✓' : ' ✗ (Đáp án: ' + right + ')') + '</span></div>';
+              }).join('') + '</div>';
+            }
+            detailInner += '<div style="padding-top:6px;border-top:1px dashed #e2e8f0;"><strong>💡 Lời giải chi tiết:</strong><div style="margin-top:4px;">' + (q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Chưa có lời giải chi tiết — đối chiếu đáp án chuẩn ở trên.</em>') + '</div></div>';
+            return '<div class="detail-row ' + ev.status + '">'
+              + '<div class="dr-head"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><strong style="font-size:14px;color:#0f294a;">' + esc(item.qNumLabel) + '</strong><span class="q-score ' + ev.status + '">' + esc(ev.badgeText) + '</span></div>'
+              + '<button type="button" class="bar-btn" data-detail-jump="' + item.idx + '" style="font-size:12px;padding:4px 9px;">Xem thẻ câu</button></div>'
+              + '<div class="dr-ans"><span><strong>Bài làm của em:</strong> ' + esc(ev.userText) + '</span><span><strong>Đáp án đúng:</strong> ' + ansRich + '</span></div>'
+              + '<details class="dr-det"><summary>📖 Xem đề &amp; lời giải chi tiết ' + esc(item.qNumLabel) + '</summary><div class="dr-det-body">' + detailInner + '</div></details>'
+              + '</div>';
+          }).join('');
+        });
+      }
+    }
+    panel.style.display = 'block';
+    panel.innerHTML = '<div class="detail-panel">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">'
+      + '<div><strong style="font-size:15px;color:#0f294a;">📖 Chi tiết điểm &amp; Đáp án từng câu</strong><div style="font-size:12px;color:#64748b;margin-top:2px;">Bấm từng câu để xem đối chiếu bài làm, đáp án chuẩn và lời giải chi tiết.</div></div>'
+      + '<button type="button" class="bar-btn" id="btnToggleDetailExpand" style="font-size:12.5px;">' + (detailExpanded ? '▲ Thu gọn' : '▼ Mở xem tất cả') + '</button></div>'
+      + (detailExpanded
+        ? '<div class="detail-filters">'
+          + '<button type="button" class="df-btn' + (detailFilter === 'all' ? ' active' : '') + '" data-df="all">Tất cả (' + cntAll + ')</button>'
+          + '<button type="button" class="df-btn' + (detailFilter === 'wrong' ? ' active' : '') + '" data-df="wrong">❌ Sai / Chưa trọn (' + cntWrong + ')</button>'
+          + '<button type="button" class="df-btn' + (detailFilter === 'ok' ? ' active' : '') + '" data-df="ok">✅ Đúng (' + cntOk + ')</button>'
+          + '</div>' + rowsHtml
+        : '')
+      + '</div>';
+    const bExp = document.getElementById('btnToggleDetailExpand');
+    if (bExp) bExp.addEventListener('click', () => { detailExpanded = !detailExpanded; renderDetailReviewPanel(); });
+    panel.querySelectorAll('[data-df]').forEach(b => {
+      b.addEventListener('click', () => { detailFilter = b.getAttribute('data-df') || 'all'; renderDetailReviewPanel(); });
+    });
+    panel.querySelectorAll('[data-detail-jump]').forEach(b => {
+      b.addEventListener('click', () => goToQuestion(Number(b.getAttribute('data-detail-jump'))));
+    });
+  }
+
   function startNewAttempt() {
     currentAttempt = drawMatrixAttempt();
     flatList = buildFlatQuestions(currentAttempt);
@@ -1360,12 +1594,17 @@ window.ExamApp = window.ExamApp || {};
     userAnswers = { mcq: {}, tf: {}, short: {}, essay: {} };
     currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
     submitted = false;
+    lastSubmitRec = null;
+    detailFilter = 'all';
+    detailExpanded = true;
     secLeft = DATA.durationMin * 60;
     document.getElementById('startGate').style.display = 'none';
     document.getElementById('examArea').style.display = 'block';
     document.getElementById('btnSubmitTop').style.display = 'inline-flex';
     document.getElementById('btnNewTop').style.display = 'none';
     document.getElementById('resultBanner').style.display = 'none';
+    const dp = document.getElementById('detailPanel');
+    if (dp) { dp.style.display = 'none'; dp.innerHTML = ''; }
     document.getElementById('timerBox').className = 'timer-pill';
     document.getElementById('timerBox').textContent = '⏱️ ' + DATA.durationMin + ':00';
     renderExam();
@@ -1376,6 +1615,9 @@ window.ExamApp = window.ExamApp || {};
   function gradeExam() {
     if (submitted || !currentAttempt) return;
     submitted = true;
+    currentIdx = 0;
+    detailFilter = 'all';
+    detailExpanded = true;
     if (timerId) clearInterval(timerId);
     let score = 0;
     let maxAuto = 0;
@@ -1421,19 +1663,58 @@ window.ExamApp = window.ExamApp || {};
       examCode: currentExamCode,
       submittedAt: ts
     };
+    lastSubmitRec = rec;
     logs.push(rec);
     saveLogs(logs);
     const myBest = Math.max(...logs.filter(r => normCls(r.className) === currentStudent.className && String(r.name || '').trim().toLowerCase() === currentStudent.name.toLowerCase()).map(r => r.score));
     const reportLine = 'KQ|' + rec.className + '|' + rec.name + '|Lan ' + rec.attemptNo + '|' + rec.score.toFixed(2) + '/' + rec.maxScore.toFixed(2) + '|' + rec.submittedAt + '|Ma:' + rec.examCode;
+    const pct = rec.maxScore > 0 ? Math.round((rec.score / rec.maxScore) * 100) : 0;
+
+    const partDefs = [
+      { key: 'mcq', label: 'Phần I (NLC)' },
+      { key: 'tf', label: 'Phần II (Đ/S)' },
+      { key: 'short', label: 'Phần III (TLN)' },
+      { key: 'essay', label: 'Phần IV (Tự luận)' }
+    ];
+    let wrongCount = 0;
+    const partChipsHtml = partDefs.map(pd => {
+      const items = flatList.filter(it => it.type === pd.key);
+      if (items.length === 0) return '';
+      const evs = items.map(evaluateItem);
+      const okN = evs.filter(e => e.status === 'ok').length;
+      const partN = evs.filter(e => e.status === 'part').length;
+      wrongCount += evs.filter(e => e.status === 'bad' || e.status === 'part').length;
+      if (pd.key === 'essay') {
+        const totMax = items.reduce((s, it) => s + (Number(it.pts) || 0), 0);
+        return '<div class="ps-chip">' + pd.label + '<strong>' + items.length + ' câu (' + fmtPt(totMax) + 'đ)</strong><span>Tự đối chiếu lời giải</span></div>';
+      }
+      const sumEarned = evs.reduce((s, e) => s + (Number(e.earned) || 0), 0);
+      const sumMax = evs.reduce((s, e) => s + (Number(e.max) || 0), 0);
+      const subTxt = pd.key === 'tf'
+        ? 'Trọn: ' + okN + '/' + items.length + (partN > 0 ? ' · 1 phần: ' + partN : '')
+        : 'Đúng: ' + okN + '/' + items.length + ' câu';
+      return '<div class="ps-chip">' + pd.label + '<strong>' + fmtPt(sumEarned) + ' / ' + fmtPt(sumMax) + 'đ</strong><span>' + subTxt + '</span></div>';
+    }).join('');
 
     const banner = document.getElementById('resultBanner');
     banner.style.display = 'block';
-    banner.innerHTML = '<div style="font-size:20px;font-weight:800;margin-bottom:4px;">🎉 Lần ' + attemptNo + ': ' + rec.score.toFixed(2).replace('.', ',') + ' / ' + rec.maxScore.toFixed(2).replace('.', ',') + ' điểm</div>'
-      + '<div style="font-size:13px;opacity:0.95;margin-bottom:10px;"><strong>' + esc(rec.name) + '</strong> · Lớp <strong>' + esc(rec.className) + '</strong> · Đã làm <strong>' + attemptNo + ' lần</strong> · Cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong><br>NLC: ' + rightMcq + '/' + currentAttempt.mcq.length + ' · Đ/S trọn: ' + tfFull + '/' + currentAttempt.tf.length + ' · TLN: ' + rightShort + '/' + currentAttempt.short.length + '</div>'
-      + '<div style="display:flex;gap:7px;flex-wrap:wrap;">'
-      + '<button type="button" class="btn" id="btnCopyMyResult" style="background:#fff;color:#0b2239;padding:8px 12px;font-size:13px;">📋 Copy gửi Zalo GV</button>'
+    banner.innerHTML = '<div style="font-size:21px;font-weight:800;margin-bottom:4px;">🎉 Lần ' + attemptNo + ': ' + rec.score.toFixed(2).replace('.', ',') + ' / ' + rec.maxScore.toFixed(2).replace('.', ',') + ' điểm <span style="font-size:14px;font-weight:700;opacity:0.9;">(' + pct + '%)</span></div>'
+      + '<div style="font-size:13px;opacity:0.95;"><strong>' + esc(rec.name) + '</strong> · Lớp <strong>' + esc(rec.className) + '</strong> · Đã làm <strong>' + attemptNo + ' lần</strong> · Cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong></div>'
+      + (partChipsHtml ? '<div class="part-scores">' + partChipsHtml + '</div>' : '')
+      + '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">'
+      + '<button type="button" class="btn" id="btnJumpDetail" style="background:#fff;color:#0b2239;padding:8px 12px;font-size:13px;">📖 Xem đáp án chi tiết từng câu</button>'
+      + (wrongCount > 0 ? '<button type="button" class="btn" id="btnNextWrong" style="background:#fee2e2;color:#991b1b;padding:8px 12px;font-size:13px;">❌ Xem câu sai (' + wrongCount + ')</button>' : '')
+      + '<button type="button" class="btn" id="btnCopyMyResult" style="background:#dbeafe;color:#1e3a8a;padding:8px 12px;font-size:13px;">📋 Copy gửi Zalo GV</button>'
       + '<button type="button" class="btn" id="btnNewAttempt" style="background:#facc15;color:#0f172a;padding:8px 12px;font-size:13px;">🔄 Làm đề mới</button>'
       + '</div>';
+    document.getElementById('btnJumpDetail').addEventListener('click', () => {
+      detailExpanded = true;
+      renderDetailReviewPanel();
+      const p = document.getElementById('detailPanel');
+      if (p && typeof p.scrollIntoView === 'function') p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    const bWrong = document.getElementById('btnNextWrong');
+    if (bWrong) bWrong.addEventListener('click', jumpToNextWrong);
     document.getElementById('btnCopyMyResult').addEventListener('click', () => {
       copyTextSafe(reportLine, 'Đã copy kết quả! Học sinh dán gửi vào nhóm Zalo cho thầy/cô.');
     });
@@ -1443,6 +1724,7 @@ window.ExamApp = window.ExamApp || {};
     document.getElementById('btnNewTop').style.display = 'inline-flex';
     document.getElementById('qGridModal').style.display = 'none';
     renderExam();
+    renderDetailReviewPanel();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
