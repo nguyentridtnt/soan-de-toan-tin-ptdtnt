@@ -230,7 +230,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 : `Đã đọc văn bản từ PDF (${file.name}). Bấm "Phân tích nhanh" hoặc "Phân tích bằng AI".`;
             } else {
               rawTa.value = '';
-              statusEl.innerHTML = `<span style="color:#b45309;">${esc(pdfRes.reason)}</span>`;
+              const hasAiKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
+              if (hasAiKey && currentPdfBase64) {
+                const pgTxt = pdfRes && pdfRes.numPages ? ` (${pdfRes.numPages} trang)` : '';
+                statusEl.innerHTML = `<span style="color:#1d4ed8;font-weight:600;">🤖 Phát hiện PDF dạng ảnh${pgTxt} — đã có API Key AI, đang tự động đọc bằng AI OCR...</span>`;
+                const aiBtnEl = modal.querySelector('#btnImpAnalyzeAi');
+                if (aiBtnEl && !aiBtnEl.disabled) {
+                  setTimeout(() => aiBtnEl.click(), 60);
+                }
+              } else {
+                statusEl.innerHTML = `<span style="color:#b45309;">${esc(pdfRes.reason)}</span>`;
+              }
             }
           } else {
             const txt = await file.text();

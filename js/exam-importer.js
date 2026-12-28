@@ -533,8 +533,8 @@ window.ExamApp = window.ExamApp || {};
           metaProducer,
           isImageOnly: pdf.numPages > 0,
           reason: isIExamPdf
-            ? `PDF iExam (${pdf.numPages} trang) là dạng ảnh nguyên trang (không có lớp văn bản). Vui lòng dán API Key Gemini miễn phí và bật "Tự dùng AI OCR".`
-            : 'File PDF này là bản scan/ảnh (không có lớp văn bản). Vui lòng dùng nút "Phân tích chuyên sâu bằng Gemini AI".'
+            ? `PDF iExam (${pdf.numPages} trang) là dạng ảnh nguyên trang (không có lớp văn bản). Hãy dùng nút "Phân tích chuyên sâu bằng AI" để OCR tự động.`
+            : `File PDF này (${pdf.numPages} trang) là bản scan/ảnh (không có lớp văn bản). Hãy dùng nút "Phân tích chuyên sâu bằng AI" để OCR tự động.`
         };
       }
       return {

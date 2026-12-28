@@ -3368,12 +3368,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             rawText = (pdfRes && pdfRes.text) ? pdfRes.text : '';
             metaChanged = syncHeaderMetaFromText(rawText);
             const hasMathHint = ExamApp.ExamImporter.detectPdfMathTypeHint && ExamApp.ExamImporter.detectPdfMathTypeHint(rawText);
+            let shouldAutoAiOcr = false;
             if (rawText.trim().length <= 20) {
-              statusMsg = (pdfRes && pdfRes.reason) || 'PDF này là bản scan/ảnh. Thầy hãy dùng nút "Phân tích bằng AI" để OCR.';
+              const hasAiKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
+              if (hasAiKey && pdfBase64) {
+                const pgTxt = pdfRes && pdfRes.numPages ? ` (${pdfRes.numPages} trang)` : '';
+                statusMsg = `🤖 Phát hiện PDF dạng ảnh${pgTxt} — đã có API Key AI, đang tự động đọc bằng AI OCR...`;
+                shouldAutoAiOcr = true;
+              } else {
+                statusMsg = (pdfRes && pdfRes.reason) || 'PDF này là bản scan/ảnh. Thầy hãy dùng nút "Phân tích bằng AI" để OCR.';
+              }
             } else if (hasMathHint) {
               statusMsg = `Đã đọc PDF (${rawText.length} kí tự${metaChanged ? ` · Nhận diện ${selSubject === 'it' ? 'Tin học' : 'Toán'} Lớp ${selGrade}` : ''}). Phát hiện PDF có công thức MathType/hình vẽ: khuyên dùng "Phân tích bằng AI" để chuyển chuẩn 100% LaTeX & đáp án đỏ.`;
             } else {
               statusMsg = `Đã trích xuất văn bản từ PDF: ${rawText.length} kí tự${metaChanged ? ` · Tự nhận diện: ${selSubject === 'it' ? 'Tin học' : 'Toán'} Lớp ${selGrade}` : ''}.`;
+            }
+            if (shouldAutoAiOcr) {
+              rawTa.value = '';
+              modal.querySelector('#biStatusLine').textContent = statusMsg;
+              const aiBtnEl = modal.querySelector('#btnBiAnalyzeAi');
+              if (aiBtnEl && !aiBtnEl.disabled) {
+                setTimeout(() => aiBtnEl.click(), 60);
+              }
+              return;
             }
           } else {
             rawText = await file.text();
