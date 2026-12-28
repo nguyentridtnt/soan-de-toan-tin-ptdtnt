@@ -530,19 +530,14 @@ window.ExamApp = window.ExamApp || {};
       note: 'Cột Câu, Phần, Dạng câu hỏi, các cột Mã đề (Phần II định dạng Đ,S,Đ,S), và cột Điểm.'
     },
     {
-      id: 'azota',
-      name: 'Azota Offline (Nhập đáp án theo mã đề)',
-      note: 'Liệt kê Mã đề, Phần, Câu, Đáp án (Phần II định dạng Đ,S,Đ,S) và Điểm.'
-    },
-    {
       id: 'summary',
       name: 'Tổng hợp chuẩn Tổ Toán – Tin',
       note: 'Bảng tổng hợp đầy đủ tiêu đề Trường PTDTNT Tây Ninh, đối chiếu tất cả mã đề (a)Đ b)S c)Đ d)S).'
     },
     {
       id: 'all',
-      name: 'Tất cả đáp án (5 file Excel các phần mềm + Word Đáp án – .zip)',
-      note: 'Xuất trọn gói 5 file Excel (TNMaker, QM 2025, TestPro, Azota, Tổng hợp) kèm file Word Đáp án mẫu Trường trong 1 file .zip.'
+      name: 'Tất cả đáp án (4 file Excel các phần mềm + Word Đáp án – .zip)',
+      note: 'Xuất trọn gói 4 file Excel (TNMaker, QM 2025, TestPro, Tổng hợp) kèm file Word Đáp án mẫu Trường trong 1 file .zip.'
     }
   ];
 

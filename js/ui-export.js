@@ -6,6 +6,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let lastClassSize = 35;
   let lastWrongMap = {};
   let lastAnalysis = null;
+  let studyGuideMode = 'similar';
+  let studyGuideMult = 1;
+  let studyGuideIncludeSummary = true;
+  let studyGuideAiExtra = [];
 
   function parseScoresFromLines(raw) {
     const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -165,7 +169,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <strong style="color:#9a3412;">🎯 Các đơn vị kiến thức học sinh sai nhiều nhất (cần phụ đạo):</strong>
             <div class="btn-group">
               <button type="button" class="btn btn-primary btn-xs" id="btnGenRemedialHtml">🌐 Tải Phiếu phụ đạo Online (.html tự chấm)</button>
-              <button type="button" class="btn btn-soft btn-xs" id="btnGenRemedialAzota">⚡ Tải Phiếu phụ đạo chuẩn Azota (.txt)</button>
+              <button type="button" class="btn btn-soft btn-xs" id="btnGenRemedialDocx">📄 Tải Phiếu phụ đạo Word (.docx)</button>
             </div>
           </div>
           <ul style="margin:0 0 0 18px;padding:0;font-size:12.5px;line-height:1.6;color:#7c2d12;">
@@ -250,35 +254,93 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
       </div>
 
+      ${(() => {
+        const sg = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.buildStudyGuideQuestions === 'function')
+          ? ExamApp.PracticeExport.buildStudyGuideQuestions(profile, {
+              mode: studyGuideMode === 'backup' && !hasBackup ? 'similar' : studyGuideMode,
+              multiplier: studyGuideMult,
+              extraQuestions: studyGuideAiExtra
+            })
+          : { mcq: [], tf: [], short: [], essay: [], stats: { needMcq: 0, needTf: 0, needShort: 0, needEssay: 0, totalNeed: 0, totalPicked: 0, missingSlots: [], overlapOfficial: 0 } };
+        const st = sg.stats || {};
+        const effectiveMode = st.mode || 'similar';
+        const partsSummary = [
+          st.needMcq > 0 ? `NLC: ${sg.mcq.length}/${st.needMcq}` : '',
+          st.needTf > 0 ? `Đúng–Sai: ${sg.tf.length}/${st.needTf}` : '',
+          st.needShort > 0 ? `TLN: ${sg.short.length}/${st.needShort}` : '',
+          st.needEssay > 0 ? `Tự luận: ${sg.essay.length}/${st.needEssay}` : ''
+        ].filter(Boolean).join(' · ');
+        const missCnt = (st.missingSlots || []).length;
+        const statusBg = missCnt === 0 && st.totalPicked > 0 ? '#f0fdf4;border:1px solid #86efac;color:#166534;' : '#fffbeb;border:1px solid #fcd34d;color:#92400e;';
+        const overlapText = effectiveMode === 'official'
+          ? 'Đang lấy đúng bộ câu của Đề Chính thức'
+          : (st.overlapOfficial === 0 ? '0 câu trùng Đề Chính thức (an toàn, không lộ đề)' : `Trùng ${st.overlapOfficial} câu với Đề Chính thức`);
+        return `
       <div class="card" style="border-top:3px solid #0284c7;">
         <div class="card-header">
           <div>
-            <h3>2. Ôn tập Online cho học sinh PTDTNT &amp; Xuất Azota / Google Forms</h3>
-            <p class="card-subtitle">Tạo ngay đề tự luyện tập có đồng hồ đếm ngược, tự chấm điểm theo thang CV 7991 và hiện lời giải chi tiết (gửi thẳng file .html qua Zalo cho học sinh nội trú ôn buổi tối).</p>
+            <h3>2. 📚 Xuất Đề cương ôn tập cho học sinh (số lượng câu hỏi tương tự đề kiểm tra)</h3>
+            <p class="card-subtitle">Tự động lắp ghép Đề cương ôn tập khớp đúng Ma trận – Đặc tả &amp; số lượng câu hỏi của đề kiểm tra (kèm Trọng tâm kiến thức YCCĐ), ưu tiên chọn câu tương tự từ Ngân hàng để không lộ đề thi.</p>
           </div>
-          <select class="form-control" id="exportPracticeSet" style="width:auto;font-size:12.5px;">
-            <option value="official">📘 Nguồn: Đề CHÍNH THỨC</option>
-            <option value="backup" ${hasBackup ? '' : 'disabled'}>📙 Nguồn: Đề DỰ PHÒNG</option>
-          </select>
         </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;">
+          <div style="flex:1;min-width:240px;">
+            <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Nguồn câu hỏi Đề cương ôn tập</label>
+            <select class="form-control" id="exportStudyGuideMode" style="font-size:12.5px;">
+              <option value="similar" ${effectiveMode === 'similar' ? 'selected' : ''}>🎯 Câu tương tự từ Ngân hàng (tránh trùng Đề Chính thức – không lộ đề)</option>
+              <option value="backup" ${effectiveMode === 'backup' ? 'selected' : ''} ${hasBackup ? '' : 'disabled'}>📙 Dùng Đề DỰ PHÒNG (cùng Ma trận – không trùng Đề Chính thức)</option>
+              <option value="official" ${effectiveMode === 'official' ? 'selected' : ''}>📘 Dùng bộ câu Đề CHÍNH THỨC (làm đề ôn tập / đề minh họa)</option>
+            </select>
+          </div>
+          ${effectiveMode === 'similar' ? `
+          <div style="width:230px;">
+            <label style="display:block;font-size:11.5px;font-weight:700;color:#0f294a;margin-bottom:3px;">Quy mô số lượng câu hỏi</label>
+            <select class="form-control" id="exportStudyGuideMult" style="font-size:12.5px;">
+              <option value="1" ${studyGuideMult === 1 ? 'selected' : ''}>1× — Bằng đúng số câu đề kiểm tra</option>
+              <option value="2" ${studyGuideMult === 2 ? 'selected' : ''}>2× — Gấp đôi số câu để ôn kỹ</option>
+            </select>
+          </div>` : ''}
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#0f294a;cursor:pointer;margin-top:14px;">
+            <input type="checkbox" id="chkStudyGuideSummary" ${studyGuideIncludeSummary ? 'checked' : ''}>
+            Kèm PHẦN A: Trọng tâm kiến thức (YCCĐ)
+          </label>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;${statusBg}">
+          <div>
+            <strong>${missCnt === 0 && st.totalPicked > 0 ? '✅' : '⚠️'} Cấu trúc Đề cương: ${st.totalPicked}/${st.totalNeed} câu</strong>
+            ${partsSummary ? ` (${esc(partsSummary)})` : ''} · <span>${esc(overlapText)}</span>
+            ${missCnt > 0 ? `<div style="font-size:11.5px;margin-top:2px;">Ngân hàng hiện còn thiếu <strong>${missCnt}</strong> câu tương tự chưa nằm trong Đề Chính thức — bấm nút bên phải để AI sinh bổ sung hoặc chọn nguồn khác.</div>` : ''}
+          </div>
+          ${missCnt > 0 ? `<button type="button" class="btn btn-warning btn-xs" id="btnAiFillStudyGuide">✨ AI sinh bổ sung ${Math.min(8, missCnt)} câu ôn tập tương tự</button>` : ''}
+        </div>
+
         <div class="grid-3">
-          <div class="q-card" style="margin-bottom:0;">
-            <strong>🌐 Đề luyện tập Online tự chấm (.html)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">1 file duy nhất mở được trên mọi điện thoại/máy tính, có tính điểm Đúng–Sai 4 mức (0,1–0,25–0,5–1,0) &amp; hiện lời giải sau khi nộp.</p>
-            <button type="button" class="btn btn-primary btn-sm" id="exOnlinePractice">🌐 Tải Đề Online (.html)</button>
+          <div class="q-card" style="margin-bottom:0;border-color:#93c5fd;background:#f8fbff;">
+            <strong>📄 Đề cương ôn tập Word (.docx)</strong>
+            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Chuẩn hành chính Thông tư 30, công thức OMML/MathType, gồm Trọng tâm YCCĐ &amp; Bộ câu hỏi tương tự đề kiểm tra.</p>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuideDocxStudent">📄 Bản học sinh (.docx)</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideDocxKey">📘 Kèm Đáp án &amp; Lời giải</button>
+            </div>
           </div>
           <div class="q-card" style="margin-bottom:0;">
-            <strong>⚡ Đề chuẩn cú pháp Azota (.txt)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Đánh dấu sẵn đáp án đúng (<code>*A.</code>, <code>*a)</code>, <code>Đáp án:</code>) &amp; lời giải — tải lên hoặc dán trực tiếp vào Azota nhận diện tự động.</p>
-            <button type="button" class="btn btn-success btn-sm" id="exAzota">⚡ Tải file chuẩn Azota (.txt)</button>
+            <strong>🌐 Đề cương tự luyện Online (.html)</strong>
+            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">1 file duy nhất gửi Zalo cho học sinh tự ôn trên điện thoại/máy tính, có Tóm tắt trọng tâm, đồng hồ, tự chấm CV 7991 &amp; hiện lời giải.</p>
+            <button type="button" class="btn btn-success btn-sm" id="exStudyGuideHtml">🌐 Tải Đề cương Online (.html)</button>
           </div>
           <div class="q-card" style="margin-bottom:0;">
-            <strong>📊 Bảng câu hỏi Google Forms / Quizizz (.csv)</strong>
-            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Chuẩn UTF-8 (mở Excel không lỗi font tiếng Việt) sẵn sàng nhập nhanh vào Google Sheets / Forms / Quizizz.</p>
-            <button type="button" class="btn btn-outline btn-sm" id="exGoogleCsv">📊 Tải file (.csv)</button>
+            <strong>🖨️ Xem trước A4 / Xuất bảng CSV</strong>
+            <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Mở bản xem trước Đề cương chuẩn khổ A4 để in/lưu PDF (có công tắc ẩn/hiện đáp án), hoặc xuất CSV Google Forms / Quizizz.</p>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary btn-sm" id="exStudyGuidePrint">🖨️ Mở in / PDF A4</button>
+              <button type="button" class="btn btn-outline btn-sm" id="exGoogleCsv">📊 Tải (.csv)</button>
+            </div>
           </div>
         </div>
-      </div>
+      </div>`;
+      })()}
 
       <div class="card" style="border-top:3px solid #15803d;">
         <div class="card-header">
@@ -297,7 +359,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         <div class="grid-2" style="margin-bottom:12px;">
           <div class="form-group">
-            <label for="taClassScores">Danh sách điểm bài kiểm tra (dán từ Excel/Azota hoặc cách nhau bằng dấu cách / xuống dòng)</label>
+            <label for="taClassScores">Danh sách điểm bài kiểm tra (dán từ Excel hoặc cách nhau bằng dấu cách / xuống dòng)</label>
             <textarea class="form-control" id="taClassScores" rows="4" placeholder="Ví dụ: 8.5, 7.25, 6.0, 4.5, 9.0, 5.5, 3.75, 8.0...">${esc(lastScoreRaw)}</textarea>
           </div>
           <div class="form-group">
@@ -418,34 +480,154 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     });
 
-    // ===== Bind Online Practice / Azota / Google Forms events =====
-    const pracSetSel = container.querySelector('#exportPracticeSet');
-    container.querySelector('#exOnlinePractice').addEventListener('click', () => {
-      const targetSet = pracSetSel ? pracSetSel.value : 'official';
-      if (ExamApp.PracticeExport) {
-        const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, targetSet);
-        ExamApp.App.showToast(`Đã xuất Đề luyện tập Online tự chấm: ${fname} (gửi thẳng qua Zalo cho học sinh)!`, 'success');
+    // ===== Bind Study Guide (Đề cương ôn tập) events =====
+    const getCurrentStudyGuide = () => (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.buildStudyGuideQuestions === 'function')
+      ? ExamApp.PracticeExport.buildStudyGuideQuestions(profile, {
+          mode: studyGuideMode === 'backup' && !hasBackup ? 'similar' : studyGuideMode,
+          multiplier: studyGuideMult,
+          extraQuestions: studyGuideAiExtra
+        })
+      : { mcq: [], tf: [], short: [], essay: [], stats: { totalPicked: 0, missingSlots: [] } };
+
+    const sgModeSel = container.querySelector('#exportStudyGuideMode');
+    if (sgModeSel) {
+      sgModeSel.addEventListener('change', () => {
+        studyGuideMode = sgModeSel.value || 'similar';
+        render(container);
+      });
+    }
+    const sgMultSel = container.querySelector('#exportStudyGuideMult');
+    if (sgMultSel) {
+      sgMultSel.addEventListener('change', () => {
+        studyGuideMult = Number(sgMultSel.value) || 1;
+        render(container);
+      });
+    }
+    const sgSumChk = container.querySelector('#chkStudyGuideSummary');
+    if (sgSumChk) {
+      sgSumChk.addEventListener('change', () => {
+        studyGuideIncludeSummary = Boolean(sgSumChk.checked);
+      });
+    }
+
+    const btnAiFillSg = container.querySelector('#btnAiFillStudyGuide');
+    if (btnAiFillSg) {
+      btnAiFillSg.addEventListener('click', () => {
+        const sg = getCurrentStudyGuide();
+        const gaps = (sg.stats && sg.stats.missingSlots) || [];
+        if (gaps.length === 0) {
+          ExamApp.App.showToast('Đề cương ôn tập đã đủ 100% câu hỏi tương tự đề kiểm tra!', 'success');
+          return;
+        }
+        ExamApp.App.ensureAiKeyOrPrompt(async () => {
+          btnAiFillSg.disabled = true;
+          btnAiFillSg.textContent = `🤖 AI đang sinh ${Math.min(8, gaps.length)} câu ôn tập...`;
+          try {
+            const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, gaps.slice(0, 8));
+            let added = 0;
+            (generated || []).forEach((gq, gIdx) => {
+              const gap = gaps[gIdx] || {};
+              const savedQ = ExamApp.Store.upsertQuestion(Object.assign({
+                subject: profile.meta.subject,
+                grade: Number(profile.meta.grade),
+                chapterId: gap.chapterId || gq.chapterId || '',
+                unitId: gap.unitId || gq.unitId || '',
+                type: gq.type || gap.type || 'mcq',
+                level: gq.level || gap.level || 'hieu',
+                competency: gq.competency || gap.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject),
+                sourceFile: 'AI_DeCuongOnTap'
+              }, gq));
+              studyGuideAiExtra.push(savedQ);
+              added++;
+            });
+            ExamApp.App.showToast(`✅ AI đã sinh bổ sung ${added} câu hỏi ôn tập tương tự khớp Ma trận (không trùng Đề Chính thức)!`, 'success');
+            render(container);
+          } catch (err) {
+            ExamApp.App.showToast(`Lỗi AI sinh câu ôn tập: ${err.message}`, 'error');
+            btnAiFillSg.disabled = false;
+            btnAiFillSg.textContent = `✨ AI sinh bổ sung ${Math.min(8, gaps.length)} câu ôn tập tương tự`;
+          }
+        });
+      });
+    }
+
+    const exportSgDocx = async (withKey, btnEl) => {
+      const sg = getCurrentStudyGuide();
+      const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
+      if (total === 0) {
+        ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề cương ôn tập. Thầy/cô chọn nguồn câu hỏi hoặc bấm "AI sinh bổ sung".', 'warn');
+        return;
       }
-    });
-    container.querySelector('#exAzota').addEventListener('click', () => {
-      const targetSet = pracSetSel ? pracSetSel.value : 'official';
-      if (ExamApp.PracticeExport) {
-        const fname = ExamApp.PracticeExport.exportAzotaText(profile, targetSet);
-        ExamApp.App.showToast(`Đã xuất file chuẩn cú pháp Azota: ${fname}`, 'success');
+      const oldTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Đang tạo Word...'; }
+      try {
+        const fname = await ExamApp.DocxExport.exportStudyGuideDocx(profile, sg, {
+          withKey,
+          includeSummary: studyGuideIncludeSummary
+        });
+        ExamApp.App.showToast(`✅ Đã xuất Đề cương ôn tập Word (${total} câu${withKey ? ', kèm Đáp án & Lời giải' : ', bản phát học sinh'}): ${fname}`, 'success');
+      } catch (err) {
+        ExamApp.App.showToast(`Lỗi xuất Đề cương Word: ${err.message}`, 'error');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = oldTxt; }
       }
-    });
-    container.querySelector('#exGoogleCsv').addEventListener('click', () => {
-      const targetSet = pracSetSel ? pracSetSel.value : 'official';
-      if (ExamApp.PracticeExport) {
-        const fname = ExamApp.PracticeExport.exportGoogleFormsCsv(profile, targetSet);
-        ExamApp.App.showToast(`Đã xuất CSV tương thích Google Forms / Quizizz: ${fname}`, 'success');
-      }
-    });
+    };
+
+    const btnSgStudent = container.querySelector('#exStudyGuideDocxStudent');
+    if (btnSgStudent) btnSgStudent.addEventListener('click', () => exportSgDocx(false, btnSgStudent));
+    const btnSgKey = container.querySelector('#exStudyGuideDocxKey');
+    if (btnSgKey) btnSgKey.addEventListener('click', () => exportSgDocx(true, btnSgKey));
+
+    const btnSgHtml = container.querySelector('#exStudyGuideHtml');
+    if (btnSgHtml) {
+      btnSgHtml.addEventListener('click', () => {
+        const sg = getCurrentStudyGuide();
+        const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
+        if (total === 0) {
+          ExamApp.App.showToast('Chưa có câu hỏi nào để xuất Đề cương tự luyện Online.', 'warn');
+          return;
+        }
+        const subjName = ExamApp.Presets.getSubjectFullName(profile.meta.subject);
+        const title = `Đề cương ôn tập ${profile.meta.examType || ''} – ${subjName} Lớp ${profile.meta.grade}`;
+        const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', sg, title, {
+          includeSummary: studyGuideIncludeSummary
+        });
+        ExamApp.App.showToast(`✅ Đã xuất Đề cương tự luyện Online (${total} câu): ${fname} — gửi thẳng cho học sinh!`, 'success');
+      });
+    }
+
+    const btnSgPrint = container.querySelector('#exStudyGuidePrint');
+    if (btnSgPrint) {
+      btnSgPrint.addEventListener('click', () => {
+        const sg = getCurrentStudyGuide();
+        const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
+        if (total === 0) {
+          ExamApp.App.showToast('Chưa có câu hỏi nào để xem trước Đề cương ôn tập.', 'warn');
+          return;
+        }
+        const opened = ExamApp.PracticeExport.openPrintStudyGuide(profile, sg, {
+          includeSummary: studyGuideIncludeSummary,
+          withKey: false
+        });
+        ExamApp.App.showToast(opened ? `Đã mở bản Xem trước & In A4 Đề cương ôn tập (${total} câu)!` : 'Đã tải file Đề cương ôn tập A4 (.html)!', 'success');
+      });
+    }
+
+    const btnGoogleCsv = container.querySelector('#exGoogleCsv');
+    if (btnGoogleCsv) {
+      btnGoogleCsv.addEventListener('click', () => {
+        const sg = getCurrentStudyGuide();
+        if (ExamApp.PracticeExport) {
+          const fname = ExamApp.PracticeExport.exportGoogleFormsCsv(profile, 'official', sg);
+          ExamApp.App.showToast(`Đã xuất CSV Đề cương ôn tập (Google Forms / Quizizz): ${fname}`, 'success');
+        }
+      });
+    }
 
     // ===== Bind Score Analytics & Remedial Worksheet events =====
     const bindRemedialButtons = () => {
       const btnRemHtml = container.querySelector('#btnGenRemedialHtml');
-      const btnRemAzota = container.querySelector('#btnGenRemedialAzota');
+      const btnRemDocx = container.querySelector('#btnGenRemedialDocx');
       if (!lastAnalysis || !lastAnalysis.weakUnits || lastAnalysis.weakUnits.length === 0) return;
 
       const buildRemedialSet = () => {
@@ -464,33 +646,33 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
           const subjName = ExamApp.Presets.getSubjectName(profile.meta.subject);
           const title = `Phiếu bài tập phụ đạo – ${subjName} Lớp ${profile.meta.grade}`;
-          const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', qs, title);
+          const fname = ExamApp.PracticeExport.exportOnlinePracticeHtml(profile, 'official', qs, title, { includeSummary: false });
           ExamApp.App.showToast(`Đã sinh Phiếu phụ đạo (${total} câu đúng phần kiến thức yếu): ${fname}`, 'success');
         });
       }
 
-      if (btnRemAzota) {
-        btnRemAzota.addEventListener('click', () => {
+      if (btnRemDocx) {
+        btnRemDocx.addEventListener('click', async () => {
           const qs = buildRemedialSet();
           const total = qs.mcq.length + qs.tf.length + qs.short.length + qs.essay.length;
           if (total === 0) {
             ExamApp.App.showToast('Chưa có thêm câu hỏi cùng bài trong Ngân hàng để sinh phiếu phụ đạo.', 'warn');
             return;
           }
-          const header = `PHIẾU BÀI TẬP PHỤ ĐẠO – ${ExamApp.Presets.getSubjectFullName(profile.meta.subject).toUpperCase()} LỚP ${profile.meta.grade}\n\n`;
-          const bodyTxt = (ExamApp.PracticeExport && ExamApp.PracticeExport.buildAzotaText)
-            ? ExamApp.PracticeExport.buildAzotaText(profile, 'official', qs)
-            : '';
-          const blob = new Blob(['\uFEFF' + header + bodyTxt], { type: 'text/plain;charset=utf-8' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `PhieuPhuDao_Azota_${profile.meta.subject}_Lop${profile.meta.grade}.txt`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          ExamApp.App.showToast(`Đã tải Phiếu phụ đạo chuẩn Azota (${total} câu)!`, 'success');
+          btnRemDocx.disabled = true;
+          try {
+            const fname = await ExamApp.DocxExport.exportStudyGuideDocx(profile, qs, {
+              customTitle: `PHIẾU BÀI TẬP PHỤ ĐẠO – ${ExamApp.Presets.getSubjectFullName(profile.meta.subject).toUpperCase()} LỚP ${profile.meta.grade}`,
+              fileBaseTag: 'PhieuPhuDao',
+              withKey: true,
+              includeSummary: false
+            });
+            ExamApp.App.showToast(`✅ Đã tải Phiếu phụ đạo Word (${total} câu, kèm lời giải): ${fname}`, 'success');
+          } catch (err) {
+            ExamApp.App.showToast(`Lỗi xuất Phiếu phụ đạo Word: ${err.message}`, 'error');
+          } finally {
+            btnRemDocx.disabled = false;
+          }
         });
       }
     };

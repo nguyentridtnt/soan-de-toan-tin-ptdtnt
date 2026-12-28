@@ -1943,7 +1943,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <!-- Thanh kéo-thả PDF/Word siêu gọn 1 dòng (mở rộng khi bấm Tùy chọn hoặc kéo file vào) -->
         ${renderCloudStatusPanelHtml(bank)}
 
-        <!-- Thanh lọc nhanh 1 chạm kiểu Azota / Quizizz -->
+        <!-- Thanh lọc nhanh 1 chạm -->
         <div class="bank-quick-pills" id="bankQuickPills" role="tablist"></div>
 
         <!-- Hàng Tìm kiếm + 4 bộ lọc cốt lõi + Lọc nâng cao + Sắp xếp -->

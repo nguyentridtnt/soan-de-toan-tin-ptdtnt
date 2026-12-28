@@ -31,7 +31,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     export: {
       title: '5. Xuất Word / Excel & Ôn tập',
-      desc: 'Xuất trọn bộ Word (.docx) công thức chuẩn OMML/MathType, Excel chấm thi, Phiếu tô 2025, Đề Online tự chấm Zalo, Azota, Google Forms và Phân tích phổ điểm – Phụ đạo.',
+      desc: 'Xuất trọn bộ Word (.docx) công thức chuẩn OMML/MathType, Excel chấm thi, Phiếu tô 2025, Đề cương ôn tập cho học sinh (Word / HTML tự luyện / In A4) và Phân tích phổ điểm – Phụ đạo.',
       tip: 'Tất cả file tải trực tiếp về máy, sẵn sàng in ấn hoặc gửi cho học sinh.'
     },
     bank: {
@@ -329,7 +329,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnExamExportExcel: {
       title: 'Xuất file Excel bảng đáp án chấm thi',
-      desc: 'Tạo bảng tính .xlsx tổng hợp đáp án của tất cả các mã đề (tương thích phần mềm chấm trắc nghiệm TNMaker / QM / Azota).'
+      desc: 'Tạo bảng tính .xlsx tổng hợp đáp án của tất cả các mã đề (tương thích phần mềm chấm trắc nghiệm TNMaker / QM / TestPro).'
     },
     btnReAuditExam: {
       title: 'Kiểm tra lại các lỗi kỹ thuật của đề',
@@ -417,29 +417,41 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       title: 'Tải file Phiếu tô 2025 (.html)',
       desc: 'Lưu file HTML độc lập để mở in trên bất kỳ máy tính nào tại phòng photocopy mà không cần cài phần mềm.'
     },
-    exportPracticeSet: {
-      title: 'Chọn bộ đề xuất Ôn tập / Kiểm tra Online',
-      desc: 'Chọn bộ Đề chính thức hoặc Đề dự phòng để chuyển sang đề luyện tập trực tuyến cho học sinh.'
+    exportStudyGuideMode: {
+      title: 'Chọn nguồn câu hỏi Đề cương ôn tập',
+      desc: 'Mặc định tự bốc câu hỏi tương tự từ Ngân hàng khớp đúng Ma trận – Đặc tả nhưng tránh trùng Đề Chính thức (không lộ đề kiểm tra).'
     },
-    exOnlinePractice: {
-      title: 'Xuất Đề Online tự chấm (.html) gửi Zalo',
-      desc: 'Tạo 1 file HTML tự chạy (không cần mạng/tài khoản) có đồng hồ đếm ngược, tự chấm điểm đúng công thức Bộ GD&ĐT 2025 và hiện lời giải chi tiết — cực tiện cho học sinh PTDTNT tự học tối.'
+    exStudyGuideDocxStudent: {
+      title: 'Xuất Đề cương ôn tập Word (.docx) phát học sinh',
+      desc: 'Xuất file Word hoàn chỉnh chuẩn Thông tư 30 gồm phần Tóm tắt trọng tâm kiến thức (YCCĐ) và Hệ thống câu hỏi ôn tập có số lượng, cấu trúc tương tự đề kiểm tra (không kèm đáp án).'
     },
-    exAzota: {
-      title: 'Xuất file định dạng Azota (.txt)',
-      desc: 'Tạo văn bản chuẩn cú pháp Azota (kèm đáp án gạch chân/đánh dấu) để tải lên hệ thống giao bài tập Azota trong 10 giây.'
+    exStudyGuideDocxKey: {
+      title: 'Xuất Đề cương ôn tập Word (.docx) kèm Đáp án & Lời giải',
+      desc: 'Xuất trọn bộ Đề cương ôn tập kèm bảng đáp án và lời giải chi tiết công thức chuẩn OMML/MathType để giáo viên hướng dẫn ôn tập.'
+    },
+    exStudyGuideHtml: {
+      title: 'Xuất Đề cương tự luyện Online (.html) gửi học sinh',
+      desc: 'Tạo 1 file HTML tự chạy trên điện thoại/máy tính (không cần tài khoản), gồm Tóm tắt trọng tâm + Bộ câu hỏi tương tự đề kiểm tra, đồng hồ đếm ngược, tự chấm điểm theo CV 7991 và hiện lời giải chi tiết.'
+    },
+    exStudyGuidePrint: {
+      title: 'Xem trước & In / Lưu PDF A4 Đề cương ôn tập',
+      desc: 'Mở trang xem trước Đề cương ôn tập chuẩn khổ A4 để in trực tiếp hoặc lưu thành tệp PDF gửi học sinh.'
+    },
+    btnAiFillStudyGuide: {
+      title: 'AI sinh bổ sung câu hỏi Đề cương ôn tập',
+      desc: 'Khi Ngân hàng còn thiếu câu hỏi tương tự (không trùng Đề Chính thức), bấm nút này để AI tạo thêm câu ôn tập đúng Chương/Bài & Mức độ theo Ma trận.'
     },
     exGoogleCsv: {
       title: 'Xuất bảng Google Forms / Quizizz (.csv)',
-      desc: 'Xuất file CSV chuẩn UTF-8 (có BOM không lỗi tiếng Việt) để nhập nhanh vào Quizizz, Blooket hoặc Google Sheets/Forms.'
+      desc: 'Xuất file CSV chuẩn UTF-8 (có BOM không lỗi tiếng Việt) để nhập nhanh vào Quizizz hoặc Google Sheets/Forms.'
     },
     inpScoreCsv: {
       title: 'Nhập bảng điểm lớp từ file CSV/Excel',
-      desc: 'Chọn file CSV xuất từ Azota, QM hoặc sổ điểm để hệ thống tự động thống kê phổ điểm và phát hiện câu hỏi học sinh hay sai.'
+      desc: 'Chọn file CSV xuất từ Excel, QM hoặc sổ điểm để hệ thống tự động thống kê phổ điểm và phát hiện câu hỏi học sinh hay sai.'
     },
     taClassScores: {
       title: 'Dán nhanh cột điểm hoặc bảng chấm',
-      desc: 'Có thể dán trực tiếp danh sách điểm số (mỗi em 1 dòng hoặc bảng chấm từng câu) để phân tích ngay mà không cần tạo file.'
+      desc: 'Có thể dán trực tiếp danh sách điểm số (mỗi em 1 dòng hoặc từ Excel) để phân tích ngay mà không cần tạo file.'
     },
     inpClassSize: {
       title: 'Sĩ số lớp (tùy chọn)',
@@ -453,9 +465,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       title: 'Sinh Phiếu phụ đạo Online tự chấm (.html)',
       desc: 'Tự động bốc câu hỏi củng cố (ưu tiên mức Biết – Hiểu) đúng những bài học lớp làm sai nhiều nhất để gửi học sinh luyện lại.'
     },
-    btnGenRemedialAzota: {
-      title: 'Sinh Phiếu phụ đạo chuẩn Azota (.txt)',
-      desc: 'Xuất bộ câu hỏi phụ đạo theo lỗ hổng kiến thức của lớp sang file Azota để giao bài tập về nhà ngay.'
+    btnGenRemedialDocx: {
+      title: 'Xuất Phiếu bài tập phụ đạo Word (.docx)',
+      desc: 'Xuất bộ câu hỏi phụ đạo theo lỗ hổng kiến thức của lớp sang file Word chuẩn Thông tư 30 (kèm đáp án & lời giải) để in phát ngay.'
     },
     btnGoAccountFromExport: {
       title: 'Mở Tab Tài khoản & Cài đặt',
@@ -1223,14 +1235,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p>Tự động vẽ Phiếu tô khổ A4 đủ 3 phần: Phần I (A–D), Phần II (Đúng/Sai 4 ý a–d), Phần III (tô số âm/thập phân Trả lời ngắn), kèm ô SBD &amp; Mã đề khớp đúng số câu của đề đang soạn.</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Tự học PTDTNT</div>
-            <h4>Đề Online tự chấm, Azota &amp; Quizizz</h4>
-            <p><strong>Đề Online (.html)</strong> chạy trực tiếp trên điện thoại học sinh không cần tài khoản/mạng, có đồng hồ, tự chấm điểm đúng quy tắc Bộ 2025 (Đúng/Sai 0,1–0,25–0,5–1,0) và hiện lời giải. Ngoài ra có xuất <strong>Azota (.txt)</strong> và <strong>Google Forms/Quizizz (.csv)</strong>.</p>
+            <div class="guide-step-num">Ôn tập chuẩn Ma trận</div>
+            <h4>Xuất Đề cương ôn tập cho học sinh</h4>
+            <p>Tự động dựng <strong>Đề cương ôn tập</strong> có <strong>số lượng &amp; cấu trúc câu hỏi tương tự đề kiểm tra</strong> (mặc định chọn câu tương tự từ Ngân hàng, tránh trùng Đề Chính thức để không lộ đề), gồm Tóm tắt kiến thức trọng tâm (YCCĐ) + Bộ câu hỏi ôn tập + Đáp án/Lời giải. Hỗ trợ xuất <strong>Word (.docx)</strong>, <strong>Bản học sinh tự luyện (.html)</strong> và <strong>In / PDF A4</strong>.</p>
           </div>
           <div class="guide-step-card">
             <div class="guide-step-num">Sau kiểm tra</div>
             <h4>Phân tích phổ điểm → Phiếu phụ đạo</h4>
-            <p>Dán danh sách điểm lớp hoặc tải file CSV kết quả ở cuối Tab 5 → bấm <strong>Phân tích phổ điểm</strong> để xem thống kê và tự động sinh <strong>Phiếu phụ đạo</strong> (HTML tự chấm hoặc Azota) tập trung vào đúng bài học lớp yếu nhất.</p>
+            <p>Dán danh sách điểm lớp hoặc tải file CSV kết quả ở cuối Tab 5 → bấm <strong>Phân tích phổ điểm</strong> để xem thống kê và tự động sinh <strong>Phiếu phụ đạo</strong> (Word <code>.docx</code> hoặc HTML tự chấm) tập trung vào đúng bài học lớp yếu nhất.</p>
           </div>
         </div>
         <div class="guide-quick-actions">

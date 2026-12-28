@@ -267,26 +267,7 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  // 4. Chuẩn Azota Offline: Mã đề | Phần | Câu | Đáp án | Điểm
-  function buildAzotaRows(profile, variants) {
-    const w = profile.meta.weights || { mcq: 0.25, tf: 0.25, short: 0.5 };
-    const rows = [['Mã đề', 'Phần', 'Câu', 'Đáp án', 'Điểm']];
-    variants.forEach(v => {
-      const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
-        ? ExamApp.Presets.getActivePartRomans(v)
-        : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
-      v.mcq.forEach((q, i) => rows.push([String(v.code), `Phần ${partRom.mcq || 'I'} (NLC)`, `Câu ${i + 1}`, String(q.answer || ''), Number(w.mcq || 0.25)]));
-      v.tf.forEach((q, i) => rows.push([String(v.code), `Phần ${partRom.tf || 'II'} (Đ/S)`, `Câu ${i + 1}`, tfStringComma(q), Number((w.tf || 0.25) * 4)]));
-      v.short.forEach((q, i) => rows.push([String(v.code), `Phần ${partRom.short || 'III'} (TLN)`, `Câu ${i + 1}`, cleanShortAnswer(q.answer), Number(w.short || 0.5)]));
-    });
-    return {
-      sheetName: 'DapAn_Azota',
-      rows,
-      opts: { headerRowCount: 1, colWidths: [12, 18, 12, 18, 10] }
-    };
-  }
-
-  // 5. Tổng hợp chuẩn Tổ Toán – Tin
+  // 4. Tổng hợp chuẩn Tổ Toán – Tin
   function buildSummaryRows(profile, variants) {
     const m = profile.meta;
     const subjName = ExamApp.Presets.getSubjectName(m.subject);
@@ -317,7 +298,6 @@ window.ExamApp = window.ExamApp || {};
     let spec;
     if (fmtId === 'qm') spec = buildQmRows(variants);
     else if (fmtId === 'testpro') spec = buildTestProRows(profile, variants);
-    else if (fmtId === 'azota') spec = buildAzotaRows(profile, variants);
     else if (fmtId === 'summary') spec = buildSummaryRows(profile, variants);
     else spec = buildTnmakerRows(variants);
 
@@ -332,7 +312,6 @@ window.ExamApp = window.ExamApp || {};
       tnmaker: 'TNMaker',
       qm: 'QMChamThi2025',
       testpro: 'TestPro',
-      azota: 'Azota',
       summary: 'TongHopToToanTin'
     };
     const filename = `${prefix}_DapAn${setTag}_${suffixMap[fmtId] || 'Excel'}.xlsx`;

@@ -2191,6 +2191,197 @@ window.ExamApp = window.ExamApp || {};
     return res.filename;
   }
 
+  async function buildStudyGuideDocxBlob(profile, studyData, opts) {
+    const o = opts || {};
+    const m = (profile && profile.meta) || {};
+    const doc = new DocxBuilder();
+    const subjUpper = ExamApp.Presets.getSubjectUpperName(m.subject);
+    const data = studyData || { mcq: [], tf: [], short: [], essay: [] };
+    const { imgMap, inlineBbtMap } = await rasterizeQuestionImages(data);
+    const partRom = (ExamApp.Presets && ExamApp.Presets.getActivePartRomans)
+      ? ExamApp.Presets.getActivePartRomans(data)
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
+    const totalQ = (data.mcq || []).length + (data.tf || []).length + (data.short || []).length + (data.essay || []).length;
+    const guideTitle = (o.customTitle || `ĐỀ CƯƠNG ÔN TẬP ${String(m.examType || 'KIỂM TRA').toUpperCase()}`).toUpperCase();
+    const withKey = Boolean(o.withKey);
+    const includeSummary = o.includeSummary !== false;
+
+    // Header hành chính chuẩn Thông tư 30 (cơ quan cấp trên KHÔNG in đậm, trường in đậm)
+    doc.table([4700, 4900], [
+      [
+        {
+          align: 'center',
+          lines: [
+            { text: m.department || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', bold: false, sizePt: 11 },
+            { text: m.school || 'TRƯỜNG PTDTNT TỈNH TÂY NINH', bold: true, sizePt: 11 },
+            { text: withKey ? '(BẢN KÈM ĐÁP ÁN & LỜI GIẢI)' : '(TÀI LIỆU ÔN TẬP CHO HỌC SINH)', italic: true, sizePt: 10.5 }
+          ]
+        },
+        {
+          align: 'center',
+          lines: [
+            { text: guideTitle, bold: true, sizePt: 11 },
+            { text: `NĂM HỌC ${m.schoolYear || '2025 – 2026'}`, bold: true, sizePt: 11 },
+            { text: `Môn: ${subjUpper} – Lớp ${m.grade || 12}`, bold: true, sizePt: 11 },
+            { text: `Cấu trúc: ${totalQ} câu (tương tự đề kiểm tra ${m.duration || 45} phút)`, italic: true, sizePt: 10.5 }
+          ]
+        }
+      ]
+    ], { noBorder: true, sizePt: 11 });
+
+    doc.p('Họ và tên học sinh: .................................................................   Lớp: .........................', { sizePt: 11, before: 60, after: 60 });
+
+    // PHẦN A. TÓM TẮT TRỌNG TÂM ÔN TẬP (YCCĐ từ Ma trận – Đặc tả)
+    const topics = (includeSummary && ExamApp.PracticeExport && typeof ExamApp.PracticeExport.buildStudyGuideTopics === 'function')
+      ? ExamApp.PracticeExport.buildStudyGuideTopics(profile)
+      : [];
+    if (topics.length > 0) {
+      doc.p('PHẦN A. TRỌNG TÂM KIẾN THỨC & YÊU CẦU CẦN ĐẠT ÔN TẬP', { bold: true, sizePt: 12, before: 80, after: 40 });
+      topics.forEach((ch, cIdx) => {
+        doc.p(`${cIdx + 1}. ${ch.chapterName}`, { bold: true, sizePt: 11.5, before: 50, after: 20 });
+        (ch.units || []).forEach(u => {
+          doc.p(`• ${u.unitName}`, { bold: true, sizePt: 11, before: 30, after: 15, indentLeft: 180 });
+          if (u.biet) doc.richContent(u.biet, '  - Nhận biết: ', inlineBbtMap);
+          if (u.hieu) doc.richContent(u.hieu, '  - Thông hiểu: ', inlineBbtMap);
+          if (u.vd) doc.richContent(u.vd, '  - Vận dụng: ', inlineBbtMap);
+        });
+      });
+    }
+
+    // PHẦN B. HỆ THỐNG CÂU HỎI ÔN TẬP
+    doc.p(topics.length > 0 ? 'PHẦN B. HỆ THỐNG CÂU HỎI ÔN TẬP (SỐ LƯỢNG TƯƠNG TỰ ĐỀ KIỂM TRA)' : 'HỆ THỐNG CÂU HỎI ÔN TẬP', { bold: true, sizePt: 12, before: 100, after: 40 });
+
+    const emitVisual = (q) => {
+      const info = imgMap.get(q.id);
+      if (!info) return;
+      if (typeof info === 'string') doc.addImagePng(info, 300, 225);
+      else doc.addImagePng(info.dataUrl, info.maxW, info.maxH);
+    };
+
+    if ((data.mcq || []).length > 0) {
+      doc.p(`PHẦN ${partRom.mcq || 'I'}. Câu trắc nghiệm nhiều phương án lựa chọn (${data.mcq.length} câu). Mỗi câu hỏi học sinh chỉ chọn một phương án.`, { bold: true, sizePt: 12, before: 70, after: 35 });
+      data.mcq.forEach((q, idx) => {
+        doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
+        emitVisual(q);
+        const opts = (q.options || ['', '', '', '']).map(o => stripOptionPrefix(o));
+        const letters = ['A', 'B', 'C', 'D'];
+        if (opts.some(o => String(o).includes('```'))) {
+          opts.forEach((opt, oi) => doc.richContent(opt, `${letters[oi]}. `, inlineBbtMap));
+        } else {
+          doc.table([4800, 4800], [
+            [{ prefixBold: 'A. ', text: opts[0] || '', sizePt: 12 }, { prefixBold: 'B. ', text: opts[1] || '', sizePt: 12 }],
+            [{ prefixBold: 'C. ', text: opts[2] || '', sizePt: 12 }, { prefixBold: 'D. ', text: opts[3] || '', sizePt: 12 }]
+          ], { noBorder: true, sizePt: 12 });
+        }
+      });
+    }
+
+    if ((data.tf || []).length > 0) {
+      doc.p(`PHẦN ${partRom.tf || 'II'}. Câu trắc nghiệm đúng sai (${data.tf.length} câu). Trong mỗi ý a), b), c), d) ở mỗi câu, học sinh chọn đúng hoặc sai.`, { bold: true, sizePt: 12, before: 90, after: 35 });
+      data.tf.forEach((q, idx) => {
+        doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
+        emitVisual(q);
+        (q.tfItems || []).forEach((it, si) => {
+          doc.richContent(stripTfPrefix(it.text || ''), `${String.fromCharCode(97 + si)}) `, inlineBbtMap);
+        });
+      });
+    }
+
+    if ((data.short || []).length > 0) {
+      doc.p(`PHẦN ${partRom.short || 'III'}. Câu trắc nghiệm trả lời ngắn (${data.short.length} câu).`, { bold: true, sizePt: 12, before: 90, after: 35 });
+      data.short.forEach((q, idx) => {
+        doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
+        emitVisual(q);
+      });
+    }
+
+    if ((data.essay || []).length > 0) {
+      doc.p(`PHẦN ${partRom.essay || 'IV'}. Tự luận (${data.essay.length} câu).`, { bold: true, sizePt: 12, before: 90, after: 35 });
+      data.essay.forEach((q, idx) => {
+        doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
+        emitVisual(q);
+      });
+    }
+
+    // PHẦN C. ĐÁP ÁN & HƯỚNG DẪN GIẢI CHI TIẾT (khi chọn bản có đáp án)
+    if (withKey) {
+      doc.p(topics.length > 0 ? 'PHẦN C. ĐÁP ÁN & HƯỚNG DẪN GIẢI CHI TIẾT' : 'ĐÁP ÁN & HƯỚNG DẪN GIẢI CHI TIẾT', { bold: true, sizePt: 12, before: 140, after: 50, pageBreakBefore: true });
+
+      if ((data.mcq || []).length > 0) {
+        doc.p(`1. Bảng đáp án Phần ${partRom.mcq || 'I'} (Trắc nghiệm nhiều lựa chọn):`, { bold: true, sizePt: 11.5, before: 50, after: 30 });
+        const perRow = 10;
+        for (let s = 0; s < data.mcq.length; s += perRow) {
+          const chunk = data.mcq.slice(s, s + perRow);
+          const colW = Math.floor(9600 / chunk.length);
+          doc.table(
+            chunk.map(() => colW),
+            [
+              chunk.map((_, i) => ({ text: `C${s + i + 1}`, bold: true, align: 'center', sizePt: 10.5, shade: 'E2E8F0' })),
+              chunk.map(q => ({ text: String(q.answer || 'A').toUpperCase(), bold: true, align: 'center', sizePt: 11 }))
+            ],
+            { sizePt: 10.5 }
+          );
+        }
+        data.mcq.forEach((q, idx) => {
+          if (q.solution && String(q.solution).trim()) {
+            doc.richContent(q.solution, `Câu ${idx + 1} (Chọn ${String(q.answer || 'A').toUpperCase()}): `, inlineBbtMap);
+          }
+        });
+      }
+
+      if ((data.tf || []).length > 0) {
+        doc.p(`2. Đáp án & lời giải Phần ${partRom.tf || 'II'} (Đúng – Sai):`, { bold: true, sizePt: 11.5, before: 80, after: 30 });
+        data.tf.forEach((q, idx) => {
+          const keyStr = (q.tfItems || []).map((it, si) => `${String.fromCharCode(97 + si)}) ${it.correct ? 'Đúng' : 'Sai'}`).join('   ');
+          doc.p(`Câu ${idx + 1}: ${keyStr}`, { bold: true, sizePt: 11.5, before: 40, after: 15 });
+          if (q.solution && String(q.solution).trim()) {
+            doc.richContent(q.solution, 'Lời giải: ', inlineBbtMap);
+          }
+        });
+      }
+
+      if ((data.short || []).length > 0) {
+        doc.p(`3. Đáp số & lời giải Phần ${partRom.short || 'III'} (Trả lời ngắn):`, { bold: true, sizePt: 11.5, before: 80, after: 30 });
+        data.short.forEach((q, idx) => {
+          doc.richContent(String(q.answer || ''), `Câu ${idx + 1} – Đáp số: `, inlineBbtMap);
+          if (q.solution && String(q.solution).trim()) {
+            doc.richContent(q.solution, 'Lời giải: ', inlineBbtMap);
+          }
+        });
+      }
+
+      if ((data.essay || []).length > 0) {
+        doc.p(`4. Hướng dẫn chấm & lời giải Phần ${partRom.essay || 'IV'} (Tự luận):`, { bold: true, sizePt: 11.5, before: 80, after: 30 });
+        data.essay.forEach((q, idx) => {
+          doc.p(`Câu ${idx + 1}:`, { bold: true, sizePt: 11.5, before: 40, after: 15 });
+          if (Array.isArray(q.rubric) && q.rubric.length > 0) {
+            q.rubric.forEach(r => {
+              doc.richContent(`${r.step || ''} (${r.point || 0.25} điểm)`, '• ', inlineBbtMap);
+            });
+          }
+          if (q.solution && String(q.solution).trim()) {
+            doc.richContent(q.solution, 'Lời giải chi tiết: ', inlineBbtMap);
+          }
+        });
+      }
+    }
+
+    doc.p('---------- HẾT ----------', { align: 'center', bold: true, sizePt: 11.5, before: 120, after: 40 });
+    doc.setFooter(withKey ? 'Đề cương ôn tập (Kèm đáp án & lời giải)' : 'Đề cương ôn tập cho học sinh', { showPageNumber: true, estPages: 3 });
+
+    const prefix = safeFilePrefix(profile);
+    const baseTag = o.fileBaseTag || 'DeCuongOnTap';
+    const keyTag = withKey ? '_KemDapAn' : '_HocSinh';
+    const filename = `${prefix}_${baseTag}${keyTag}.docx`;
+    return { blob: doc.buildBlob(false), filename };
+  }
+
+  async function exportStudyGuideDocx(profile, studyData, opts) {
+    const res = await buildStudyGuideDocxBlob(profile, studyData, opts);
+    downloadBlob(res.blob, res.filename);
+    return res.filename;
+  }
+
   ExamApp.DocxExport = {
     PureZip,
     DocxBuilder,
@@ -2214,6 +2405,8 @@ window.ExamApp = window.ExamApp || {};
     getBankImportTemplateData,
     buildBankTemplateDocxBytes,
     exportBankTemplateDocx,
+    buildStudyGuideDocxBlob,
+    exportStudyGuideDocx,
     rasterizeQuestionImages,
     downloadBlob
   };
