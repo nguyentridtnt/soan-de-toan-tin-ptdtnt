@@ -1419,7 +1419,7 @@ window.ExamApp = window.ExamApp || {};
     if (!ExamApp.Store) return [];
     const bank = ExamApp.Store.getState().questionBank || [];
     return bank.filter(q => {
-      if (!q || q._source === 'cloud') return false;
+      if (!q || q._source === 'cloud' || q._driveSyncedAt) return false;
       const s = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
       let gr = parseInt(q.grade, 10);
       if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;

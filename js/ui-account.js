@@ -360,6 +360,31 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <button type="button" class="btn btn-soft btn-sm" id="btnAccSwitchAccount">🔄 Đổi tài khoản Gmail</button>
               <button type="button" class="btn btn-danger btn-sm" id="btnAccSignOut">🚪 Đăng xuất</button>
             </div>
+            ${(() => {
+              const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
+              if (!dst) return '';
+              return `<div style="margin-top:10px;padding:9px 11px;background:${dst.authorized ? '#f0fdf4' : '#f8fafc'};border:1px solid ${dst.authorized ? '#bbf7d0' : '#e2e8f0'};border-radius:8px;font-size:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <strong style="color:${dst.authorized ? '#15803d' : '#0f294a'};">
+                      ${dst.authorized ? '✅ Tự động cập nhật Google Drive: Đang bật' : '📁 Tự động cập nhật trực tiếp lên Google Drive'}
+                    </strong>
+                    <div style="color:#475569;margin-top:2px;">
+                      ${dst.authorized
+                        ? (dst.lastSyncInfo
+                            ? `Tệp gần nhất: <a href="${esc(dst.lastSyncInfo.webViewLink)}" target="_blank" rel="noopener">${esc(dst.lastSyncInfo.fileName)}</a> (${dst.lastSyncInfo.totalInFile} câu)`
+                            : 'Mọi câu hỏi mới / đã duyệt sẽ tự động gộp lên thư mục Dong_Gop_Tu_Giao_Vien.')
+                        : (dst.hasClientId
+                            ? 'Bấm nút bên cạnh để cấp quyền 1 lần trong phiên này.'
+                            : 'Bấm "📁 Kho Google Drive dùng chung" để dán OAuth Client ID 1 lần và bật tự động cập nhật.')}
+                    </div>
+                  </div>
+                  ${dst.authorized
+                    ? '<button type="button" class="btn btn-xs btn-outline" id="btnAccDisconnectDrive">Ngắt Drive</button>'
+                    : (dst.hasClientId ? ExamApp.DriveBank.renderGsiDriveButtonHtml('btnAccConnectDrive', 'Kết nối Google Drive') : '')}
+                </div>
+              </div>`;
+            })()}
           ` : `
             <div style="padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;color:#475569;margin-bottom:12px;line-height:1.55;">
               ${cst.isHttp
@@ -513,6 +538,30 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         } else if (ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK) {
           window.open(ExamApp.CloudBank.DRIVE_BANK.folderUrl, '_blank', 'noopener');
         }
+      });
+    }
+
+    const btnAccConnDrive = container.querySelector('#btnAccConnectDrive');
+    if (btnAccConnDrive && ExamApp.DriveBank) {
+      btnAccConnDrive.addEventListener('click', async () => {
+        btnAccConnDrive.disabled = true;
+        try {
+          await ExamApp.DriveBank.getAccessToken({ interactive: true });
+          ExamApp.App.showToast('✅ Đã kết nối Google Drive tự động! Từ giờ câu hỏi mới sẽ tự động cập nhật lên thư mục Google Drive dùng chung.', 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast('Chưa cấp quyền Google Drive: ' + (err && err.message ? err.message : err), 'warn');
+          btnAccConnDrive.disabled = false;
+        }
+      });
+    }
+
+    const btnAccDiscDrive = container.querySelector('#btnAccDisconnectDrive');
+    if (btnAccDiscDrive && ExamApp.DriveBank) {
+      btnAccDiscDrive.addEventListener('click', () => {
+        ExamApp.DriveBank.revokeAccessToken();
+        ExamApp.App.showToast('Đã ngắt phiên kết nối Google Drive tự động.', 'info');
+        render(container);
       });
     }
 

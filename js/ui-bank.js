@@ -4278,6 +4278,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
       }).catch(() => {});
     }
+    if (mods.length > 0 && ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
+      ExamApp.DriveBank.autoSyncIfAuthorized(mods, { interactive: false }).then(dRes => {
+        if (dRes && !dRes.skipped && dRes.uploaded > 0 && label) {
+          ExamApp.App.showToast(`📁 Đã tự động cập nhật +${dRes.uploaded} câu (${label}) lên Google Drive (${dRes.fileName})!`, 'success');
+        }
+      }).catch(() => {});
+    }
   }
 
   function openDuplicateReviewBankModal(onChanged, opts) {
@@ -5021,10 +5028,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const buildFooter = () => {
       const selCnt = recomputeSummary().selected;
+      const driveAutoReady = Boolean(ExamApp.DriveBank && ExamApp.DriveBank.getStatus && ExamApp.DriveBank.getStatus().hasClientId);
       return `
         <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
-        <button type="button" class="btn btn-success btn-sm" id="btnExportToDriveFromSync" ${selCnt === 0 ? 'disabled' : ''} title="Tải tệp JSON đã kiểm tra trùng & phân loại rồi mở thư mục Google Drive dùng chung để tải lên">
-          📁 Xuất JSON lên Drive (${selCnt})
+        <button type="button" class="btn btn-success btn-sm" id="btnExportToDriveFromSync" ${selCnt === 0 ? 'disabled' : ''} title="${driveAutoReady ? 'Tự động đẩy & gộp trực tiếp câu hỏi lên thư mục Google Drive dùng chung' : 'Xuất tệp JSON & mở thư mục Google Drive dùng chung (dán OAuth Client ID trong Kho Drive để đẩy tự động)'}">
+          ${driveAutoReady ? `☁️ Tự động cập nhật lên Drive (${selCnt})` : `📁 Cập nhật lên Drive (${selCnt})`}
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSharedSync" ${selCnt === 0 ? 'disabled' : ''}>
           ☁️ Xác nhận đồng bộ ${selCnt} câu lên Ngân hàng câu hỏi dùng chung
@@ -5189,10 +5197,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       const driveExpBtn = modal.querySelector('#btnExportToDriveFromSync');
       if (driveExpBtn) {
-        driveExpBtn.addEventListener('click', () => {
+        driveExpBtn.addEventListener('click', async () => {
           const chosenItems = report.items.filter(it => it.selected && it.prepared);
           if (chosenItems.length === 0) {
-            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để xuất lên Google Drive.', 'warn');
+            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để cập nhật lên Google Drive.', 'warn');
             return;
           }
           chosenItems.forEach(it => {
@@ -5205,12 +5213,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           });
           if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
-          const fname = exportQuestionsAsDriveJson(chosenItems.map(it => it.prepared), 'DongGop_NganHang');
+
+          const payloadList = chosenItems.map(it => it.prepared);
+          const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
+          if (dst && dst.hasClientId && typeof ExamApp.DriveBank.uploadQuestionsToDrive === 'function') {
+            const oldTxt = driveExpBtn.textContent;
+            driveExpBtn.disabled = true;
+            driveExpBtn.textContent = `⏳ Đang đẩy ${payloadList.length} câu lên Drive...`;
+            try {
+              const dRes = await ExamApp.DriveBank.uploadQuestionsToDrive(payloadList, { interactive: true });
+              ExamApp.App.closeModal();
+              ExamApp.App.showToast(
+                `✅ Đã tự động cập nhật +${dRes.uploaded} câu vào tệp "${dRes.fileName}" trên Google Drive (tổng ${dRes.totalInFile} câu trong tệp)!`,
+                'success'
+              );
+              if (typeof o.onSynced === 'function') o.onSynced({ uploaded: dRes.uploaded, viaDrive: true });
+              return;
+            } catch (dErr) {
+              ExamApp.App.showToast('Chưa đẩy tự động được lên Drive (' + (dErr && dErr.message ? dErr.message : dErr) + ') — hệ thống đã xuất tệp JSON dự phòng.', 'warn');
+              driveExpBtn.disabled = false;
+              driveExpBtn.textContent = oldTxt;
+            }
+          }
+
+          const fname = exportQuestionsAsDriveJson(payloadList, 'DongGop_NganHang');
           const driveCfg = ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK;
           if (driveCfg && driveCfg.contributeFolderUrl) {
             window.open(driveCfg.contributeFolderUrl, '_blank', 'noopener');
           }
-          ExamApp.App.showToast(`📁 Đã tải xuống "${fname}" (${chosenItems.length} câu). Hãy thả tệp này vào thư mục Google Drive vừa mở để chia sẻ cho mọi người!`, 'success');
+          ExamApp.App.showToast(`📁 Đã tải xuống "${fname}" (${chosenItems.length} câu) & mở thư mục Google Drive. Để lần sau tự động đẩy không cần tải tay, hãy dán OAuth Client ID trong "📁 Kho Drive"!`, 'success');
         });
       }
 
@@ -5236,15 +5267,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
           confirmBtn.disabled = true;
           confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu...`;
+          const payloadList = chosenItems.map(it => it.status === 'duplicate'
+            ? Object.assign({}, it.prepared, { _allowDuplicate: true })
+            : it.prepared);
           try {
-            const payloadList = chosenItems.map(it => it.status === 'duplicate'
-              ? Object.assign({}, it.prepared, { _allowDuplicate: true })
-              : it.prepared);
             const res = await ExamApp.CloudBank.uploadQuestions(payloadList, {
               fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
               fileType: o.fileType || 'sync',
               grade: 0
             });
+            // Đồng bộ song song lên Google Drive nếu đã cấp quyền phiên hiện tại
+            if (ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
+              ExamApp.DriveBank.autoSyncIfAuthorized(payloadList, { interactive: false }).catch(() => {});
+            }
             const totalDupSkipped = report.summary.duplicate + (res.duplicatesSkipped || 0);
             const failNote = res.failedCount > 0 ? ` · ⚠️ ${res.failedCount} câu lỗi định dạng` : '';
             ExamApp.App.closeModal();
@@ -5254,7 +5289,23 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             );
             if (typeof o.onSynced === 'function') o.onSynced(res);
           } catch (err) {
-            ExamApp.App.showToast('Lỗi đồng bộ trực tuyến — thầy/cô có thể bấm "📁 Xuất JSON lên Drive" ngay bên cạnh để cập nhật vào kho Google Drive dùng chung!', 'error');
+            // Nếu đã kết nối Google Drive tự động -> tự động chuyển sang đẩy trực tiếp lên Google Drive
+            if (ExamApp.DriveBank && ExamApp.DriveBank.hasValidAccessToken && ExamApp.DriveBank.hasValidAccessToken()) {
+              try {
+                const dRes = await ExamApp.DriveBank.uploadQuestionsToDrive(payloadList, { interactive: false });
+                ExamApp.App.closeModal();
+                ExamApp.App.showToast(
+                  `📁 Đã tự động cập nhật +${dRes.uploaded} câu trực tiếp lên Google Drive ("${dRes.fileName}")!`,
+                  'success'
+                );
+                if (typeof o.onSynced === 'function') o.onSynced({ uploaded: dRes.uploaded, viaDrive: true });
+                return;
+              } catch (dFallbackErr) {
+                console.warn('Auto Drive fallback failed:', dFallbackErr);
+              }
+            }
+            const shortErr = String(err && err.message ? err.message : err).slice(0, 140);
+            ExamApp.App.showToast(`Lỗi đồng bộ Firestore (${shortErr}) — thầy/cô bấm "📁 Xuất JSON lên Drive" ngay bên cạnh để cập nhật thẳng lên Google Drive!`, 'error');
             confirmBtn.disabled = false;
             confirmBtn.textContent = `☁️ Xác nhận đồng bộ ${chosenItems.length} câu lên Ngân hàng câu hỏi dùng chung`;
           }
@@ -5323,65 +5374,209 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       contributeFolderUrl: 'https://drive.google.com/drive/folders/1ynYlCf8eilAB7J7tT_DeCI_bW4-k6llm',
       mainDownloadUrl: 'https://drive.google.com/uc?export=download&id=1nZ8HylYQiQ-B8Hju1rmc1mQLTBrtSkqG'
     };
-    const allAllowed = (ExamApp.Store.getState().questionBank || []).filter(q => {
-      if (!q) return false;
-      const sOk = !ExamApp.Presets || !ExamApp.Presets.isSubjectAllowed || ExamApp.Presets.isSubjectAllowed(q.subject || 'math');
-      const gOk = !ExamApp.Presets || !ExamApp.Presets.isGradeAllowed || ExamApp.Presets.isGradeAllowed(q.grade || 12);
-      return sOk && gOk;
-    });
-    const unsyncedLocal = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
-      ? ExamApp.CloudBank.getUnsyncedLocalQuestions()
-      : allAllowed.filter(q => q._source !== 'cloud');
 
-    const body = `
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;color:#14532d;margin-bottom:12px;line-height:1.5;">
-        <strong>📁 ${esc(drive.folderName)}</strong><br>
-        Kho Google Drive dùng chung cho toàn trường: thầy/cô có thể <strong>tải nhanh bộ ngân hàng mới nhất (.json)</strong> về nạp vào web (tự động lọc trùng), hoặc <strong>xuất câu hỏi mới</strong> tải lên thư mục <code>Dong_Gop_Tu_Giao_Vien</code> để đồng nghiệp cùng sử dụng.
-      </div>
+    const getScopedLists = () => {
+      const allAllowed = (ExamApp.Store.getState().questionBank || []).filter(q => {
+        if (!q) return false;
+        const sOk = !ExamApp.Presets || !ExamApp.Presets.isSubjectAllowed || ExamApp.Presets.isSubjectAllowed(q.subject || 'math');
+        const gOk = !ExamApp.Presets || !ExamApp.Presets.isGradeAllowed || ExamApp.Presets.isGradeAllowed(q.grade || 12);
+        return sOk && gOk;
+      });
+      const unsyncedLocal = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
+        ? ExamApp.CloudBank.getUnsyncedLocalQuestions()
+        : allAllowed.filter(q => q._source !== 'cloud' && !q._driveSyncedAt);
+      return { allAllowed, unsyncedLocal };
+    };
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
-        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#ffffff;">
-          <div style="font-weight:700;font-size:13.5px;color:#0f294a;margin-bottom:6px;">📥 1. Tải từ Google Drive &amp; Nạp vào web</div>
-          <p style="font-size:12px;color:#475569;margin:0 0 10px 0;line-height:1.45;">
-            Tải tệp ngân hàng tổng hợp hoặc chọn tệp theo môn trên Drive, sau đó nạp trực tiếp vào web (tự động bỏ qua câu trùng).
-          </p>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            <a class="btn btn-primary btn-sm" href="${esc(drive.mainDownloadUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
-              ⬇️ Tải tệp Ngân hàng tổng hợp (.json)
-            </a>
-            <a class="btn btn-soft btn-sm" href="${esc(drive.bySubjectFolderUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
-              📚 Mở thư mục theo từng Môn trên Drive
-            </a>
-            <label class="btn btn-outline btn-sm" style="margin:0;cursor:pointer;text-align:center;">
-              📂 Chọn tệp .json vừa tải để nạp vào web
-              <input type="file" id="inpDriveModalImportJson" accept=".json" style="display:none;">
-            </label>
-          </div>
+    const buildBody = () => {
+      const { allAllowed, unsyncedLocal } = getScopedLists();
+      const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
+      const consoleUrl = (dst && dst.consoleClientsUrl) || 'https://console.cloud.google.com/auth/clients?project=inlaid-topic-ncbh2&utm_source=antigravity';
+
+      return `
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:13px;color:#14532d;margin-bottom:12px;line-height:1.5;">
+          <strong>📁 ${esc(drive.folderName)}</strong><br>
+          Kho Google Drive dùng chung cho toàn trường: kết nối 1 lần để web <strong>tự động đẩy &amp; gộp câu hỏi mới thẳng vào thư mục <code>Dong_Gop_Tu_Giao_Vien</code></strong>, đồng thời tải nhanh bản tổng hợp (.json) bất cứ lúc nào.
         </div>
 
-        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#ffffff;">
-          <div style="font-weight:700;font-size:13.5px;color:#0f294a;margin-bottom:6px;">📤 2. Đóng góp / Cập nhật lên Google Drive</div>
-          <p style="font-size:12px;color:#475569;margin:0 0 10px 0;line-height:1.45;">
-            Tự động phân loại Bài học &amp; Mức độ, xuất tệp <code>.json</code> chuẩn rồi mở ngay thư mục <code>Dong_Gop_Tu_Giao_Vien</code> để thầy/cô tải lên cho mọi người.
-          </p>
-          <div style="display:flex;flex-direction:column;gap:7px;">
-            <button type="button" class="btn btn-success btn-sm" id="btnDriveExportLocal" ${unsyncedLocal.length === 0 ? 'disabled' : ''}>
-              📦 Xuất ${unsyncedLocal.length} câu mới &amp; Mở thư mục Đóng góp
-            </button>
-            <button type="button" class="btn btn-soft btn-sm" id="btnDriveExportAll" ${allAllowed.length === 0 ? 'disabled' : ''}>
-              💾 Xuất toàn bộ ${allAllowed.length} câu của môn &amp; Mở Drive
-            </button>
-            <a class="btn btn-outline btn-sm" href="${esc(drive.folderUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
-              🔗 Mở toàn bộ thư mục Google Drive
-            </a>
+        ${dst ? `
+          <div style="border:1px solid ${dst.authorized ? '#86efac' : '#93c5fd'};background:${dst.authorized ? '#f0fdf4' : '#eff6ff'};border-radius:8px;padding:11px 12px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <strong style="font-size:13.5px;color:${dst.authorized ? '#166534' : '#1e3a8a'};">
+                ${dst.authorized ? '⚡ Tự động cập nhật trực tiếp lên Google Drive (Đã kết nối)' : '⚡ Bật Tự động cập nhật trực tiếp lên Google Drive (không cần tải/thả tay)'}
+              </strong>
+              ${dst.authorized ? '<span class="badge badge-biet">✓ Đang bật</span>' : (dst.hasClientId ? '<span class="badge badge-hieu">Chờ cấp quyền</span>' : '<span class="badge badge-type">Cần dán Client ID 1 lần</span>')}
+            </div>
+
+            ${dst.hasClientId ? `
+              <div style="font-size:12px;color:#334155;margin-bottom:8px;line-height:1.45;">
+                OAuth Client ID: <code>${esc(dst.clientId.slice(0, 22))}…${esc(dst.clientId.slice(-26))}</code>
+                · <button type="button" class="btn btn-xs btn-outline" id="btnDriveChangeClientId" style="padding:1px 6px;font-size:11px;">Đổi Client ID</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                ${dst.authorized ? `
+                  <button type="button" class="btn btn-primary btn-sm" id="btnDriveDirectUploadLocal" ${unsyncedLocal.length === 0 ? 'disabled' : ''}>
+                    ☁️ Tự động đẩy ${unsyncedLocal.length} câu mới lên Google Drive
+                  </button>
+                  <button type="button" class="btn btn-soft btn-sm" id="btnDriveDirectUploadAll" ${allAllowed.length === 0 ? 'disabled' : ''}>
+                    ☁️ Gộp toàn bộ ${allAllowed.length} câu của môn lên Drive
+                  </button>
+                  <button type="button" class="btn btn-outline btn-xs" id="btnDriveRevokeModal">Ngắt kết nối</button>
+                ` : ExamApp.DriveBank.renderGsiDriveButtonHtml('btnDriveModalGsiAuth', 'Kết nối Google Drive (Cấp quyền tự động ghi)')}
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:#334155;cursor:pointer;">
+                <input type="checkbox" id="chkDriveAutoSyncModal" ${dst.autoSyncEnabled ? 'checked' : ''}>
+                <span>Tự động cập nhật lên Google Drive mỗi khi thêm/sửa câu hỏi trong phiên làm việc này</span>
+              </label>
+              ${dst.lastSyncInfo ? `
+                <div style="margin-top:7px;font-size:12px;color:#15803d;">
+                  ✓ Đợt gần nhất: <a href="${esc(dst.lastSyncInfo.webViewLink)}" target="_blank" rel="noopener"><strong>${esc(dst.lastSyncInfo.fileName)}</strong></a>
+                  (tổng ${dst.lastSyncInfo.totalInFile} câu · mới +${dst.lastSyncInfo.added}, cập nhật ${dst.lastSyncInfo.updated})
+                </div>
+              ` : ''}
+            ` : `
+              <div style="font-size:12px;color:#334155;margin-bottom:8px;line-height:1.5;">
+                Để trình duyệt tự động đẩy tệp thẳng lên Google Drive (quyền tối thiểu <code>drive.file</code>), hãy sao chép <strong>OAuth 2.0 Web Client ID</strong> (đuôi <code>.apps.googleusercontent.com</code>) tại
+                <a href="${esc(consoleUrl)}" target="_blank" rel="noopener"><strong>Google Cloud Console → Auth Clients</strong></a> rồi dán vào ô dưới đây (chỉ cần làm 1 lần):
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <input type="text" class="form-control" id="inpDriveOauthClientId" placeholder="943512592847-xxxx.apps.googleusercontent.com" style="flex:1;min-width:220px;font-size:12.5px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveDriveClientId">💾 Lưu &amp; Bật tự động</button>
+              </div>
+            `}
+          </div>
+        ` : ''}
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
+          <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#ffffff;">
+            <div style="font-weight:700;font-size:13.5px;color:#0f294a;margin-bottom:6px;">📥 1. Tải từ Google Drive &amp; Nạp vào web</div>
+            <p style="font-size:12px;color:#475569;margin:0 0 10px 0;line-height:1.45;">
+              Tải tệp ngân hàng tổng hợp hoặc chọn tệp theo môn trên Drive, sau đó nạp trực tiếp vào web (tự động bỏ qua câu trùng).
+            </p>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <a class="btn btn-primary btn-sm" href="${esc(drive.mainDownloadUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
+                ⬇️ Tải tệp Ngân hàng tổng hợp (.json)
+              </a>
+              <a class="btn btn-soft btn-sm" href="${esc(drive.bySubjectFolderUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
+                📚 Mở thư mục theo từng Môn trên Drive
+              </a>
+              <label class="btn btn-outline btn-sm" style="margin:0;cursor:pointer;text-align:center;">
+                📂 Chọn tệp .json vừa tải để nạp vào web
+                <input type="file" id="inpDriveModalImportJson" accept=".json" style="display:none;">
+              </label>
+            </div>
+          </div>
+
+          <div style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#ffffff;">
+            <div style="font-weight:700;font-size:13.5px;color:#0f294a;margin-bottom:6px;">📤 2. Xuất tệp JSON dự phòng &amp; Mở thư mục</div>
+            <p style="font-size:12px;color:#475569;margin:0 0 10px 0;line-height:1.45;">
+              Xuất tệp <code>.json</code> đã phân loại Bài học &amp; Mức độ để lưu máy hoặc tải thủ công lên <code>Dong_Gop_Tu_Giao_Vien</code>.
+            </p>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              <button type="button" class="btn btn-success btn-sm" id="btnDriveExportLocal" ${unsyncedLocal.length === 0 ? 'disabled' : ''}>
+                📦 Xuất ${unsyncedLocal.length} câu mới &amp; Mở thư mục Đóng góp
+              </button>
+              <button type="button" class="btn btn-soft btn-sm" id="btnDriveExportAll" ${allAllowed.length === 0 ? 'disabled' : ''}>
+                💾 Xuất toàn bộ ${allAllowed.length} câu của môn &amp; Mở Drive
+              </button>
+              <a class="btn btn-outline btn-sm" href="${esc(drive.folderUrl)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;">
+                🔗 Mở toàn bộ thư mục Google Drive
+              </a>
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    };
 
     const footer = `<button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>`;
 
     const bind = (modal) => {
+      const refresh = () => {
+        modal.querySelector('#modalBody').innerHTML = buildBody();
+        bind(modal);
+      };
+
+      const btnSaveCid = modal.querySelector('#btnSaveDriveClientId');
+      if (btnSaveCid && ExamApp.DriveBank) {
+        btnSaveCid.addEventListener('click', () => {
+          const inp = modal.querySelector('#inpDriveOauthClientId');
+          const res = ExamApp.DriveBank.setClientId(inp ? inp.value : '');
+          if (!res.ok) {
+            ExamApp.App.showToast(res.message, 'error');
+            return;
+          }
+          ExamApp.App.showToast('✅ Đã lưu OAuth Client ID! Hãy bấm "Kết nối Google Drive" để cấp quyền tự động cập nhật.', 'success');
+          refresh();
+        });
+      }
+
+      const btnChangeCid = modal.querySelector('#btnDriveChangeClientId');
+      if (btnChangeCid && ExamApp.DriveBank) {
+        btnChangeCid.addEventListener('click', () => {
+          ExamApp.DriveBank.setClientId('');
+          refresh();
+        });
+      }
+
+      const btnGsiAuth = modal.querySelector('#btnDriveModalGsiAuth');
+      if (btnGsiAuth && ExamApp.DriveBank) {
+        btnGsiAuth.addEventListener('click', async () => {
+          btnGsiAuth.disabled = true;
+          try {
+            await ExamApp.DriveBank.getAccessToken({ interactive: true });
+            ExamApp.App.showToast('✅ Đã kết nối Google Drive thành công! Thầy/cô có thể tự động đẩy câu hỏi lên Drive ngay.', 'success');
+            refresh();
+            if (typeof onImported === 'function') onImported();
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi cấp quyền Google Drive: ' + (err && err.message ? err.message : err), 'error');
+            btnGsiAuth.disabled = false;
+          }
+        });
+      }
+
+      const btnRevoke = modal.querySelector('#btnDriveRevokeModal');
+      if (btnRevoke && ExamApp.DriveBank) {
+        btnRevoke.addEventListener('click', () => {
+          ExamApp.DriveBank.revokeAccessToken();
+          ExamApp.App.showToast('Đã ngắt kết nối Google Drive tự động.', 'info');
+          refresh();
+          if (typeof onImported === 'function') onImported();
+        });
+      }
+
+      const chkAuto = modal.querySelector('#chkDriveAutoSyncModal');
+      if (chkAuto && ExamApp.DriveBank) {
+        chkAuto.addEventListener('change', () => {
+          ExamApp.DriveBank.setAutoSyncEnabled(chkAuto.checked);
+        });
+      }
+
+      const runDirectDriveUpload = async (btnEl, list) => {
+        if (!list || list.length === 0 || !ExamApp.DriveBank) return;
+        const oldTxt = btnEl.textContent;
+        btnEl.disabled = true;
+        btnEl.textContent = `⏳ Đang đẩy ${list.length} câu lên Google Drive...`;
+        try {
+          const dRes = await ExamApp.DriveBank.uploadQuestionsToDrive(list, { interactive: true });
+          ExamApp.App.showToast(
+            `✅ Đã tự động cập nhật +${dRes.uploaded} câu vào tệp "${dRes.fileName}" trên Google Drive (tổng ${dRes.totalInFile} câu)!`,
+            'success'
+          );
+          refresh();
+          if (typeof onImported === 'function') onImported();
+        } catch (err) {
+          ExamApp.App.showToast('Lỗi đẩy lên Google Drive: ' + (err && err.message ? err.message : err), 'error');
+          btnEl.disabled = false;
+          btnEl.textContent = oldTxt;
+        }
+      };
+
+      const { allAllowed, unsyncedLocal } = getScopedLists();
+      const btnDirLocal = modal.querySelector('#btnDriveDirectUploadLocal');
+      if (btnDirLocal) btnDirLocal.addEventListener('click', () => runDirectDriveUpload(btnDirLocal, unsyncedLocal));
+      const btnDirAll = modal.querySelector('#btnDriveDirectUploadAll');
+      if (btnDirAll) btnDirAll.addEventListener('click', () => runDirectDriveUpload(btnDirAll, allAllowed));
+
       const inpJson = modal.querySelector('#inpDriveModalImportJson');
       if (inpJson) {
         inpJson.addEventListener('change', (e) => {
@@ -5435,7 +5630,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (btnExpAll) btnExpAll.addEventListener('click', () => handleExport(allAllowed, 'NganHang_DayDu'));
     };
 
-    ExamApp.App.openModal('📁 Kho Ngân hàng câu hỏi dùng chung (Google Drive)', body, footer, bind);
+    ExamApp.App.openModal('📁 Kho Ngân hàng câu hỏi dùng chung (Google Drive)', buildBody(), footer, bind);
   }
 
   ExamApp.UI.Bank = {
