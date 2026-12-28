@@ -15,6 +15,7 @@
   const AUTO_DRIVE_PREF_KEY = 'exam_app_drive_autosync_enabled_v1';
 
   const PROJECT_ID = 'inlaid-topic-ncbh2';
+  const DEFAULT_CLIENT_ID = '943512592847-eek9knoqt9qdeik1d8fe4a98g2o4mhnl.apps.googleusercontent.com';
   const CONSOLE_CLIENTS_URL = `https://console.cloud.google.com/auth/clients?project=${PROJECT_ID}&utm_source=antigravity`;
   const CONSOLE_AUDIENCE_URL = `https://console.cloud.google.com/auth/audience?project=${PROJECT_ID}&utm_source=antigravity`;
 
@@ -72,7 +73,7 @@
       const saved = localStorage.getItem(CLIENT_ID_STORAGE_KEY) || '';
       if (isValidClientId(saved)) return saved.trim();
     } catch (e) {}
-    return '';
+    return DEFAULT_CLIENT_ID;
   }
 
   function setClientId(rawId) {
