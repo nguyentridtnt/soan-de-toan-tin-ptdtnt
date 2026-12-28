@@ -112,7 +112,27 @@ window.ExamApp = window.ExamApp || {};
       body.student-practice-mode { margin: 0; background: #f1f5f9 !important; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }
       body.student-practice-mode .app-shell { display: none !important; }
       .sp-gate { max-width: 500px; margin: 24px auto 40px; padding: 0 14px; }
-      .sp-wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 92px; }
+      .sp-wrap { max-width: 1080px; margin: 0 auto; padding: 12px 12px 92px; }
+      .sp-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+      @media (min-width: 820px) { .sp-layout { grid-template-columns: minmax(0, 1fr) 268px; } }
+      .sp-main { min-width: 0; }
+      .sp-side-nav { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 13px 14px; box-shadow: 0 2px 10px rgba(15,23,42,0.05); }
+      @media (min-width: 820px) { .sp-side-nav { position: sticky; top: 60px; max-height: calc(100vh - 144px); overflow-y: auto; } }
+      .sp-side-part { font-size: 11.5px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.02em; margin: 10px 0 6px; padding-bottom: 3px; border-bottom: 1px dashed #dbeafe; }
+      .sp-side-part:first-child { margin-top: 0; }
+      .sp-side-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+      .sp-side-dot { height: 36px; border-radius: 9px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 13px; color: #334155; cursor: pointer; transition: all 0.12s ease; }
+      .sp-side-dot:hover { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+      .sp-side-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
+      .sp-side-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+      .sp-side-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+      .sp-side-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+      .sp-side-dot.cur.ok { background: #16a34a; color: #fff; box-shadow: 0 0 0 2.5px #15803d; }
+      .sp-side-dot.cur.bad { background: #dc2626; color: #fff; box-shadow: 0 0 0 2.5px #b91c1c; }
+      .sp-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #475569; margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+      .sp-leg-i { display: inline-flex; align-items: center; gap: 4px; }
+      .sp-leg-sw { width: 10px; height: 10px; border-radius: 3px; border: 1px solid #cbd5e1; display: inline-block; }
+
       .sp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(15,23,42,0.06); }
       .sp-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
       .sp-pill-dark { background: #0f172a; color: #fff; border-color: #0f172a; }
@@ -126,7 +146,7 @@ window.ExamApp = window.ExamApp || {};
       .sp-btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
 
       .sp-bar { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,0.97); backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0; }
-      .sp-bar-inner { max-width: 760px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .sp-bar-inner { max-width: 1080px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .sp-prog-track { height: 3px; background: #e2e8f0; width: 100%; }
       .sp-prog-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); width: 0%; transition: width 0.2s ease; }
       .sp-timer { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; border: 1px solid #bfdbfe; }
@@ -170,21 +190,19 @@ window.ExamApp = window.ExamApp || {};
       .sp-banner { padding: 16px; border-radius: 14px; background: linear-gradient(135deg, #0b2239, #15803d); color: #fff; margin-bottom: 12px; }
 
       .sp-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,255,255,0.97); backdrop-filter: blur(8px); border-top: 1px solid #e2e8f0; padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px)); }
-      .sp-bottom-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .sp-bottom-inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .sp-nav-btn { flex: 1; max-width: 170px; padding: 11px 12px; border-radius: 11px; font-weight: 700; font-size: 14px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
       .sp-nav-next { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
       .sp-nav-done { background: #15803d; color: #fff; border-color: #15803d; }
       .sp-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
       .sp-nav-mid { padding: 9px 12px; border-radius: 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 13.5px; color: #0f294a; cursor: pointer; white-space: nowrap; }
 
-      .sp-modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,0.52); display: none; align-items: flex-end; justify-content: center; }
-      @media (min-width: 640px) { .sp-modal-bg { align-items: center; padding: 16px; } }
-      .sp-modal-sheet { width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 18px 18px 0 0; padding: 16px; }
-      @media (min-width: 640px) { .sp-modal-sheet { border-radius: 16px; } }
-      .sp-q-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin: 8px 0 14px; }
-      .sp-dot { height: 42px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 14px; color: #334155; cursor: pointer; }
+      .sp-modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,0.52); display: none; align-items: stretch; justify-content: flex-end; }
+      .sp-modal-sheet { width: min(320px, 88vw); height: 100%; overflow-y: auto; background: #fff; padding: 16px; box-shadow: -6px 0 24px rgba(0,0,0,0.2); }
+      .sp-q-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 6px 0 12px; }
+      .sp-dot { height: 38px; border-radius: 9px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 13.5px; color: #334155; cursor: pointer; }
       .sp-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
-      .sp-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; }
+      .sp-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
       .sp-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
       .sp-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
     `;
@@ -449,6 +467,71 @@ window.ExamApp = window.ExamApp || {};
     </div>`;
   }
 
+  function renderSideNav() {
+    const side = rootEl.querySelector('#spSideNav');
+    if (!side) return;
+    const done = countAnswered();
+    const groups = [
+      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
+      { key: 'tf', title: 'Phần II – Đúng / Sai' },
+      { key: 'short', title: 'Phần III – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần IV – Tự luận' }
+    ];
+    let partsHtml = '';
+    groups.forEach(g => {
+      const items = flatList.filter(it => it.type === g.key);
+      if (items.length === 0) return;
+      partsHtml += `<div class="sp-side-part">${g.title} (${items.length})</div><div class="sp-side-grid">`
+        + items.map(it => {
+          let cls = 'sp-side-dot';
+          if (submitted) {
+            const c = isItemCorrect(it);
+            if (c === true) cls += ' ok';
+            else if (c === false) cls += ' bad';
+            else if (isItemAnswered(it)) cls += ' done';
+          } else if (isItemAnswered(it)) {
+            cls += ' done';
+          }
+          if (it.idx === currentIdx) cls += ' cur';
+          return `<button type="button" class="${cls}" data-side-jump="${it.idx}" title="${esc(g.title)} – Câu ${it.subIdx + 1}">${it.subIdx + 1}</button>`;
+        }).join('') + '</div>';
+    });
+
+    const legendHtml = submitted
+      ? `<div class="sp-legend">
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#dcfce7;border-color:#16a34a;"></span>Đúng</span>
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#fee2e2;border-color:#dc2626;"></span>Sai</span>
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span>
+        </div>`
+      : `<div class="sp-legend">
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span>
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#dbeafe;border-color:#3b82f6;"></span>Đã làm</span>
+          <span class="sp-leg-i"><span class="sp-leg-sw" style="background:#f8fafc;"></span>Chưa làm</span>
+        </div>`;
+
+    side.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:13.5px;color:#0f294a;">📋 Thứ tự câu hỏi</strong>
+        <span style="font-size:12px;font-weight:700;color:#1d4ed8;">${done}/${flatList.length}</span>
+      </div>
+      ${partsHtml}
+      ${legendHtml}
+      <div style="margin-top:10px;">
+        ${submitted
+          ? '<button type="button" class="sp-btn sp-btn-success" id="spSideBtnNew" style="width:100%;padding:9px;font-size:13.5px;">🔄 Làm đề tương tự mới</button>'
+          : '<button type="button" class="sp-btn sp-btn-primary" id="spSideBtnSub" style="width:100%;padding:9px;font-size:13.5px;">✅ Nộp bài</button>'}
+      </div>
+    `;
+
+    side.querySelectorAll('[data-side-jump]').forEach(btn => {
+      btn.addEventListener('click', () => goToQuestion(Number(btn.getAttribute('data-side-jump'))));
+    });
+    const bSub = side.querySelector('#spSideBtnSub');
+    if (bSub) bSub.addEventListener('click', gradeExam);
+    const bNew = side.querySelector('#spSideBtnNew');
+    if (bNew) bNew.addEventListener('click', startNewAttempt);
+  }
+
   function updateExamChrome() {
     const total = flatList.length;
     const done = countAnswered();
@@ -465,7 +548,7 @@ window.ExamApp = window.ExamApp || {};
     if (dEl) dEl.textContent = `(Đã làm ${done})`;
     if (pEl) pEl.style.width = `${total > 0 ? Math.round((done / total) * 100) : 0}%`;
     if (mEl) mEl.textContent = `☰ Câu ${curNum} / ${total}`;
-    if (navEl) navEl.style.display = viewAllMode ? 'none' : 'block';
+    if (navEl) navEl.style.display = 'block';
     if (prevEl) prevEl.disabled = currentIdx <= 0;
     if (nextEl) {
       if (!submitted && currentIdx >= total - 1) {
@@ -478,6 +561,7 @@ window.ExamApp = window.ExamApp || {};
         nextEl.disabled = currentIdx >= total - 1;
       }
     }
+    renderSideNav();
   }
 
   function renderStage() {
@@ -752,8 +836,13 @@ window.ExamApp = window.ExamApp || {};
       </div>
 
       <div class="sp-wrap">
-        <div class="sp-banner" id="spResultBanner" style="display:none;"></div>
-        <div id="spStage"></div>
+        <div class="sp-layout">
+          <div class="sp-main">
+            <div class="sp-banner" id="spResultBanner" style="display:none;"></div>
+            <div id="spStage"></div>
+          </div>
+          <aside class="sp-side-nav" id="spSideNav" aria-label="Thứ tự câu hỏi theo từng phần"></aside>
+        </div>
       </div>
 
       <div class="sp-bottom-nav" id="spBottomNav">

@@ -520,7 +520,27 @@ window.ExamApp = window.ExamApp || {};
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 12px 12px 92px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 12px 12px 92px; }
+  .exam-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (min-width: 820px) { .exam-layout { grid-template-columns: minmax(0, 1fr) 268px; } }
+  .exam-main { min-width: 0; }
+  .side-nav { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 13px 14px; box-shadow: 0 2px 10px rgba(15,23,42,0.05); }
+  @media (min-width: 820px) { .side-nav { position: sticky; top: 60px; max-height: calc(100vh - 144px); overflow-y: auto; } }
+  .side-part { font-size: 11.5px; font-weight: 800; color: #1e40af; text-transform: uppercase; letter-spacing: 0.02em; margin: 10px 0 6px; padding-bottom: 3px; border-bottom: 1px dashed #dbeafe; }
+  .side-part:first-child { margin-top: 0; }
+  .side-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .side-dot { height: 36px; border-radius: 9px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 13px; color: #334155; cursor: pointer; transition: all 0.12s ease; }
+  .side-dot:hover { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+  .side-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
+  .side-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
+  .side-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .side-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+  .side-dot.cur.ok { background: #16a34a; color: #fff; box-shadow: 0 0 0 2.5px #15803d; }
+  .side-dot.cur.bad { background: #dc2626; color: #fff; box-shadow: 0 0 0 2.5px #b91c1c; }
+  .side-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11px; color: #475569; margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9; }
+  .leg-i { display: inline-flex; align-items: center; gap: 4px; }
+  .leg-sw { width: 10px; height: 10px; border-radius: 3px; border: 1px solid #cbd5e1; display: inline-block; }
+
   .gate-wrap { max-width: 520px; margin: 22px auto 40px; padding: 0 14px; }
   .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
@@ -529,7 +549,7 @@ window.ExamApp = window.ExamApp || {};
 
   /* Thanh điều khiển siêu gọn khi làm bài (KHÔNG tiêu đề rườm rà) */
   .exam-bar { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,0.96); backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0; }
-  .exam-bar-inner { max-width: 760px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .exam-bar-inner { max-width: 1080px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .prog-track { height: 3px; background: #e2e8f0; width: 100%; }
   .prog-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); width: 0%; transition: width 0.2s ease; }
   .timer-pill { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; border: 1px solid #bfdbfe; }
@@ -592,22 +612,20 @@ window.ExamApp = window.ExamApp || {};
 
   /* Thanh điều hướng cố định dưới đáy cho điện thoại */
   .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: rgba(255,255,255,0.97); backdrop-filter: blur(8px); border-top: 1px solid #e2e8f0; padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px)); }
-  .bottom-nav-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bottom-nav-inner { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .nav-btn { flex: 1; max-width: 170px; padding: 11px 12px; border-radius: 11px; font-weight: 700; font-size: 14px; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
   .nav-btn-next { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
   .nav-btn-done { background: #15803d; color: #fff; border-color: #15803d; }
   .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .nav-mid { padding: 9px 12px; border-radius: 10px; background: #f1f5f9; border: 1px solid #cbd5e1; font-weight: 800; font-size: 13.5px; color: #0f294a; cursor: pointer; white-space: nowrap; }
 
-  /* Bảng chọn nhanh câu hỏi */
-  .modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,0.52); display: none; align-items: flex-end; justify-content: center; padding: 0; }
-  @media (min-width: 640px) { .modal-bg { align-items: center; padding: 16px; } }
-  .modal-sheet { width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 18px 18px 0 0; padding: 16px; box-shadow: 0 -6px 24px rgba(0,0,0,0.2); }
-  @media (min-width: 640px) { .modal-sheet { border-radius: 16px; } }
-  .q-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin: 8px 0 14px; }
-  .q-dot { height: 42px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 14px; color: #334155; cursor: pointer; }
+  /* Ngăn kéo chọn nhanh câu hỏi trượt từ cạnh phải */
+  .modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,0.52); display: none; align-items: stretch; justify-content: flex-end; }
+  .modal-sheet { width: min(320px, 88vw); height: 100%; overflow-y: auto; background: #fff; padding: 16px; box-shadow: -6px 0 24px rgba(0,0,0,0.2); }
+  .q-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 6px 0 12px; }
+  .q-dot { height: 38px; border-radius: 9px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 13.5px; color: #334155; cursor: pointer; }
   .q-dot.done { background: #dbeafe; border-color: #3b82f6; color: #1d4ed8; }
-  .q-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; }
+  .q-dot.cur { box-shadow: 0 0 0 2.5px #1d4ed8; border-color: #1d4ed8; background: #1d4ed8; color: #fff; }
   .q-dot.ok { background: #dcfce7; border-color: #16a34a; color: #15803d; }
   .q-dot.bad { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
 
@@ -660,8 +678,13 @@ window.ExamApp = window.ExamApp || {};
     </div>
 
     <div class="wrap">
-      <div class="result-banner" id="resultBanner"></div>
-      <div id="examRoot"></div>
+      <div class="exam-layout">
+        <div class="exam-main">
+          <div class="result-banner" id="resultBanner"></div>
+          <div id="examRoot"></div>
+        </div>
+        <aside class="side-nav" id="qSideNav" aria-label="Thứ tự câu hỏi theo từng phần"></aside>
+      </div>
     </div>
 
     <div class="bottom-nav" id="bottomNav">
@@ -972,7 +995,7 @@ window.ExamApp = window.ExamApp || {};
     if (progFill) progFill.style.width = (total > 0 ? Math.round((done / total) * 100) : 0) + '%';
     if (btnMid) btnMid.textContent = '☰ Câu ' + curNum + ' / ' + total;
 
-    if (bottomNav) bottomNav.style.display = viewAllMode ? 'none' : 'block';
+    if (bottomNav) bottomNav.style.display = 'block';
     if (btnPrev) btnPrev.disabled = currentIdx <= 0;
     if (btnNext) {
       if (!submitted && currentIdx >= total - 1) {
@@ -985,6 +1008,56 @@ window.ExamApp = window.ExamApp || {};
         btnNext.disabled = currentIdx >= total - 1;
       }
     }
+    renderSideNav();
+  }
+
+  function renderSideNav() {
+    const side = document.getElementById('qSideNav');
+    if (!side) return;
+    const done = countAnswered();
+    const groups = [
+      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
+      { key: 'tf', title: 'Phần II – Đúng / Sai' },
+      { key: 'short', title: 'Phần III – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần IV – Tự luận' }
+    ];
+    let partsHtml = '';
+    groups.forEach(g => {
+      const items = flatList.filter(it => it.type === g.key);
+      if (items.length === 0) return;
+      partsHtml += '<div class="side-part">' + g.title + ' (' + items.length + ')</div><div class="side-grid">'
+        + items.map(it => {
+          let cls = 'side-dot';
+          if (submitted) {
+            const c = isItemCorrect(it);
+            if (c === true) cls += ' ok';
+            else if (c === false) cls += ' bad';
+            else if (isItemAnswered(it)) cls += ' done';
+          } else if (isItemAnswered(it)) {
+            cls += ' done';
+          }
+          if (it.idx === currentIdx) cls += ' cur';
+          return '<button type="button" class="' + cls + '" data-side-jump="' + it.idx + '">' + (it.subIdx + 1) + '</button>';
+        }).join('') + '</div>';
+    });
+    const legHtml = submitted
+      ? '<div class="side-legend"><span class="leg-i"><span class="leg-sw" style="background:#dcfce7;border-color:#16a34a;"></span>Đúng</span><span class="leg-i"><span class="leg-sw" style="background:#fee2e2;border-color:#dc2626;"></span>Sai</span><span class="leg-i"><span class="leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span></div>'
+      : '<div class="side-legend"><span class="leg-i"><span class="leg-sw" style="background:#1d4ed8;border-color:#1d4ed8;"></span>Đang xem</span><span class="leg-i"><span class="leg-sw" style="background:#dbeafe;border-color:#3b82f6;"></span>Đã làm</span><span class="leg-i"><span class="leg-sw" style="background:#f8fafc;"></span>Chưa làm</span></div>';
+
+    side.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><strong style="font-size:13.5px;color:#0f294a;">📋 Thứ tự câu hỏi</strong><span style="font-size:12px;font-weight:700;color:#1d4ed8;">' + done + '/' + flatList.length + '</span></div>'
+      + partsHtml + legHtml
+      + '<div style="margin-top:10px;">'
+      + (submitted
+        ? '<button type="button" class="btn btn-success" id="sideBtnNew" style="width:100%;padding:9px;font-size:13.5px;">🔄 Làm đề mới</button>'
+        : '<button type="button" class="btn btn-primary" id="sideBtnSub" style="width:100%;padding:9px;font-size:13.5px;">✅ Nộp bài</button>')
+      + '</div>';
+    side.querySelectorAll('[data-side-jump]').forEach(btn => {
+      btn.addEventListener('click', () => goToQuestion(Number(btn.getAttribute('data-side-jump'))));
+    });
+    const bSub = document.getElementById('sideBtnSub');
+    if (bSub) bSub.addEventListener('click', gradeExam);
+    const bNew = document.getElementById('sideBtnNew');
+    if (bNew) bNew.addEventListener('click', startNewAttempt);
   }
 
   function buildQuestionCardHtml(item) {
