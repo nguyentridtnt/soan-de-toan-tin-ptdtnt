@@ -464,7 +464,95 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" class="btn btn-soft btn-sm" id="btnAccOpenGuide">📘 Mở Sổ tay Hướng dẫn sử dụng</button>
         </div>
       </div>
+
+      ${(() => {
+        const allSubjs = (ExamApp.Presets && ExamApp.Presets.SUBJECTS) || [];
+        const visibleSubjs = (cst && cst.user && cst.user.isAdmin) || !ExamApp.Presets || !ExamApp.Presets.isSubjectAllowed
+          ? allSubjs
+          : allSubjs.filter(s => ExamApp.Presets.isSubjectAllowed(s.id));
+        const diag = (ExamApp.Store && typeof ExamApp.Store.getStorageDiagnostics === 'function')
+          ? ExamApp.Store.getStorageDiagnostics()
+          : { approxKb: 0, idbSupported: false, idbReady: false };
+        let totalSlots = 0, coveredSlots = 0, totalPassages = 0;
+        const rowsHtml = visibleSubjs.map(s => {
+          const qs = bank.filter(q => q && q.subject === s.id);
+          const grSet = new Set(qs.map(q => Number(q.grade)));
+          const gTotal = (s.grades || []).length;
+          const gCov = (s.grades || []).filter(g => grSet.has(g)).length;
+          totalSlots += gTotal;
+          coveredSlots += gCov;
+          const cMcq = qs.filter(q => q.type === 'mcq').length;
+          const cTf = qs.filter(q => q.type === 'tf').length;
+          const cShort = qs.filter(q => q.type === 'short').length;
+          const cEssay = qs.filter(q => q.type === 'essay').length;
+          const pgSet = new Set(qs.map(q => String(q.passageGroup || '').trim()).filter(Boolean));
+          totalPassages += pgSet.size;
+          const noSol = qs.filter(q => !String(q.solution || '').trim()).length;
+          const noRub = qs.filter(q => q.type === 'essay' && (!Array.isArray(q.rubric) || q.rubric.length === 0)).length;
+          const warnCnt = noSol + noRub;
+          const covColor = gCov === gTotal ? '#15803d' : (gCov > 0 ? '#b45309' : '#b91c1c');
+          const statusBadge = warnCnt === 0 && gCov === gTotal
+            ? '<span class="badge badge-ok">Đạt chuẩn</span>'
+            : (warnCnt > 0
+              ? `<span class="badge badge-warn">${warnCnt} cần bổ sung</span>`
+              : `<span class="badge badge-info">Thiếu ${gTotal - gCov} khối</span>`);
+          return `<tr>
+            <td><strong>${esc(s.name)}</strong><div style="font-size:11px;color:#64748b;">${esc(s.defaultGroup || '')}</div></td>
+            <td style="text-align:center;font-weight:700;color:#0f294a;">${qs.length}</td>
+            <td style="text-align:center;font-size:12px;">${cMcq} / ${cTf} / ${cShort} / ${cEssay}${pgSet.size ? `<div style="font-size:11px;color:#0369a1;">📖 ${pgSet.size} chùm ngữ liệu</div>` : ''}</td>
+            <td style="text-align:center;font-weight:700;color:${covColor};">${gCov}/${gTotal} lớp</td>
+            <td style="text-align:center;">${statusBadge}</td>
+            <td style="text-align:right;"><button type="button" class="btn btn-soft btn-xs btn-acc-jump-bank" data-subj="${esc(s.id)}">Mở kho →</button></td>
+          </tr>`;
+        }).join('');
+        return `
+          <div class="card" id="accBankQualityCard">
+            <div class="card-header">
+              <div>
+                <h3>📊 Bảng theo dõi chất lượng Ngân hàng câu hỏi (${visibleSubjs.length} môn học)</h3>
+                <p class="card-subtitle">Tổng quan độ phủ khối lớp, cơ cấu dạng câu và tình trạng lưu trữ cục bộ.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;">
+                <span class="badge badge-ok">📚 ${bank.length} câu · Phủ ${coveredSlots}/${totalSlots} môn–lớp</span>
+                ${totalPassages > 0 ? `<span class="badge badge-info">📖 ${totalPassages} chùm ngữ liệu</span>` : ''}
+                <span class="badge" style="background:#f1f5f9;color:#334155;">💾 ${diag.approxKb || 0} KB (${diag.idbSupported ? 'IndexedDB + Local' : 'LocalStorage'})</span>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="data-table" style="width:100%;font-size:12.5px;">
+                <thead>
+                  <tr>
+                    <th>Môn học / Tổ chuyên môn</th>
+                    <th style="text-align:center;">Tổng câu</th>
+                    <th style="text-align:center;">NLC / Đ-S / TLN / TL</th>
+                    <th style="text-align:center;">Độ phủ khối lớp</th>
+                    <th style="text-align:center;">Chất lượng</th>
+                    <th style="text-align:right;">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      })()}
     `;
+
+    container.querySelectorAll('.btn-acc-jump-bank').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-subj');
+        if (ExamApp.App && typeof ExamApp.App.openBankWithSubject === 'function') {
+          ExamApp.App.openBankWithSubject(sid);
+          return;
+        }
+        if (sid && ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.setSubjectFilter === 'function') {
+          ExamApp.UI.Bank.setSubjectFilter(sid);
+        }
+        if (ExamApp.App && typeof ExamApp.App.switchTab === 'function') {
+          ExamApp.App.switchTab('bank');
+        }
+      });
+    });
 
     // ===== Bind Account & Cloud events =====
     const btnSignIn = container.querySelector('#btnAccSignIn');
@@ -507,6 +595,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnSyncCloud = container.querySelector('#btnAccSyncCloud');
     if (btnSyncCloud) {
       btnSyncCloud.addEventListener('click', async () => {
+        try {
+          if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroups(['bank', 'importer']);
+        } catch (_) {}
         if (ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.openSharedSyncReviewModal === 'function') {
           ExamApp.UI.Bank.openSharedSyncReviewModal(null, {
             fileName: 'Dong_bo_ngan_hang_dung_chung',
@@ -532,7 +623,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const btnAccDrive = container.querySelector('#btnAccOpenDriveBank');
     if (btnAccDrive) {
-      btnAccDrive.addEventListener('click', () => {
+      btnAccDrive.addEventListener('click', async () => {
+        try {
+          if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroup('bank');
+        } catch (_) {}
         if (ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.openDriveBankModal === 'function') {
           ExamApp.UI.Bank.openDriveBankModal(() => render(container));
         } else if (ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK) {

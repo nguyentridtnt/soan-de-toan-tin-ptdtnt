@@ -202,9 +202,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelector('#btnOpenHandbook').addEventListener('click', () => openCompetencyHandbookModal(m.subject));
 
-    container.querySelector('#btnExportSpecQuick').addEventListener('click', () => {
-      ExamApp.DocxExport.exportSpecDocx(profile);
-      ExamApp.App.showToast('Đang tải file Word Phụ lục II (Bảng đặc tả)...', 'success');
+    container.querySelector('#btnExportSpecQuick').addEventListener('click', async () => {
+      try {
+        if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroup('export');
+        ExamApp.DocxExport.exportSpecDocx(profile);
+        ExamApp.App.showToast('Đang tải file Word Phụ lục II (Bảng đặc tả)...', 'success');
+      } catch (err) {
+        ExamApp.App.showToast('Không tải được mô-đun Xuất Word: ' + (err && err.message ? err.message : err), 'error');
+      }
     });
 
     container.querySelector('#btnNextToExam').addEventListener('click', () => ExamApp.App.switchTab('exam'));

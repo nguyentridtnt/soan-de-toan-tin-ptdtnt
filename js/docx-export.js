@@ -1349,9 +1349,30 @@ window.ExamApp = window.ExamApp || {};
       else doc.addImagePng(info.dataUrl, info.maxW, info.maxH);
     };
 
+    const emitPassageIfNeeded = (list, idx) => {
+      const q = list[idx];
+      const pg = q && String(q.passageGroup || '').trim();
+      const pText = q && String(q.passageText || '').trim();
+      if (!pText) return;
+      const prevPg = idx > 0 && list[idx - 1] ? String(list[idx - 1].passageGroup || '').trim() : '';
+      if (pg && prevPg === pg) return;
+      let endIdx = idx;
+      if (pg) {
+        while (endIdx + 1 < list.length && String((list[endIdx + 1] && list[endIdx + 1].passageGroup) || '').trim() === pg) {
+          endIdx++;
+        }
+      }
+      const rangeLbl = endIdx > idx ? ` (Câu ${idx + 1} – Câu ${endIdx + 1})` : '';
+      const pTitle = String(q.passageTitle || 'Đọc ngữ liệu sau và trả lời các câu hỏi:').trim();
+      doc.p(`${pTitle}${rangeLbl}`, { bold: true, italic: true, sizePt: 11.5, before: 60, after: 25 });
+      doc.table([9600], [[{ text: pText, sizePt: 11.5, align: 'left' }]], { sizePt: 11.5 });
+      doc.p('', { before: 10, after: 15 });
+    };
+
     if (examData.mcq.length > 0) {
       doc.p(`PHẦN ${partRom.mcq || 'I'}. Câu trắc nghiệm nhiều phương án lựa chọn (${formatExamPts(stats.typePoints.mcq)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.mcq.length}. Mỗi câu hỏi thí sinh chỉ chọn một phương án.`, { bold: true, sizePt: 12, before: 80, after: 40 });
       examData.mcq.forEach((q, idx) => {
+        emitPassageIfNeeded(examData.mcq, idx);
         doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
         emitQuestionVisual(q);
         const opts = (q.options || ['', '', '', '']).map(o => stripOptionPrefix(o));
@@ -1377,6 +1398,7 @@ window.ExamApp = window.ExamApp || {};
     if (examData.tf.length > 0) {
       doc.p(`PHẦN ${partRom.tf || 'II'}. Câu trắc nghiệm đúng sai (${formatExamPts(stats.typePoints.tf)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.tf.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.`, { bold: true, sizePt: 12, before: 100, after: 40 });
       examData.tf.forEach((q, idx) => {
+        emitPassageIfNeeded(examData.tf, idx);
         doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
         emitQuestionVisual(q);
         (q.tfItems || []).forEach((it, ii) => {
@@ -1389,6 +1411,7 @@ window.ExamApp = window.ExamApp || {};
     if (examData.short.length > 0) {
       doc.p(`PHẦN ${partRom.short || 'III'}. Câu trắc nghiệm trả lời ngắn (${formatExamPts(stats.typePoints.short)} điểm). Thí sinh trả lời từ câu 1 đến câu ${examData.short.length}.`, { bold: true, sizePt: 12, before: 100, after: 40 });
       examData.short.forEach((q, idx) => {
+        emitPassageIfNeeded(examData.short, idx);
         doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
         emitQuestionVisual(q);
       });
@@ -1397,6 +1420,7 @@ window.ExamApp = window.ExamApp || {};
     if (examData.essay.length > 0) {
       doc.p(`PHẦN ${partRom.essay || 'IV'}. Tự luận (${formatExamPts(stats.typePoints.essay)} điểm)`, { bold: true, sizePt: 12, before: 100, after: 40 });
       examData.essay.forEach((q, idx) => {
+        emitPassageIfNeeded(examData.essay, idx);
         doc.richContent(q.content, `Câu ${idx + 1}. `, inlineBbtMap);
         emitQuestionVisual(q);
       });
@@ -1915,152 +1939,112 @@ window.ExamApp = window.ExamApp || {};
       'Phần IV (Tự luận): Ghi đề bài và dòng "Lời giải: ..." / "Hướng dẫn chấm: ..." (nếu có). Hỗ trợ công thức chuẩn Word Equation / MathType, mã nguồn và hình vẽ đính kèm.'
     ];
 
-    const sections = isIt
-      ? [
+    const buildSubjectSections = (code) => {
+      if (code === 'it') {
+        return [
           {
             header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
             questions: [
-              {
-                num: 1,
-                levelTag: '[NB]',
-                type: 'mcq',
-                content: 'Thiết bị nào có chức năng định tuyến gói tin giữa các mạng khác nhau trên Internet?',
-                options: ['A. Hub', '*B. Router', 'C. Switch', 'D. Repeater'],
-                answer: 'B',
-                answerLine: '',
-                solution: 'Router thực hiện định tuyến gói tin giữa các mạng khác nhau.'
-              },
-              {
-                num: 2,
-                levelTag: '[TH]',
-                type: 'mcq',
-                content: 'Trong HTML, phần tử nào được dùng để tạo siêu liên kết dẫn tới trang web khác?',
-                options: ['A. <div>', 'B. <p>', 'C. <a>', 'D. <img>'],
-                answer: 'C',
-                answerLine: 'Đáp án: C',
-                solution: 'Thẻ <a> kết hợp thuộc tính href dùng để tạo liên kết siêu văn bản.'
-              }
+              { num: 1, levelTag: '[NB]', type: 'mcq', content: 'Thiết bị nào có chức năng định tuyến gói tin giữa các mạng khác nhau trên Internet?', options: ['A. Hub', '*B. Router', 'C. Switch', 'D. Repeater'], answer: 'B', answerLine: '', solution: 'Router thực hiện định tuyến gói tin giữa các mạng khác nhau.' },
+              { num: 2, levelTag: '[TH]', type: 'mcq', content: 'Trong HTML, phần tử nào được dùng để tạo siêu liên kết dẫn tới trang web khác?', options: ['A. <div>', 'B. <p>', 'C. <a>', 'D. <img>'], answer: 'C', answerLine: 'Đáp án: C', solution: 'Thẻ <a> kết hợp thuộc tính href dùng để tạo liên kết siêu văn bản.' }
             ]
           },
           {
             header: 'PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI',
             questions: [
-              {
-                num: 3,
-                levelTag: '[TH]',
-                type: 'tf',
-                content: 'Cho đoạn mã HTML tạo liên kết trang chủ trường: <a href="https://truong.edu.vn">Trang chủ</a>',
-                tfLines: [
-                  { prefix: 'a) [Đ] ', text: 'Thẻ <a> dùng để tạo siêu liên kết trong HTML.', correct: true },
-                  { prefix: 'b) [Đ] ', text: 'Thuộc tính href chỉ định địa chỉ URL đích khi người dùng nhấp chuột.', correct: true },
-                  { prefix: 'c) [S] ', text: 'Thẻ <a> là thẻ rỗng không cần thẻ đóng </a>.', correct: false },
-                  { prefix: 'd) [S] ', text: 'Thuộc tính src thay thế hoàn toàn thuộc tính href trong thẻ <a>.', correct: false }
-                ],
-                solution: 'Thẻ <a> có cặp thẻ mở/đóng và dùng thuộc tính href để khai báo đường dẫn liên kết.'
-              }
+              { num: 3, levelTag: '[TH]', type: 'tf', content: 'Cho đoạn mã HTML tạo liên kết trang chủ trường: <a href="https://truong.edu.vn">Trang chủ</a>', tfLines: [{ prefix: 'a) [Đ] ', text: 'Thẻ <a> dùng để tạo siêu liên kết trong HTML.', correct: true }, { prefix: 'b) [Đ] ', text: 'Thuộc tính href chỉ định địa chỉ URL đích khi người dùng nhấp chuột.', correct: true }, { prefix: 'c) [S] ', text: 'Thẻ <a> là thẻ rỗng không cần thẻ đóng </a>.', correct: false }, { prefix: 'd) [S] ', text: 'Thuộc tính src thay thế hoàn toàn thuộc tính href trong thẻ <a>.', correct: false }], solution: 'Thẻ <a> có cặp thẻ mở/đóng và dùng thuộc tính href để khai báo đường dẫn liên kết.' }
+            ]
+          },
+          { header: 'PHẦN III. TRẢ LỜI NGẮN', questions: [{ num: 4, levelTag: '[TH]', type: 'short', content: 'Trong bảng mã ASCII chuẩn, mỗi kí tự được mã hóa bằng bao nhiêu bit?', answerLine: 'Đáp số: 7', solution: 'Bảng mã ASCII chuẩn sử dụng 7 bit để biểu diễn 128 kí tự khác nhau.' }] },
+          { header: 'PHẦN IV. TỰ LUẬN', questions: [{ num: 5, levelTag: '[VD]', type: 'essay', content: 'Hãy trình bày 02 nguyên tắc đảm bảo an toàn khi chia sẻ thư mục dùng chung trong mạng LAN phòng máy thực hành.', solution: 'Phân quyền truy cập (Read/Change) đúng đối tượng được phép và đặt mật khẩu bảo vệ tài khoản mạng cục bộ.' }] }
+        ];
+      }
+      if (code === 'lit') {
+        return [
+          {
+            header: 'PHẦN I. ĐỌC HIỂU (TỰ LUẬN)',
+            questions: [
+              { num: 1, levelTag: '[NB]', type: 'essay', content: 'Đọc đoạn thơ: "Quê hương là chùm khế ngọt / Cho con trèo hái mỗi ngày..." (Đỗ Trung Quân). Xác định biện pháp tu từ nổi bật trong hai dòng thơ trên.', solution: 'Biện pháp tu từ so sánh ("Quê hương là chùm khế ngọt") làm nổi bật tình yêu quê hương ngọt ngào, bình dị.' },
+              { num: 2, levelTag: '[TH]', type: 'essay', content: 'Phân tích tác dụng của hình ảnh "chùm khế ngọt" trong việc thể hiện cảm xúc của chủ thể trữ tình.', solution: 'Hình ảnh giản dị, gắn với kí ức tuổi thơ giúp cụ thể hóa tình yêu quê hương tha thiết, gần gũi.' }
             ]
           },
           {
-            header: 'PHẦN III. TRẢ LỜI NGẮN',
+            header: 'PHẦN II. VIẾT (TỰ LUẬN)',
             questions: [
-              {
-                num: 4,
-                levelTag: '[TH]',
-                type: 'short',
-                content: 'Trong bảng mã ASCII chuẩn, mỗi kí tự được mã hóa bằng bao nhiêu bit?',
-                answerLine: 'Đáp số: 7',
-                solution: 'Bảng mã ASCII chuẩn sử dụng 7 bit để biểu diễn 128 kí tự khác nhau.'
-              }
-            ]
-          },
-          {
-            header: 'PHẦN IV. TỰ LUẬN',
-            questions: [
-              {
-                num: 5,
-                levelTag: '[VD]',
-                type: 'essay',
-                content: 'Hãy trình bày 02 nguyên tắc đảm bảo an toàn khi chia sẻ thư mục dùng chung trong mạng LAN phòng máy thực hành.',
-                solution: 'Phân quyền truy cập (Read/Change) đúng đối tượng được phép và đặt mật khẩu bảo vệ tài khoản mạng cục bộ.'
-              }
-            ]
-          }
-        ]
-      : [
-          {
-            header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
-            questions: [
-              {
-                num: 1,
-                levelTag: '[NB]',
-                type: 'mcq',
-                content: 'Cho hai tập hợp $A = \\{1; 2; 3\\}$ và $B = \\{2; 3; 4\\}$. Tập hợp $A \\cap B$ là',
-                options: [
-                  'A. $\\{1; 2; 3; 4\\}$',
-                  '*B. $\\{2; 3\\}$',
-                  'C. $\\{1\\}$',
-                  'D. $\\{4\\}$'
-                ],
-                answer: 'B',
-                answerLine: '',
-                solution: 'Giao của hai tập hợp $A$ và $B$ gồm các phần tử chung là $2$ và $3$. Chọn B.'
-              },
-              {
-                num: 2,
-                levelTag: '[TH]',
-                type: 'mcq',
-                content: 'Tiệm cận ngang của đồ thị hàm số $y = \\frac{2x - 1}{x + 1}$ là đường thẳng có phương trình',
-                options: ['A. $x = -1$', 'B. $y = -1$', 'C. $y = 2$', 'D. $x = 2$'],
-                answer: 'C',
-                answerLine: 'Đáp án: C',
-                solution: 'Ta có $\\lim_{x \\to \\pm\\infty} \\frac{2x - 1}{x + 1} = 2$ nên tiệm cận ngang là $y = 2$. Chọn C.'
-              }
-            ]
-          },
-          {
-            header: 'PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI',
-            questions: [
-              {
-                num: 3,
-                levelTag: '[TH]',
-                type: 'tf',
-                content: 'Cho bất phương trình bậc nhất hai ẩn $x + 2y \\le 4$. Xét tính đúng, sai của các khẳng định sau:',
-                tfLines: [
-                  { prefix: 'a) [Đ] ', text: 'Cặp số $(0; 0)$ là một nghiệm của bất phương trình.', correct: true },
-                  { prefix: 'b) [Đ] ', text: 'Cặp số $(2; 1)$ thuộc miền nghiệm của bất phương trình.', correct: true },
-                  { prefix: 'c) [S] ', text: 'Bất phương trình trên có bậc bằng $2$.', correct: false },
-                  { prefix: 'd) [S] ', text: 'Cặp số $(3; 1)$ là một nghiệm của bất phương trình.', correct: false }
-                ],
-                solution: 'Thay $(0; 0)$ được $0 \\le 4$ (Đúng); $(2; 1)$ được $4 \\le 4$ (Đúng); bậc là $1$ (Sai); $(3; 1)$ được $5 > 4$ (Sai).'
-              }
-            ]
-          },
-          {
-            header: 'PHẦN III. TRẢ LỜI NGẮN',
-            questions: [
-              {
-                num: 4,
-                levelTag: '[TH]',
-                type: 'short',
-                content: 'Cho tam giác $ABC$ vuông tại $A$ có $AB = 3$, $AC = 4$. Tính độ dài cạnh huyền $BC$.',
-                answerLine: 'Đáp số: 5',
-                solution: 'Áp dụng định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.'
-              }
-            ]
-          },
-          {
-            header: 'PHẦN IV. TỰ LUẬN',
-            questions: [
-              {
-                num: 5,
-                levelTag: '[VD]',
-                type: 'essay',
-                content: 'Cho tam giác $ABC$ có $M$ là trung điểm cạnh $BC$. Chứng minh rằng $\\overrightarrow{AB} + \\overrightarrow{AC} = 2\\overrightarrow{AM}$.',
-                solution: 'Lấy điểm $D$ đối xứng với $A$ qua $M$. Khi đó $ABDC$ là hình bình hành nên $\\overrightarrow{AB} + \\overrightarrow{AC} = \\overrightarrow{AD} = 2\\overrightarrow{AM}$ (đpcm).'
-              }
+              { num: 3, levelTag: '[VD]', type: 'essay', content: 'Viết đoạn văn nghị luận (khoảng 200 chữ) trình bày suy nghĩ của em về ý nghĩa của tinh thần tự học đối với học sinh hiện nay.', solution: 'Đảm bảo cấu trúc đoạn văn nghị luận, giải thích đúng vấn đề, phân tích vai trò tự học, nêu dẫn chứng và bài học hành động.' }
             ]
           }
         ];
+      }
+      if (code === 'eng') {
+        return [
+          {
+            header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
+            questions: [
+              { num: 1, levelTag: '[NB]', type: 'mcq', content: 'My sister enjoys _______ books about Vietnamese culture in her free time.', options: ['*A. reading', 'B. to read', 'C. read', 'D. reads'], answer: 'A', answerLine: '', solution: 'Sau động từ "enjoy" dùng V-ing → reading. Answer: A.' },
+              { num: 2, levelTag: '[TH]', type: 'mcq', content: 'She _______ in this boarding school since 2024.', options: ['A. studies', 'B. studied', 'C. has studied', 'D. will study'], answer: 'C', answerLine: 'Đáp án: C', solution: 'Có "since + mốc thời gian" dùng thì hiện tại hoàn thành → has studied. Answer: C.' }
+            ]
+          },
+          { header: 'PHẦN II. TRẢ LỜI NGẮN (WORD FORM)', questions: [{ num: 3, levelTag: '[TH]', type: 'short', content: 'Regular exercise helps students stay _______ (ENERGY) all day.', answerLine: 'Đáp số: energetic', solution: 'Sau động từ nối "stay" cần tính từ → energetic.' }] },
+          { header: 'PHẦN III. TỰ LUẬN (WRITING)', questions: [{ num: 4, levelTag: '[VD]', type: 'essay', content: 'Write a short paragraph (100–120 words) about ways to keep your school green and clean.', solution: 'Present 2–3 practical actions such as reducing plastic, sorting waste, and planting trees.' }] }
+        ];
+      }
+      if (['phy', 'chem', 'bio', 'khtn'].includes(code)) {
+        return [
+          {
+            header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
+            questions: [
+              { num: 1, levelTag: '[NB]', type: 'mcq', content: 'Ở điều kiện chuẩn, dung dịch có giá trị $\\text{pH} < 7$ làm giấy quỳ tím chuyển sang màu nào?', options: ['*A. Màu đỏ', 'B. Màu xanh', 'C. Không đổi màu', 'D. Màu vàng'], answer: 'A', answerLine: '', solution: 'Dung dịch có $\\text{pH} < 7$ là môi trường acid, làm quỳ tím hóa đỏ. Chọn A.' },
+              { num: 2, levelTag: '[TH]', type: 'mcq', content: 'Bào quan nào sau đây thực hiện hô hấp tế bào tạo phần lớn năng lượng ATP ở tế bào nhân thực?', options: ['A. Ribosome', 'B. Ti thể', 'C. Không bào', 'D. Lục lạp'], answer: 'B', answerLine: 'Đáp án: B', solution: 'Ti thể là "nhà máy năng lượng" thực hiện hô hấp tế bào tạo ATP. Chọn B.' }
+            ]
+          },
+          {
+            header: 'PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI',
+            questions: [
+              { num: 3, levelTag: '[TH]', type: 'tf', content: 'Xét một vật chuyển động thẳng đều với tốc độ $v = 10\\text{ m/s}$. Các nhận định sau đúng hay sai?', tfLines: [{ prefix: 'a) [Đ] ', text: 'Quãng đường vật đi được trong $5\\text{ s}$ là $50\\text{ m}$.', correct: true }, { prefix: 'b) [Đ] ', text: 'Gia tốc của vật trong suốt quá trình chuyển động bằng $0$.', correct: true }, { prefix: 'c) [S] ', text: 'Tốc độ của vật tăng dần theo thời gian.', correct: false }, { prefix: 'd) [S] ', text: 'Đồ thị quãng đường – thời gian là một đường cong parabol.', correct: false }], solution: 'Chuyển động thẳng đều có $v$ không đổi, $a = 0$, $s = v\\cdot t$ là đường thẳng.' }
+            ]
+          },
+          { header: 'PHẦN III. TRẢ LỜI NGẮN', questions: [{ num: 4, levelTag: '[TH]', type: 'short', content: 'Tính khối lượng mol phân tử của nước ($\\text{H}_2\\text{O}$) theo đơn vị g/mol (biết $H=1, O=16$).', answerLine: 'Đáp số: 18', solution: '$M_{\\text{H}_2\\text{O}} = 2\\cdot 1 + 16 = 18$ g/mol.' }] },
+          { header: 'PHẦN IV. TỰ LUẬN', questions: [{ num: 5, levelTag: '[VD]', type: 'essay', content: 'Giải thích vì sao cần trồng nhiều cây xanh xung quanh khu nội trú để cải thiện chất lượng không khí.', solution: 'Cây xanh quang hợp hấp thụ $\\text{CO}_2$, giải phóng $\\text{O}_2$, lọc bụi mịn và điều hòa vi khí hậu.' }] }
+        ];
+      }
+      if (['hist', 'geo', 'lsdl', 'gdcd', 'ktpl', 'tech'].includes(code)) {
+        return [
+          {
+            header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
+            questions: [
+              { num: 1, levelTag: '[NB]', type: 'mcq', content: 'Chiến thắng lịch sử nào ngày 07/5/1954 đã kết thúc thắng lợi cuộc kháng chiến chống thực dân Pháp của nhân dân Việt Nam?', options: ['*A. Chiến thắng Điện Biên Phủ', 'B. Chiến thắng Bạch Đằng', 'C. Chiến thắng Chi Lăng', 'D. Chiến thắng Ngọc Hồi – Đống Đa'], answer: 'A', answerLine: '', solution: 'Ngày 07/5/1954, quân dân ta làm nên chiến thắng Điện Biên Phủ lừng lẫy năm châu. Chọn A.' },
+              { num: 2, levelTag: '[TH]', type: 'mcq', content: 'Tính chất chung nổi bật nhất của khí hậu nước ta là', options: ['A. Ôn đới lục địa', 'B. Nhiệt đới ẩm gió mùa', 'C. Hàn đới quanh năm', 'D. Hoang mạc khô hạn'], answer: 'B', answerLine: 'Đáp án: B', solution: 'Việt Nam nằm trong vùng nội chí tuyến gió mùa nên có khí hậu nhiệt đới ẩm gió mùa. Chọn B.' }
+            ]
+          },
+          {
+            header: 'PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI',
+            questions: [
+              { num: 3, levelTag: '[TH]', type: 'tf', content: 'Xét quyền và nghĩa vụ của công dân trước pháp luật nước CHXHCN Việt Nam:', tfLines: [{ prefix: 'a) [Đ] ', text: 'Mọi công dân đều bình đẳng trước pháp luật.', correct: true }, { prefix: 'b) [Đ] ', text: 'Công dân có quyền học tập và nghĩa vụ bảo vệ Tổ quốc.', correct: true }, { prefix: 'c) [S] ', text: 'Chỉ người trưởng thành mới cần tôn trọng nội quy và pháp luật.', correct: false }, { prefix: 'd) [S] ', text: 'Công dân không cần đóng góp bảo vệ môi trường sống chung.', correct: false }], solution: 'Mọi công dân đều bình đẳng về quyền và nghĩa vụ theo Hiến pháp và pháp luật.' }
+            ]
+          },
+          { header: 'PHẦN III. TỰ LUẬN', questions: [{ num: 4, levelTag: '[VD]', type: 'essay', content: 'Trình bày 02 việc làm thiết thực của học sinh trường PTDTNT góp phần giữ gìn bản sắc văn hóa dân tộc và bảo vệ môi trường địa phương.', solution: 'Tôn trọng, giới thiệu nét đẹp văn hóa các dân tộc anh em; tích cực trồng cây, phân loại rác và tiết kiệm điện nước.' }] }
+        ];
+      }
+      return [
+        {
+          header: 'PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN',
+          questions: [
+            { num: 1, levelTag: '[NB]', type: 'mcq', content: 'Cho hai tập hợp $A = \\{1; 2; 3\\}$ và $B = \\{2; 3; 4\\}$. Tập hợp $A \\cap B$ là', options: ['A. $\\{1; 2; 3; 4\\}$', '*B. $\\{2; 3\\}$', 'C. $\\{1\\}$', 'D. $\\{4\\}$'], answer: 'B', answerLine: '', solution: 'Giao của hai tập hợp $A$ và $B$ gồm các phần tử chung là $2$ và $3$. Chọn B.' },
+            { num: 2, levelTag: '[TH]', type: 'mcq', content: 'Tiệm cận ngang của đồ thị hàm số $y = \\frac{2x - 1}{x + 1}$ là đường thẳng có phương trình', options: ['A. $x = -1$', 'B. $y = -1$', 'C. $y = 2$', 'D. $x = 2$'], answer: 'C', answerLine: 'Đáp án: C', solution: 'Ta có $\\lim_{x \\to \\pm\\infty} \\frac{2x - 1}{x + 1} = 2$ nên tiệm cận ngang là $y = 2$. Chọn C.' }
+          ]
+        },
+        {
+          header: 'PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI',
+          questions: [
+            { num: 3, levelTag: '[TH]', type: 'tf', content: 'Cho bất phương trình bậc nhất hai ẩn $x + 2y \\le 4$. Xét tính đúng, sai của các khẳng định sau:', tfLines: [{ prefix: 'a) [Đ] ', text: 'Cặp số $(0; 0)$ là một nghiệm của bất phương trình.', correct: true }, { prefix: 'b) [Đ] ', text: 'Cặp số $(2; 1)$ thuộc miền nghiệm của bất phương trình.', correct: true }, { prefix: 'c) [S] ', text: 'Bất phương trình trên có bậc bằng $2$.', correct: false }, { prefix: 'd) [S] ', text: 'Cặp số $(3; 1)$ là một nghiệm của bất phương trình.', correct: false }], solution: 'Thay $(0; 0)$ được $0 \\le 4$ (Đúng); $(2; 1)$ được $4 \\le 4$ (Đúng); bậc là $1$ (Sai); $(3; 1)$ được $5 > 4$ (Sai).' }
+          ]
+        },
+        { header: 'PHẦN III. TRẢ LỜI NGẮN', questions: [{ num: 4, levelTag: '[TH]', type: 'short', content: 'Cho tam giác $ABC$ vuông tại $A$ có $AB = 3$, $AC = 4$. Tính độ dài cạnh huyền $BC$.', answerLine: 'Đáp số: 5', solution: 'Áp dụng định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.' }] },
+        { header: 'PHẦN IV. TỰ LUẬN', questions: [{ num: 5, levelTag: '[VD]', type: 'essay', content: 'Cho tam giác $ABC$ có $M$ là trung điểm cạnh $BC$. Chứng minh rằng $\\overrightarrow{AB} + \\overrightarrow{AC} = 2\\overrightarrow{AM}$.', solution: 'Lấy điểm $D$ đối xứng với $A$ qua $M$. Khi đó $ABDC$ là hình bình hành nên $\\overrightarrow{AB} + \\overrightarrow{AC} = \\overrightarrow{AD} = 2\\overrightarrow{AM}$ (đpcm).' }] }
+      ];
+    };
+    const sections = buildSubjectSections(subjCode);
 
     const plainChunks = [];
     sections.forEach(sec => {

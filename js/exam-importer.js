@@ -1139,7 +1139,74 @@ window.ExamApp = window.ExamApp || {};
     'it12-b7': ['html', '<table>', '<form>', '<input>', '<h1>', '<a ', 'siêu liên kết', 'biểu mẫu', 'href', 'radio', 'checkbox'],
     'it12-b13': ['css', 'color:', 'margin', 'padding', 'border', 'class=', 'id=', 'bộ chọn'],
     'it12-b22': ['hdmi', 'usb', 'bluetooth', 'máy chiếu', 'máy in', 'driver', 'chia sẻ máy in', 'thiết bị số'],
-    'it12-b24': ['website', 'header', 'footer', 'navigation', 'google sites', 'wordpress', 'xuất bản']
+    'it12-b24': ['website', 'header', 'footer', 'navigation', 'google sites', 'wordpress', 'xuất bản'],
+    // Ngữ văn (THCS & THPT)
+    'lit8-b1': ['truyện lịch sử', 'đường luật', 'thất ngôn bát cú', 'từ láy', 'đảo ngữ'],
+    'lit10-b1': ['thần thoại', 'sử thi', 'đăm săn', 'không gian sử thi', 'nhân vật anh hùng'],
+    'lit11-b1': ['người kể chuyện', 'điểm nhìn', 'ngôi thứ nhất', 'ngôi thứ ba', 'cấu tứ', 'trữ tình'],
+    'lit11-b2': ['nghị luận', 'luận điểm', 'dẫn chứng', 'bi kịch', 'xung đột'],
+    'lit12-b1': ['tiểu thuyết', 'thơ hiện đại', 'hình tượng thơ'],
+    'lit12-b2': ['lập luận', 'hài kịch', 'kì ảo', 'nghị luận xã hội'],
+    // Tiếng Anh (THCS & THPT)
+    'eng10-u13': ['family life', 'household chores', 'environment', 'carbon footprint', 'music'],
+    'eng11-u13': ['healthy life', 'balanced diet', 'generation gap', 'cities of the future', 'green cities', 'sustainable'],
+    'eng11-u45': ['asean', 'global warming', 'greenhouse gases', 'climate change', 'emissions'],
+    'eng12-u13': ['life stories', 'multicultural', 'green living', 'recyclable', 'eco-friendly'],
+    // KHTN THCS
+    'khtn6-b2': ['đo chiều dài', 'khối lượng', 'hệ si', 'kilôgam', 'nhiệt kế'],
+    'khtn7-b3': ['tốc độ', 'quãng đường', 'đồ thị quãng đường', 'an toàn giao thông'],
+    'khtn8-b1': ['phản ứng hóa học', 'bảo toàn khối lượng', 'mol', 'tỉ khối', 'khối lượng mol'],
+    'khtn8-b2': ['acid', 'base', 'thang ph', 'quỳ tím', 'oxide', 'muối', 'phân bón'],
+    'khtn8-b3': ['khối lượng riêng', 'áp suất', 'archimedes', 'lực đẩy'],
+    'khtn9-b1': ['động năng', 'thế năng', 'cơ năng', 'công suất'],
+    // Vật lí THPT
+    'phy10-b4': ['định luật newton', 'hợp lực', 'gia tốc', 'quán tính', 'lực ma sát'],
+    'phy11-b1': ['dao động điều hòa', 'biên độ', 'chu kì', 'tần số góc', 'pha ban đầu'],
+    'phy11-b3': ['sóng cơ', 'bước sóng', 'sóng ngang', 'sóng dọc', 'sóng điện từ'],
+    'phy12-b2': ['nhiệt dung riêng', 'nhiệt lượng', 'nhiệt nóng chảy', 'nhiệt hóa hơi'],
+    // Hóa học THPT
+    'chem10-b1': ['proton', 'neutron', 'electron', 'hạt nhân nguyên tử', 'đồng vị'],
+    'chem11-b1': ['cân bằng hóa học', 'ph của dung dịch', 'chuẩn độ', 'acid mạnh', 'base mạnh'],
+    'chem11-b2': ['nitrogen', 'ammonia', 'nh3', 'haber', 'nitric acid', 'sulfuric acid'],
+    'chem12-b1': ['ester', 'lipid', 'ethyl acetate', 'xà phòng hóa', 'chất giặt rửa'],
+    'chem12-b2': ['glucose', 'fructose', 'saccharose', 'tinh bột', 'cellulose', 'lên men rượu'],
+    // Sinh học THPT
+    'bio10-b3': ['tế bào nhân sơ', 'tế bào nhân thực', 'ti thể', 'ribosome', 'atp', 'bào quan'],
+    'bio11-b1': ['quang hợp', 'diệp lục', 'chlorophyll', 'hô hấp thực vật', 'trao đổi nước'],
+    'bio11-b2': ['tuần hoàn kín', 'huyết áp', 'miễn dịch', 'tiêu hóa', 'cân bằng nội môi'],
+    'bio12-b1': ['dna', 'nucleotide', 'adenine', 'guanine', 'phiên mã', 'dịch mã', 'operon lac'],
+    'bio12-b2': ['mendel', 'quy luật phân li', 'nhiễm sắc thể', 'allele', 'hoán vị gene'],
+    // Lịch sử & Địa lí THCS, Lịch sử THPT, Địa lí THPT
+    'lsdl6-b3': ['tự quay quanh trục', 'ngày và đêm', 'kinh tuyến', 'vĩ tuyến', 'tỉ lệ bản đồ'],
+    'lsdl8-b1': ['quang trung', 'ngọc hồi', 'đống đa', 'tây sơn', 'cách mạng công nghiệp'],
+    'lsdl8-b2': ['nhiệt đới ẩm gió mùa', 'gió mùa', 'địa hình việt nam', 'thủy văn'],
+    'lsdl9-b1': ['cách mạng tháng tám', '1945', 'đảng cộng sản', 'chiến tranh thế giới'],
+    'hist10-b2': ['ai cập cổ đại', 'kim tự tháp', 'lưỡng hà', 'hy lạp', 'la mã', 'phục hưng'],
+    'hist11-b1': ['cách mạng tháng mười nga', '1917', 'lênin', 'chủ nghĩa tư bản', 'chủ nghĩa xã hội'],
+    'hist12-b1': ['liên hợp quốc', 'ianta', 'trật tự đa cực', 'asean', '1967', '1995'],
+    'hist12-b2': ['điện biên phủ', 'kháng chiến chống pháp', 'chống mĩ', '1954', '1975'],
+    'geo10-b1': ['phương pháp kí hiệu', 'bản đồ', 'chấm điểm', 'khoanh vùng', 'đường chuyển động'],
+    'geo11-b1': ['hdi', 'chỉ số phát triển con người', 'toàn cầu hóa', 'khu vực hóa', 'gni'],
+    'geo12-b1': ['nội chí tuyến', 'bức xạ', 'nhiệt đới ẩm gió mùa', 'dân cư', 'đô thị hóa'],
+    'geo12-b2': ['mật độ dân số', 'chuyển dịch cơ cấu', 'nông lâm thủy sản', 'công nghiệp'],
+    'geo12-b4': ['đông nam bộ', 'tây ninh', 'hồ dầu tiếng', 'đồng bằng sông cửu long', 'biển đông'],
+    // GDCD THCS, GDKT&PL THPT, Công nghệ
+    'gdcd6-b1': ['tự lập', 'truyền thống gia đình', 'yêu thương con người', 'siêng năng'],
+    'gdcd7-b1': ['giữ chữ tín', 'di sản văn hóa', 'tự hào truyền thống', 'quan tâm cảm thông'],
+    'gdcd8-b1': ['đa dạng văn hóa', 'lẽ phải', 'bảo vệ môi trường', 'lao động cần cù'],
+    'gdcd8-b2': ['kế hoạch chi tiêu', 'tiết kiệm', 'bạo lực gia đình', 'quyền lao động'],
+    'gdcd9-b2': ['tiêu dùng thông minh', 'vi phạm pháp luật', 'trách nhiệm pháp lí', 'đóng thuế'],
+    'ktpl10-b1': ['ngân sách nhà nước', 'thuế', 'thị trường', 'cơ chế thị trường', 'chủ thể kinh tế'],
+    'ktpl11-b1': ['cung cầu', 'cạnh tranh', 'lạm phát', 'thất nghiệp', 'giá cả thị trường'],
+    'ktpl11-b3': ['bình đẳng trước pháp luật', 'quyền dân chủ', 'bầu cử', 'khiếu nại', 'tố cáo'],
+    'ktpl12-b1': ['tăng trưởng kinh tế', 'phát triển kinh tế', 'bảo hiểm y tế', 'an sinh xã hội', 'hội nhập'],
+    'tech6-b1': ['ngôi nhà thông minh', 'nhà ở', 'tiết kiệm năng lượng'],
+    'tech7-b1': ['nhân giống vô tính', 'chiết cành', 'ghép cành', 'trồng trọt'],
+    'tech8-b1': ['bản vẽ kĩ thuật', 'tcvn', 'nét đứt mảnh', 'hình chiếu vuông góc'],
+    'tech9-b2': ['công tơ điện', 'mạng điện trong nhà', 'thiết bị đóng cắt', 'dụng cụ đo điện'],
+    'tech10-b1': ['quy trình thiết kế kĩ thuật', 'đánh giá công nghệ', 'vẽ kĩ thuật'],
+    'tech11-b3': ['động cơ đốt trong', '4 kì', 'trục khuỷu', 'nạp nén nổ thải'],
+    'tech12-b2': ['aptomat chống giật', 'an toàn điện', 'mạch điện xoay chiều', 'tiết kiệm điện năng']
   };
 
   const UNIT_TOKEN_STOPWORDS = new Set([
@@ -1767,7 +1834,7 @@ window.ExamApp = window.ExamApp || {};
       }
     }
     let grade = null;
-    const grM = combined.match(/(?:toán(?:\s*học)?|tin(?:\s*học)?|ngữ\s*văn|tiếng\s*anh|vật\s*l[íi]|hóa\s*học|sinh\s*học|lịch\s*sử|địa\s*l[íi]|khtn|gdcd|ktpl|công\s*nghệ|lớp|lop|toan|tin)[\s_:\-,]*(1[0-2]|[6-9])\b/i);
+    const grM = combined.match(/(?:toán(?:\s*học)?|tin(?:\s*học)?|ngữ\s*văn|tiếng\s*anh|khoa\s*học\s*tự\s*nhiên|vật\s*l[íi]|hóa\s*học|sinh\s*học|lịch\s*sử\s*(?:và|&)\s*địa\s*l[íi]|lịch\s*sử|địa\s*l[íi]|giáo\s*dục\s*công\s*dân|(?:giáo\s*dục\s*)?kinh\s*tế\s*(?:và|&)\s*pháp\s*luật|gdkt\s*&?\s*pl|khtn|gdcd|ktpl|ls\s*&\s*đl|công\s*nghệ|lớp|lop|toan|tin)[\s_:\-,]*(1[0-2]|[6-9])\b/i);
     if (grM) {
       grade = Number(grM[1]);
     } else if (fileName) {

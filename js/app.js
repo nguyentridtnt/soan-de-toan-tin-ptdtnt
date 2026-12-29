@@ -191,6 +191,132 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
+  const LAZY_VERSION = '20261229_abc1';
+  const LAZY_GROUPS = {
+    export: {
+      check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
+      files: [
+        'js/omml-math.js',
+        'js/mathtype-mtef.js',
+        'js/docx-export.js',
+        'js/pdf-export.js',
+        'js/omr-export.js',
+        'js/practice-export.js',
+        'js/bank-export.js',
+        'js/xlsx-export.js',
+        'js/ui-export.js'
+      ]
+    },
+    importer: {
+      check: () => Boolean(ExamApp.ExamImporter && ExamApp.UI && ExamApp.UI.Importer),
+      files: [
+        'js/mathtype-mtef.js',
+        'js/exam-importer.js',
+        'js/ui-importer.js'
+      ]
+    },
+    bank: {
+      check: () => Boolean(ExamApp.UI && ExamApp.UI.Bank),
+      files: [
+        'js/ui-bank.js'
+      ]
+    }
+  };
+  const TAB_LAZY_DEPS = {
+    exam: ['bank', 'export', 'importer'],
+    export: ['export', 'bank'],
+    bank: ['bank', 'export', 'importer']
+  };
+  const lazyScriptPromises = new Map();
+  const lazyGroupPromises = new Map();
+  let tabSwitchSeq = 0;
+
+  function loadScriptOnce(relPath) {
+    if (lazyScriptPromises.has(relPath)) return lazyScriptPromises.get(relPath);
+    const p = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined' || !document.head) {
+        resolve(false);
+        return;
+      }
+      const isHttp = typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:');
+      const src = isHttp ? `${relPath}?v=${LAZY_VERSION}` : relPath;
+      const existing = Array.from(document.scripts || []).find(s => {
+        const attr = s.getAttribute('src') || '';
+        return attr === relPath || attr.startsWith(relPath + '?');
+      });
+      if (existing) {
+        if (existing.dataset && existing.dataset.lazyLoaded === '1') {
+          resolve(true);
+          return;
+        }
+        existing.addEventListener('load', () => resolve(true), { once: true });
+        existing.addEventListener('error', () => reject(new Error(`Không tải được module ${relPath}`)), { once: true });
+        return;
+      }
+      const el = document.createElement('script');
+      el.src = src;
+      el.async = false;
+      el.onload = () => {
+        el.dataset.lazyLoaded = '1';
+        resolve(true);
+      };
+      el.onerror = () => {
+        lazyScriptPromises.delete(relPath);
+        reject(new Error(`Không tải được module ${relPath}`));
+      };
+      document.head.appendChild(el);
+    });
+    lazyScriptPromises.set(relPath, p);
+    return p;
+  }
+
+  function isGroupLoaded(groupName) {
+    const g = LAZY_GROUPS[groupName];
+    if (!g) return true;
+    try { return Boolean(g.check()); } catch (_) { return false; }
+  }
+
+  function areGroupsLoaded(groupNames) {
+    return (groupNames || []).every(isGroupLoaded);
+  }
+
+  function ensureGroup(groupName) {
+    const g = LAZY_GROUPS[groupName];
+    if (!g || isGroupLoaded(groupName)) return Promise.resolve(true);
+    if (lazyGroupPromises.has(groupName)) return lazyGroupPromises.get(groupName);
+    const p = (async () => {
+      for (const file of g.files) {
+        await loadScriptOnce(file);
+      }
+      return true;
+    })().catch(err => {
+      lazyGroupPromises.delete(groupName);
+      throw err;
+    });
+    lazyGroupPromises.set(groupName, p);
+    return p;
+  }
+
+  function ensureGroups(groupNames) {
+    const list = (groupNames || []).filter(g => LAZY_GROUPS[g] && !isGroupLoaded(g));
+    if (list.length === 0) return Promise.resolve(true);
+    return (async () => {
+      for (const g of list) {
+        await ensureGroup(g);
+      }
+      return true;
+    })();
+  }
+
+  ExamApp.LazyLoader = {
+    VERSION: LAZY_VERSION,
+    GROUPS: LAZY_GROUPS,
+    isGroupLoaded,
+    areGroupsLoaded,
+    ensureGroup,
+    ensureGroups
+  };
+
   function switchTab(tabKey) {
     const state = ExamApp.Store.getState();
     state.activeTab = TAB_VIEWS[tabKey] ? tabKey : 'setup';
@@ -203,12 +329,51 @@ window.ExamApp = window.ExamApp || {};
     closeSidebarDrawer();
 
     const workspace = document.getElementById('workspace');
+    const deps = TAB_LAZY_DEPS[state.activeTab] || [];
+    const mySeq = ++tabSwitchSeq;
+
+    if (deps.length > 0 && !areGroupsLoaded(deps)) {
+      if (workspace) {
+        workspace.innerHTML = `<div class="card" style="text-align:center;padding:36px 20px;color:#475569;">
+          <div style="font-size:26px;margin-bottom:8px;">⏳</div>
+          <strong style="color:#0f294a;font-size:15px;">Đang tải mô-đun chức năng...</strong>
+          <div style="font-size:12.5px;margin-top:4px;">Chỉ tải 1 lần đầu tiên trong phiên làm việc.</div>
+        </div>`;
+      }
+      refreshHeader();
+      ensureGroups(deps).then(() => {
+        if (mySeq !== tabSwitchSeq) return;
+        const mod = TAB_VIEWS[state.activeTab]();
+        if (mod && typeof mod.render === 'function' && workspace) {
+          mod.render(workspace);
+        }
+        refreshHeader();
+        scrollPageToTop();
+      }).catch(err => {
+        if (mySeq !== tabSwitchSeq) return;
+        showToast('Không thể tải mô-đun: ' + (err && err.message ? err.message : String(err)), 'error');
+      });
+      return;
+    }
+
     const mod = TAB_VIEWS[state.activeTab]();
     if (mod && typeof mod.render === 'function') {
       mod.render(workspace);
     }
     refreshHeader();
     scrollPageToTop();
+  }
+
+  async function openBankWithSubject(subjId) {
+    try {
+      await ensureGroups(['bank', 'export', 'importer']);
+      if (subjId && ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.setSubjectFilter === 'function') {
+        ExamApp.UI.Bank.setSubjectFilter(subjId);
+      }
+      switchTab('bank');
+    } catch (err) {
+      showToast('Không tải được mô-đun Ngân hàng: ' + (err && err.message ? err.message : String(err)), 'error');
+    }
   }
 
   function renderAll() {
@@ -484,8 +649,13 @@ window.ExamApp = window.ExamApp || {};
       renderAll();
     });
 
-    document.getElementById('btnOpenImporter').addEventListener('click', () => {
-      if (ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
+    document.getElementById('btnOpenImporter').addEventListener('click', async () => {
+      try {
+        await ensureGroup('importer');
+        if (ExamApp.UI && ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
+      } catch (err) {
+        showToast('Không tải được mô-đun Nhập đề: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
     });
 
     const btnGuide = document.getElementById('btnOpenUserGuide');
@@ -935,6 +1105,21 @@ window.ExamApp = window.ExamApp || {};
       ExamApp.CloudBank.init().catch(() => {});
     }
 
+    // Prefetch nhẹ các mô-đun nặng sau khi giao diện giáo viên ổn định (chỉ trên http/https, không chạy ở chế độ học sinh ?practice=)
+    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      const schedulePrefetch = () => {
+        const runPrefetch = () => {
+          ensureGroups(['bank', 'export', 'importer']).catch(() => {});
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runPrefetch, { timeout: 6000 });
+        } else {
+          setTimeout(runPrefetch, 3500);
+        }
+      };
+      setTimeout(schedulePrefetch, 2500);
+    }
+
     // Đảm bảo luôn lưu an toàn toàn bộ cập nhật trước khi thoát/chuyển app (Zalo, di động, trình duyệt)
     const flushStateOnExit = () => {
       try {
@@ -956,6 +1141,7 @@ window.ExamApp = window.ExamApp || {};
   ExamApp.App = {
     bootstrap,
     switchTab,
+    openBankWithSubject,
     scrollPageToTop,
     refreshHeader,
     refreshProfileSelect,

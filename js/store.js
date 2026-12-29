@@ -1942,7 +1942,7 @@ window.ExamApp = window.ExamApp || {};
     };
 
     let swaps = 0;
-    for (let guard = 0; guard < 12; guard++) {
+    for (let guard = 0; guard < 24; guard++) {
       const chaps = buildChapStats();
       const targetChap = chaps.find(c => c.biet > 0 && c.hieu === 0 && c.vd === 0);
       if (!targetChap) break;
@@ -1981,7 +1981,7 @@ window.ExamApp = window.ExamApp || {};
         }
       }
 
-      // Cách 2: Hoán đổi chéo giữa câu Biết ở targetChap và câu Hiểu/VD (short/essay/mcq) ở donor nếu khác dạng vẫn giữ tổng điểm từng mức
+      // Cách 2: Hoán đổi chéo giữa câu Biết ở targetChap và câu Hiểu/VD (short/essay/mcq) ở donor (giữ nguyên 100% tổng điểm & tỉ lệ toàn đề)
       if (!didSwap) {
         for (const donor of donorChaps) {
           if (didSwap) break;
@@ -2001,9 +2001,8 @@ window.ExamApp = window.ExamApp || {};
                 }
               }
               if (!foundB) continue;
-              // Chỉ swap chéo nếu cùng trọng số hoặc cùng số lượng (vì khác loại sẽ đổi tỉ lệ điểm mức; kiểm tra chênh lệch <= 0.5đ)
               const deltaPts = Math.abs((Number(tw[tA]) || 0) - (Number(tw[foundB.tB]) || 0));
-              if (deltaPts > 0.51) continue;
+              if (deltaPts > 1.01) continue;
 
               rA.counts[tA].biet -= 1;
               rB.counts[tA].biet += 1;

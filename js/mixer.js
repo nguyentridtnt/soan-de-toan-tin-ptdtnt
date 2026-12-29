@@ -652,6 +652,25 @@ window.ExamApp = window.ExamApp || {};
     });
   }
 
+  function shuffleWithPassageGroups(arr) {
+    const blocks = [];
+    const groupMap = new Map();
+    (arr || []).forEach(q => {
+      const pg = q && String(q.passageGroup || '').trim();
+      if (pg) {
+        if (!groupMap.has(pg)) {
+          const blk = [];
+          groupMap.set(pg, blk);
+          blocks.push(blk);
+        }
+        groupMap.get(pg).push(q);
+      } else {
+        blocks.push([q]);
+      }
+    });
+    return shuffleArray(blocks).reduce((acc, blk) => acc.concat(blk), []);
+  }
+
   function generateVariants(profile, bank, opts) {
     const setKey = normalizeExamSet(opts && opts.examSet);
     const options = Object.assign({
@@ -672,9 +691,9 @@ window.ExamApp = window.ExamApp || {};
       const cleanCode = String(code).trim();
       if (!cleanCode) return;
 
-      // 1. Trộn NLC
+      // 1. Trộn NLC (giữ liền khối các chùm câu hỏi chung ngữ liệu passageGroup)
       let mcqList = orig.mcq.map(q => ExamApp.Store.clone(q));
-      if (options.shuffleMcqOrder) mcqList = shuffleArray(mcqList);
+      if (options.shuffleMcqOrder) mcqList = shuffleWithPassageGroups(mcqList);
       if (options.shuffleMcqOptions) {
         mcqList = mcqList.map(q => {
           const optsArr = q.options || [];
@@ -697,7 +716,7 @@ window.ExamApp = window.ExamApp || {};
 
       // 2. Trộn Đúng - Sai
       let tfList = orig.tf.map(q => ExamApp.Store.clone(q));
-      if (options.shuffleTfOrder) tfList = shuffleArray(tfList);
+      if (options.shuffleTfOrder) tfList = shuffleWithPassageGroups(tfList);
       if (options.shuffleTfStatements) {
         tfList = tfList.map(q => {
           if (Array.isArray(q.tfItems)) {
@@ -717,11 +736,11 @@ window.ExamApp = window.ExamApp || {};
 
       // 3. Trộn Trả lời ngắn
       let shortList = orig.short.map(q => ExamApp.Store.clone(q));
-      if (options.shuffleShortOrder) shortList = shuffleArray(shortList);
+      if (options.shuffleShortOrder) shortList = shuffleWithPassageGroups(shortList);
 
       // 4. Tự luận
       let essayList = orig.essay.map(q => ExamApp.Store.clone(q));
-      if (options.shuffleEssayOrder) essayList = shuffleArray(essayList);
+      if (options.shuffleEssayOrder) essayList = shuffleWithPassageGroups(essayList);
 
       variants.push({
         code: cleanCode,
@@ -763,6 +782,7 @@ window.ExamApp = window.ExamApp || {};
     hasPositionalMcqOption,
     syncMcqSolutionLetter,
     remapTfSolutionLetters,
+    shuffleWithPassageGroups,
     generateVariants
   };
 })();

@@ -357,7 +357,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>
     `;
 
-    container.querySelector('#btnMatrixImport').addEventListener('click', () => ExamApp.UI.Importer.openModal());
+    container.querySelector('#btnMatrixImport').addEventListener('click', async () => {
+      try {
+        if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroup('importer');
+        if (ExamApp.UI && ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
+      } catch (err) {
+        ExamApp.App.showToast('Không tải được mô-đun Nhập đề: ' + (err && err.message ? err.message : err), 'error');
+      }
+    });
     container.querySelector('#btnPickUnits').addEventListener('click', () => openAddUnitsModal(profile, () => render(container)));
 
     container.querySelector('#btnAutoDistribute').addEventListener('click', () => {
@@ -367,9 +374,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     });
 
-    container.querySelector('#btnExportMatrixQuick').addEventListener('click', () => {
-      ExamApp.DocxExport.exportMatrixDocx(profile);
-      ExamApp.App.showToast('Đang tải file Word Phụ lục I (Ma trận)...', 'success');
+    container.querySelector('#btnExportMatrixQuick').addEventListener('click', async () => {
+      try {
+        if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroup('export');
+        ExamApp.DocxExport.exportMatrixDocx(profile);
+        ExamApp.App.showToast('Đang tải file Word Phụ lục I (Ma trận)...', 'success');
+      } catch (err) {
+        ExamApp.App.showToast('Không tải được mô-đun Xuất Word: ' + (err && err.message ? err.message : err), 'error');
+      }
     });
 
     container.querySelector('#btnNextToSpec').addEventListener('click', () => ExamApp.App.switchTab('spec'));

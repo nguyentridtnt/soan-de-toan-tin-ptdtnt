@@ -459,6 +459,9 @@ window.ExamApp = window.ExamApp || {};
       unitId: q.unitId || '',
       level: q.level || 'hieu',
       type: q.type || 'mcq',
+      passageGroup: String(q.passageGroup || '').trim(),
+      passageTitle: String(q.passageTitle || '').trim(),
+      passageText: q.passageText ? normMath(q.passageText) : '',
       content: normMath(q.content || ''),
       options: Array.isArray(q.options) ? q.options.map(opt => normMath(stripOptPrefix(opt))) : [],
       answer: String(q.answer || ''),
@@ -889,13 +892,31 @@ window.ExamApp = window.ExamApp || {};
     try { localStorage.removeItem(STORAGE_KEY + '_draft'); } catch (e) {}
   }
   function drawMatrixAttempt() {
+    const groupPassageBlocks = (arr) => {
+      const blocks = [];
+      const map = new Map();
+      (arr || []).forEach(q => {
+        const pg = q && String(q.passageGroup || '').trim();
+        if (pg) {
+          if (!map.has(pg)) {
+            const b = [];
+            map.set(pg, b);
+            blocks.push(b);
+          }
+          map.get(pg).push(q);
+        } else {
+          blocks.push([q]);
+        }
+      });
+      return shuffleArr(blocks).reduce((acc, b) => acc.concat(b), []);
+    };
     const pickByMatrix = (typeKey, poolArr, targetN) => {
-      const pool = shuffleArr(poolArr || []);
+      const pool = groupPassageBlocks(poolArr || []);
       const n = Math.min(Number(targetN) || 0, pool.length);
       if (n <= 0) return [];
       const slots = (DATA.matrixSlots && Array.isArray(DATA.matrixSlots[typeKey])) ? DATA.matrixSlots[typeKey] : [];
       if (slots.length === 0 || pool.length <= n) {
-        return pool.slice(0, n);
+        return groupPassageBlocks(pool.slice(0, n));
       }
       const picked = [];
       const usedIdx = new Set();
@@ -922,7 +943,7 @@ window.ExamApp = window.ExamApp || {};
           takeMatch(() => true);
         if (!ok) break;
       }
-      return shuffleArr(picked);
+      return groupPassageBlocks(picked);
     };
     return {
       mcq: pickByMatrix('mcq', DATA.pool.mcq, DATA.examCounts.mcq).map(shuffleMcqOptions),
@@ -1361,8 +1382,13 @@ window.ExamApp = window.ExamApp || {};
       ? '<span class="q-score ' + ev.status + '">' + esc(ev.badgeText) + '</span>'
       : '<span><strong>' + esc(item.qNumLabel) + '</strong> (' + (item.idx + 1) + '/' + flatList.length + ') · ' + ptsText + '</span>';
 
+    const passageBoxHtml = q.passageText
+      ? '<div class="passage-box" style="margin:0 0 12px;padding:11px 13px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0284c7;border-radius:10px;max-height:240px;overflow-y:auto;"><div style="font-size:12px;font-weight:700;color:#0369a1;margin-bottom:5px;">📖 ' + esc(q.passageTitle || 'Ngữ liệu đọc hiểu chung') + '</div><div style="font-size:14.5px;line-height:1.65;color:#1e293b;">' + renderMath(q.passageText) + '</div></div>'
+      : '';
+
     return '<div class="q-card' + statusCls + '" id="' + item.type + '_' + item.subIdx + '">'
       + '<div class="q-meta"><span class="q-part-badge">' + esc(item.partLabel) + '</span>' + scorePillHtml + '</div>'
+      + passageBoxHtml
       + '<div class="q-stem"><strong>' + esc(item.qNumLabel) + '.</strong> ' + renderMath(q.content) + '</div>'
       + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
       + bodyHtml

@@ -886,6 +886,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <textarea class="form-control" id="qeContent" rows="4" style="border-radius:0 0 6px 6px;">${esc(q.content)}</textarea>
       </div>
 
+      <details style="margin-top:8px;padding:8px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;" ${(q.passageGroup || q.passageText) ? 'open' : ''}>
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0369a1;">📖 Ngữ liệu / Đoạn văn dùng chung (Tiếng Anh · Ngữ văn · Đọc hiểu — giữ liền khối khi trộn đề)</summary>
+        <div class="grid-2" style="gap:8px;margin-top:8px;">
+          <div class="form-group" style="margin:0;">
+            <label style="font-size:12px;">Mã nhóm ngữ liệu (cùng mã sẽ đi liền khối)</label>
+            <input type="text" class="form-control" id="qePassageGroup" value="${esc(q.passageGroup || '')}" placeholder="VD: pg_eng11_bai1 hoặc pg_van11_dochieu">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label style="font-size:12px;">Tiêu đề yêu cầu ngữ liệu</label>
+            <input type="text" class="form-control" id="qePassageTitle" value="${esc(q.passageTitle || '')}" placeholder="VD: Read the passage and answer the questions / Đọc đoạn thơ sau:">
+          </div>
+        </div>
+        <div class="form-group" style="margin:8px 0 0;">
+          <label style="font-size:12px;">Nội dung đoạn văn / thơ / ngữ liệu dùng chung</label>
+          <textarea class="form-control" id="qePassageText" rows="3" placeholder="Dán đoạn văn đọc hiểu, bài đục lỗ Tiếng Anh hoặc đoạn trích Ngữ văn...">${esc(q.passageText || '')}</textarea>
+        </div>
+      </details>
+
       <div id="qeVisualPreview" class="svg-holder" style="display:${(q.svg || q.imageDataUrl) ? 'block' : 'none'};">
         ${renderSafeVisualHtml(q, 220)}
         <div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>
@@ -1363,7 +1381,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           level: modal.querySelector('#qeLevel').value,
           competency: modal.querySelector('#qeComp').value,
           content: modal.querySelector('#qeContent').value,
-          solution: modal.querySelector('#qeSolution').value
+          solution: modal.querySelector('#qeSolution').value,
+          passageGroup: (modal.querySelector('#qePassageGroup') ? modal.querySelector('#qePassageGroup').value : '').trim(),
+          passageTitle: (modal.querySelector('#qePassageTitle') ? modal.querySelector('#qePassageTitle').value : '').trim(),
+          passageText: (modal.querySelector('#qePassageText') ? modal.querySelector('#qePassageText').value : '').trim()
         });
         if (curType === 'mcq') {
           curDraft.options = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
@@ -1448,6 +1469,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         q.competency = modal.querySelector('#qeComp').value;
         q.content = content;
         q.solution = modal.querySelector('#qeSolution').value.trim();
+        const pgVal = (modal.querySelector('#qePassageGroup') ? modal.querySelector('#qePassageGroup').value : '').trim();
+        const ptVal = (modal.querySelector('#qePassageTitle') ? modal.querySelector('#qePassageTitle').value : '').trim();
+        const pTxtVal = (modal.querySelector('#qePassageText') ? modal.querySelector('#qePassageText').value : '').trim();
+        if (pgVal) q.passageGroup = pgVal; else delete q.passageGroup;
+        if (ptVal) q.passageTitle = ptVal; else delete q.passageTitle;
+        if (pTxtVal) q.passageText = pTxtVal; else delete q.passageText;
 
         if (q.type === 'mcq') {
           q.options = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
@@ -5818,8 +5845,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     ExamApp.App.openModal('📁 Kho Ngân hàng câu hỏi dùng chung (Google Drive)', buildBody(), footer, bind);
   }
 
+  function setSubjectFilter(subj) {
+    filters.subject = subj || 'all';
+    filters.grade = 'all';
+    filters.chapter = 'all';
+    filters.unit = 'all';
+    page = 1;
+  }
+
   ExamApp.UI.Bank = {
     render,
+    setSubjectFilter,
     renderQuestionCard,
     openQuestionEditor,
     openSharedSyncReviewModal,

@@ -1,6 +1,6 @@
 {
   "version": "2026-12-28-p2-full",
-  "updatedAt": "2026-12-29T07:27:34.364Z",
+  "updatedAt": "2026-12-29T07:38:30.853Z",
   "source": "built-in-ptdtnt",
   "questions": [
     {
@@ -1684,15 +1684,15 @@
       "type": "mcq",
       "level": "hieu",
       "competency": "GQ",
-      "content": "Trong không gian $Oxyz$, khoảng cách từ điểm $M(1; 1; 1)$ đến mặt phẳng $(P): x + 2y - 2z + 8 = 0$ bằng",
+      "content": "Trong không gian $Oxyz$, mặt phẳng $(Q)$ đi qua điểm $A(1; 0; -2)$ và song song với mặt phẳng $(P): 2x - y + 3z - 1 = 0$ có phương trình là",
       "options": [
-        "$1$",
-        "$3$",
-        "$2$",
-        "$4$"
+        "$2x - y + 3z + 4 = 0$",
+        "$2x - y + 3z - 4 = 0$",
+        "$2x + y + 3z + 4 = 0$",
+        "$2x - y + 3z + 1 = 0$"
       ],
-      "answer": "B",
-      "solution": "Khoảng cách từ $M(1; 1; 1)$ đến $(P)$ là $d(M, (P)) = \\frac{|1(1) + 2(1) - 2(1) + 8|}{\\sqrt{1^2 + 2^2 + (-2)^2}} = \\frac{|1 + 2 - 2 + 8|}{\\sqrt{9}} = \\frac{9}{3} = 3$. Chọn B.",
+      "answer": "A",
+      "solution": "Vì $(Q) \\parallel (P)$ nên $(Q)$ có dạng $2x - y + 3z + D = 0$. Thay $A(1; 0; -2)$ ta được $2(1) - 0 + 3(-2) + D = 0 \\Rightarrow D = 4$. Vậy $(Q): 2x - y + 3z + 4 = 0$. Chọn A.",
       "contentHash": "b565ab10100b0b190eb21c12ef928e6a1e6fb8044da2887f07be55e6760810b1"
     },
     {
@@ -3041,15 +3041,15 @@
       "type": "mcq",
       "level": "biet",
       "competency": "TD",
-      "content": "Phủ định của mệnh đề \"$\\forall x \\in \\mathbb{R},\\; x^2 + 1 > 0$\" là mệnh đề nào sau đây?",
+      "content": "Cho hai mệnh đề $P$: \"Tứ giác $ABCD$ là hình vuông\" và $Q$: \"Tứ giác $ABCD$ có bốn cạnh bằng nhau\". Mệnh đề kéo theo $P \\Rightarrow Q$ được phát biểu là",
       "options": [
-        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$",
-        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 < 0$",
-        "$\\forall x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$",
-        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 = 0$"
+        "Nếu tứ giác $ABCD$ là hình vuông thì tứ giác $ABCD$ có bốn cạnh bằng nhau",
+        "Nếu tứ giác $ABCD$ có bốn cạnh bằng nhau thì tứ giác $ABCD$ là hình vuông",
+        "Tứ giác $ABCD$ là hình vuông khi và chỉ khi tứ giác $ABCD$ có bốn cạnh bằng nhau",
+        "Tứ giác $ABCD$ không là hình vuông và có bốn cạnh bằng nhau"
       ],
       "answer": "A",
-      "solution": "Phủ định của $\\forall$ là $\\exists$, phủ định của $>$ là $\\le$, nên mệnh đề phủ định là $\\exists x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$. Chọn A."
+      "solution": "Mệnh đề kéo theo $P \\Rightarrow Q$ có dạng \"Nếu $P$ thì $Q$\". Chọn A."
     },
     {
       "id": "q_m10_sg_2",
@@ -3583,9 +3583,9 @@
       "competency": "NTKHTN",
       "content": "Đơn vị đo khối lượng trong hệ thống đo lường chính thức của nước ta (hệ SI) là",
       "options": [
-        "kilôgam ($\text{kg}$)",
-        "mét ($\text{m}$)",
-        "giây ($\text{s}$)",
+        "kilôgam ($\\text{kg}$)",
+        "mét ($\\text{m}$)",
+        "giây ($\\text{s}$)",
         "độ C ($^\\circ\\text{C}$)"
       ],
       "answer": "A",
@@ -4647,6 +4647,314 @@
         }
       ],
       "solution": "Aptomat chống giật ngắt nguồn tức thời khi có dòng điện rò xuống đất, phòng chống điện giật và cháy nổ; kết hợp thói quen tắt điện, dùng thiết bị tiết kiệm năng lượng để giảm điện năng tiêu thụ."
+    },
+    {
+      "id": "q_lit6_e1",
+      "subject": "lit",
+      "grade": 6,
+      "chapterId": "lit6-c1",
+      "unitId": "lit6-b1",
+      "type": "essay",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Kể tên 02 đặc điểm nổi bật của thể loại truyện đồng thoại (liên hệ với tác phẩm *Bài học đường đời đầu tiên* của Tô Hoài).",
+      "rubric": [
+        {
+          "step": "Nêu đúng nhân vật thường là loài vật hoặc đồ vật được nhân hóa có tính cách, suy nghĩ như con người.",
+          "point": 0.5
+        },
+        {
+          "step": "Nêu đúng truyện vừa giữ đặc tính sinh học của loài vật vừa gửi gắm bài học giáo dục nhẹ nhàng cho thiếu nhi.",
+          "point": 0.5
+        }
+      ],
+      "solution": "Truyện đồng thoại lấy loài vật/đồ vật làm nhân vật trung tâm, sử dụng phép nhân hóa sinh động gắn với đặc tính tự nhiên của loài vật và gửi gắm bài học ý nghĩa."
+    },
+    {
+      "id": "q_lit7_e1",
+      "subject": "lit",
+      "grade": 7,
+      "chapterId": "lit7-c1",
+      "unitId": "lit7-b2",
+      "type": "essay",
+      "level": "hieu",
+      "competency": "VH",
+      "content": "Phân biệt ngắn gọn thể loại tản văn và tùy bút về đặc điểm biểu hiện cái \"tôi\" trữ tình và cách tổ chức bố cục.",
+      "rubric": [
+        {
+          "step": "Nêu đúng điểm chung: cả hai đều là văn xuôi giàu chất trữ tình, bộc lộ trực tiếp cảm xúc, suy ngẫm của tác giả.",
+          "point": 0.5
+        },
+        {
+          "step": "Chỉ ra nét riêng: tùy bút phóng túng theo mạch cảm hứng liên tưởng rộng; tản văn thường ngắn gọn, cô đọng, xoay quanh một lát cắt đời sống cụ thể.",
+          "point": 0.5
+        }
+      ],
+      "solution": "Tùy bút giàu tính phóng khoáng theo dòng cảm xúc; tản văn ngắn gọn, giàu chất thơ, chấm phá một chi tiết đời thường giàu dư âm."
+    },
+    {
+      "id": "q_eng6_m1",
+      "subject": "eng",
+      "grade": 6,
+      "chapterId": "eng6-hk1",
+      "unitId": "eng6-u13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "KTNN",
+      "content": "Every morning, Nam _______ his bicycle to his new secondary school.",
+      "options": [
+        "rides",
+        "ride",
+        "riding",
+        "rode"
+      ],
+      "answer": "A",
+      "solution": "Trạng từ tần suất \"Every morning\" diễn tả thói quen hằng ngày → chia thì hiện tại đơn với chủ ngữ số ít \"Nam\" là \"rides\". Answer: A."
+    },
+    {
+      "id": "q_eng7_m1",
+      "subject": "eng",
+      "grade": 7,
+      "chapterId": "eng7-hk1",
+      "unitId": "eng7-u13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "KTNN",
+      "content": "Eating plenty of fresh vegetables and drinking enough water are good _______ your health.",
+      "options": [
+        "for",
+        "at",
+        "in",
+        "with"
+      ],
+      "answer": "A",
+      "solution": "Cấu trúc \"be good for + N\" nghĩa là tốt cho cái gì đó. Answer: A."
+    },
+    {
+      "id": "q_lsdl7_m1",
+      "subject": "lsdl",
+      "grade": 7,
+      "chapterId": "lsdl7-hk1",
+      "unitId": "lsdl7-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTLS",
+      "content": "Cuộc phát kiến địa lí nào cuối thế kỉ XV đã tìm ra châu Mĩ, mở đầu thời kì giao lưu giữa các châu lục?",
+      "options": [
+        "Chuyến thám hiểm của Cri-xtốp Cô-lôm-bô (1492)",
+        "Chuyến đi của Va-xcô đơ Ga-ma đến Ấn Độ (1498)",
+        "Chuyến đi vòng quanh Trái Đất của Ma-gien-lăng (1519–1522)",
+        "Chuyến thám hiểm của B. Đi-a-xơ đến mũi Hảo Vọng (1487)"
+      ],
+      "answer": "A",
+      "solution": "Năm 1492, C. Cô-lôm-bô đã vượt Đại Tây Dương và tìm ra châu Mĩ. Chọn A."
+    },
+    {
+      "id": "q_geo10_m1",
+      "subject": "geo",
+      "grade": 10,
+      "chapterId": "geo10-hk1",
+      "unitId": "geo10-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTĐL",
+      "content": "Phương pháp biểu hiện bản đồ nào sau đây thích hợp nhất để thể hiện sự phân bố các điểm dân cư, nhà máy công nghiệp hoặc mỏ khoáng sản theo vị trí cụ thể?",
+      "options": [
+        "Phương pháp kí hiệu",
+        "Phương pháp đường chuyển động",
+        "Phương pháp khoanh vùng",
+        "Phương pháp chấm điểm"
+      ],
+      "answer": "A",
+      "solution": "Phương pháp kí hiệu dùng để biểu hiện các đối tượng địa lí phân bố theo những điểm cụ thể (mỏ khoáng sản, nhà máy, sân bay...). Chọn A."
+    },
+    {
+      "id": "q_gdcd7_m1",
+      "subject": "gdcd",
+      "grade": 7,
+      "chapterId": "gdcd7-hk1",
+      "unitId": "gdcd7-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐCHV",
+      "content": "Biểu hiện nào sau đây thể hiện đức tính \"giữ chữ tín\" trong học tập và cuộc sống?",
+      "options": [
+        "Luôn thực hiện đúng lời hứa, trả sách mượn thư viện và hoàn thành nhiệm vụ nhóm đúng hạn",
+        "Hứa giúp bạn ôn bài nhưng đến hẹn lại bỏ đi chơi không báo trước",
+        "Thường xuyên đến muộn trong các buổi sinh hoạt tập thể",
+        "Mượn đồ dùng của bạn nhưng làm hỏng rồi giấu đi"
+      ],
+      "answer": "A",
+      "solution": "Giữ chữ tín là coi trọng lòng tin của mọi người đối với mình, biết trọng lời hứa và tin tưởng nhau. Chọn A."
+    },
+    {
+      "id": "q_tech6_m1",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c1",
+      "unitId": "tech6-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Đặc điểm nổi bật của ngôi nhà thông minh là gì?",
+      "options": [
+        "Trang bị hệ thống điều khiển tự động hoặc từ xa giúp tiện ích, an ninh và tiết kiệm năng lượng",
+        "Chỉ xây dựng hoàn toàn bằng gỗ và tre nứa",
+        "Không sử dụng điện năng trong sinh hoạt hằng ngày",
+        "Không cần cửa sổ và hệ thống thông gió tự nhiên"
+      ],
+      "answer": "A",
+      "solution": "Ngôi nhà thông minh tích hợp công nghệ điều khiển tự động/từ xa nhằm tăng sự tiện nghi, an toàn và tiết kiệm năng lượng. Chọn A."
+    },
+    {
+      "id": "q_tech7_m1",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c1",
+      "unitId": "tech7-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Phương pháp nhân giống vô tính nào sau đây thường được dùng để nhân nhanh cây ăn quả (như nhãn, vải, cam) mà vẫn giữ nguyên đặc tính tốt của cây mẹ?",
+      "options": [
+        "Chiết cành hoặc ghép cành",
+        "Gieo hạt tự nhiên",
+        "Ủ phân hữu cơ",
+        "Làm cỏ vun xới"
+      ],
+      "answer": "A",
+      "solution": "Chiết cành và ghép cành là phương pháp nhân giống vô tính giúp cây nhanh ra quả và giữ nguyên đặc tính di truyền tốt của cây mẹ. Chọn A."
+    },
+    {
+      "id": "q_tech9_m1",
+      "subject": "tech",
+      "grade": 9,
+      "chapterId": "tech9-c1",
+      "unitId": "tech9-b2",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Trong mạng điện gia đình, dụng cụ nào dùng để đo điện năng tiêu thụ của toàn bộ đồ dùng điện trong hộ gia đình?",
+      "options": [
+        "Công tơ điện",
+        "Ampe kế",
+        "Bút thử điện",
+        "Công tắc hai cực"
+      ],
+      "answer": "A",
+      "solution": "Công tơ điện (điện năng kế) dùng để đo lượng điện năng tiêu thụ (tính bằng kWh). Chọn A."
+    },
+    {
+      "id": "q_eng11_rc1",
+      "subject": "eng",
+      "grade": 11,
+      "chapterId": "eng11-hk1",
+      "unitId": "eng11-u13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "passageGroup": "pg_eng11_green_city",
+      "passageTitle": "Read the following passage and choose the correct answer for each question:",
+      "passageText": "Green cities of the future are designed to reduce carbon emissions while improving the quality of life for residents. Urban planners are investing in solar-powered public transport, rooftop gardens, and smart waste-sorting bins. In addition, wide bicycle lanes encourage commuters to leave private cars at home. Although building eco-friendly infrastructure requires significant initial funding, experts agree that long-term energy savings and cleaner air make these cities healthier and more sustainable.",
+      "content": "What is the main purpose of designing green cities of the future according to the passage?",
+      "options": [
+        "To reduce carbon emissions and improve residents' quality of life",
+        "To increase the number of private cars on urban roads",
+        "To replace all rooftop gardens with shopping malls",
+        "To eliminate public transportation systems"
+      ],
+      "answer": "A",
+      "solution": "Câu đầu đoạn văn nêu rõ: \"designed to reduce carbon emissions while improving the quality of life for residents\". Answer: A."
+    },
+    {
+      "id": "q_eng11_rc2",
+      "subject": "eng",
+      "grade": 11,
+      "chapterId": "eng11-hk1",
+      "unitId": "eng11-u13",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "passageGroup": "pg_eng11_green_city",
+      "passageTitle": "Read the following passage and choose the correct answer for each question:",
+      "passageText": "Green cities of the future are designed to reduce carbon emissions while improving the quality of life for residents. Urban planners are investing in solar-powered public transport, rooftop gardens, and smart waste-sorting bins. In addition, wide bicycle lanes encourage commuters to leave private cars at home. Although building eco-friendly infrastructure requires significant initial funding, experts agree that long-term energy savings and cleaner air make these cities healthier and more sustainable.",
+      "content": "Which of the following is NOT mentioned as an eco-friendly feature invested in by urban planners?",
+      "options": [
+        "Underground coal power plants",
+        "Solar-powered public transport",
+        "Rooftop gardens",
+        "Smart waste-sorting bins"
+      ],
+      "answer": "A",
+      "solution": "Đoạn văn liệt kê solar-powered public transport, rooftop gardens và smart waste-sorting bins; không nhắc đến underground coal power plants. Answer: A."
+    },
+    {
+      "id": "q_eng11_rc3",
+      "subject": "eng",
+      "grade": 11,
+      "chapterId": "eng11-hk1",
+      "unitId": "eng11-u13",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "passageGroup": "pg_eng11_green_city",
+      "passageTitle": "Read the following passage and choose the correct answer for each question:",
+      "passageText": "Green cities of the future are designed to reduce carbon emissions while improving the quality of life for residents. Urban planners are investing in solar-powered public transport, rooftop gardens, and smart waste-sorting bins. In addition, wide bicycle lanes encourage commuters to leave private cars at home. Although building eco-friendly infrastructure requires significant initial funding, experts agree that long-term energy savings and cleaner air make these cities healthier and more sustainable.",
+      "content": "The word \"sustainable\" in the last sentence is closest in meaning to _______.",
+      "options": [
+        "environmentally durable",
+        "extremely noisy",
+        "short-lived",
+        "overcrowded"
+      ],
+      "answer": "A",
+      "solution": "\"Sustainable\" (bền vững) gần nghĩa nhất với \"environmentally durable\". Answer: A."
+    },
+    {
+      "id": "q_lit11_pg1",
+      "subject": "lit",
+      "grade": 11,
+      "chapterId": "lit11-c1",
+      "unitId": "lit11-b1",
+      "type": "essay",
+      "level": "biet",
+      "competency": "ĐH",
+      "passageGroup": "pg_lit11_que_huong",
+      "passageTitle": "Đọc đoạn thơ sau và thực hiện các yêu cầu:",
+      "passageText": "Quê hương là chùm khế ngọt\nCho con trèo hái mỗi ngày\nQuê hương là đường đi học\nCon về rợp bướm vàng bay.\n(Đỗ Trung Quân – *Quê hương*)",
+      "content": "Chỉ ra biện pháp tu từ nổi bật được sử dụng trong bốn dòng thơ trên.",
+      "rubric": [
+        {
+          "step": "Chỉ ra đúng biện pháp tu từ so sánh (\"Quê hương là chùm khế ngọt\", \"Quê hương là đường đi học\") và điệp ngữ (\"Quê hương là\").",
+          "point": 1
+        }
+      ],
+      "solution": "Đoạn thơ sử dụng biện pháp so sánh kết hợp điệp ngữ \"Quê hương là...\" tạo nhịp điệu tha thiết, gần gũi."
+    },
+    {
+      "id": "q_lit11_pg2",
+      "subject": "lit",
+      "grade": 11,
+      "chapterId": "lit11-c1",
+      "unitId": "lit11-b1",
+      "type": "essay",
+      "level": "hieu",
+      "competency": "VH",
+      "passageGroup": "pg_lit11_que_huong",
+      "passageTitle": "Đọc đoạn thơ sau và thực hiện các yêu cầu:",
+      "passageText": "Quê hương là chùm khế ngọt\nCho con trèo hái mỗi ngày\nQuê hương là đường đi học\nCon về rợp bướm vàng bay.\n(Đỗ Trung Quân – *Quê hương*)",
+      "content": "Phân tích ngắn gọn hiệu quả nghệ thuật của hình ảnh \"chùm khế ngọt\" và \"đường đi học\" trong việc thể hiện tình yêu quê hương của tác giả.",
+      "rubric": [
+        {
+          "step": "Nêu được hai hình ảnh đều giản dị, thân thuộc gắn với kí ức tuổi thơ trong trẻo.",
+          "point": 0.5
+        },
+        {
+          "step": "Phân tích tác dụng: cụ thể hóa tình yêu quê hương sâu nặng, ngọt ngào, bình dị mà thiêng liêng.",
+          "point": 0.5
+        }
+      ],
+      "solution": "Những hình ảnh mộc mạc của tuổi thơ làm cho khái niệm \"quê hương\" trở nên hữu hình, ấm áp và ngân vang cảm xúc yêu thương."
     }
   ],
   "totalQuestions": 86
