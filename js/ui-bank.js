@@ -1275,13 +1275,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const verifyBox = modal.querySelector('#qeVerifyBox');
             const oldTxt = btnVerifyAi.textContent;
             btnVerifyAi.disabled = true;
-            btnVerifyAi.textContent = '🛡️ Đang tự giải & kiểm định...';
+            btnVerifyAi.textContent = '🛡️ Đang đối chiếu SGK KNTT & tự giải...';
             if (verifyBox) {
               verifyBox.style.display = 'block';
               verifyBox.style.background = '#eff6ff';
               verifyBox.style.border = '1px solid #bfdbfe';
               verifyBox.style.color = '#1e3a8a';
-              verifyBox.innerHTML = '⏳ <strong>AI đang tự giải độc lập từng bước</strong> để kiểm tra độ chính xác của đề bài, đáp án, từng ý Đúng–Sai, lời giải chi tiết và công thức KaTeX...';
+              verifyBox.innerHTML = '⏳ <strong>AI đang tra cứu đối chiếu Bộ SGK thống nhất (KNTT) &amp; tự giải độc lập từng bước</strong> để kiểm tra độ chính xác kiến thức, YCCĐ, đáp án, từng ý Đúng–Sai, lời giải chi tiết và công thức KaTeX...';
             }
             try {
               const draft = collectCurrentEditorDraft();
@@ -1291,16 +1291,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const bg = isOk ? '#f0fdf4' : (isErr ? '#fef2f2' : '#fffbeb');
               const bd = isOk ? '#86efac' : (isErr ? '#fca5a5' : '#fcd34d');
               const titleColor = isOk ? '#166534' : (isErr ? '#b91c1c' : '#92400e');
-              const badgeTxt = isOk ? '✅ CHÍNH XÁC' : (isErr ? '❌ PHÁT HIỆN SAI SÓT' : '⚠️ CẦN LƯU Ý / CHỈNH SỬA');
+              const badgeTxt = isOk ? '✅ CHÍNH XÁC CHUẨN SGK KNTT' : (isErr ? '❌ PHÁT HIỆN SAI SÓT / LỆCH SGK' : '⚠️ CẦN LƯU Ý / CHỈNH SỬA');
 
-              const chkItem = (lbl, obj) => {
+              const chkItem = (lbl, obj, fullSpan) => {
                 const ok = obj && obj.ok !== false;
-                return `<div style="padding:4px 7px;border-radius:5px;background:#ffffff;border:1px solid ${ok ? '#bbf7d0' : '#fecaca'};">
+                return `<div style="${fullSpan ? 'grid-column:1/-1;' : ''}padding:5px 8px;border-radius:5px;background:#ffffff;border:1px solid ${ok ? '#bbf7d0' : '#fecaca'};">
                   <strong style="color:${ok ? '#15803d' : '#dc2626'};">${ok ? '✓' : '✗'} ${lbl}:</strong>
                   <span style="color:#1e293b;">${ExamApp.MathRenderer.renderRichContent((obj && obj.note) || '')}</span>
                 </div>`;
               };
               const c = res.checks || {};
+              const refLineHtml = res.textbookRef
+                ? `<div style="margin-bottom:6px;padding:4px 8px;border-radius:5px;background:#eef2ff;border:1px solid #c7d2fe;font-size:12px;color:#1e3a8a;">
+                    📖 <strong>Tham chiếu SGK thống nhất (${esc(res.bookName || 'KNTT')}):</strong> ${esc(res.textbookRef)}${res.usedWebGrounding ? ' <span class="badge badge-info" style="margin-left:6px;font-size:10.5px;">🌐 Có đối chiếu Web</span>' : ''}
+                  </div>`
+                : '';
+              const srcHtml = (Array.isArray(res.groundingSources) && res.groundingSources.length > 0)
+                ? `<div style="margin-top:6px;font-size:11.5px;color:#475569;"><strong>🌐 Nguồn đối chiếu:</strong> ${res.groundingSources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;margin-right:8px;">${esc(s.title)}</a>`).join('')}</div>`
+                : '';
               const issuesHtml = (res.issues && res.issues.length > 0)
                 ? `<ul style="margin:6px 0 0 18px;padding:0;color:#991b1b;">${res.issues.map(it => `<li>${ExamApp.MathRenderer.renderRichContent(it)}</li>`).join('')}</ul>`
                 : '';
@@ -1315,13 +1323,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     <strong style="color:${titleColor};">${badgeTxt} — ${esc(res.summary)}</strong>
                     ${res.fixed ? `<button type="button" class="btn btn-xs btn-primary" id="btnQeApplyVerifyFix">🔧 Áp dụng bản sửa của AI</button>` : ''}
                   </div>
+                  ${refLineHtml}
                   <div class="grid-2" style="gap:6px;font-size:12px;">
+                    ${chkItem('📚 Bộ SGK thống nhất KNTT & YCCĐ', c.textbook, true)}
                     ${chkItem('Đề bài', c.stem)}
                     ${chkItem('Đáp án', c.answer)}
                     ${chkItem('Lời giải', c.solution)}
-                    ${chkItem('Công thức SGK', c.formula)}
+                    ${chkItem('Công thức / Kí hiệu SGK', c.formula)}
                   </div>
                   ${issuesHtml}
+                  ${srcHtml}
                 `;
                 const applyFixBtn = verifyBox.querySelector('#btnQeApplyVerifyFix');
                 if (applyFixBtn && res.fixed) {
@@ -1329,15 +1340,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     const cnt = applyFixedObjToEditor(res.fixed, draft.type);
                     ExamApp.App.showToast(
                       cnt > 0
-                        ? `✅ Đã áp dụng bản sửa chính xác của AI vào ${cnt} mục! Thầy/cô xem trước rồi bấm "Lưu thay đổi".`
-                        : '✅ Nội dung câu hỏi đã khớp với bản chuẩn hóa của AI!',
+                        ? `✅ Đã áp dụng bản sửa chính xác chuẩn SGK KNTT vào ${cnt} mục! Thầy/cô xem trước rồi bấm "Lưu thay đổi".`
+                        : '✅ Nội dung câu hỏi đã khớp với bản chuẩn hóa SGK KNTT của AI!',
                       'success'
                     );
                   });
                 }
               }
               ExamApp.App.showToast(
-                isOk ? '✅ AI kiểm định: Đề bài, đáp án, lời giải và công thức đều chính xác!' : `⚠️ AI phát hiện ${res.issues.length || 1} điểm cần chỉnh sửa — xem chi tiết trong khung kiểm định.`,
+                isOk ? '✅ AI kiểm định: Kiến thức, đáp án, lời giải và công thức đều chính xác chuẩn SGK KNTT!' : `⚠️ AI phát hiện ${res.issues.length || 1} điểm cần chỉnh sửa — xem chi tiết trong khung kiểm định.`,
                 isOk ? 'success' : 'warn'
               );
             } catch (err) {
@@ -3965,8 +3976,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${needsFix ? `<input type="checkbox" class="chk-rv-apply" data-id="${esc(orig.id)}" ${checkedFixIds.has(orig.id) ? 'checked' : ''}>` : '✅'}
                         <strong>Câu ${dispNo} (${esc(ExamApp.Presets.getSubjectShortName(orig.subject))} ${orig.grade} · ${esc(unitInfo.short)})</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
-                          ${res.severity === 'major' ? 'Cần sửa đáp án/nội dung' : (needsFix ? 'Chuẩn hóa SGK' : 'Đạt chuẩn')}
+                          ${res.severity === 'major' ? 'Cần sửa đáp án / lệch SGK' : (needsFix ? 'Chuẩn hóa SGK' : 'Đạt chuẩn SGK')}
                         </span>
+                        ${res.sgkAligned === false ? '<span class="badge badge-vd">⚠️ Lệch SGK KNTT / CT 2018</span>' : ''}
+                        ${res.textbookRef ? `<span style="font-size:11.5px;color:#1e3a8a;background:#eef2ff;padding:2px 6px;border-radius:4px;">📖 ${esc(res.textbookRef)}</span>` : ''}
                       </div>
                       ${needsFix ? `<button type="button" class="btn btn-xs btn-success btn-rv-single" data-id="${esc(orig.id)}" ${isRunning ? 'disabled' : ''}>Áp dụng câu này</button>` : ''}
                     </div>
@@ -3995,6 +4008,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <strong>Lượt rà soát lần lượt (25 câu/lượt):</strong>
             <span style="color:#0f294a;font-weight:700;">Câu ${chunk.startNo}–${chunk.endNo}</span> / ${allTargets.length} câu
             <span style="color:#64748b;">(${scoped.length} câu hiển thị · Lượt ${chunk.chunkIdx + 1}/${chunk.totalChunks})</span>
+            <div style="font-size:12px;color:#1e3a8a;margin-top:3px;">📚 Đối chiếu chặt theo <strong>Bộ SGK thống nhất Kết nối tri thức với cuộc sống (GDPT 2018)</strong> — tự giải kiểm chứng đáp án, danh pháp &amp; YCCĐ.</div>
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-xs btn-outline" id="btnRvPrevChunk" ${(isRunning || chunk.chunkIdx <= 0) ? 'disabled' : ''}>◀ 25 câu trước</button>
@@ -4005,8 +4019,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('bankReviewAiBar') : ''}
 
         <div class="btn-group" style="margin-bottom:10px;">
-          <button type="button" class="btn btn-soft btn-sm" id="btnRvRunOffline" ${isRunning ? 'disabled' : ''}>⚡ Quét &amp; chuẩn hóa công thức nhanh (${scoped.length} câu – Offline)</button>
-          <button type="button" class="btn btn-success btn-sm" id="btnRvRunAi" ${isRunning ? 'disabled' : ''}>🛡️ AI rà soát lần lượt ${scoped.length} câu này</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btnRvRunOffline" ${isRunning ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật &amp; SGK nhanh (${scoped.length} câu – Offline)</button>
+          <button type="button" class="btn btn-success btn-sm" id="btnRvRunAi" ${isRunning ? 'disabled' : ''}>🛡️ AI tự giải &amp; đối chiếu SGK KNTT (${scoped.length} câu)</button>
           ${isRunning ? '<button type="button" class="btn btn-danger btn-sm" id="btnRvStop">⏹️ Dừng rà soát</button>' : ''}
         </div>
 

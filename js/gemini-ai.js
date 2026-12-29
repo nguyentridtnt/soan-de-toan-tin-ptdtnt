@@ -533,6 +533,10 @@ window.ExamApp = window.ExamApp || {};
       return resolved.apiKey || '';
     };
 
+    const reqTemp = (typeof o.temperature === 'number' && !Number.isNaN(o.temperature))
+      ? Math.max(0, Math.min(1, o.temperature))
+      : 0.3;
+
     const sendClaude = async (mdl, claudeKey) => {
       const rawParts = Array.isArray(promptOrParts) ? promptOrParts : [{ text: String(promptOrParts || '') }];
       const hasInlinePdf = rawParts.some(p => p.inlineData);
@@ -551,7 +555,7 @@ window.ExamApp = window.ExamApp || {};
         body: JSON.stringify({
           model: mdl,
           max_tokens: 4096,
-          temperature: 0.3,
+          temperature: reqTemp,
           messages: [{ role: 'user', content: textPrompt }]
         })
       });
@@ -566,7 +570,7 @@ window.ExamApp = window.ExamApp || {};
         throw new Error(`Mô hình ${PROVIDER_LABEL_MAP[pv] || pv} cần tệp Word/PDF có lớp văn bản trích xuất được. Với PDF scan dạng ảnh, hệ thống khuyến nghị dùng API Key Google Gemini.`);
       }
       const body = { model: mdl, messages: [{ role: 'user', content: textPrompt }] };
-      if (!/^o[134]-/i.test(mdl) && !/^gpt-5/i.test(mdl)) body.temperature = 0.3;
+      if (!/^o[134]-/i.test(mdl) && !/^gpt-5/i.test(mdl)) body.temperature = reqTemp;
       const headers = {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
@@ -586,7 +590,7 @@ window.ExamApp = window.ExamApp || {};
       const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(mdl)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const parts = Array.isArray(promptOrParts) ? promptOrParts : [{ text: promptOrParts }];
       const doReq = async (url, useSearch) => {
-        const genCfg = { temperature: 0.3 };
+        const genCfg = { temperature: reqTemp };
         if (o.maxOutputTokens) genCfg.maxOutputTokens = Number(o.maxOutputTokens);
         const body = { contents: [{ role: 'user', parts }], generationConfig: genCfg };
         if (useSearch) body.tools = [{ google_search: {} }];
@@ -774,13 +778,389 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  // =========================================================================
+  // HỆ THỐNG NEO TRI THỨC BỘ SGK THỐNG NHẤT (KẾT NỐI TRI THỨC VỚI CUỘC SỐNG)
+  // VÀ KIỂM ĐỊNH KÉP 2 VÒNG CHO TẤT CẢ 14 MÔN HỌC GDPT 2018 (LỚP 6–12)
+  // =========================================================================
+  const SGK_SUBJECT_STANDARDS = {
+    math: [
+      'Bám sát tuyệt đối bộ SGK Toán – Kết nối tri thức với cuộc sống (KNTT, NXB Giáo dục Việt Nam, CT GDPT 2018).',
+      'TUYỆT ĐỐI KHÔNG dùng nội dung đã lược bỏ khỏi CT GDPT 2018 (như số phức ở lớp 12, tích phân từng phần/đổi biến phức tạp không có trong SGK KNTT, phương trình/hệ phương trình đánh đố ngoài YCCĐ).',
+      'Dùng chuẩn kí hiệu SGK Toán Việt Nam: tọa độ điểm/vectơ/khoảng/đoạn dùng dấu chấm phẩy ";" (VD: $A(1; -2; 3)$, $(-\\infty; 2)$), số thập phân dùng dấu phẩy trong văn bản tiếng Việt, vectơ $\\overrightarrow{AB}$, tổ hợp $C_n^k$, mẫu số liệu ghép nhóm theo định nghĩa SGK KNTT.'
+    ],
+    it: [
+      'Bám sát tuyệt đối bộ SGK Tin học – Kết nối tri thức với cuộc sống (KNTT, CT GDPT 2018).',
+      'Dùng đúng ngôn ngữ & phạm vi kiến thức từng lớp: THCS (Scratch/Bảng tính/Mạng/Đạo đức số), Lớp 10 (Python 3 cơ bản, dữ liệu, mạng & an toàn số), Lớp 11 (CSDL quan hệ & SQL chuẩn / Khoa học máy tính KNTT), Lớp 12 (Mạng máy tính, HTML5/CSS, Trí tuệ nhân tạo & hướng nghiệp).',
+      'Mọi đoạn mã nguồn (Python/SQL/HTML/CSS) phải chạy đúng cú pháp thực tế, không sai thụt lề hoặc lỗi logic.'
+    ],
+    lit: [
+      'Bám sát tuyệt đối bộ SGK Ngữ văn – Kết nối tri thức với cuộc sống (KNTT) và Công văn 3175/BGDĐT-GDTrH.',
+      'Đúng hệ thống Tri thức Ngữ văn (thể loại, biện pháp tu từ, ngôi kể, điểm nhìn, phương thức biểu đạt, thao tác lập luận) của đúng khối lớp trong SGK KNTT.',
+      'Khi tạo ngữ liệu Đọc hiểu mới cho đề kiểm tra định kì: ưu tiên ngữ liệu chất lượng ngoài SGK cùng thể loại với bài học (theo CV 3175), trích dẫn chính xác tác giả/tác phẩm, tuyệt đối không bịa đặt lời thơ/đoạn văn gắn cho tác giả có thật.'
+    ],
+    eng: [
+      'Bám sát tuyệt đối bộ SGK Tiếng Anh – Global Success (Kết nối tri thức với cuộc sống, NXB Giáo dục Việt Nam).',
+      'Từ vựng, chủ điểm Unit, ngữ âm và cấu trúc ngữ pháp phải nằm đúng trong chương trình Global Success của khối lớp tương ứng.',
+      'Ngữ pháp, chính tả, collocations và đáp án tiếng Anh phải chuẩn xác 100%, mỗi câu trắc nghiệm chỉ có DUY NHẤT 1 đáp án đúng (không gây mơ hồ ngữ nghĩa giữa 2 lựa chọn).'
+    ],
+    khtn: [
+      'Bám sát tuyệt đối bộ SGK Khoa học tự nhiên – Kết nối tri thức với cuộc sống (KNTT, Lớp 6–9, CT GDPT 2018).',
+      'Phân môn Hóa học trong KHTN BẮT BUỘC dùng danh pháp tiếng Anh chuẩn IUPAC theo CT GDPT 2018 (VD: oxygen, hydrogen, iron, copper, sodium, hydrochloric acid, sulfuric acid, sodium hydroxide, alkane, alkene, ethanoic acid...); KHÔNG dùng tên cũ CT 2006 (oxi, sắt, natri hiđroxit, axit clohiđric, ancol...).',
+      'Phân môn Vật lí dùng chuẩn đơn vị hệ SI; phân môn Sinh học dùng thuật ngữ mới CT 2018 (DNA, RNA, gene, allele).'
+    ],
+    phy: [
+      'Bám sát tuyệt đối bộ SGK Vật lí – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'Đúng phân phối chương trình lớp mới: Lớp 10 (Động học, Động lực học, Công–Năng lượng–Công suất, Động lượng, Chuyển động tròn, Biến dạng vật rắn), Lớp 11 (Dao động, Sóng, Điện trường, Dòng điện–Mạch điện), Lớp 12 (Vật lí nhiệt, Khí lí tưởng, Từ trường, Vật lí hạt nhân). KHÔNG nhầm chương trình Vật lí 2006 (như dòng điện xoay chiều 12 kiểu cũ nếu không thuộc mạch Từ trường KNTT).',
+      'Dùng đơn vị hệ SI, hằng số vật lí chuẩn SGK KNTT và kiểm tra chặt thứ nguyên trong mọi phép tính.'
+    ],
+    chem: [
+      'Bám sát tuyệt đối bộ SGK Hóa học – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'BẮT BUỘC dùng danh pháp hóa học tiếng Anh chuẩn IUPAC theo CT GDPT 2018 (sodium, potassium, iron, copper, aluminum, chlorine, oxygen, hydrochloric acid, sulfuric acid, sodium hydroxide, alkane, alkene, alkyne, arene, ethanol, ethanoic acid, ester, lipid, carbohydrate, amine, amino acid, peptide, protein, polymer...); TUYỆT ĐỐI KHÔNG dùng tên cũ CT 2006 (natri, sắt, ankan, anken, ancol etylic, axit axetic...).',
+      'Mọi phương trình hóa học phải cân bằng chính xác nguyên tử/điện tích và đúng điều kiện phản ứng; tính toán mol, khối lượng, nồng độ chuẩn xác.'
+    ],
+    bio: [
+      'Bám sát tuyệt đối bộ SGK Sinh học – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'BẮT BUỘC dùng thuật ngữ Sinh học chuẩn GDPT 2018 (DNA, RNA, mRNA, tRNA, rRNA, gene, allele, nucleotide, enzyme, ATP...); KHÔNG viết ADN, ARN, gen, alen kiểu cũ CT 2006.',
+      'Đúng cơ chế sinh học, quy luật di truyền, tiến hóa và sinh thái học theo SGK KNTT đúng khối lớp.'
+    ],
+    lsdl: [
+      'Bám sát tuyệt đối bộ SGK Lịch sử và Địa lí – Kết nối tri thức với cuộc sống (KNTT, Lớp 6–9, CT GDPT 2018).',
+      'Mọi mốc thời gian, nhân vật lịch sử, địa danh, ranh giới địa lí và số liệu tự nhiên – kinh tế phải chính xác tuyệt đối theo SGK KNTT, không bịa đặt số liệu hoặc nhầm lẫn niên đại.'
+    ],
+    hist: [
+      'Bám sát tuyệt đối bộ SGK Lịch sử – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'Mọi mốc thời gian, tên sự kiện, tổ chức, hiệp định, nhân vật lịch sử phải chính xác tuyệt đối theo SGK Lịch sử KNTT đúng khối lớp (tránh nhầm cấu trúc bài của sách Cánh diều / Chân trời sáng tạo hay CT 2006).'
+    ],
+    geo: [
+      'Bám sát tuyệt đối bộ SGK Địa lí – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'Đúng tên vùng kinh tế, địa danh, đặc điểm tự nhiên – dân cư – kinh tế và công thức tính mật độ dân số, tốc độ tăng trưởng, tỉ trọng, cán cân xuất nhập khẩu, biên độ nhiệt chuẩn SGK Địa lí KNTT.'
+    ],
+    gdcd: [
+      'Bám sát tuyệt đối bộ SGK Giáo dục công dân – Kết nối tri thức với cuộc sống (KNTT, Lớp 6–9, CT GDPT 2018).',
+      'Đúng khái niệm đạo đức, kĩ năng sống, quyền và nghĩa vụ công dân theo pháp luật Việt Nam hiện hành và đúng bài học SGK GDCD KNTT.'
+    ],
+    ktpl: [
+      'Bám sát tuyệt đối bộ SGK Giáo dục Kinh tế và Pháp luật – Kết nối tri thức với cuộc sống (KNTT, Lớp 10–12, CT GDPT 2018).',
+      'Đúng khái niệm kinh tế (cung – cầu, cạnh tranh, lạm phát, thất nghiệp, ngân sách, thuế, tín dụng, tăng trưởng, hội nhập...) và quy định Hiến pháp 2013 / pháp luật Việt Nam hiện hành như trình bày trong SGK KT&PL KNTT.'
+    ],
+    tech: [
+      'Bám sát tuyệt đối bộ SGK Công nghệ – Kết nối tri thức với cuộc sống (KNTT, Lớp 6–12, CT GDPT 2018).',
+      'Đúng thuật ngữ kĩ thuật, quy trình công nghệ, tiêu chuẩn bản vẽ kĩ thuật, mạch điện/điện tử hoặc nông–lâm–ngư nghiệp theo SGK Công nghệ KNTT đúng lớp.'
+    ]
+  };
+
+  function buildSgkKnowledgeAnchor(subject, grade, targetUnitIds, opts) {
+    const o = opts || {};
+    const subjId = (subject && ExamApp.Presets && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
+    const gr = Number(grade) || (ExamApp.Presets ? ExamApp.Presets.getSubjectInfo(subjId).defaultGrade : 12);
+    const subjName = ExamApp.Presets ? ExamApp.Presets.getSubjectFullName(subjId) : subjId;
+    const bookName = ExamApp.Presets ? ExamApp.Presets.getSubjectBookName(subjId) : 'Kết nối tri thức với cuộc sống (KNTT)';
+    const rules = SGK_SUBJECT_STANDARDS[subjId] || SGK_SUBJECT_STANDARDS.math;
+
+    const chapters = (ExamApp.Store && typeof ExamApp.Store.getCurriculumBySubjectGrade === 'function')
+      ? (ExamApp.Store.getCurriculumBySubjectGrade(subjId, gr) || [])
+      : [];
+    const targetSet = new Set((Array.isArray(targetUnitIds) ? targetUnitIds : []).filter(Boolean));
+    const unitDetails = [];
+    const tocLines = [];
+
+    chapters.forEach(ch => {
+      const uNames = (ch.units || []).map(u => {
+        if (targetSet.size === 0 || targetSet.has(u.id)) {
+          const y = u.yccd || {};
+          const bStr = Array.isArray(y.biet) ? y.biet.join('; ') : String(y.biet || '');
+          const hStr = Array.isArray(y.hieu) ? y.hieu.join('; ') : String(y.hieu || '');
+          const vStr = Array.isArray(y.vd) ? y.vd.join('; ') : String(y.vd || '');
+          if (targetSet.has(u.id) || o.includeAllYccd) {
+            unitDetails.push(
+              `  • [${u.id}] ${ch.name} → ${u.name}\n` +
+              `    - YCCĐ Biết: ${bStr.slice(0, 220) || '(theo SGK KNTT)'}\n` +
+              `    - YCCĐ Hiểu: ${hStr.slice(0, 220) || '(theo SGK KNTT)'}\n` +
+              `    - YCCĐ Vận dụng: ${vStr.slice(0, 220) || '(theo SGK KNTT)'}`
+            );
+          }
+        }
+        return `${u.name} [${u.id}]`;
+      });
+      tocLines.push(`  - ${ch.name} (${ch.semester === 'hk2' ? 'HK2' : 'HK1'}): ${uNames.join(' | ')}`);
+    });
+
+    const lines = [
+      `=== HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT (BẮT BUỘC ĐỐI CHIẾU) ===`,
+      `- Bộ SGK thống nhất toàn trường: ${bookName} — Lớp ${gr} (${subjName}, Chương trình GDPT 2018).`,
+      `- Quy chuẩn bắt buộc của bộ môn:`,
+      ...rules.map(r => `  * ${r}`),
+      tocLines.length > 0 ? `- Mục lục chương trình chuẩn SGK KNTT Lớp ${gr} (tuyệt đối KHÔNG ra kiến thức ngoài mục lục này):\n${tocLines.join('\n')}` : ''
+    ];
+    if (unitDetails.length > 0) {
+      lines.push(`- Yêu cầu cần đạt (YCCĐ) chi tiết của bài học đang đối chiếu:\n${unitDetails.slice(0, 12).join('\n')}`);
+    }
+    lines.push('=== HẾT HỒ SƠ CHUẨN SGK THỐNG NHẤT ===');
+    return lines.filter(Boolean).join('\n');
+  }
+
+  // Hậu kiểm thuật toán cục bộ (chạy 100% offline, không phụ thuộc AI) để phát hiện lỗi SGK CT 2018 & mâu thuẫn đáp án–lời giải
+  function auditSgkComplianceOffline(q) {
+    const issues = [];
+    if (!q || typeof q !== 'object') return issues;
+    const subj = (q.subject && ExamApp.Presets && ExamApp.Presets.isValidSubject(q.subject)) ? q.subject : 'math';
+    const gr = Number(q.grade) || 12;
+    const fullText = [
+      q.content || '',
+      q.solution || '',
+      ...(Array.isArray(q.options) ? q.options : []),
+      ...(Array.isArray(q.tfItems) ? q.tfItems.map(it => (it && it.text) || '') : []),
+      ...(Array.isArray(q.rubric) ? q.rubric.map(r => (r && r.step) || '') : [])
+    ].join('\n');
+
+    // 1. Kiểm tra kiến thức đã loại bỏ / danh pháp cũ CT 2006 lệch bộ SGK KNTT 2018
+    if (subj === 'math') {
+      if (/\b(?:số\s*phức|môđun\s*của\s*số\s*phức|số\s*phức\s*liên\s*hợp|phần\s*ảo\s*của\s*số\s*phức)\b/i.test(fullText)) {
+        issues.push({
+          severity: 'major',
+          code: 'OUT_OF_CT2018',
+          message: 'Phát hiện nội dung "Số phức" đã được lược bỏ khỏi Chương trình Toán GDPT 2018 (SGK KNTT).'
+        });
+      }
+      if (/\b(?:tích\s*phân\s*từng\s*phần|nguyên\s*hàm\s*từng\s*phần)\b/i.test(fullText)) {
+        issues.push({
+          severity: 'minor',
+          code: 'OUT_OF_KNTT_MATH',
+          message: 'Lưu ý: Phương pháp tích phân từng phần không nằm trong YCCĐ cốt lõi của SGK Toán 12 KNTT (GDPT 2018).'
+        });
+      }
+    } else if (subj === 'chem' || subj === 'khtn') {
+      const legacyChemRe = /\b(ancol\s+etylic|ancol\s+metylic|axit\s+sunfuric|axit\s+clohiđric|axit\s+nitric|axit\s+axetic|natri\s+hiđroxit|kali\s+hiđroxit|canxi\s+cacbonat|ankan|anken|ankin|andehit|este\s+etyl\s+axetat)\b/i;
+      const mLegacy = fullText.match(legacyChemRe);
+      if (mLegacy) {
+        issues.push({
+          severity: 'major',
+          code: 'LEGACY_CHEM_NOMENCLATURE',
+          message: `Phát hiện danh pháp hóa học cũ CT 2006 ("${mLegacy[1]}") — SGK KNTT GDPT 2018 bắt buộc dùng danh pháp tiếng Anh chuẩn IUPAC (VD: ethanol, sulfuric acid, hydrochloric acid, sodium hydroxide, alkane...).`
+        });
+      }
+    } else if (subj === 'bio') {
+      if (/\b(?:ADN|ARN|mARN|tARN|rARN)\b/.test(fullText)) {
+        issues.push({
+          severity: 'minor',
+          code: 'LEGACY_BIO_TERM',
+          message: 'Phát hiện kí hiệu Sinh học cũ (ADN/ARN) — SGK Sinh học KNTT GDPT 2018 thống nhất dùng DNA/RNA (mRNA, tRNA, rRNA).'
+        });
+      }
+    }
+
+    // 2. Kiểm tra unitId có nằm đúng trong khung chương trình KNTT của đúng môn/lớp không
+    if (q.unitId && ExamApp.Store && typeof ExamApp.Store.getCurriculumBySubjectGrade === 'function') {
+      const chs = ExamApp.Store.getCurriculumBySubjectGrade(subj, gr) || [];
+      if (chs.length > 0) {
+        const validUnitIds = new Set();
+        chs.forEach(c => (c.units || []).forEach(u => validUnitIds.add(u.id)));
+        if (!validUnitIds.has(q.unitId)) {
+          issues.push({
+            severity: 'minor',
+            code: 'UNIT_GRADE_MISMATCH',
+            message: `Mã bài học "${q.unitId}" không nằm trong mục lục SGK KNTT ${ExamApp.Presets.getSubjectName(subj)} Lớp ${gr} — cần đối chiếu lại phân loại chương/bài.`
+          });
+        }
+      }
+    }
+
+    // 3. Kiểm tra mâu thuẫn Đáp án vs Lời giải cho NLC
+    if (q.type === 'mcq' && q.solution && /^[A-D]$/i.test(String(q.answer || '').trim())) {
+      const ansLetter = String(q.answer).trim().toUpperCase();
+      const solMatches = Array.from(String(q.solution).matchAll(/(?:Chọn|Đáp\s*án(?:\s*đúng)?(?:\s*là)?)\s*[:\-]?\s*\*?\*?\s*([A-D])\b/gi));
+      if (solMatches.length > 0) {
+        const lastSolLetter = solMatches[solMatches.length - 1][1].toUpperCase();
+        if (lastSolLetter !== ansLetter) {
+          issues.push({
+            severity: 'major',
+            code: 'MCQ_ANSWER_SOLUTION_CONFLICT',
+            message: `Mâu thuẫn nghiêm trọng: Đáp án đang gán là "${ansLetter}" nhưng lời giải kết luận chọn "${lastSolLetter}" — cần giải lại và thống nhất ngay!`
+          });
+        }
+      }
+    }
+
+    // 4. Kiểm tra Tự luận rubric bội số 0,25
+    if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
+      const badStep = q.rubric.find(r => {
+        const pt = Number(r && r.point);
+        return Number.isNaN(pt) || pt <= 0 || Math.abs(Math.round(pt * 4) - pt * 4) > 0.001;
+      });
+      if (badStep) {
+        issues.push({
+          severity: 'minor',
+          code: 'ESSAY_RUBRIC_STEP',
+          message: 'Một số bước chấm tự luận chưa chia theo bội số 0,25 điểm chuẩn CV 7991.'
+        });
+      }
+    }
+
+    return issues;
+  }
+
+  // Vòng 2: Kiểm định ĐỘC LẬP bắt buộc cho câu hỏi AI mới sinh ra (giải lại từ đầu + đối chiếu SGK KNTT ở temperature 0.1)
+  async function verifyGeneratedQuestionsBatch(questions, ctx) {
+    const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
+    if (list.length === 0) return [];
+    const c = ctx || {};
+    const subjId = (c.subject && ExamApp.Presets && ExamApp.Presets.isValidSubject(c.subject))
+      ? c.subject
+      : ((list[0] && list[0].subject) || 'math');
+    const grade = Number(c.grade || (list[0] && list[0].grade) || 12);
+    const subjName = ExamApp.Presets ? ExamApp.Presets.getSubjectName(subjId) : subjId;
+    const bookName = ExamApp.Presets ? ExamApp.Presets.getSubjectBookName(subjId) : 'Kết nối tri thức với cuộc sống (KNTT)';
+    const unitIds = list.map(q => q.unitId).filter(Boolean);
+    const sgkAnchor = buildSgkKnowledgeAnchor(subjId, grade, unitIds);
+
+    const payload = list.map((q, idx) => ({
+      idx,
+      type: q.type || 'mcq',
+      unitId: q.unitId || '',
+      level: q.level || 'hieu',
+      content: q.content || '',
+      options: q.type === 'mcq' ? (q.options || []) : undefined,
+      answer: (q.type === 'mcq' || q.type === 'short') ? q.answer : undefined,
+      tfItems: q.type === 'tf' ? (q.tfItems || []) : undefined,
+      rubric: q.type === 'essay' ? (q.rubric || []) : undefined,
+      solution: q.solution || '',
+      offlineWarnings: auditSgkComplianceOffline(q).map(it => it.message)
+    }));
+
+    const prompt = `Bạn là CHỦ TỊCH HỘI ĐỒNG THẨM ĐỊNH ĐỀ KIỂM TRA (Tổ trưởng chuyên môn môn ${subjName} – Trường PTDTNT tỉnh Tây Ninh).
+Các câu hỏi dưới đây vừa được một trợ lí AI khác sinh ra. Đừng tin mặc định vào đáp án hay lời giải của nó!
+Hãy thực hiện **KIỂM ĐỊNH ĐỘC LẬP VÒNG 2** thật khắt khe theo ĐÚNG bộ Sách giáo khoa thống nhất:
+
+${sgkAnchor}
+
+NHIỆM VỤ BẮT BUỘC CHO TỪNG CÂU HỎI:
+1. **Đối chiếu bộ SGK thống nhất (${bookName} Lớp ${grade})**:
+   - Câu hỏi có nằm ĐÚNG kiến thức, YCCĐ và thuật ngữ/danh pháp của SGK KNTT Lớp ${grade} không? (Ví dụ: Hóa học phải dùng IUPAC tiếng Anh, Sinh học dùng DNA/RNA/gene/allele, Toán không dùng số phức/kiến thức CT 2006, Lịch sử/Địa lí/KT&PL đúng mốc & số liệu SGK KNTT).
+   - Ghi rõ tên Chương/Bài tương ứng trong trường \`"textbookRef"\`.
+2. **Tự giải lại ĐỘC LẬP từ đầu**:
+   - Tính toán/lập luận lại toàn bộ bài toán hoặc kiến thức chuyên môn.
+   - Với NLC (\`mcq\`): xác nhận tồn tại DUY NHẤT 1 phương án đúng, trùng khớp 100% với trường \`"answer"\` và kết luận trong \`"solution"\`; 3 phương án nhiễu phải đều sai và không trùng nhau.
+   - Với Đúng–Sai (\`tf\`): kiểm chứng ĐỘC LẬP từng ý a), b), c), d) xem \`"correct"\` (true/false) đã đúng 100% chưa.
+   - Với Trả lời ngắn (\`short\`): kiểm chứng đáp số cuối cùng, quy tắc làm tròn và đơn vị.
+   - Với Tự luận (\`essay\`): kiểm chứng lời giải chặt chẽ và biểu điểm \`"rubric"\` bội số 0,25đ.
+3. **Sửa ngay nếu phát hiện BẤT KỲ sai sót nào** (kể cả lỗi nhỏ về thuật ngữ SGK, công thức LaTeX, hay tính nhầm đáp án): điền bản đã sửa chuẩn xác tuyệt đối vào \`"fixed"\` và liệt kê lỗi đã sửa vào \`"fixedIssues"\`. Nếu câu đã hoàn toàn chính xác 100% theo SGK KNTT thì để \`"fixed": null, "fixedIssues": []\`.
+
+Danh sách ${payload.length} câu hỏi cần thẩm định độc lập:
+${JSON.stringify(payload)}
+
+Trả về DUY NHẤT mảng JSON gồm đúng ${payload.length} phần tử theo đúng \`"idx"\`:
+[
+  {
+    "idx": 0,
+    "sgkAligned": true,
+    "textbookRef": "Tên Chương / Bài trong SGK KNTT Lớp ${grade}",
+    "fixedIssues": ["Mô tả lỗi đã tự phát hiện & sửa (rỗng nếu đã đúng hoàn toàn)"],
+    "fixed": null
+  }
+]`;
+
+    try {
+      const reviewArr = await callGemini(prompt, true, { temperature: 0.1, maxOutputTokens: 32768 });
+      const byIdx = new Map();
+      if (Array.isArray(reviewArr)) {
+        reviewArr.forEach((item, pos) => {
+          if (!item || typeof item !== 'object') return;
+          const k = typeof item.idx === 'number' ? item.idx : pos;
+          byIdx.set(k, item);
+        });
+      }
+
+      return list.map((origQ, idx) => {
+        const q = Object.assign({}, origQ);
+        const rev = byIdx.get(idx);
+        const fixedIssues = (rev && Array.isArray(rev.fixedIssues))
+          ? rev.fixedIssues.map(x => String(x || '').trim()).filter(Boolean)
+          : [];
+
+        if (rev && rev.fixed && typeof rev.fixed === 'object') {
+          const fx = rev.fixed;
+          if (fx.content !== undefined && String(fx.content).trim()) {
+            q.content = normalizeFieldWithSgk(fx.content, subjId);
+          }
+          if (fx.solution !== undefined && String(fx.solution).trim()) {
+            q.solution = normalizeFieldWithSgk(fx.solution, subjId);
+          }
+          if (q.type === 'mcq') {
+            if (Array.isArray(fx.options) && fx.options.length === 4) {
+              q.options = fx.options.map(o => normalizeFieldWithSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, ''), subjId));
+            }
+            if (fx.answer) {
+              const a = String(fx.answer).trim().toUpperCase().replace(/^([A-D]).*$/, '$1');
+              if (/^[A-D]$/.test(a)) q.answer = a;
+            }
+          } else if (q.type === 'tf') {
+            if (Array.isArray(fx.tfItems) && fx.tfItems.length === 4) {
+              q.tfItems = fx.tfItems.map((it, ii) => ({
+                text: normalizeFieldWithSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, ''), subjId),
+                correct: Boolean(it && it.correct),
+                level: (q.tfItems && q.tfItems[ii] && q.tfItems[ii].level) || (it && it.level) || 'hieu'
+              }));
+            }
+          } else if (q.type === 'short') {
+            if (fx.answer !== undefined && String(fx.answer).trim() !== '') {
+              q.answer = normalizeFieldWithSgk(String(fx.answer), subjId);
+            }
+          } else if (q.type === 'essay') {
+            if (Array.isArray(fx.rubric) && fx.rubric.length > 0) {
+              q.rubric = fx.rubric.map(r => ({
+                step: normalizeFieldWithSgk((r && r.step) || '', subjId),
+                point: Number(r && r.point) > 0 ? Number(r.point) : 0.25
+              })).filter(r => r.step);
+            }
+          }
+        }
+
+        const postOffline = auditSgkComplianceOffline(q);
+        q.sgkAudit = {
+          verified: Boolean(rev) && postOffline.filter(x => x.severity === 'major').length === 0,
+          passes: rev ? 2 : 1,
+          bookName,
+          textbookRef: (rev && rev.textbookRef) ? String(rev.textbookRef).trim() : '',
+          sgkAligned: rev ? rev.sgkAligned !== false : true,
+          autoFixedCount: fixedIssues.length,
+          autoFixedIssues: fixedIssues.slice(0, 6),
+          offlineWarnings: postOffline.map(x => x.message),
+          checkedAt: new Date().toISOString()
+        };
+        return q;
+      });
+    } catch (err) {
+      // Fallback an toàn: không làm mất kết quả Vòng 1 nếu Vòng 2 gặp sự cố mạng/hạn mức, nhưng vẫn chạy hậu kiểm offline & ghi rõ passes = 1
+      return list.map(origQ => {
+        const q = Object.assign({}, origQ);
+        const postOffline = auditSgkComplianceOffline(q);
+        q.sgkAudit = {
+          verified: false,
+          passes: 1,
+          bookName,
+          textbookRef: '',
+          sgkAligned: postOffline.filter(x => x.severity === 'major').length === 0,
+          autoFixedCount: 0,
+          autoFixedIssues: [],
+          offlineWarnings: postOffline.map(x => x.message),
+          fallbackReason: err && err.message ? String(err.message).slice(0, 140) : 'Vòng 2 tạm gián đoạn',
+          checkedAt: new Date().toISOString()
+        };
+        return q;
+      });
+    }
+  }
+
   async function suggestYccdAndCompetency(profile, row) {
     const m = profile.meta;
     const subjLabel = `${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)})`;
     const compList = ExamApp.Presets.getCompetenciesBySubject(m.subject).map(c => `${c.code}: ${c.name}`).join('\n');
+    const sgkAnchor = buildSgkKnowledgeAnchor(m.subject, m.grade, row && row.unitId ? [row.unitId] : []);
 
-    const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (bộ sách Kết nối tri thức với cuộc sống).
-Hãy viết Yêu cầu cần đạt (YCCĐ) và đề xuất mã năng lực cho một dòng trong Bảng đặc tả theo Công văn 7991/BGDĐT-GDTrH và Công văn 1760/SGDĐT-GDTrH (chỉ dùng 3 mức: Biết, Hiểu, Vận dụng; tuyệt đối KHÔNG vượt quá YCCĐ chương trình).
+    const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (bộ sách giáo khoa thống nhất Kết nối tri thức với cuộc sống).
+${sgkAnchor}
+
+Hãy viết Yêu cầu cần đạt (YCCĐ) và đề xuất mã năng lực cho một dòng trong Bảng đặc tả theo Công văn 7991/BGDĐT-GDTrH và Công văn 1760/SGDĐT-GDTrH (chỉ dùng 3 mức: Biết, Hiểu, Vận dụng; tuyệt đối KHÔNG vượt quá YCCĐ chương trình và PHẢI khớp đúng kiến thức SGK KNTT lớp ${m.grade}).
 
 Thông tin:
 - Môn: ${subjLabel} lớp ${m.grade}
@@ -797,7 +1177,7 @@ Hãy trả về JSON đúng cấu trúc sau:
   "defaultComp": "Mã năng lực phù hợp nhất (ví dụ TD hoặc GQ hoặc MH hoặc NLa/NLc)"
 }`;
 
-    return callGemini(prompt, true);
+    return callGemini(prompt, true, { temperature: 0.15, useGoogleSearch: true });
   }
 
   async function generateQuestionsForGaps(profile, missingSlots) {
@@ -811,21 +1191,30 @@ Hãy trả về JSON đúng cấu trúc sau:
       essay: 'Tự luận (kèm hướng dẫn chấm từng ý 0,25đ)'
     };
 
-    const slotsText = missingSlots.slice(0, 8).map((s, idx) => {
+    const targetSlots = (missingSlots || []).slice(0, 8);
+    const sgkAnchor = buildSgkKnowledgeAnchor(m.subject, m.grade, targetSlots.map(s => s.unitId));
+
+    const slotsText = targetSlots.map((s, idx) => {
       const tfInfo = Array.isArray(s.tfLevels) && s.tfLevels.length > 0 ? ` | Mức độ 4 ý (a,b,c,d): [${s.tfLevels.join(', ')}]` : '';
       const avoidInfo = s.avoidContent ? ` | TRÁNH TRÙNG NỘI DUNG CŨ: "${String(s.avoidContent).slice(0, 140)}"` : '';
       return `${idx + 1}. Dạng: ${typeDesc[s.type]} | Đơn vị kiến thức: ${s.unitName} | Mức độ: ${levelDesc[s.level] || 'Hiểu'} | Năng lực: ${s.competency || ExamApp.Presets.getDefaultCompCode(m.subject)} | unitId: "${s.unitId}" | chapterId: "${s.chapterId}" | type: "${s.type}" | level: "${s.level}"${tfInfo}${avoidInfo}`;
     }).join('\n');
 
-    const prompt = `Bạn là giáo viên giỏi môn ${subjLabel} lớp ${m.grade}, đang soạn đề kiểm tra cho Trường PTDTNT tỉnh Tây Ninh theo đúng chuẩn Công văn 7991/BGDĐT-GDTrH (không vượt quá YCCĐ).
-- Với môn Toán: mọi công thức, biến số toán học PHẢI viết chuẩn LaTeX bọc trong cặp $...$ (ví dụ $\\\\frac{a}{b}$, $\\\\sqrt{x}$, $\\\\overrightarrow{AB}$, $\\\\begin{cases}...\\\\end{cases}$). Trong chuỗi JSON nhớ dùng hai dấu gạch chéo ngược \`\\\\\` trước mỗi lệnh LaTeX. Không dùng \\(...\\) hay \\[...\\].
+    const prompt = `Bạn là giáo viên giỏi môn ${subjLabel} lớp ${m.grade}, đang soạn đề kiểm tra cho Trường PTDTNT tỉnh Tây Ninh theo đúng chuẩn Công văn 7991/BGDĐT-GDTrH.
+
+${sgkAnchor}
+
+QUY TẮC SOẠN CÂU HỎI NGHIÊM NGẶT:
+- TUYỆT ĐỐI bám sát kiến thức, kí hiệu, thuật ngữ và YCCĐ trong **HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT** ở trên; KHÔNG đưa kiến thức lớp khác, sách bộ khác hoặc chương trình cũ 2006.
+- Tự giải từng bước cẩn thận trước khi chốt đáp án: NLC phải có DUY NHẤT 1 đáp án đúng khớp 100% lời giải; Đ/S phải chính xác cả 4 mệnh đề; TLN phải chuẩn đáp số & làm tròn; Tự luận phải có biểu điểm hợp lí.
+- Với môn Toán/Vật lí/Hóa học/KHTN: mọi công thức, biến số PHẢI viết chuẩn LaTeX bọc trong cặp $...$ (ví dụ $\\\\frac{a}{b}$, $\\\\sqrt{x}$, $\\\\overrightarrow{AB}$, $\\\\begin{cases}...\\\\end{cases}$). Trong chuỗi JSON nhớ dùng hai dấu gạch chéo ngược \`\\\\\` trước mỗi lệnh LaTeX. Không dùng \\(...\\) hay \\[...\\].
 - Nếu câu hỏi có bảng số liệu / bảng ghép nhóm / bảng phân bố, trình bày bằng bảng Markdown chuẩn (| Cột 1 | Cột 2 |\\n| --- | --- |\\n| ... | ... |), công thức trong ô bọc $...$; TUYỆT ĐỐI KHÔNG dùng \\begin{array} hay \\begin{tabular}.
 - Nếu câu hỏi có Bảng biến thiên (môn Toán), PHẢI trả thêm trường "variationSpec": {"xLabel": "x", "yPrimeLabel": "y'", "yLabel": "y", "x": ["-\\\\infty", "0", "2", "+\\\\infty"], "yPrimeSigns": ["+", "-", "+"], "yPrimeNodes": ["0", "0"], "y": ["-\\\\infty", "3", "-1", "+\\\\infty"]} (nếu có tiệm cận đứng tại mốc nào thì ghi "||" trong "yPrimeNodes" và {"left": "+\\\\infty", "right": "-\\\\infty"} ở vị trí tương ứng của "y"), đồng thời trong "content" chỉ ghi câu dẫn + câu hỏi (không chèn bảng text/Markdown cho bảng biến thiên).
 - Nếu câu hỏi cần đồ thị hàm số minh họa, có thể bổ sung "graphSpec": {"expr": "x^3 - 3*x + 1", "xmin": -3, "xmax": 3, "ymin": -4, "ymax": 5, "label": "Đồ thị hàm số"}.
 - Nếu câu hỏi là Hình học không gian cần hình minh họa (chóp, lăng trụ, hộp, nón, trụ, cầu), có thể bổ sung "solidSpec": {"shape": "pyramid_tri|pyramid_tri_sa|pyramid_quad|pyramid_quad_sa|frustum_quad|prism_tri|prism_tri_oblique|box|cone|frustum_cone|cylinder|sphere", "vertices": "S,A,B,C,D,O", "showHeight": true, "showRightAngle": true, "showDiagonals": true, "dimH": "h", "dimBase": "a"}.
 - Với môn Tin học: nếu có mã nguồn (Python, HTML, CSS, SQL), bọc trong khối \`\`\`lang\n...\n\`\`\`.
 - KHÔNG viết lặp tiền tố "A.", "B.", "C.", "D." trong các phần tử của mảng "options"; KHÔNG viết lặp "a)", "b)", "c)", "d)" trong "tfItems[i].text".
-- Mọi câu hỏi (NLC, Đúng - Sai, Trả lời ngắn, Tự luận) BẮT BUỘC có trường "solution" trình bày lời giải chi tiết, chính xác về mặt toán học/tin học.
+- Mọi câu hỏi (NLC, Đúng - Sai, Trả lời ngắn, Tự luận) BẮT BUỘC có trường "solution" trình bày lời giải chi tiết, chính xác về mặt chuyên môn theo SGK KNTT.
 - Riêng câu Tự luận ("type": "essay") BẮT BUỘC có mảng "rubric" chia từng bước chấm cụ thể theo thang điểm bội số 0,25 (ví dụ 0.25, 0.5, 1) sao cho tổng điểm các bước đúng bằng ${m.weights.essayDefault || 1} điểm.
 
 Hãy sinh câu hỏi mới cho các vị trí còn thiếu sau (tối đa 8 câu):
@@ -856,20 +1245,28 @@ Trả về JSON là một mảng các đối tượng câu hỏi theo đúng m�
   }
 ]`;
 
-    const arr = await callGemini(prompt, true);
+    const arr = await callGemini(prompt, true, { temperature: 0.25, maxOutputTokens: 32768 });
     if (!Array.isArray(arr)) return [];
-    return arr.map(gq => {
+    const draftQuestions = arr.map(gq => {
       const q = Object.assign({}, gq);
-      q.content = normalizeAiLatex(q.content || '');
-      if (Array.isArray(q.options)) q.options = q.options.map(o => normalizeAiLatex(o));
+      q.subject = m.subject;
+      q.grade = Number(m.grade);
+      q.content = normalizeFieldWithSgk(q.content || '', m.subject);
+      if (Array.isArray(q.options)) q.options = q.options.map(o => normalizeFieldWithSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, ''), m.subject));
       if (Array.isArray(q.tfItems)) {
-        q.tfItems = q.tfItems.map(it => Object.assign({}, it, { text: normalizeAiLatex(it.text || '') }));
+        q.tfItems = q.tfItems.map(it => Object.assign({}, it, {
+          text: normalizeFieldWithSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, ''), m.subject)
+        }));
       }
-      if (q.answer !== undefined) q.answer = normalizeAiLatex(String(q.answer));
+      if (q.answer !== undefined) {
+        q.answer = q.type === 'mcq'
+          ? String(q.answer).trim().toUpperCase().replace(/^([A-D]).*$/, '$1')
+          : normalizeFieldWithSgk(String(q.answer), m.subject);
+      }
       if (Array.isArray(q.rubric)) {
-        q.rubric = q.rubric.map(r => Object.assign({}, r, { step: normalizeAiLatex(r.step || '') }));
+        q.rubric = q.rubric.map(r => Object.assign({}, r, { step: normalizeFieldWithSgk(r.step || '', m.subject) }));
       }
-      q.solution = normalizeAiLatex(q.solution || '');
+      q.solution = normalizeFieldWithSgk(q.solution || '', m.subject);
       if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
         try {
           const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(q.variationSpec);
@@ -891,20 +1288,26 @@ Trả về JSON là một mảng các đối tượng câu hỏi theo đúng m�
       delete q.solidSpec;
       return q;
     });
+
+    // Vòng 2 bắt buộc: Tự thẩm định độc lập đáp án, lời giải và đối chiếu SGK thống nhất KNTT
+    return verifyGeneratedQuestionsBatch(draftQuestions, { subject: m.subject, grade: Number(m.grade) });
   }
 
   async function generateRubric(question, subject, grade) {
     const subjLabel = ExamApp.Presets.getSubjectName(subject);
-    const prompt = `Hãy lập hướng dẫn chấm chi tiết (thang điểm bội số 0,25 điểm) cho câu tự luận môn ${subjLabel} lớp ${grade} sau đây:
+    const sgkAnchor = buildSgkKnowledgeAnchor(subject, grade, question && question.unitId ? [question.unitId] : []);
+    const prompt = `Hãy lập hướng dẫn chấm chi tiết (thang điểm bội số 0,25 điểm) cho câu tự luận môn ${subjLabel} lớp ${grade} bám sát chính xác bộ SGK thống nhất:
+${sgkAnchor}
+
 Nội dung câu hỏi:
 ${question.content}
 
-Trả về JSON là mảng gồm các bước:
+Trả về JSON là mảng gồm các bước chính xác về kiến thức SGK KNTT:
 [
   {"step": "Nội dung ý chấm 1", "point": 0.25},
   {"step": "Nội dung ý chấm 2", "point": 0.50}
 ]`;
-    return callGemini(prompt, true);
+    return callGemini(prompt, true, { temperature: 0.15 });
   }
 
   async function reviewExamWithAI(profile) {
@@ -912,10 +1315,12 @@ Trả về JSON là mảng gồm các bước:
     const orig = ExamApp.Mixer.resolveOriginalExamData(profile, bank);
     const m = profile.meta;
     const audit = ExamApp.Store.auditProfile(profile, bank);
+    const allOrigQs = [...orig.mcq, ...orig.tf, ...orig.short, ...orig.essay].filter(Boolean);
+    const sgkAnchor = buildSgkKnowledgeAnchor(m.subject, m.grade, allOrigQs.map(q => q.unitId));
 
     const sampleText = [
-      ...orig.mcq.map((q, i) => `[NLC ${i + 1} - ${q.level}/${q.competency}]: ${q.content} -> ĐA: ${q.answer}`),
-      ...orig.tf.map((q, i) => `[Đ/S ${i + 1}]: ${q.content}`),
+      ...orig.mcq.map((q, i) => `[NLC ${i + 1} - ${q.level}/${q.competency}]: ${q.content} | PA: ${(q.options || []).join(' ; ')} -> ĐA: ${q.answer}`),
+      ...orig.tf.map((q, i) => `[Đ/S ${i + 1}]: ${q.content} | Ý: ${(q.tfItems || []).map((it, k) => `${String.fromCharCode(97 + k)}) ${it.text} [${it.correct ? 'Đ' : 'S'}]`).join(' ; ')}`),
       ...orig.short.map((q, i) => `[TLN ${i + 1}]: ${q.content} -> ĐS: ${q.answer}`),
       ...orig.essay.map((q, i) => `[TL ${i + 1}]: ${q.content}`)
     ].join('\n');
@@ -924,22 +1329,34 @@ Trả về JSON là mảng gồm các bước:
       .map(d => `- ${d.code} (${d.date}): ${d.title}.`)
       .join('\n');
 
-    const prompt = `Bạn là Tổ trưởng chuyên môn phản biện đề kiểm tra theo Chương trình GDPT 2018 và các văn bản chỉ đạo hiện hành:
+    const prompt = `Bạn là Tổ trưởng chuyên môn phản biện đề kiểm tra theo Chương trình GDPT 2018, bộ SGK thống nhất Kết nối tri thức với cuộc sống (KNTT) và các văn bản chỉ đạo hiện hành:
 ${legalRefText}
 
-Hãy nhận xét ngắn gọn, súc tích bằng tiếng Việt (khi trích dẫn văn bản phải ghi đúng số hiệu và ngày ban hành như trên, không tự suy đoán ngày khác) về hồ sơ đề kiểm tra sau:
+${sgkAnchor}
+
+Hãy TỰ GIẢI & ĐỐI CHIẾU CHẶT CHẼ với bộ SGK thống nhất KNTT lớp ${m.grade} (khi trích dẫn văn bản phải ghi đúng số hiệu và ngày ban hành như trên, không tự suy đoán ngày khác) về hồ sơ đề kiểm tra sau:
 - Môn: ${ExamApp.Presets.getSubjectName(m.subject)} (${ExamApp.Presets.getSubjectBookName(m.subject)}), Lớp ${m.grade}, Thời gian ${m.duration} phút.
 - Kiểm tra tự động hiện có: ${audit.findings.map(f => f.message).join(' | ')}
 - Nội dung các câu hỏi hiện tại:
 ${sampleText || '(Chưa gán câu hỏi vào đề)'}
 
-Hãy kiểm tra 4 điểm:
-1. Có câu nào vượt quá Yêu cầu cần đạt của lớp ${m.grade} (KNTT) không?
-2. Tính chính xác về mặt toán học/tin học và độ rõ ràng của câu hỏi, đáp án.
-3. Tính hợp lí của phân tầng mức độ Biết - Hiểu - Vận dụng và mã năng lực đặc thù.
-4. Đề xuất chỉnh sửa cụ thể (nếu có).`;
+Hãy kiểm tra 5 điểm bắt buộc:
+1. **Đúng bộ SGK thống nhất KNTT lớp ${m.grade}**: Có câu nào vượt quá YCCĐ, nhầm sang lớp khác, dùng kiến thức đã bỏ (CT 2006), sai danh pháp IUPAC/thuật ngữ KNTT hay sai số liệu/sự kiện trong SGK KNTT không?
+2. **Tính chính xác chuyên môn & đáp án**: Tự giải kiểm tra nhanh các câu hỏi — có câu nào sai đáp án, mơ hồ dữ kiện hoặc 2 phương án cùng đúng không?
+3. **Khớp Ma trận – Đặc tả**: Phân tầng Biết – Hiểu – Vận dụng và mã năng lực đặc thù đã hợp lí chưa?
+4. **Chuẩn trình bày & công thức**: Kí hiệu, công thức, chính tả đã chuẩn SGK Việt Nam chưa?
+5. **Đề xuất chỉnh sửa cụ thể theo từng câu** (ghi rõ Câu số mấy, sai ở đâu, sửa lại như thế nào cho đúng SGK KNTT).`;
 
-    return callGemini(prompt, false);
+    const res = await callGemini(prompt, false, { temperature: 0.15, useGoogleSearch: true, includeGrounding: true });
+    if (res && typeof res === 'object' && typeof res.data === 'string') {
+      const sources = (res.grounding && Array.isArray(res.grounding.sources)) ? res.grounding.sources : [];
+      if (sources.length > 0) {
+        const srcText = sources.slice(0, 5).map((s, idx) => `${idx + 1}. ${s.title} (${s.url})`).join('\n');
+        return `${res.data}\n\n📚 Nguồn đối chiếu SGK KNTT / Web:\n${srcText}`;
+      }
+      return res.data;
+    }
+    return res;
   }
 
   async function analyzeImportedExam(profile, payload) {
@@ -1236,12 +1653,18 @@ Trả về DUY NHẤT mảng JSON (không thêm chữ thừa):
         };
       });
 
+      const batchUnitIds = b.items.map(it => it && it.q && it.q.unitId).filter(Boolean);
+      const sgkAnchor = buildSgkKnowledgeAnchor(m.subject, m.grade, batchUnitIds);
+
       const prompt = `Bạn là giáo viên giỏi môn ${subjLabel} lớp ${m.grade} (Trường PTDTNT tỉnh Tây Ninh), đang biên soạn ĐỀ TƯƠNG TỰ / ĐỀ DỰ PHÒNG chuẩn Chương trình GDPT 2018 & Công văn 7991/BGDĐT-GDTrH.
-Hãy dựa vào từng câu hỏi mẫu dưới đây để sinh câu hỏi MỚI tương đương về kiến thức, dạng toán và độ khó:
+
+${sgkAnchor}
+
+Hãy dựa vào từng câu hỏi mẫu dưới đây để sinh câu hỏi MỚI tương đương về kiến thức, dạng bài và độ khó, BÁM SÁT 100% HỒ SƠ CHUẨN BỘ SGK THỐNG NHẤT KNTT ở trên:
 QUY TẮC BẮT BUỘC:
-1. Thay đổi số liệu, hàm số, biểu thức hoặc bối cảnh thực tế so với câu mẫu (KHÔNG sao chép y nguyên đề cũ).
+1. Thay đổi số liệu, hàm số, biểu thức hoặc bối cảnh thực tế so với câu mẫu (KHÔNG sao chép y nguyên đề cũ), nhưng TUYỆT ĐỐI giữ đúng phạm vi kiến thức, danh pháp IUPAC/thuật ngữ và kí hiệu chuẩn SGK KNTT lớp ${m.grade}.
 2. Giữ ĐÚNG tuyệt đối: "slotIdx", "type", "chapterId", "unitId", đúng mức độ nhận thức ("level": "biet" | "hieu" | "vd"), và "competency" của từng câu mẫu. Với câu Đúng–Sai giữ đúng mức độ từng ý a, b, c, d.
-3. Công thức toán học PHẢI viết chuẩn LaTeX bọc trong $...$ (ví dụ $\\\\frac{a}{b}$, $\\\\sqrt{x}$, $\\\\overrightarrow{AB}$, $\\\\widehat{ABC}$, $\\\\begin{cases}...\\\\end{cases}$). Trong chuỗi JSON nhớ dùng \`\\\\\` trước mọi lệnh LaTeX. Không dùng \\(...\\) hoặc \\[...\\], không để ký hiệu LaTeX trần ngoài $...$. Môn Tin học bọc code trong \`\`\`lang\\n...\\n\`\`\`.
+3. Công thức toán/lí/hóa PHẢI viết chuẩn LaTeX bọc trong $...$ (ví dụ $\\\\frac{a}{b}$, $\\\\sqrt{x}$, $\\\\overrightarrow{AB}$, $\\\\widehat{ABC}$, $\\\\begin{cases}...\\\\end{cases}$). Trong chuỗi JSON nhớ dùng \`\\\\\` trước mọi lệnh LaTeX. Không dùng \\(...\\) hoặc \\[...\\], không để ký hiệu LaTeX trần ngoài $...$. Môn Tin học bọc code trong \`\`\`lang\\n...\\n\`\`\`.
 4. BẢO TOÀN HÌNH VẼ & BẢNG SỐ LIỆU:
    - Nếu câu mẫu có "hasImage": true -> Hệ thống sẽ giữ nguyên hình vẽ gốc từ đề gốc, câu hỏi mới PHẢI bám sát đúng dữ kiện trên hình vẽ gốc (hoặc giữ nguyên hình minh họa phù hợp 100%, KHÔNG mâu thuẫn với hình gốc).
    - Nếu câu mẫu có "hasSvg": true -> Giữ nguyên đồ thị gốc, hoặc nếu cần vẽ đồ thị mới trả thêm "graphSpec": {"expr": "x^3 - 3*x + 1", "xmin": -3, "xmax": 3, "ymin": -4, "ymax": 5, "label": "Đồ thị hàm số"}, hoặc nếu là Bảng biến thiên trả thêm "variationSpec": {"xLabel": "x", "yPrimeLabel": "y'", "yLabel": "y", "x": ["-\\\\infty", "0", "2", "+\\\\infty"], "yPrimeSigns": ["+", "-", "+"], "yPrimeNodes": ["0", "0"], "y": ["-\\\\infty", "3", "-1", "+\\\\infty"]} (tiệm cận đứng dùng "||" và {"left": "+\\\\infty", "right": "-\\\\infty"}).
@@ -1273,8 +1696,10 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
   }
 ]`;
 
-      const arr = await callGemini(prompt, true);
+      const arr = await callGemini(prompt, true, { temperature: 0.25, maxOutputTokens: 32768 });
       if (Array.isArray(arr)) {
+        const batchDrafts = [];
+        const batchSlotIdxList = [];
         arr.forEach((gen, gi) => {
           const origRef = b.items[gi];
           const sIdx = (gen && typeof gen.slotIdx === 'number') ? gen.slotIdx : (origRef ? origRef.slotIdx : gi);
@@ -1295,7 +1720,8 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
             }
           }
 
-          out[b.type][sIdx] = {
+          batchSlotIdxList.push(sIdx);
+          batchDrafts.push({
             subject: m.subject,
             grade: Number(m.grade),
             chapterId: refQ.chapterId || gen.chapterId || '',
@@ -1303,28 +1729,40 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
             type: b.type,
             level: refQ.level || gen.level || 'hieu',
             competency: refQ.competency || gen.competency || defaultComp,
-            content: normalizeAiLatex(String(gen.content).trim()),
+            content: normalizeFieldWithSgk(String(gen.content).trim(), m.subject),
             options: b.type === 'mcq'
-              ? (Array.isArray(gen.options) ? gen.options.map(o => normalizeAiLatex(o)) : ['', '', '', ''])
+              ? (Array.isArray(gen.options) ? gen.options.map(o => normalizeFieldWithSgk(String(o || '').replace(/^\s*(?:\*\s*)?[A-D][\.\)\:]\s+/i, ''), m.subject)) : ['', '', '', ''])
               : undefined,
             answer: (b.type === 'mcq' || b.type === 'short')
-              ? normalizeAiLatex(String(gen.answer || '').trim())
+              ? (b.type === 'mcq'
+                ? String(gen.answer || 'A').trim().toUpperCase().replace(/^([A-D]).*$/, '$1')
+                : normalizeFieldWithSgk(String(gen.answer || '').trim(), m.subject))
               : undefined,
             tfItems: b.type === 'tf'
               ? (Array.isArray(gen.tfItems)
-                ? gen.tfItems.map(it => Object.assign({}, it, { text: normalizeAiLatex(it.text || '') }))
+                ? gen.tfItems.map(it => Object.assign({}, it, { text: normalizeFieldWithSgk(String((it && it.text) || '').replace(/^\s*[a-d][\.\)\:]\s+/i, ''), m.subject) }))
                 : refQ.tfItems)
               : undefined,
             rubric: b.type === 'essay'
               ? (Array.isArray(gen.rubric) && gen.rubric.length > 0
-                ? gen.rubric.map(r => Object.assign({}, r, { step: normalizeAiLatex(r.step || '') }))
+                ? gen.rubric.map(r => Object.assign({}, r, { step: normalizeFieldWithSgk(r.step || '', m.subject) }))
                 : undefined)
               : undefined,
-            solution: normalizeAiLatex(String(gen.solution || '').trim()),
+            solution: normalizeFieldWithSgk(String(gen.solution || '').trim(), m.subject),
             svg: finalSvg,
             imageDataUrl: refQ.imageDataUrl || ''
-          };
+          });
         });
+
+        if (batchDrafts.length > 0) {
+          if (typeof onProgress === 'function') {
+            onProgress(bIdx + 1, batches.length, `${b.label} — 🛡️ Kiểm định vòng 2 (SGK KNTT & đáp án)...`);
+          }
+          const verifiedBatch = await verifyGeneratedQuestionsBatch(batchDrafts, { subject: m.subject, grade: Number(m.grade) });
+          verifiedBatch.forEach((vq, idx) => {
+            out[b.type][batchSlotIdxList[idx]] = vq;
+          });
+        }
       }
     }
     return out;
@@ -1417,9 +1855,11 @@ Hãy trả về duy nhất đối tượng JSON (KHÔNG thêm chữ thừa ngoà
     const out = [];
     for (let start = 0; start < targetList.length; start += 6) {
       const slice = targetList.slice(start, start + 6);
+      const sgkAnchor = buildSgkKnowledgeAnchor(subjId, grade, slice.map(q => q && q.unitId).filter(Boolean));
       const batch = slice.map((q, bIdx) => {
         const qId = q.id || `tmp_fix_${start + bIdx}`;
         const errs = detectErrs(q);
+        const sgkOff = auditSgkComplianceOffline(q);
         return {
           id: qId,
           type: q.type,
@@ -1429,20 +1869,24 @@ Hãy trả về duy nhất đối tượng JSON (KHÔNG thêm chữ thừa ngoà
           tfItems: q.type === 'tf' ? (q.tfItems || []) : undefined,
           rubric: q.type === 'essay' ? (q.rubric || []) : undefined,
           solution: q.solution || '',
-          detectedFormulaErrors: errs.length > 0 ? errs.slice(0, 8).map(e => `${e.field}: ${e.message} (${e.expr})`) : undefined
+          detectedFormulaErrors: errs.length > 0 ? errs.slice(0, 8).map(e => `${e.field}: ${e.message} (${e.expr})`) : undefined,
+          detectedSgkWarnings: sgkOff.length > 0 ? sgkOff.map(w => w.message) : undefined
         };
       });
 
-      const prompt = `Bạn là chuyên gia Toán/Tin học lớp ${grade} (${subjLabel}), hãy RÀ SOÁT VÀ CHUẨN HÓA toàn bộ công thức toán học (LaTeX chuẩn KaTeX & SGK GDPT 2018), lỗi hiển thị ký tự và đối chiếu tính khớp giữa đáp án với lời giải cho TẤT CẢ các câu hỏi dưới đây:
+      const prompt = `Bạn là chuyên gia môn ${subjLabel} lớp ${grade}, hãy RÀ SOÁT VÀ CHUẨN HÓA toàn bộ công thức/kí hiệu (LaTeX chuẩn KaTeX & SGK GDPT 2018), danh pháp/thuật ngữ chuẩn bộ SGK thống nhất và đối chiếu tính khớp giữa đáp án với lời giải cho TẤT CẢ các câu hỏi dưới đây:
+
+${sgkAnchor}
+
 QUY TẮC BẮT BUỘC:
 1. Sửa triệt để MỌI lệnh LaTeX bị lỗi hoặc không được KaTeX hỗ trợ (thường hiển thị chữ màu đỏ):
    - Sửa \`\\bvec{x}\`, \`\\bvec x\`, \`\\bvecb\`, \`\\vecb\` -> \`\\vec{b}\` (1 chữ cái) hoặc \`\\overrightarrow{AB}\` (2 chữ cái/tên đoạn thẳng).
    - Sửa \`\\tg\` -> \`\\tan\`, \`\\cotg\` -> \`\\cot\`, \`\\dint\` -> \`\\displaystyle\\int\`, \`\\heva{...}\` -> \`\\begin{cases}...\\end{cases}\`, \`\\hoac{...}\` -> \`\\left[\\begin{aligned}...\\end{aligned}\\right.\`, \`\\mathbbR\` -> \`\\mathbb{R}\`.
    - Sửa các lệnh bị thiếu dấu \`\\\` như \`rac{...}\` -> \`\\frac{...}\`, \`sqrt{...}\` -> \`\\sqrt{...}\`, \`ext{...}\` -> \`\\text{...}\`, \`overrightarrow{...}\` -> \`\\overrightarrow{...}\`, thiếu ngoặc \`{}\` hoặc thiếu dấu \`$\`.
-   - Đặc biệt ưu tiên sửa toàn bộ các lỗi được liệt kê trong trường \`detectedFormulaErrors\` (nếu có).
+   - Đặc biệt ưu tiên sửa toàn bộ các lỗi trong \`detectedFormulaErrors\` và \`detectedSgkWarnings\` (nếu có, ví dụ danh pháp hóa học cũ CT 2006 -> IUPAC tiếng Anh chuẩn KNTT 2018, ADN/ARN -> DNA/RNA).
 2. Xóa bỏ các cụm ghi chú lặp/tự sửa thừa bị sinh lỗi trong đề (ví dụ: \`và \\bvecb = (-2; 4; 1) (hoặc $\\vec{b} = (-2; 4; 1)$)\` -> sửa gọn thành \`và $\\vec{b} = (-2; 4; 1)$\`).
 3. Mọi công thức toán học, tọa độ, vectơ, phương trình PHẢI bọc chuẩn trong cặp \`$...$\` (tọa độ dùng dấu chấm phẩy \`(1; -2; 3)\`; trong JSON nhớ escape hai dấu gạch chéo ngược \`\\\\\`). Không để chữ tiếng Việt dính bên trong \`$...$\`.
-4. KHÔNG làm thay đổi dạng toán, số liệu hay ý nghĩa của đề gốc trừ phần sửa lỗi công thức/hiển thị hoặc lỗi đáp án sai rõ ràng so với lời giải.
+4. Tự giải kiểm tra lại tính khớp 100% giữa đáp án và lời giải theo SGK KNTT; KHÔNG làm thay đổi ý nghĩa đề gốc trừ khi sửa lỗi sai đáp án/công thức/danh pháp SGK.
 5. Trả về DUY NHẤT mảng JSON giữ nguyên ĐÚNG trường \`"id"\` cho đủ ${batch.length} câu hỏi:
 [
   {
@@ -1459,7 +1903,7 @@ QUY TẮC BẮT BUỘC:
 Danh sách câu hỏi cần chuẩn hóa:
 ${JSON.stringify(batch)}`;
 
-      const rawResp = await callGemini(prompt, true, { maxOutputTokens: 32768 });
+      const rawResp = await callGemini(prompt, true, { temperature: 0.1, maxOutputTokens: 32768 });
       let arr = [];
       if (Array.isArray(rawResp)) {
         arr = rawResp;
@@ -1587,6 +2031,12 @@ ${JSON.stringify(batch)}`;
         markMajor('Câu hỏi có chú thích [Đồ thị ...] nhưng chưa có hình vẽ SVG/ảnh đính kèm.');
       }
 
+      // Kiểm tra cứng chuẩn bộ SGK thống nhất KNTT & mâu thuẫn đáp án–lời giải (100% offline)
+      auditSgkComplianceOffline(q).forEach(it => {
+        if (it.severity === 'major') markMajor(it.message);
+        else markMinor(it.message);
+      });
+
       const fixed = cloneAndNormalizeQuestionTexts(q);
 
       if (q.type === 'mcq') {
@@ -1681,8 +2131,8 @@ ${JSON.stringify(batch)}`;
     const origExamCtx = isOrigExam
       ? `\nNGỮ CẢNH ĐẶC BIỆT – ĐÂY LÀ ĐỀ KIỂM TRA GỐC (${ExamApp.Presets.getSubjectName(o.subject)} Lớp ${o.grade || 12}${o.examTitle ? ` – ${o.examTitle}` : ''}) CHUẨN BỊ ĐEM TRỘN & IN ẤN CHÍNH THỨC:
 - PHẢI tự giải lại từng câu hỏi từ đầu như một giáo viên chấm thẩm định độc lập.
-- Kiểm tra chặt chẽ điều kiện xác định, giả thiết bài toán (không thiếu điều kiện, không mâu thuẫn dữ kiện, không vượt quá YCCĐ lớp ${o.grade || 12}).
-- **ĐỐI CHIẾU CHẶT MA TRẬN – ĐẶC TẢ**: Nếu phần tử có trường \`matrixSpec\` (gồm \`unitName\`, \`level\`, \`competency\`, \`yccd\`, \`tfLevels\`, \`mismatchReason\`), PHẢI kiểm tra câu hỏi có khớp đúng Bài học, Mức độ nhận thức (Biết/Hiểu/Vận dụng) và YCCĐ yêu cầu hay không. Nếu câu hiện tại bị lệch Bài học / sai Mức độ / lệch YCCĐ (\`mismatchReason\` không rỗng hoặc nội dung không thuộc \`matrixSpec.unitName\`), PHẢI viết lại / đề xuất câu hỏi thay thế trong \`fixed\` sao cho **100% chuẩn xác về chuyên môn VÀ khớp chặt \`matrixSpec\`** (đúng bài học, đúng mức độ, đúng YCCĐ và đúng phân tầng 4 ý Đ/S nếu có).
+- Kiểm tra chặt chẽ điều kiện xác định, giả thiết bài toán (không thiếu điều kiện, không mâu thuẫn dữ kiện, không vượt quá YCCĐ lớp ${o.grade || 12} trong bộ SGK thống nhất KNTT).
+- **ĐỐI CHIẾU CHẶT MA TRẬN – ĐẶC TẢ**: Nếu phần tử có trường \`matrixSpec\` (gồm \`unitName\`, \`level\`, \`competency\`, \`yccd\`, \`tfLevels\`, \`mismatchReason\`), PHẢI kiểm tra câu hỏi có khớp đúng Bài học, Mức độ nhận thức (Biết/Hiểu/Vận dụng) và YCCĐ yêu cầu hay không. Nếu câu hiện tại bị lệch Bài học / sai Mức độ / lệch YCCĐ (\`mismatchReason\` không rỗng hoặc nội dung không thuộc \`matrixSpec.unitName\`), PHẢI viết lại / đề xuất câu hỏi thay thế trong \`fixed\` sao cho **100% chuẩn xác về chuyên môn, bám sát SGK thống nhất KNTT VÀ khớp chặt \`matrixSpec\`** (đúng bài học, đúng mức độ, đúng YCCĐ và đúng phân tầng 4 ý Đ/S nếu có).
 - Với câu Nhiều lựa chọn: xác minh tồn tại DUY NHẤT 1 phương án đúng khớp hoàn toàn với trường "answer", 3 phương án còn lại đều khác đáp án đúng và hợp lí (nếu đề bị 0 phương án đúng hoặc 2 phương án cùng đúng thì sửa ngay phương án nhiễu / đáp án và báo mức "major").
 - Với câu Đúng – Sai: tự giải lại từng mệnh đề a), b), c), d) để kiểm chứng đúng/sai 100%, giữ đúng mức độ 4 ý theo \`matrixSpec.tfLevels\` (nếu có).
 - Với câu Trả lời ngắn: tự tính kết quả cuối cùng, kiểm tra quy tắc làm tròn và đơn vị.
@@ -1729,7 +2179,12 @@ ${JSON.stringify(batch)}`;
 
       const batchSubjs = Array.from(new Set(slice.map(q => (q && q.subject) || 'math')));
       const batchSubjNames = batchSubjs.map(s => ExamApp.Presets.getSubjectName(s)).join(', ');
-      const primarySubjInfo = ExamApp.Presets.getSubjectInfo(batchSubjs[0] || 'math');
+      const primarySubj = batchSubjs[0] || o.subject || 'math';
+      const primaryGrade = Number(o.grade || (slice[0] && slice[0].grade) || 12);
+      const primarySubjInfo = ExamApp.Presets.getSubjectInfo(primarySubj);
+      const batchUnitIds = slice.map(q => (q && ((q._slotReq && q._slotReq.unitId) || q.unitId)) || '').filter(Boolean);
+      const sgkAnchor = buildSgkKnowledgeAnchor(primarySubj, primaryGrade, batchUnitIds);
+
       const hasMathOrStem = batchSubjs.some(s => ['math', 'phy', 'chem', 'bio', 'khtn', 'it', 'tech'].includes(s));
       const mathFormulaGuide = hasMathOrStem
         ? `2. **Chuẩn hóa công thức & trình bày chuẩn SGK Việt Nam**:
@@ -1743,18 +2198,25 @@ ${JSON.stringify(batch)}`;
    - Nếu câu Hình học không gian cần vẽ hình minh họa: trả về \`"solidSpec": {"shape":"...","vertices":"...","showHeight":true,"showRightAngle":true,"showDiagonals":true,"dimH":"h","dimBase":"a"}\`.
    - Nếu không cần hình vẽ toán học hoặc đã có ảnh/SVG đúng chuẩn thì để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\`.`
         : `2. **Chuẩn hóa diễn đạt, chính tả & cấu trúc chuẩn SGK GDPT 2018**:
-   - Đảm bảo ngữ liệu, sự kiện lịch sử, số liệu địa lí, kiến thức pháp luật, ngữ pháp/từ vựng Tiếng Anh hoặc trích dẫn Ngữ văn hoàn toàn chính xác, khách quan.
+   - Đảm bảo ngữ liệu, sự kiện lịch sử, số liệu địa lí, kiến thức pháp luật, ngữ pháp/từ vựng Tiếng Anh hoặc trích dẫn Ngữ văn hoàn toàn chính xác, khách quan theo đúng SGK KNTT.
    - KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong \`options\` và KHÔNG lặp "a)", "b)", "c)", "d)" trong \`tfItems[i].text\`.
    - Nếu có bảng số liệu, trình bày bằng bảng Markdown sạch đẹp.
 3. **Hình vẽ minh họa**: Luôn để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\` trừ khi câu thực sự yêu cầu đồ thị.`;
 
-      const prompt = `Bạn là Tổ trưởng chuyên môn (${primarySubjInfo ? primarySubjInfo.defaultGroup : 'Tổ chuyên môn'} – môn ${batchSubjNames}) phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống).${origExamCtx}
-Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (về tính đúng/sai chuyên môn, độ khớp Ma trận – Đặc tả, đáp án, lời giải và chuẩn trình bày):
+      const prompt = `Bạn là Tổ trưởng chuyên môn (${primarySubjInfo ? primarySubjInfo.defaultGroup : 'Tổ chuyên môn'} – môn ${batchSubjNames}) phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (bộ SGK thống nhất Kết nối tri thức với cuộc sống).${origExamCtx}
+
+${sgkAnchor}
+
+Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (đối chiếu thật kĩ kiến thức trong **HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT** ở trên, độ khớp Ma trận – Đặc tả, đáp án, lời giải và chuẩn trình bày):
 
 YÊU CẦU RÀ SOÁT & ĐIỀU CHỈNH:
-1. **Kiểm tra tính đúng/sai chuyên môn (${batchSubjNames}) & độ khớp Ma trận – Đặc tả**: Tự giải/kiểm chứng cẩn thận từng câu. Kiểm tra đề bài có đủ dữ kiện và chặt chẽ chưa, đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp kiến thức/giải thích không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không. Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` và nêu rõ lý do trong \`issues\`. Nếu sai đáp án hoặc lời giải mâu thuẫn thì PHẢI sửa chuẩn xác cả đáp án lẫn lời giải sạch sẽ, ngắn gọn.
+1. **Kiểm tra tính đúng/sai chuyên môn & đối chiếu SGK thống nhất KNTT (${batchSubjNames})**:
+   - Tự giải/kiểm chứng ĐỘC LẬP từng câu. Kiểm tra đề bài có đủ dữ kiện và chặt chẽ chưa, có dùng đúng kiến thức/danh pháp/thuật ngữ của SGK KNTT lớp tương ứng không (KHÔNG để lọt kiến thức CT cũ 2006, sách bộ khác hay vượt YCCĐ lớp).
+   - Kiểm tra đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp kiến thức/giải thích không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không.
+   - Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` & SGK KNTT, nêu rõ lý do trong \`issues\`.
+   - Ghi rõ tên Chương/Bài tương ứng trong SGK KNTT vào trường \`"textbookRef"\` và đánh giá \`"sgkAligned": true/false\`.
 ${mathFormulaGuide}
-4. Nếu câu hỏi đã hoàn toàn chính xác, khớp Ma trận – Đặc tả và trình bày chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
+4. Nếu câu hỏi đã hoàn toàn chính xác, bám sát SGK KNTT, khớp Ma trận – Đặc tả và trình bày chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "sgkAligned": true, "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
 
 Danh sách câu hỏi cần rà soát:
 ${JSON.stringify(payload)}
@@ -1765,6 +2227,8 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
     "id": "...",
     "status": "ok|needs_fix",
     "severity": "none|minor|major",
+    "sgkAligned": true,
+    "textbookRef": "Chương / Bài trong SGK KNTT Lớp ${primaryGrade}",
     "issues": ["Mô tả ngắn gọn từng vấn đề đã phát hiện & cách sửa"],
     "fixed": {
       "content": "...",
@@ -1780,7 +2244,7 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
   }
 ]`;
 
-      const arr = await callGemini(prompt, true);
+      const arr = await callGemini(prompt, true, { temperature: 0.1, maxOutputTokens: 32768 });
       const byId = new Map(slice.map(q => [q.id, q]));
       const batchOut = [];
       if (Array.isArray(arr)) {
@@ -1839,10 +2303,14 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
           }
 
           const hasChange = Boolean(fixed);
+          const sgkAligned = item.sgkAligned !== false;
+          const textbookRef = item.textbookRef ? String(item.textbookRef).trim() : '';
           const resItem = {
             id: item.id,
-            status: hasChange ? 'needs_fix' : (item.status === 'needs_fix' ? 'needs_fix' : 'ok'),
-            severity: hasChange ? (item.severity === 'major' ? 'major' : 'minor') : 'none',
+            status: hasChange || !sgkAligned ? 'needs_fix' : (item.status === 'needs_fix' ? 'needs_fix' : 'ok'),
+            severity: (hasChange || !sgkAligned) ? (item.severity === 'major' || !sgkAligned ? 'major' : 'minor') : 'none',
+            sgkAligned,
+            textbookRef,
             issues,
             fixed
           };
@@ -1970,17 +2438,21 @@ Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm v
       return `${idx + 1}. slotKey="${s.slotKey || ('slot_' + idx)}" | Vị trí: ${s.slotLabel || ('Câu ' + (idx + 1))} | Dạng: ${typeDesc[s.type] || s.type} | type="${s.type}" | chapterId="${s.chapterId || ''}" | unitId="${s.unitId || ''}" (${s.unitName || 'Cùng chủ đề'}) | level="${s.level || 'hieu'}" (${levelDesc[s.level] || 'Thông hiểu'}) | competency="${s.competency || defComp}"${tfInfo}${yccdTxt}${dupOf}\n   Nội dung câu cũ cần thay: "${oldTxt}"`;
     }).join('\n');
 
+    const sgkAnchor = buildSgkKnowledgeAnchor(subject, grade, slots.map(s => s && s.unitId).filter(Boolean));
     const matrixRule = strictSpec
       ? `2. **BẮT BUỘC KHỚP CHẶT 100% MA TRẬN – BẢNG ĐẶC TẢ**: PHẢI giữ nguyên chính xác "type", "chapterId", "unitId", "level", "competency" (và đúng mức độ 4 ý Đ/S nếu có) của vị trí gốc; nội dung câu hỏi phải kiểm tra đúng Bài học (\`unitName\`) và Yêu cầu cần đạt (\`YCCĐ Đặc tả\`) đã nêu. KHÔNG tự ý đổi sang bài học hoặc mức độ khác.`
       : `2. Giữ đúng dạng câu hỏi ("type": mcq|tf|short|essay). Ưu tiên giữ đúng "unitId", "chapterId", "level", "competency" và YCCĐ của vị trí gốc; chỉ đổi sang "unitId"/"chapterId" khác trong khung CT 2018 bên dưới nếu cần đa dạng hóa bài học (khi đó ghi rõ lý do trong "matrixNote").`;
 
     const prompt = `Bạn là tổ trưởng chuyên môn giỏi môn ${subjLabel} lớp ${grade}, đang soạn & thẩm định đề kiểm tra theo Công văn 7991/BGDĐT-GDTrH cho Trường PTDTNT tỉnh Tây Ninh.
-Trong đề/ngân hàng vừa phát hiện các câu hỏi cần thay thế (do TRÙNG nội dung hoặc LỆCH MA TRẬN – ĐẶC TẢ). Hãy sáng tạo câu hỏi MỚI HOÀN TOÀN, chuẩn xác chuyên môn để thay thế cho từng vị trí bên dưới:
+
+${sgkAnchor}
+
+Trong đề/ngân hàng vừa phát hiện các câu hỏi cần thay thế (do TRÙNG nội dung hoặc LỆCH MA TRẬN – ĐẶC TẢ). Hãy sáng tạo câu hỏi MỚI HOÀN TOÀN, chuẩn xác chuyên môn và BÁM SÁT 100% BỘ SÁCH GIÁO KHOA THỐNG NHẤT KNTT ở trên để thay thế cho từng vị trí bên dưới:
 
 YÊU CẦU BẮT BUỘC:
 1. Mỗi câu thay thế PHẢI khác hẳn ý tưởng, biểu thức, số liệu, ngữ cảnh so với "Nội dung câu cũ cần thay" và KHÔNG trùng với bất kỳ câu nào trong danh sách "CÁC CÂU ĐÃ CÓ" bên dưới.
 ${matrixRule}
-3. Với môn Toán: mọi công thức, kí hiệu toán học PHẢI bọc chuẩn trong cặp $...$ (trong chuỗi JSON dùng hai dấu gạch chéo ngược \`\\\\\`, không dùng \\(...\\) hay \\[...\\]). Nếu có bảng số liệu thì dùng bảng Markdown chuẩn.
+3. TUYỆT ĐỐI tuân thủ quy chuẩn bộ SGK thống nhất KNTT lớp ${grade} (đúng danh pháp IUPAC/thuật ngữ CT 2018, không dùng kiến thức đã lược bỏ CT 2006 hay vượt YCCĐ). Với môn Toán/Lí/Hóa/KHTN: mọi công thức, kí hiệu PHẢI bọc chuẩn trong cặp $...$ (trong chuỗi JSON dùng hai dấu gạch chéo ngược \`\\\\\`, không dùng \\(...\\) hay \\[...\\]). Nếu có bảng số liệu thì dùng bảng Markdown chuẩn.
 4. KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong "options"; KHÔNG lặp "a)", "b)", "c)", "d)" trong "tfItems[i].text".
 5. Mọi câu BẮT BUỘC có "solution" (lời giải chi tiết, chính xác) và đáp án kiểm chứng kỹ. Câu Đúng-Sai bắt buộc đủ 4 ý có "text", "correct" (true/false), "level" (biet|hieu|vd). Câu Tự luận bắt buộc có "rubric" tổng điểm đúng bằng ${essayPt}.
 
@@ -2004,7 +2476,7 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     "unitId": "...",
     "level": "biet|hieu|vd",
     "competency": "${defComp}",
-    "matrixNote": "Ghi chú ngắn gọn xác nhận khớp Ma trận – Đặc tả",
+    "matrixNote": "Ghi chú ngắn gọn xác nhận khớp Ma trận – Đặc tả & SGK KNTT",
     "content": "Nội dung câu hỏi mới hoàn toàn",
     "options": ["Phương án A", "Phương án B", "Phương án C", "Phương án D"],
     "answer": "A (hoặc đáp số ngắn cho short)",
@@ -2022,10 +2494,10 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
   }
 ]`;
 
-    const arr = await callGemini(prompt, true, { maxOutputTokens: 32768 });
+    const arr = await callGemini(prompt, true, { temperature: 0.25, maxOutputTokens: 32768 });
     if (!Array.isArray(arr)) return [];
 
-    return arr.map((gq, idx) => {
+    const draftReplacements = arr.map((gq, idx) => {
       const slot = slots.find(s => gq && gq.slotKey && s.slotKey === gq.slotKey) || slots[idx] || {};
       const q = Object.assign({}, gq);
       q.slotKey = slot.slotKey || q.slotKey || `slot_${idx}`;
@@ -2038,10 +2510,10 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
         ? (['biet', 'hieu', 'vd'].includes(slot.level) ? slot.level : (q.level || 'hieu'))
         : (['biet', 'hieu', 'vd'].includes(q.level) ? q.level : (slot.level || 'hieu'));
       q.competency = strictSpec ? (slot.competency || q.competency || defComp) : (q.competency || slot.competency || defComp);
-      q.content = normalizeAiLatex(q.content || '');
+      q.content = normalizeFieldWithSgk(q.content || '', subject);
       if (q.type === 'mcq') {
         q.options = Array.isArray(q.options) && q.options.length === 4
-          ? q.options.map(o => normalizeAiLatex(String(o || '').replace(/^[A-D][\.\)\:]\s*/i, '').trim()))
+          ? q.options.map(o => normalizeFieldWithSgk(String(o || '').replace(/^[A-D][\.\)\:]\s*/i, '').trim(), subject))
           : ['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'];
         const ans = String(q.answer || 'A').trim().toUpperCase();
         q.answer = /^[A-D]$/.test(ans) ? ans : 'A';
@@ -2053,7 +2525,7 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
         q.tfItems = [0, 1, 2, 3].map(i => {
           const it = rawTf[i] || {};
           return {
-            text: normalizeAiLatex(String(it.text || `Ý ${String.fromCharCode(97 + i)}`).replace(/^[a-d][\.\)\:]\s*/i, '').trim()),
+            text: normalizeFieldWithSgk(String(it.text || `Ý ${String.fromCharCode(97 + i)}`).replace(/^[a-d][\.\)\:]\s*/i, '').trim(), subject),
             correct: Boolean(it.correct),
             level: ['biet', 'hieu', 'vd'].includes(it.level) ? it.level : defLvs[i]
           };
@@ -2062,14 +2534,14 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
         delete q.answer;
         delete q.rubric;
       } else if (q.type === 'short') {
-        q.answer = normalizeAiLatex(String(q.answer !== undefined ? q.answer : '')).trim();
+        q.answer = normalizeFieldWithSgk(String(q.answer !== undefined ? q.answer : ''), subject).trim();
         delete q.options;
         delete q.tfItems;
         delete q.rubric;
       } else {
         q.rubric = Array.isArray(q.rubric) && q.rubric.length > 0
           ? q.rubric.slice(0, 10).map(r => ({
-              step: normalizeAiLatex(String((r && r.step) || '')).trim(),
+              step: normalizeFieldWithSgk(String((r && r.step) || ''), subject).trim(),
               point: Number(r && r.point) >= 0 ? Number(r.point) : 0.25
             })).filter(r => r.step)
           : [{ step: 'Trình bày lời giải đúng và kết luận chính xác', point: essayPt }];
@@ -2077,7 +2549,7 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
         delete q.tfItems;
         delete q.answer;
       }
-      q.solution = normalizeAiLatex(q.solution || '');
+      q.solution = normalizeFieldWithSgk(q.solution || '', subject);
 
       if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
         try {
@@ -2100,6 +2572,9 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
       delete q.solidSpec;
       return q;
     });
+
+    // Vòng 2 bắt buộc: Tự thẩm định độc lập đáp án, lời giải và đối chiếu SGK KNTT
+    return verifyGeneratedQuestionsBatch(draftReplacements, { subject, grade });
   }
 
   async function verifySingleQuestionWithAI(question) {
@@ -2108,15 +2583,20 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     }
     const subjId = (question.subject && ExamApp.Presets.isValidSubject(question.subject)) ? question.subject : 'math';
     const subjLabel = ExamApp.Presets.getSubjectName(subjId);
+    const bookName = ExamApp.Presets.getSubjectBookName(subjId);
     const grade = Number(question.grade) || 12;
     const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
       ? ExamApp.MathRenderer.detectQuestionLatexErrors
       : () => [];
     const localLatexErrs = detectErrs(question);
+    const offlineSgkIssues = auditSgkComplianceOffline(question);
+    const sgkAnchor = buildSgkKnowledgeAnchor(subjId, grade, question.unitId ? [question.unitId] : []);
 
     const payload = {
       subject: subjLabel,
+      bookName,
       grade,
+      unitId: question.unitId || '',
       type: question.type || 'mcq',
       level: question.level || 'hieu',
       competency: question.competency || '',
@@ -2126,21 +2606,28 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
       tfItems: question.type === 'tf' ? (question.tfItems || []) : undefined,
       rubric: question.type === 'essay' ? (question.rubric || []) : undefined,
       solution: question.solution || '',
-      detectedLatexErrors: localLatexErrs.length > 0 ? localLatexErrs.map(e => `${e.field}: ${e.message} (${e.expr})`) : []
+      detectedLatexErrors: localLatexErrs.length > 0 ? localLatexErrs.map(e => `${e.field}: ${e.message} (${e.expr})`) : [],
+      detectedSgkWarnings: offlineSgkIssues.map(it => it.message)
     };
 
-    const prompt = `Bạn là Tổ trưởng chuyên môn môn ${subjLabel} lớp ${grade} (Chương trình GDPT 2018 – SGK Kết nối tri thức với cuộc sống, CV 7991).
-Hãy KIỂM ĐỊNH ĐỘC LẬP TOÀN DIỆN câu hỏi dưới đây bằng cách TỰ GIẢI LẠI TỪ ĐẦU (tuyệt đối không tin mặc định vào đáp án hay lời giải sẵn có):
+    const prompt = `Bạn là CHỦ TỊCH HỘI ĐỒNG THẨM ĐỊNH môn ${subjLabel} lớp ${grade} (Chương trình GDPT 2018 – Bộ SGK thống nhất ${bookName}, CV 7991).
+Hãy dùng khả năng tìm kiếm đối chiếu (nếu có) và TỰ GIẢI LẠI TỪ ĐẦU (tuyệt đối không tin mặc định vào đáp án hay lời giải sẵn có) để kiểm định TOÀN DIỆN câu hỏi dưới đây:
 
-4 HẠNG MỤC BẮT BUỘC PHẢI KIỂM TRA:
-1. "stem" (Đề bài): Giả thiết có đầy đủ, chặt chẽ, rõ ràng, không mâu thuẫn, đúng chương trình lớp ${grade} không?
-2. "answer" (Đáp án):
-   - Nếu "mcq": tự tính lại và đối chiếu đáp án A/B/C/D; kiểm tra xem có đúng 1 phương án đúng duy nhất và 3 phương án nhiễu đều sai không.
+${sgkAnchor}
+
+5 HẠNG MỤC BẮT BUỘC PHẢI KIỂM TRA THẬT KĨ:
+1. "textbook" (Đúng bộ SGK thống nhất KNTT & YCCĐ lớp ${grade}):
+   - Kiến thức, khái niệm, định nghĩa, định lí, danh pháp (VD: Hóa học IUPAC tiếng Anh, Sinh học DNA/RNA/gene/allele), số liệu/sự kiện (Lịch sử/Địa lí/KT&PL), ngữ liệu (Ngữ văn/Tiếng Anh) có CHÍNH XÁC 100% theo **${bookName} Lớp ${grade}** không?
+   - Có bị vượt quá YCCĐ, nhầm lớp khác, nhầm sang sách bộ khác hoặc kiến thức CT cũ 2006 đã bỏ không?
+   - Chỉ rõ tên Chương/Bài tương ứng trong SGK KNTT vào trường \`"textbookRef"\`.
+2. "stem" (Đề bài): Giả thiết có đầy đủ, chặt chẽ, rõ ràng, không mâu thuẫn, không thiếu điều kiện xác định không?
+3. "answer" (Đáp án):
+   - Nếu "mcq": tự tính/giải lại từ đầu và đối chiếu đáp án A/B/C/D; kiểm tra xem có đúng 1 phương án đúng duy nhất và 3 phương án nhiễu đều sai không.
    - Nếu "tf": tự giải và kiểm định ĐỘC LẬP từng mệnh đề a), b), c), d) xem Đúng/Sai đã chính xác chưa.
    - Nếu "short": tự tính kết quả cuối cùng, kiểm tra quy tắc làm tròn và định dạng đáp số.
    - Nếu "essay": kiểm tra tính hợp lí và phân bổ điểm (bội số 0,25đ) của biểu điểm hướng dẫn chấm.
-3. "solution" (Lời giải chi tiết): Kiểm tra từng phép tính, dấu, cận tích phân, đạo hàm, tọa độ, kết luận trong lời giải; nếu lời giải thiếu hoặc có bước tính sai, viết lại lời giải chuẩn mực, rõ ràng (mỗi ý a, b, c, d trên một dòng riêng cho câu Đúng–Sai).
-4. "formula" (Công thức LaTeX / KaTeX chuẩn SGK): Kiểm tra và sửa mọi lỗi hiển thị LaTeX (như \`\\bvec\`, \`\\tg\`, \`\\hoac\`, thiếu \`$\`, thiếu \`\\\`, tọa độ dùng dấu \`;\` như \`(1; -2; 3)\`).
+4. "solution" (Lời giải chi tiết): Kiểm tra từng phép tính, dấu, lập luận, kết luận trong lời giải; nếu lời giải thiếu hoặc có bước sai, viết lại lời giải chuẩn mực theo SGK KNTT (mỗi ý a, b, c, d trên một dòng riêng cho câu Đúng–Sai).
+5. "formula" (Công thức & Kí hiệu chuẩn SGK): Kiểm tra và sửa mọi lỗi hiển thị LaTeX/KaTeX (như \`\\bvec\`, \`\\tg\`, \`\\hoac\`, thiếu \`$\`, thiếu \`\\\`, tọa độ dùng dấu \`;\` như \`(1; -2; 3)\`) hoặc danh pháp cũ.
 
 Dữ liệu câu hỏi cần kiểm định:
 ${JSON.stringify(payload)}
@@ -2149,11 +2636,13 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
 {
   "status": "ok | warning | error",
   "summary": "1–2 câu tóm tắt kết luận kiểm định rõ ràng",
+  "textbookRef": "Tên Chương / Bài cụ thể trong ${bookName} Lớp ${grade}",
   "checks": {
+    "textbook": { "ok": true, "note": "Kết quả đối chiếu kiến thức & YCCĐ với ${bookName} Lớp ${grade}" },
     "stem": { "ok": true, "note": "Nhận xét ngắn gọn về đề bài" },
     "answer": { "ok": true, "note": "Kết quả tự giải lại & đối chiếu đáp án" },
     "solution": { "ok": true, "note": "Nhận xét độ chính xác từng bước lời giải" },
-    "formula": { "ok": true, "note": "Nhận xét hiển thị công thức LaTeX/SGK" }
+    "formula": { "ok": true, "note": "Nhận xét hiển thị công thức LaTeX/kí hiệu SGK" }
   },
   "issues": ["Liệt kê cụ thể từng sai sót nếu có (mảng rỗng nếu hoàn toàn chính xác)"],
   "fixed": {
@@ -2166,7 +2655,16 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
   }
 }`;
 
-    const res = await callGemini(prompt, true, { maxOutputTokens: 16384 });
+    const rawCall = await callGemini(prompt, true, {
+      temperature: 0.1,
+      useGoogleSearch: true,
+      includeGrounding: true,
+      maxOutputTokens: 16384
+    });
+    const res = (rawCall && typeof rawCall === 'object' && rawCall.data !== undefined && rawCall.grounding)
+      ? rawCall.data
+      : rawCall;
+    const grounding = (rawCall && rawCall.grounding) ? rawCall.grounding : { usedSearch: false, queries: [], sources: [] };
     if (!res || typeof res !== 'object') {
       throw new Error('AI không trả về kết quả kiểm định hợp lệ.');
     }
@@ -2177,10 +2675,11 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       note: String((c && c.note) || fallback || '').trim()
     });
     const cleanChecks = {
+      textbook: normCheck(checks.textbook, `Phù hợp chuẩn ${bookName} Lớp ${grade}.`),
       stem: normCheck(checks.stem, 'Đề bài rõ ràng, đủ giả thiết.'),
       answer: normCheck(checks.answer, 'Đáp án khớp với kết quả tính toán.'),
       solution: normCheck(checks.solution, 'Lời giải chi tiết và chính xác.'),
-      formula: normCheck(checks.formula, localLatexErrs.length > 0 ? `Phát hiện ${localLatexErrs.length} lỗi cú pháp KaTeX.` : 'Công thức hiển thị chuẩn SGK.')
+      formula: normCheck(checks.formula, localLatexErrs.length > 0 ? `Phát hiện ${localLatexErrs.length} lỗi cú pháp KaTeX.` : 'Công thức & kí hiệu hiển thị chuẩn SGK.')
     };
     if (localLatexErrs.length > 0) cleanChecks.formula.ok = false;
 
@@ -2188,6 +2687,15 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     localLatexErrs.forEach(e => {
       const msg = `Lỗi công thức KaTeX (${e.field}): ${e.message}`;
       if (!issues.some(it => it.includes(e.expr))) issues.push(msg);
+    });
+    offlineSgkIssues.forEach(it => {
+      if (it.severity === 'major') {
+        if (it.code === 'MCQ_ANSWER_SOLUTION_CONFLICT') cleanChecks.answer.ok = false;
+        else cleanChecks.textbook.ok = false;
+      }
+      if (!issues.some(x => x.includes(it.message.slice(0, 32)))) {
+        issues.push(it.message);
+      }
     });
 
     const rawFixed = (res.fixed && typeof res.fixed === 'object') ? res.fixed : {};
@@ -2216,14 +2724,18 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       }));
     }
 
-    const allOk = cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && issues.length === 0;
+    const allOk = cleanChecks.textbook.ok && cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && issues.length === 0;
     const status = ['ok', 'warning', 'error'].includes(res.status)
       ? (allOk ? 'ok' : (res.status === 'ok' ? 'warning' : res.status))
-      : (allOk ? 'ok' : (!cleanChecks.answer.ok || !cleanChecks.stem.ok ? 'error' : 'warning'));
+      : (allOk ? 'ok' : (!cleanChecks.textbook.ok || !cleanChecks.answer.ok || !cleanChecks.stem.ok ? 'error' : 'warning'));
 
     return {
       status,
-      summary: String(res.summary || (status === 'ok' ? 'Câu hỏi, đáp án, lời giải và công thức đều chính xác, chuẩn SGK.' : 'Phát hiện một số điểm cần điều chỉnh trong câu hỏi/lời giải.')).trim(),
+      bookName,
+      textbookRef: String(res.textbookRef || '').trim(),
+      groundingSources: Array.isArray(grounding.sources) ? grounding.sources.slice(0, 5) : [],
+      usedWebGrounding: Boolean(grounding.usedSearch),
+      summary: String(res.summary || (status === 'ok' ? `Câu hỏi, đáp án, lời giải và công thức đều chính xác theo ${bookName} Lớp ${grade}.` : 'Phát hiện một số điểm cần điều chỉnh để đúng chuẩn SGK thống nhất KNTT.')).trim(),
       checks: cleanChecks,
       issues,
       fixed: cleanFixed
@@ -2233,6 +2745,7 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
   ExamApp.GeminiAI = {
     DEFAULT_MODEL_BY_PROVIDER,
     PROVIDER_LABEL_MAP,
+    SGK_SUBJECT_STANDARDS,
     sanitizeApiKey,
     inspectApiKey,
     isOpenAiModel,
@@ -2251,6 +2764,9 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     bindInlineKeyBar,
     resolveUnifiedApiConfig,
     testConnection,
+    buildSgkKnowledgeAnchor,
+    auditSgkComplianceOffline,
+    verifyGeneratedQuestionsBatch,
     suggestYccdAndCompetency,
     generateQuestionsForGaps,
     suggestReplacementQuestionsForDuplicates,

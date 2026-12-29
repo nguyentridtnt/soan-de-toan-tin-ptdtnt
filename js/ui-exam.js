@@ -2828,8 +2828,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${hasFixObj ? `<input type="checkbox" class="chk-orig-acc-apply" data-key="${esc(res._key)}" ${checkedFixKeys.has(res._key) ? 'checked' : ''}>` : (needsFix ? '⚠️' : '✅')}
                         <strong>${esc(res._slotLabel)}</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
-                          ${res.severity === 'major' ? 'Lỗi đáp án / dữ kiện' : (needsFix ? 'Chuẩn hóa công thức/hình' : 'Chính xác')}
+                          ${res.severity === 'major' ? 'Lỗi đáp án / lệch SGK' : (needsFix ? 'Chuẩn hóa công thức/hình' : 'Chính xác chuẩn SGK')}
                         </span>
+                        ${res.sgkAligned === false ? '<span class="badge badge-vd">⚠️ Lệch SGK KNTT / CT 2018</span>' : ''}
+                        ${res.textbookRef ? `<span style="font-size:11.5px;color:#1e3a8a;background:#eef2ff;padding:2px 6px;border-radius:4px;">📖 ${esc(res.textbookRef)}</span>` : ''}
                       </div>
                       <div class="btn-group" style="gap:4px;">
                         ${isDupKey ? `<button type="button" class="btn btn-xs btn-warning btn-dup-exam-ai-one" data-key="${esc(res._key)}" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>✨ AI đề xuất câu thay thế</button>` : ''}
@@ -2861,6 +2863,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <strong>Đề gốc đang kiểm tra (${examSet === 'backup' ? 'ĐỀ DỰ PHÒNG' : 'ĐỀ CHÍNH THỨC'}):</strong> ${esc(m.examType || 'Đề kiểm tra')} · Môn <strong>${esc(ExamApp.Presets.getSubjectName(m.subject))}</strong> Lớp <strong>${m.grade || 12}</strong> ·
             Tổng <strong>${taggedList.length} câu hỏi</strong> (${liveOrig.mcq.length} NLC · ${liveOrig.tf.length} Đ/S · ${liveOrig.short.length} TLN · ${liveOrig.essay.length} TL)
           </div>
+          <div style="margin-top:4px;font-size:12px;color:#1e3a8a;">
+            📚 <strong>Bộ SGK thống nhất đối chiếu:</strong> ${esc(ExamApp.Presets.getSubjectBookName(m.subject))} Lớp ${m.grade || 12} (AI tự giải độc lập &amp; kiểm tra danh pháp/thuật ngữ/YCCĐ CT GDPT 2018).
+          </div>
           ${structWarnCount > 0 ? `<div style="margin-top:4px;color:#b91c1c;font-weight:600;">⚠️ Cảnh báo cấu trúc Đề gốc: phát hiện ${dupCount} câu trùng nội dung${structWarnCount > dupCount ? ` và ${structWarnCount - dupCount} lỗi lệch điểm hướng dẫn chấm` : ''}. Hãy bấm "AI đề xuất câu hỏi khác" ở mục màu tím bên dưới để thay thế và tự động cập nhật Ma trận – Đặc tả.</div>` : ''}
         </div>
 
@@ -2869,8 +2874,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ${buildDuplicateSectionHtml()}
 
         <div class="btn-group" style="margin-bottom:10px;">
-          <button type="button" class="btn btn-soft btn-sm" id="btnOrigAccOffline" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật nhanh (Offline)</button>
-          <button type="button" class="btn btn-sm" id="btnOrigAccAi" style="background:#0f766e;color:#fff;border-color:#0f766e;" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>🛡️ AI tự giải &amp; kiểm tra độ chính xác toàn bộ Đề gốc</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btnOrigAccOffline" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật &amp; SGK nhanh (Offline)</button>
+          <button type="button" class="btn btn-sm" id="btnOrigAccAi" style="background:#0f766e;color:#fff;border-color:#0f766e;" ${(isRunning || isDupAiRunning) ? 'disabled' : ''}>🛡️ AI tự giải &amp; đối chiếu SGK KNTT toàn bộ Đề gốc</button>
         </div>
 
         ${progressText ? `<div style="margin-bottom:8px;padding:7px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">${esc(progressText)}</div>` : ''}
