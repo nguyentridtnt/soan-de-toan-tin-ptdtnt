@@ -876,6 +876,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" data-ins="\`\`\`python\n\n\`\`\`">Code Python</button>
           <button type="button" data-ins="\`\`\`html\n\n\`\`\`">Code HTML</button>
           <button type="button" data-ins="\`\`\`sql\n\n\`\`\`">Code SQL</button>
+          <span id="qeChemTools" style="display:${(q.subject === 'chem' || q.subject === 'khtn') ? 'inline-flex' : 'none'};gap:4px;flex-wrap:wrap;align-items:center;">
+            <button type="button" data-ins="$\\ce{H2SO4}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Công thức Hóa học mhchem">⚗️ \\ce{}</button>
+            <button type="button" data-ins="$\\ce{->}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Mũi tên phản ứng">→</button>
+            <button type="button" data-ins="$\\ce{<=>}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Phản ứng thuận nghịch">⇌</button>
+            <button type="button" data-ins="$\\ce{->[t^\\circ]}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Đun nóng t°">→[t°]</button>
+            <button type="button" data-ins="$\\ce{v}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Kết tủa">↓</button>
+            <button type="button" data-ins="$\\ce{^}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Bay hơi">↑</button>
+          </span>
           <button type="button" id="btnOpenGraphFromEditor" style="background:#dbeafe;color:#1e40af;border-color:#93c5fd;">+ Vẽ đồ thị SVG</button>
           <button type="button" id="btnOpenSolidFromEditor" style="background:#ede9fe;color:#5b21b6;border-color:#c4b5fd;">+ Vẽ hình không gian 3D</button>
           <label style="padding:3px 8px;font-size:12px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;margin:0;">
@@ -902,6 +910,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <label style="font-size:12px;">Nội dung đoạn văn / thơ / ngữ liệu dùng chung</label>
           <textarea class="form-control" id="qePassageText" rows="3" placeholder="Dán đoạn văn đọc hiểu, bài đục lỗ Tiếng Anh hoặc đoạn trích Ngữ văn...">${esc(q.passageText || '')}</textarea>
         </div>
+      </details>
+
+      <details id="qeAudioDetails" style="margin-top:8px;padding:8px 10px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;" ${q.audioUrl ? 'open' : ''}>
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#3730a3;">🎧 File nghe Audio Listening (Tiếng Anh — hỗ trợ MP3/M4A/WAV hoặc link chia sẻ Google Drive)</summary>
+        <div class="grid-3" style="gap:8px;margin-top:8px;">
+          <div class="form-group" style="margin:0;grid-column:span 2;">
+            <label for="qeAudioUrl" style="font-size:12px;">Đường dẫn file âm thanh (URL https:// hoặc link Google Drive đặt chế độ "Bất kỳ ai có liên kết")</label>
+            <input type="url" class="form-control" id="qeAudioUrl" value="${esc(q.audioUrl || '')}" placeholder="VD: https://drive.google.com/file/d/.../view hoặc https://.../listening1.mp3">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label for="qeAudioMaxPlays" style="font-size:12px;">Số lần nghe tối đa (0 = tự do)</label>
+            <input type="number" class="form-control" id="qeAudioMaxPlays" min="0" max="20" value="${Number(q.audioMaxPlays) || 0}">
+          </div>
+        </div>
+        <div id="qeAudioPreviewWrap" style="margin-top:8px;display:${q.audioUrl ? 'block' : 'none'};"></div>
       </details>
 
       <div id="qeVisualPreview" class="svg-holder" style="display:${(q.svg || q.imageDataUrl) ? 'block' : 'none'};">
@@ -1395,6 +1418,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const collectCurrentEditorDraft = () => {
         const curType = modal.querySelector('#qeType').value;
         const unitVal = (modal.querySelector('#qeUnit').value || '|').split('|');
+        const rawAudio = (modal.querySelector('#qeAudioUrl') ? modal.querySelector('#qeAudioUrl').value : '').trim();
+        const normAudio = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.normalizeAudioUrl === 'function')
+          ? ExamApp.PracticeExport.normalizeAudioUrl(rawAudio)
+          : rawAudio;
         const curDraft = Object.assign({}, q, {
           subject: modal.querySelector('#qeSubject').value,
           grade: Number(modal.querySelector('#qeGrade').value),
@@ -1407,7 +1434,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           solution: modal.querySelector('#qeSolution').value,
           passageGroup: (modal.querySelector('#qePassageGroup') ? modal.querySelector('#qePassageGroup').value : '').trim(),
           passageTitle: (modal.querySelector('#qePassageTitle') ? modal.querySelector('#qePassageTitle').value : '').trim(),
-          passageText: (modal.querySelector('#qePassageText') ? modal.querySelector('#qePassageText').value : '').trim()
+          passageText: (modal.querySelector('#qePassageText') ? modal.querySelector('#qePassageText').value : '').trim(),
+          audioUrl: normAudio,
+          audioMaxPlays: Math.max(0, Math.min(20, Math.floor(Number(modal.querySelector('#qeAudioMaxPlays') ? modal.querySelector('#qeAudioMaxPlays').value : 0) || 0)))
         });
         if (curType === 'mcq') {
           curDraft.options = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
@@ -1432,6 +1461,34 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
         return curDraft;
       };
+
+      const qeSubjEl = modal.querySelector('#qeSubject');
+      const qeChemEl = modal.querySelector('#qeChemTools');
+      if (qeSubjEl && qeChemEl) {
+        qeSubjEl.addEventListener('change', () => {
+          qeChemEl.style.display = (qeSubjEl.value === 'chem' || qeSubjEl.value === 'khtn') ? 'inline-flex' : 'none';
+        });
+      }
+      const qeAudioInp = modal.querySelector('#qeAudioUrl');
+      const qeAudioPrev = modal.querySelector('#qeAudioPreviewWrap');
+      const refreshAudioPreview = () => {
+        if (!qeAudioInp || !qeAudioPrev) return;
+        const raw = qeAudioInp.value.trim();
+        const url = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.normalizeAudioUrl === 'function')
+          ? ExamApp.PracticeExport.normalizeAudioUrl(raw)
+          : (/^https?:\/\/\S+$/i.test(raw) ? raw : '');
+        if (!url) {
+          qeAudioPrev.style.display = 'none';
+          qeAudioPrev.innerHTML = '';
+          return;
+        }
+        qeAudioPrev.style.display = 'block';
+        qeAudioPrev.innerHTML = `<audio controls preload="none" style="width:100%;height:34px;" src="${esc(url)}"></audio>`;
+      };
+      if (qeAudioInp) {
+        qeAudioInp.addEventListener('input', refreshAudioPreview);
+        refreshAudioPreview();
+      }
 
       modal.querySelector('#btnOpenGraphFromEditor').addEventListener('click', () => {
         const curDraft = collectCurrentEditorDraft();
@@ -1476,7 +1533,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       }
 
-      modal.querySelector('#btnSaveQuestion').addEventListener('click', () => {
+      modal.querySelector('#btnSaveQuestion').addEventListener('click', async () => {
         const content = modal.querySelector('#qeContent').value.trim();
         if (!content) {
           ExamApp.App.showToast('Vui lòng nhập nội dung câu hỏi.', 'warn');
@@ -1498,6 +1555,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         if (pgVal) q.passageGroup = pgVal; else delete q.passageGroup;
         if (ptVal) q.passageTitle = ptVal; else delete q.passageTitle;
         if (pTxtVal) q.passageText = pTxtVal; else delete q.passageText;
+        const rawAudioVal = (modal.querySelector('#qeAudioUrl') ? modal.querySelector('#qeAudioUrl').value : '').trim();
+        const normAudioVal = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.normalizeAudioUrl === 'function')
+          ? ExamApp.PracticeExport.normalizeAudioUrl(rawAudioVal)
+          : (/^https?:\/\/\S+$/i.test(rawAudioVal) ? rawAudioVal.slice(0, 500) : '');
+        const maxPlaysVal = Math.max(0, Math.min(20, Math.floor(Number(modal.querySelector('#qeAudioMaxPlays') ? modal.querySelector('#qeAudioMaxPlays').value : 0) || 0)));
+        if (normAudioVal) {
+          q.audioUrl = normAudioVal;
+          q.audioMaxPlays = maxPlaysVal;
+        } else {
+          delete q.audioUrl;
+          delete q.audioMaxPlays;
+        }
 
         if (q.type === 'mcq') {
           q.options = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
@@ -1546,7 +1615,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const dupHit = ExamApp.CloudBank.findSharedBankDuplicate(q, null, 0.80);
           if (dupHit) {
             const matchSnip = String((dupHit.match && dupHit.match.content) || '').replace(/\s+/g, ' ').slice(0, 140);
-            const proceed = confirm(`⚠️ Phát hiện câu hỏi ${dupHit.reason}:\n"${matchSnip}..."\n\nBấm OK nếu thầy/cô vẫn muốn lưu cục bộ (sẽ không đẩy trùng lên Ngân hàng câu hỏi dùng chung), hoặc Cancel để quay lại chỉnh sửa.`);
+            const proceed = await ExamApp.App.confirmDialog(
+              `Phát hiện câu hỏi ${dupHit.reason}:\n"${matchSnip}..."\n\nNếu tiếp tục, câu hỏi sẽ chỉ lưu cục bộ (không đẩy trùng lên Ngân hàng dùng chung).`,
+              { title: '⚠️ Cảnh báo câu hỏi trùng lặp', okText: 'Vẫn lưu cục bộ', cancelText: 'Quay lại sửa' }
+            );
             if (!proceed) return;
             allowCloudPush = false;
           }
@@ -1654,6 +1726,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const usageBadge = (q.lastUsedLabel || usedCnt > 0)
       ? `<span class="badge badge-hieu" title="Đã dùng: ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}">📅 ${esc(q.lastUsedLabel || (usedCnt + ' lần'))}</span>`
       : '';
+    const audioBadge = q.audioUrl
+      ? `<span class="badge" style="background:#eef2ff;color:#3730a3;font-weight:700;" title="Có file nghe Audio Listening${q.audioMaxPlays > 0 ? ' · tối đa ' + q.audioMaxPlays + ' lần' : ''}">🎧 Audio${q.audioMaxPlays > 0 ? ` (${q.audioMaxPlays}×)` : ''}</span>`
+      : '';
+    const audioPlayerHtml = q.audioUrl && /^https?:\/\/\S+$/i.test(String(q.audioUrl))
+      ? `<div style="margin:6px 0 8px;padding:6px 10px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;">
+          <audio controls preload="none" style="width:100%;height:32px;" src="${esc(q.audioUrl)}"></audio>
+        </div>`
+      : '';
 
     return `<div class="q-card ${isChecked ? 'is-selected' : ''} ${isStarred ? 'is-starred' : ''}" data-qid="${esc(q.id)}">
       <div class="q-card-head">
@@ -1664,6 +1744,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <span class="badge ${lvCls}">${lvLabel}</span>
           ${sharedBadge}
           ${usageBadge}
+          ${audioBadge}
         </div>
         <div class="q-card-actions">
           ${o.showActions !== false ? `
@@ -1683,6 +1764,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           : '<span class="q-submeta-warn">⚠️ Chưa gắn bài học</span>'}
         ${q.competency ? `<span class="q-submeta-comp">· Năng lực: <strong>${esc(q.competency)}</strong></span>` : ''}
       </div>
+      ${audioPlayerHtml}
       <div class="q-card-content">${renderRich(q.content)}</div>
       ${visual}
       ${bodyHtml}
@@ -2354,9 +2436,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ExamApp.App.showToast(`Đã cập nhật hàng loạt ${modifiedList.length} câu hỏi và tự động đồng bộ vào kho dùng chung!`, 'success');
         renderBankList();
       });
-      bulkEl.querySelector('#btnBulkDelete').addEventListener('click', () => {
+      bulkEl.querySelector('#btnBulkDelete').addEventListener('click', async () => {
         const cnt = selectedIds.size;
-        if (!confirm(`Thầy có chắc chắn muốn xóa ${cnt} câu hỏi đang chọn khỏi Ngân hàng?`)) return;
+        const ok = await ExamApp.App.confirmDialog(`Thầy có chắc chắn muốn xóa ${cnt} câu hỏi đang chọn khỏi Ngân hàng?`, {
+          title: 'Xóa hàng loạt câu hỏi',
+          okText: `Xóa ${cnt} câu`,
+          danger: true
+        });
+        if (!ok) return;
         const deletedObjs = [];
         Array.from(selectedIds).forEach(id => {
           const targetQ = ExamApp.Store.getQuestionById(id);
@@ -2391,8 +2478,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return;
       }
       ExamApp.App.ensureAiKeyOrPrompt(async () => {
-        if (targetQs.length > 25 && !confirm(`Sẽ gửi ${targetQs.length} câu hỏi qua AI theo từng lô 15 câu để phân loại Môn, Lớp, Dạng, Bài học và Mức độ. Thầy tiếp tục?`)) {
-          return;
+        if (targetQs.length > 25) {
+          const ok = await ExamApp.App.confirmDialog(
+            `Sẽ gửi ${targetQs.length} câu hỏi qua AI theo từng lô 15 câu để phân loại Môn, Lớp, Dạng, Bài học và Mức độ. Thầy tiếp tục?`,
+            { title: 'Xác nhận AI phân loại lô lớn', okText: 'Tiếp tục phân loại' }
+          );
+          if (!ok) return;
         }
         const oldTxt = triggerBtn ? triggerBtn.textContent : '';
         if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
@@ -2582,14 +2673,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       area.querySelectorAll('.btn-del-q').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const id = btn.getAttribute('data-id');
           const targetQ = ExamApp.Store.getQuestionById(id);
           if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(targetQ)) {
             ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể xóa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
             return;
           }
-          if (!confirm('Thầy có chắc chắn muốn xóa câu hỏi này khỏi Ngân hàng (và gỡ khỏi các đề đang dùng)?')) return;
+          const ok = await ExamApp.App.confirmDialog('Thầy có chắc chắn muốn xóa câu hỏi này khỏi Ngân hàng (và gỡ khỏi các đề đang dùng)?', {
+            title: 'Xóa câu hỏi',
+            okText: 'Xóa câu hỏi',
+            danger: true
+          });
+          if (!ok) return;
           selectedIds.delete(id);
           if (targetQ && targetQ._source === 'cloud' && ExamApp.CloudBank && ExamApp.CloudBank.getStatus().signedIn) {
             ExamApp.CloudBank.deleteCloudQuestion(targetQ).catch(err => {
@@ -4921,10 +5017,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
 
       if (delBtn) {
-        delBtn.addEventListener('click', () => {
+        delBtn.addEventListener('click', async () => {
           const toDel = Array.from(checkedActionIds);
           if (toDel.length === 0) return;
-          if (!confirm(`Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`)) return;
+          const ok = await ExamApp.App.confirmDialog(
+            `Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`,
+            { title: 'Xóa câu hỏi trùng', okText: `Xóa ${toDel.length} câu`, danger: true }
+          );
+          if (!ok) return;
           const deletedObjs = [];
           toDel.forEach(qid => {
             const targetQ = ExamApp.Store.getQuestionById(qid);
@@ -5340,10 +5440,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       const delAllDupsBtn = modal.querySelector('#btnPreSyncDeleteAllDups');
       if (delAllDupsBtn) {
-        delAllDupsBtn.addEventListener('click', () => {
+        delAllDupsBtn.addEventListener('click', async () => {
           const dupTargets = report.items.filter(it => it.status === 'duplicate');
           if (dupTargets.length === 0) return;
-          if (!confirm(`Xóa tất cả ${dupTargets.length} câu cục bộ bị trùng khỏi máy?\n(Nếu câu nào đang dùng trong đề kiểm tra, hệ thống sẽ tự chuyển sang câu tương ứng đã có trong Ngân hàng dùng chung để không làm hỏng đề.)`)) {
+          const ok = await ExamApp.App.confirmDialog(
+            `Xóa tất cả ${dupTargets.length} câu cục bộ bị trùng khỏi máy?\n(Nếu câu nào đang dùng trong đề kiểm tra, hệ thống sẽ tự chuyển sang câu tương ứng đã có trong Ngân hàng dùng chung để không làm hỏng đề.)`,
+            { title: 'Xóa câu cục bộ bị trùng', okText: `Xóa ${dupTargets.length} câu`, danger: true }
+          );
+          if (!ok) {
             return;
           }
           const cnt = deleteLocalDuplicateItems(dupTargets);

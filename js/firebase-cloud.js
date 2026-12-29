@@ -485,6 +485,18 @@ window.ExamApp = window.ExamApp || {};
       usedCount: safeUsedCount,
       updatedAt: sdk.fsMod.serverTimestamp()
     };
+    const rawAudioUrl = String(q.audioUrl || '').trim().replace(/^https?:\/\//i, m => m.toLowerCase());
+    if (rawAudioUrl && /^https?:\/\/\S{4,490}$/.test(rawAudioUrl) && !/[\x00-\x1f\x7f]/.test(rawAudioUrl)) {
+      fields.audioUrl = rawAudioUrl.slice(0, 500);
+      const amp = Math.floor(Number(q.audioMaxPlays) || 0);
+      if (amp >= 0 && amp <= 20) fields.audioMaxPlays = amp;
+    }
+    const pGroup = safeStr(String(q.passageGroup || '').replace(/[\x00-\x1f\x7f]+/g, ' '), 80).trim();
+    if (pGroup) fields.passageGroup = pGroup;
+    const pTitle = safeStr(String(q.passageTitle || '').replace(/[\x00-\x1f\x7f]+/g, ' '), 200).trim();
+    if (pTitle) fields.passageTitle = pTitle;
+    const pText = safeStr(q.passageText || '', 15000).trim();
+    if (pText) fields.passageText = pText;
     fields.approvalStatus = 'approved';
 
     if (qtype === 'mcq') {
@@ -632,6 +644,8 @@ window.ExamApp = window.ExamApp || {};
             approvalStatus: 'approved',
             svg: sanitizeSvg(data.svg),
             imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
+            audioUrl: (typeof data.audioUrl === 'string' && /^https?:\/\/\S{4,490}$/i.test(data.audioUrl.trim())) ? data.audioUrl.trim() : '',
+            audioMaxPlays: Math.max(0, Math.min(20, Math.floor(Number(data.audioMaxPlays) || 0))),
             _source: 'cloud'
           });
           nextMap.set(id, safeData);
@@ -2487,6 +2501,23 @@ window.ExamApp = window.ExamApp || {};
     const clampInt = (v, hi) => Math.max(0, Math.min(hi, Math.round(Number(v) || 0)));
     const cleanCode = String(rec.examCode || '1001').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) || '1001';
 
+    const cleanIdCsv = (arr) => {
+      const list = Array.isArray(arr) ? arr : (typeof arr === 'string' ? arr.split(',') : []);
+      const cleaned = [];
+      let totalLen = 0;
+      for (let i = 0; i < list.length; i++) {
+        const s = String(list[i] || '').replace(/[^a-zA-Z0-9_:-]/g, '').slice(0, 64);
+        if (!s) continue;
+        const addLen = s.length + (cleaned.length > 0 ? 1 : 0);
+        if (totalLen + addLen > 2450) break;
+        cleaned.push(s);
+        totalLen += addLen;
+      }
+      return cleaned.join(',');
+    };
+    const wrongQIdsStr = cleanIdCsv(rec.wrongQIds);
+    const seenQIdsStr = cleanIdCsv(rec.seenQIds);
+
     const payload = {
       id: attemptId,
       roomId: rid,
@@ -2505,12 +2536,34 @@ window.ExamApp = window.ExamApp || {};
       examCode: cleanCode,
       createdAt: fsMod.serverTimestamp()
     };
+    if (wrongQIdsStr) payload.wrongQIds = wrongQIdsStr;
+    if (seenQIdsStr) payload.seenQIds = seenQIdsStr;
 
     try {
       await fsMod.setDoc(fsMod.doc(db, 'practice_rooms', rid, 'attempts', attemptId), payload);
       return { id: attemptId, payload };
     } catch (err) {
       throw handleFirestoreError(err, OperationType.CREATE, `practice_rooms/${rid}/attempts/${attemptId}`);
+    }
+  }
+
+  async function setPracticeRoomActive(roomId, active) {
+    if (!sdk || !currentUser || !isApproved()) {
+      throw new Error('Vui lòng đăng nhập Gmail giáo viên trước khi đổi trạng thái phòng.');
+    }
+    const rid = String(roomId || '').trim();
+    if (!/^PR_[a-zA-Z0-9_-]{4,60}$/.test(rid)) {
+      throw new Error('Mã phòng tự luyện không hợp lệ.');
+    }
+    const { db, fsMod } = sdk;
+    try {
+      await fsMod.updateDoc(fsMod.doc(db, 'practice_rooms', rid), {
+        active: Boolean(active),
+        updatedAt: fsMod.serverTimestamp()
+      });
+      return { roomId: rid, active: Boolean(active) };
+    } catch (err) {
+      throw handleFirestoreError(err, OperationType.UPDATE, `practice_rooms/${rid}`);
     }
   }
 
@@ -2528,6 +2581,7 @@ window.ExamApp = window.ExamApp || {};
         const list = [];
         snap.forEach(docSnap => {
           const d = docSnap.data() || {};
+          const splitIds = (v) => typeof v === 'string' && v.trim() ? v.split(',').map(s => s.trim()).filter(Boolean) : [];
           list.push({
             id: docSnap.id,
             name: d.studentName || 'Học sinh',
@@ -2542,6 +2596,8 @@ window.ExamApp = window.ExamApp || {};
             rightShort: Number(d.rightShort) || 0,
             totalShort: Number(d.totalShort) || 0,
             examCode: d.examCode || '',
+            wrongQIds: splitIds(d.wrongQIds),
+            seenQIds: splitIds(d.seenQIds),
             submittedAt: formatAttemptTimestamp(d.createdAt),
             createdAtMs: d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : 0,
             _cloud: true
@@ -2647,6 +2703,7 @@ window.ExamApp = window.ExamApp || {};
     setQuestionsApprovalStatus,
     getSharePracticeUrl,
     publishPracticeRoom,
+    setPracticeRoomActive,
     loadPracticeRoom,
     loadMyPracticeAttempts,
     submitPracticeAttempt,

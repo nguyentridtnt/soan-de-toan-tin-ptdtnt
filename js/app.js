@@ -47,6 +47,115 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  // Hộp thoại xác nhận / nhập liệu dùng giao diện đồng bộ (lớp phủ riêng z-index cao hơn #modalBackdrop để không đè mất modal đang mở)
+  function confirmDialog(message, opts) {
+    const o = opts || {};
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || !document.body) {
+        resolve(true);
+        return;
+      }
+      const esc = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml)
+        ? ExamApp.MathRenderer.escapeHtml
+        : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const old = document.getElementById('appConfirmOverlay');
+      if (old) old.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'appConfirmOverlay';
+      overlay.className = 'modal-backdrop open';
+      overlay.style.zIndex = '11000';
+      const title = o.title || 'Xác nhận thao tác';
+      const okLabel = o.okText || o.okLabel || 'Đồng ý';
+      const cancelLabel = o.cancelText || o.cancelLabel || 'Hủy';
+      const okClass = o.danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      overlay.innerHTML = `
+        <div class="modal-box" role="alertdialog" aria-modal="true" style="max-width:460px;">
+          <div class="modal-header">
+            <h3>${esc(title)}</h3>
+            <button type="button" class="modal-close" data-act="cancel" aria-label="Đóng">&times;</button>
+          </div>
+          <div class="modal-body" style="font-size:13.5px;line-height:1.6;color:#1e293b;white-space:pre-line;">${esc(message || '')}</div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" data-act="cancel">${esc(cancelLabel)}</button>
+            <button type="button" class="${okClass}" data-act="ok">${esc(okLabel)}</button>
+          </div>
+        </div>
+      `;
+      const finish = (val) => {
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); finish(false); }
+        else if (e.key === 'Enter') { e.stopPropagation(); finish(true); }
+      };
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay || e.target.closest('[data-act="cancel"]')) finish(false);
+        else if (e.target.closest('[data-act="ok"]')) finish(true);
+      });
+      document.body.appendChild(overlay);
+      const okBtn = overlay.querySelector('[data-act="ok"]');
+      if (okBtn) okBtn.focus();
+    });
+  }
+
+  function promptDialog(message, defaultVal, opts) {
+    const o = opts || {};
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined' || !document.body) {
+        resolve(defaultVal !== undefined ? String(defaultVal) : null);
+        return;
+      }
+      const esc = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml)
+        ? ExamApp.MathRenderer.escapeHtml
+        : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const old = document.getElementById('appConfirmOverlay');
+      if (old) old.remove();
+      const overlay = document.createElement('div');
+      overlay.id = 'appConfirmOverlay';
+      overlay.className = 'modal-backdrop open';
+      overlay.style.zIndex = '11000';
+      const title = o.title || 'Nhập thông tin';
+      const okLabel = o.okLabel || 'Xác nhận';
+      const cancelLabel = o.cancelLabel || 'Hủy';
+      overlay.innerHTML = `
+        <div class="modal-box" role="dialog" aria-modal="true" style="max-width:480px;">
+          <div class="modal-header">
+            <h3>${esc(title)}</h3>
+            <button type="button" class="modal-close" data-act="cancel" aria-label="Đóng">&times;</button>
+          </div>
+          <div class="modal-body" style="font-size:13.5px;line-height:1.55;color:#1e293b;">
+            <div style="margin-bottom:8px;white-space:pre-line;">${esc(message || '')}</div>
+            <input type="text" class="form-control" id="appPromptInput" value="${esc(defaultVal !== undefined && defaultVal !== null ? String(defaultVal) : '')}" placeholder="${esc(o.placeholder || '')}">
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" data-act="cancel">${esc(cancelLabel)}</button>
+            <button type="button" class="btn btn-primary btn-sm" data-act="ok">${esc(okLabel)}</button>
+          </div>
+        </div>
+      `;
+      const inp = overlay.querySelector('#appPromptInput');
+      const finish = (val) => {
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); finish(null); }
+        else if (e.key === 'Enter') { e.stopPropagation(); finish(inp ? inp.value : ''); }
+      };
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay || e.target.closest('[data-act="cancel"]')) finish(null);
+        else if (e.target.closest('[data-act="ok"]')) finish(inp ? inp.value : '');
+      });
+      document.body.appendChild(overlay);
+      if (inp) { inp.focus(); inp.select(); }
+    });
+  }
+
   function refreshProfileSelect() {
     const sel = document.getElementById('profileSelect');
     const state = ExamApp.Store.getState();
@@ -191,7 +300,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20261229_sgk2';
+  const LAZY_VERSION = '20261229_g123';
   const LAZY_GROUPS = {
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
@@ -705,7 +814,7 @@ window.ExamApp = window.ExamApp || {};
     let justSignedOut = false;
 
     const signOutWithGate = async (skipConfirm) => {
-      if (!skipConfirm && !confirm('Thầy/cô có chắc chắn muốn đăng xuất khỏi tài khoản Gmail hiện tại? (Sau khi đăng xuất sẽ cần đăng nhập lại mới sử dụng được web.)')) {
+      if (!skipConfirm && !(await confirmDialog('Thầy/cô có chắc chắn muốn đăng xuất khỏi tài khoản Gmail hiện tại? (Sau khi đăng xuất sẽ cần đăng nhập lại mới sử dụng được web.)', { title: 'Đăng xuất tài khoản', okLabel: 'Đăng xuất', danger: true }))) {
         return;
       }
       try {
@@ -1105,6 +1214,14 @@ window.ExamApp = window.ExamApp || {};
       ExamApp.CloudBank.init().catch(() => {});
     }
 
+    // Đăng ký PWA Service Worker (chỉ trên http/https, tuyệt đối không chạy trên file://)
+    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')
+      && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
     // Prefetch nhẹ các mô-đun nặng sau khi giao diện giáo viên ổn định (chỉ trên http/https, không chạy ở chế độ học sinh ?practice=)
     if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
       const schedulePrefetch = () => {
@@ -1149,6 +1266,8 @@ window.ExamApp = window.ExamApp || {};
     showToast,
     openModal,
     closeModal,
+    confirmDialog,
+    promptDialog,
     openSharedAiKeyModal,
     ensureAiKeyOrPrompt
   };

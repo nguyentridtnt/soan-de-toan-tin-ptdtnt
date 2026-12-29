@@ -35,6 +35,11 @@ rules_version = '2';
 //      solution (string <= 15000),
 //      svg (string <= 30000, empty or strict single <svg>...</svg> fragment; client also renders via <img data-uri>),
 //      imageDataUrl (string <= 150000, empty or base64 png/jpeg/webp/gif data URI length >= 40),
+//      audioUrl (string <= 500, '' or http/https URL without whitespace/control chars),
+//      audioMaxPlays (int 0..20, 0 = unlimited),
+//      passageGroup (string <= 80, no control chars),
+//      passageTitle (string <= 200, no control chars),
+//      passageText (string <= 15000),
 //      sourceFile (string <= 255, no '@'/whitespace-only, immutable),
 //      batchId ('' or valid ID format, immutable),
 //      approvalStatus (enum: 'approved' | 'draft', default 'approved'; authorized teachers publish directly into the shared bank for their subject & THCS/THPT grade without waiting for Admin approval),
@@ -420,6 +425,11 @@ service cloud.firestore {
         && (!('solution' in d) || (d.solution is string && d.solution.size() <= 15000))
         && (!('svg' in d) || isValidSvg(d.svg))
         && (!('imageDataUrl' in d) || isValidImageDataUrl(d.imageDataUrl))
+        && (!('audioUrl' in d) || (d.audioUrl is string && (d.audioUrl == '' || (d.audioUrl.size() <= 500 && d.audioUrl.matches('^https?://\\S+$') && !d.audioUrl.matches('(?s).*[[:cntrl:]].*')))))
+        && (!('audioMaxPlays' in d) || (d.audioMaxPlays is int && d.audioMaxPlays >= 0 && d.audioMaxPlays <= 20))
+        && (!('passageGroup' in d) || (d.passageGroup is string && d.passageGroup.size() <= 80 && !d.passageGroup.matches('(?s).*[[:cntrl:]].*')))
+        && (!('passageTitle' in d) || (d.passageTitle is string && d.passageTitle.size() <= 200 && !d.passageTitle.matches('(?s).*[[:cntrl:]].*')))
+        && (!('passageText' in d) || (d.passageText is string && d.passageText.size() <= 15000))
         && (!('sourceFile' in d) || d.sourceFile == '' || isValidFileName(d.sourceFile))
         && (!('batchId' in d) || d.batchId == '' || isValidId(d.batchId))
         && (!('approvalStatus' in d) || d.approvalStatus in ['approved', 'draft'])
@@ -435,6 +445,7 @@ service cloud.firestore {
           'id', 'contentHash', 'subject', 'grade', 'chapterId', 'unitId',
           'type', 'level', 'competency', 'content', 'options', 'answer',
           'tfItems', 'rubric', 'solution', 'svg', 'imageDataUrl',
+          'audioUrl', 'audioMaxPlays', 'passageGroup', 'passageTitle', 'passageText',
           'sourceFile', 'batchId', 'approvalStatus', 'lastUsedLabel', 'lastUsedAt', 'usedCount',
           'ownerId', 'authorName', 'createdAt', 'updatedAt'
         ])
@@ -808,12 +819,18 @@ service cloud.firestore {
     }
 
     function isValidPracticeAttempt(d) {
-      let allowed = [
+      let required = [
         'id', 'roomId', 'studentUid', 'studentName', 'className', 'attemptNo',
         'score', 'maxScore', 'rightMcq', 'totalMcq', 'tfFull', 'totalTf',
         'rightShort', 'totalShort', 'examCode', 'createdAt'
       ];
-      return d.keys().hasAll(allowed)
+      let allowed = [
+        'id', 'roomId', 'studentUid', 'studentName', 'className', 'attemptNo',
+        'score', 'maxScore', 'rightMcq', 'totalMcq', 'tfFull', 'totalTf',
+        'rightShort', 'totalShort', 'examCode', 'createdAt',
+        'wrongQIds', 'seenQIds'
+      ];
+      return d.keys().hasAll(required)
         && d.keys().hasOnly(allowed)
         && d.id is string && d.id.matches('^PA_[a-zA-Z0-9_-]{1,128}_[0-9]{1,2}$')
         && d.roomId is string && d.roomId.matches('^PR_[a-zA-Z0-9_-]{4,60}$')
@@ -836,6 +853,8 @@ service cloud.firestore {
         && d.totalShort is int && d.totalShort >= 0 && d.totalShort <= 60
         && d.rightShort is int && d.rightShort >= 0 && d.rightShort <= d.totalShort
         && d.examCode is string && d.examCode.matches('^[a-zA-Z0-9_-]{1,12}$')
+        && (!('wrongQIds' in d) || (d.wrongQIds is string && d.wrongQIds.size() <= 2500 && d.wrongQIds.matches('^[a-zA-Z0-9_,:-]*$')))
+        && (!('seenQIds' in d) || (d.seenQIds is string && d.seenQIds.size() <= 2500 && d.seenQIds.matches('^[a-zA-Z0-9_,:-]*$')))
         && d.createdAt is timestamp;
     }
 

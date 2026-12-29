@@ -319,6 +319,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const pracSum = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.summarizeStudentPracticeLogs === 'function')
           ? ExamApp.PracticeExport.summarizeStudentPracticeLogs(pracLogs, pracLogFilterClass)
           : { allClasses: [], totalStudents: 0, totalAttempts: 0, byClass: [], students: [] };
+        const itemAnalysis = (ExamApp.PracticeExport && typeof ExamApp.PracticeExport.summarizeItemAnalysis === 'function')
+          ? ExamApp.PracticeExport.summarizeItemAnalysis(pracLogs, state.questionBank, sg)
+          : { attemptsWithItemData: 0, totalTrackedQuestions: 0, topWrong: [] };
+        const roomCfg = profile.practiceRoomSettings || { deadlineAt: '', maxAttempts: 0, classList: '' };
+        const roomCfgClassText = Array.isArray(roomCfg.classList) ? roomCfg.classList.join(', ') : String(roomCfg.classList || '');
+        const isRoomClosed = profile._practiceRoomActive === false;
+        const hasRoomCfgActive = Boolean(roomCfg.deadlineAt || Number(roomCfg.maxAttempts) > 0 || roomCfgClassText.trim());
 
         return `
       <div class="card" style="border-top:3px solid #0284c7;">
@@ -374,6 +381,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </div>
             </div>
           </div>` : ''}
+
+          <details style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;" ${hasRoomCfgActive ? 'open' : ''}>
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0f294a;">⚙️ Cài đặt quản trị phòng tự luyện (Hạn nộp · Giới hạn lượt · Danh sách lớp)</summary>
+            <div class="grid-3" style="gap:8px;margin-top:8px;">
+              <div class="form-group" style="margin:0;">
+                <label for="prDeadlineAt" style="font-size:11.5px;">⏳ Hạn chót nộp bài (bỏ trống = mở tự do)</label>
+                <input type="datetime-local" class="form-control pr-cfg-inp" id="prDeadlineAt" value="${esc(roomCfg.deadlineAt || '')}" style="font-size:12px;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="prMaxAttempts" style="font-size:11.5px;">🔁 Giới hạn số lần làm (0 = không giới hạn)</label>
+                <input type="number" class="form-control pr-cfg-inp" id="prMaxAttempts" min="0" max="50" value="${Number(roomCfg.maxAttempts) || 0}" style="font-size:12.5px;font-weight:700;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="prClassList" style="font-size:11.5px;">🏫 Danh sách lớp chọn sẵn (ngăn bằng dấu phẩy)</label>
+                <input type="text" class="form-control pr-cfg-inp" id="prClassList" value="${esc(roomCfgClassText)}" placeholder="VD: 12A1, 12A2, 12A3" style="font-size:12px;">
+              </div>
+            </div>
+          </details>
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:12.5px;${statusBg}">
@@ -392,11 +417,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideDocxKey">📘 Kèm Lời giải</button>
             </div>
           </div>
-          <div class="q-card" style="margin-bottom:0;border-color:#86efac;background:#f0fdf4;">
-            <strong>🌐 Tự luyện Online (tự động thống kê)</strong>
-            ${roomId && profile._practiceRoomStale ? `<div style="font-size:11.5px;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:4px 7px;margin:5px 0 6px;font-weight:600;">⚠️ Đề vừa chỉnh sửa — bấm "Cập nhật Link" để đồng bộ đề mới cho học sinh.</div>` : ''}
+          <div class="q-card" style="margin-bottom:0;border-color:${isRoomClosed ? '#fca5a5' : '#86efac'};background:${isRoomClosed ? '#fef2f2' : '#f0fdf4'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong>🌐 Tự luyện Online (tự động thống kê)</strong>
+              ${roomId ? `<span class="badge" style="background:${isRoomClosed ? '#fee2e2;color:#b91c1c;' : '#dcfce7;color:#15803d;'}font-weight:700;">${isRoomClosed ? '🔒 Đang khóa' : '🟢 Đang mở'}</span>` : ''}
+            </div>
+            ${roomId && profile._practiceRoomStale ? `<div style="font-size:11.5px;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:4px 7px;margin:5px 0 6px;font-weight:600;">⚠️ Đề/cài đặt vừa chỉnh — bấm "Cập nhật Link" để đồng bộ cho học sinh.</div>` : ''}
             <div class="btn-group" style="margin-bottom:${shareUrl ? '8px' : '0'};">
               <button type="button" class="btn btn-success btn-sm" id="btnPublishPracticeLink">${roomId ? '🔄 Cập nhật Link' : '🔗 Tạo Link gửi HS'}</button>
+              ${roomId ? `<button type="button" class="btn ${isRoomClosed ? 'btn-primary' : 'btn-warning'} btn-sm" id="btnTogglePracticeRoomActive">${isRoomClosed ? '🔓 Mở lại phòng' : '🔒 Khóa phòng'}</button>` : ''}
               <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideHtml" title="Tải file chạy ngoại tuyến không cần mạng">⬇️ Offline (.html)</button>
             </div>
             ${shareUrl ? `
@@ -499,6 +528,52 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 </tbody>
               </table>
             </div>
+            ${itemAnalysis.topWrong.length > 0 ? `
+            <div style="margin-top:12px;padding:10px 12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                <strong style="font-size:13px;color:#9a3412;">🔥 Top ${itemAnalysis.topWrong.length} câu học sinh sai nhiều nhất (Item Analysis)</strong>
+                <span style="font-size:11.5px;color:#c2410c;">Dựa trên ${itemAnalysis.attemptsWithItemData} lượt có dữ liệu từng câu · Bấm "Chiếu chữa bài" để giảng trên lớp</span>
+              </div>
+              <div class="table-scroll">
+                <table class="cv-table" style="min-width:580px;font-size:12px;background:#fff;">
+                  <thead>
+                    <tr>
+                      <th style="width:36px;">#</th>
+                      <th>Nội dung câu hỏi &amp; Bài học</th>
+                      <th style="width:145px;">Tỷ lệ sai</th>
+                      <th style="width:128px;">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${itemAnalysis.topWrong.map((it, idx) => {
+                      const qObj = it.question;
+                      const snippet = qObj
+                        ? String(qObj.content || '').replace(/\s+/g, ' ').slice(0, 110) + (String(qObj.content || '').length > 110 ? '…' : '')
+                        : `Mã câu: ${it.qId}`;
+                      const unitTxt = qObj ? resolveUnitName(qObj) : '';
+                      const barColor = it.wrongPct >= 60 ? '#dc2626' : (it.wrongPct >= 35 ? '#ea580c' : '#d97706');
+                      return `<tr>
+                        <td style="text-align:center;font-weight:700;color:#9a3412;">${idx + 1}</td>
+                        <td>
+                          <div style="font-weight:600;color:#0f172a;">${esc(snippet)}</div>
+                          ${unitTxt ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">📚 ${esc(unitTxt)}</div>` : ''}
+                        </td>
+                        <td>
+                          <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:${barColor};margin-bottom:3px;">
+                            <span>${it.wrongPct}% sai</span>
+                            <span>${it.wrongCount}/${it.seenCount} lượt</span>
+                          </div>
+                          <div class="item-analysis-bar"><div class="item-analysis-fill" style="width:${it.wrongPct}%;background:${barColor};"></div></div>
+                        </td>
+                        <td style="text-align:center;">
+                          <button type="button" class="btn btn-primary btn-xs btn-proj-wrong-q" data-proj-qid="${esc(it.qId)}" data-proj-pct="${it.wrongPct}" data-proj-ratio="${it.wrongCount}/${it.seenCount}">👁️ Chiếu chữa bài</button>
+                        </td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>` : ''}
           `}
 
           <details style="margin-top:8px;">
@@ -837,10 +912,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return Array.from(mp.values());
     };
 
+    const syncRoomSettingsFromInputs = () => {
+      const dlEl = container.querySelector('#prDeadlineAt');
+      const maxEl = container.querySelector('#prMaxAttempts');
+      const clsEl = container.querySelector('#prClassList');
+      if (!dlEl && !maxEl && !clsEl) return profile.practiceRoomSettings || {};
+      const next = {
+        deadlineAt: dlEl ? String(dlEl.value || '').trim() : '',
+        maxAttempts: Math.max(0, Math.min(50, Math.floor(Number(maxEl ? maxEl.value : 0) || 0))),
+        classList: clsEl
+          ? String(clsEl.value || '').split(/[,;\n]+/).map(s => s.trim().toUpperCase().replace(/\s+/g, '')).filter(Boolean)
+          : []
+      };
+      profile.practiceRoomSettings = next;
+      if (profile._practiceRoomId) profile._practiceRoomStale = true;
+      ExamApp.Store.save();
+      return next;
+    };
+
+    container.querySelectorAll('.pr-cfg-inp').forEach(inp => {
+      inp.addEventListener('change', () => {
+        syncRoomSettingsFromInputs();
+      });
+    });
+
     const btnPublishLink = container.querySelector('#btnPublishPracticeLink');
     if (btnPublishLink) {
       btnPublishLink.addEventListener('click', async () => {
         syncCustomCountsFromInputs();
+        const roomSettings = syncRoomSettingsFromInputs();
         const sg = getCurrentStudyGuide();
         const total = sg.mcq.length + sg.tf.length + sg.short.length + sg.essay.length;
         if (total === 0) {
@@ -864,10 +964,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const title = `Luyện tập – ${subjName} Lớp ${profile.meta.grade}`;
           const payload = ExamApp.PracticeExport.buildPracticeRoomPayload(profile, 'official', sg, title, {
             includeSummary: studyGuideIncludeSummary,
-            examCounts: sg.stats && sg.stats.examCounts
+            examCounts: sg.stats && sg.stats.examCounts,
+            roomSettings
           });
           const res = await ExamApp.CloudBank.publishPracticeRoom(profile, payload);
           profile._practiceRoomStale = false;
+          profile._practiceRoomActive = true;
           ExamApp.Store.save();
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText(res.shareUrl).catch(() => {});
@@ -882,6 +984,101 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
       });
     }
+
+    const btnToggleRoomActive = container.querySelector('#btnTogglePracticeRoomActive');
+    if (btnToggleRoomActive) {
+      btnToggleRoomActive.addEventListener('click', async () => {
+        const rid = String(profile._practiceRoomId || '').trim();
+        if (!rid || !ExamApp.CloudBank || typeof ExamApp.CloudBank.setPracticeRoomActive !== 'function') return;
+        const targetActive = profile._practiceRoomActive === false;
+        const ok = await ExamApp.App.confirmDialog(
+          targetActive
+            ? 'Mở lại phòng tự luyện này để học sinh tiếp tục vào làm bài?'
+            : 'Khóa tạm phòng tự luyện này? Học sinh sẽ không thể mở đề hoặc nộp lượt mới cho đến khi thầy/cô mở lại.',
+          { title: targetActive ? 'Mở lại phòng tự luyện' : 'Khóa phòng tự luyện', okText: targetActive ? 'Mở lại phòng' : 'Khóa phòng' }
+        );
+        if (!ok) return;
+        btnToggleRoomActive.disabled = true;
+        try {
+          await ExamApp.CloudBank.setPracticeRoomActive(rid, targetActive);
+          profile._practiceRoomActive = targetActive;
+          ExamApp.Store.save();
+          ExamApp.App.showToast(targetActive ? '🔓 Đã mở lại phòng tự luyện!' : '🔒 Đã khóa phòng tự luyện (học sinh không thể nộp thêm).', 'success');
+          render(container);
+        } catch (err) {
+          ExamApp.App.showToast(`Lỗi đổi trạng thái phòng: ${err.message}`, 'error');
+          btnToggleRoomActive.disabled = false;
+        }
+      });
+    }
+
+    // Chiếu chữa bài câu học sinh sai nhiều nhất (Item Analysis Modal)
+    container.querySelectorAll('.btn-proj-wrong-q').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qid = btn.getAttribute('data-proj-qid') || '';
+        const pct = btn.getAttribute('data-proj-pct') || '0';
+        const ratio = btn.getAttribute('data-proj-ratio') || '';
+        const sgNow = getCurrentStudyGuide();
+        let q = (state.questionBank || []).find(x => x && String(x.id) === qid);
+        if (!q) {
+          const allSg = [...(sgNow.mcq || []), ...(sgNow.tf || []), ...(sgNow.short || []), ...(sgNow.essay || [])];
+          q = allSg.find(x => x && String(x.id) === qid);
+        }
+        if (!q) {
+          ExamApp.App.showToast('Không tìm thấy chi tiết câu hỏi này trong ngân hàng hiện tại.', 'warn');
+          return;
+        }
+        const renderMathHtml = (ExamApp.App && typeof ExamApp.App.renderMathText === 'function')
+          ? ExamApp.App.renderMathText
+          : (s) => esc(s).replace(/\n/g, '<br>');
+        const letters = ['A', 'B', 'C', 'D'];
+        let optsHtml = '';
+        if (q.type === 'mcq' && Array.isArray(q.options)) {
+          const ans = String(q.answer || '').trim().toUpperCase();
+          optsHtml = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:12px 0;">
+            ${letters.map((L, i) => {
+              const isOk = L === ans;
+              return `<div style="padding:10px 12px;border-radius:10px;border:1.5px solid ${isOk ? '#16a34a' : '#cbd5e1'};background:${isOk ? '#dcfce7' : '#f8fafc'};font-size:15px;">
+                <strong style="color:${isOk ? '#15803d' : '#1e293b'};">${L}.</strong> ${renderMathHtml(q.options[i] || '')}
+                ${isOk ? ' <span class="badge" style="background:#16a34a;color:#fff;margin-left:6px;">✓ Đáp án đúng</span>' : ''}
+              </div>`;
+            }).join('')}
+          </div>`;
+        } else if (q.type === 'tf' && Array.isArray(q.tfItems)) {
+          const subL = ['a', 'b', 'c', 'd'];
+          optsHtml = `<div style="margin:12px 0;display:flex;flex-direction:column;gap:6px;">
+            ${q.tfItems.map((it, i) => `<div style="padding:9px 11px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;font-size:14.5px;display:flex;justify-content:space-between;gap:10px;">
+              <div><strong>${subL[i]})</strong> ${renderMathHtml(it.text || '')}</div>
+              <span class="badge" style="background:${it.correct ? '#dcfce7;color:#15803d;' : '#fee2e2;color:#b91c1c;'}font-weight:700;flex-shrink:0;">${it.correct ? 'Đúng' : 'Sai'}</span>
+            </div>`).join('')}
+          </div>`;
+        } else if (q.type === 'short') {
+          optsHtml = `<div style="margin:12px 0;padding:10px 12px;background:#dcfce7;border:1px solid #86efac;border-radius:9px;font-size:15px;">
+            <strong>Đáp án chuẩn:</strong> <strong style="color:#15803d;">${renderMathHtml(q.answer || '')}</strong>
+          </div>`;
+        }
+        const modalBody = `
+          <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span class="badge" style="background:#fee2e2;color:#b91c1c;font-weight:700;font-size:12.5px;">🔥 ${esc(pct)}% học sinh làm sai (${esc(ratio)} lượt)</span>
+            <span class="badge" style="background:#dbeafe;color:#1e40af;font-weight:600;">📚 ${esc(resolveUnitName(q))}</span>
+          </div>
+          ${q.passageText ? `<div style="padding:10px 12px;background:#f8fafc;border-left:4px solid #0284c7;border-radius:8px;margin-bottom:10px;max-height:180px;overflow-y:auto;font-size:14px;"><strong>📖 ${esc(q.passageTitle || 'Ngữ liệu')}</strong><div style="margin-top:4px;">${renderMathHtml(q.passageText)}</div></div>` : ''}
+          <div style="font-size:16px;line-height:1.65;color:#0f172a;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
+            ${renderMathHtml(q.content || '')}
+          </div>
+          ${optsHtml}
+          <div style="margin-top:12px;padding:12px 14px;background:#f0fdf4;border:1px solid #86efac;border-left:4px solid #16a34a;border-radius:10px;font-size:14.5px;line-height:1.6;">
+            <strong style="display:block;color:#14532d;margin-bottom:4px;">💡 Lời giải chi tiết (Chiếu chữa bài trên lớp):</strong>
+            <div>${q.solution ? renderMathHtml(q.solution) : '<em style="color:#64748b;">Chưa có lời giải chi tiết — giáo viên hướng dẫn theo đáp án chuẩn ở trên.</em>'}</div>
+          </div>
+        `;
+        ExamApp.App.openModal(
+          '📺 Chiếu chữa bài câu học sinh sai nhiều',
+          modalBody,
+          `<button type="button" class="btn btn-primary btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>`
+        );
+      });
+    });
 
     const btnCopyLink = container.querySelector('#btnCopyPracticeLink');
     if (btnCopyLink) {
@@ -1016,7 +1213,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnClearPrac = container.querySelector('#btnClearPracLogs');
     if (btnClearPrac) {
       btnClearPrac.addEventListener('click', async () => {
-        if (!confirm('Xóa toàn bộ bảng thống kê kết quả tự luyện của hồ sơ này?')) return;
+        const ok = await ExamApp.App.confirmDialog('Xóa toàn bộ bảng thống kê kết quả tự luyện của hồ sơ này?', {
+          title: 'Xóa bảng thống kê tự luyện',
+          okText: 'Xóa bảng',
+          danger: true
+        });
+        if (!ok) return;
         const rid = String(profile._practiceRoomId || '').trim();
         if (rid && ExamApp.CloudBank && typeof ExamApp.CloudBank.clearPracticeRoomAttempts === 'function') {
           try {

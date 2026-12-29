@@ -868,7 +868,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          const reason = prompt(`Nhập lý do khóa tài khoản ${mail} (có thể để trống):`, '');
+          const reason = await ExamApp.App.promptDialog(`Nhập lý do khóa tài khoản ${mail} (có thể để trống):`, '', { title: 'Khóa tài khoản giáo viên', okLabel: 'Khóa tài khoản' });
           if (reason === null) return;
           btn.disabled = true;
           try {
@@ -885,7 +885,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btn.addEventListener('click', async () => {
           const uid = btn.getAttribute('data-uid');
           const mail = btn.getAttribute('data-email');
-          if (!confirm(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNếu muốn ngăn đăng nhập lại vĩnh viễn, hãy dùng nút "🚫 Khóa tài khoản".`)) return;
+          if (!(await ExamApp.App.confirmDialog(`Xóa tài khoản ${mail} khỏi danh sách người dùng?\nNếu muốn ngăn đăng nhập lại vĩnh viễn, hãy dùng nút "🚫 Khóa tài khoản".`, { title: 'Xóa tài khoản', okLabel: 'Xóa', danger: true }))) return;
           btn.disabled = true;
           btn.textContent = 'Đang xóa...';
           try {
@@ -997,7 +997,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     container.querySelectorAll('.btn-cp-approve').forEach(btn => {
       btn.addEventListener('click', async () => {
         const cpid = btn.getAttribute('data-cpid');
-        const note = prompt('Ghi chú duyệt đề (có thể để trống, ví dụ: "Đề chuẩn CV 7991, duyệt chốt in"):', 'Đề đạt chuẩn, duyệt chốt in.');
+        const note = await ExamApp.App.promptDialog('Ghi chú duyệt đề (có thể để trống, ví dụ: "Đề chuẩn CV 7991, duyệt chốt in"):', 'Đề đạt chuẩn, duyệt chốt in.', { title: 'Duyệt chốt in hồ sơ đề', okLabel: 'Duyệt đề' });
         if (note === null) return;
         btn.disabled = true;
         try {
@@ -1013,7 +1013,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     container.querySelectorAll('.btn-cp-revise').forEach(btn => {
       btn.addEventListener('click', async () => {
         const cpid = btn.getAttribute('data-cpid');
-        const note = prompt('Nhập nhận xét / yêu cầu chỉnh sửa gửi lại cho giáo viên:', '');
+        const note = await ExamApp.App.promptDialog('Nhập nhận xét / yêu cầu chỉnh sửa gửi lại cho giáo viên:', '', { title: 'Yêu cầu chỉnh sửa hồ sơ đề', okLabel: 'Gửi nhận xét' });
         if (note === null) return;
         btn.disabled = true;
         try {
@@ -1029,7 +1029,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     container.querySelectorAll('.btn-cp-delete').forEach(btn => {
       btn.addEventListener('click', async () => {
         const cpid = btn.getAttribute('data-cpid');
-        if (!confirm('Xóa hồ sơ đề này khỏi Đám mây? (Bản lưu cục bộ trên máy cá nhân vẫn giữ nguyên.)')) return;
+        if (!(await ExamApp.App.confirmDialog('Xóa hồ sơ đề này khỏi Đám mây? (Bản lưu cục bộ trên máy cá nhân vẫn giữ nguyên.)', { title: 'Xóa hồ sơ Cloud', okLabel: 'Xóa', danger: true }))) return;
         btn.disabled = true;
         try {
           await ExamApp.CloudBank.deleteCloudProfile(cpid);
@@ -1070,10 +1070,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = async () => {
           try {
             const parsed = JSON.parse(String(reader.result || '{}'));
-            if (!confirm('Khôi phục dữ liệu từ file sao lưu sẽ thay thế danh sách hồ sơ & ngân hàng hiện tại (giữ lại API Key). Thầy tiếp tục?')) return;
+            if (!(await ExamApp.App.confirmDialog('Khôi phục dữ liệu từ file sao lưu sẽ thay thế danh sách hồ sơ & ngân hàng hiện tại (giữ lại API Key). Thầy/cô tiếp tục?', { title: 'Khôi phục sao lưu', okLabel: 'Khôi phục', danger: true }))) return;
             ExamApp.Store.importAllBackup(parsed);
             ExamApp.App.renderAll();
             ExamApp.App.showToast('Đã khôi phục dữ liệu sao lưu thành công!', 'success');
@@ -1088,8 +1088,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const btnResetSample = container.querySelector('#btnAccResetSample');
     if (btnResetSample) {
-      btnResetSample.addEventListener('click', () => {
-        if (confirm('Khôi phục dữ liệu mẫu ban đầu sẽ ghi đè dữ liệu hiện tại trên trình duyệt (không xóa ngân hàng Đám mây). Thầy chắc chắn muốn thực hiện?')) {
+      btnResetSample.addEventListener('click', async () => {
+        if (await ExamApp.App.confirmDialog('Khôi phục dữ liệu mẫu ban đầu sẽ ghi đè dữ liệu hiện tại trên trình duyệt (không xóa ngân hàng Đám mây). Thầy/cô chắc chắn muốn thực hiện?', { title: 'Khôi phục dữ liệu mẫu', okLabel: 'Khôi phục', danger: true })) {
           ExamApp.Store.resetToSampleData(true);
           ExamApp.App.showToast('Đã khôi phục dữ liệu mẫu ban đầu.', 'success');
           ExamApp.App.renderAll();

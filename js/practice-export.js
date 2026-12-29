@@ -453,6 +453,29 @@ window.ExamApp = window.ExamApp || {};
       level: s.level || (s.tfLevels && s.tfLevels[0]) || ''
     }));
 
+    const normalizeAudioUrlLocal = (raw) => {
+      const s = String(raw || '').trim();
+      if (!s || !/^https?:\/\//i.test(s) || s.length > 500) return '';
+      const gdFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (gdFile) return `https://drive.google.com/uc?export=download&id=${gdFile[1]}`;
+      const gdOpen = s.match(/drive\.google\.com\/open\?[^#]*id=([a-zA-Z0-9_-]{10,})/);
+      if (gdOpen) return `https://drive.google.com/uc?export=download&id=${gdOpen[1]}`;
+      return s;
+    };
+
+    const rawRs = o.roomSettings || (profile && profile.practiceRoomSettings) || {};
+    const cleanClassList = (Array.isArray(rawRs.classList)
+      ? rawRs.classList
+      : String(rawRs.classList || '').split(/[,;\n]+/))
+      .map(c => String(c || '').trim().toUpperCase().replace(/\s+/g, ''))
+      .filter(Boolean)
+      .slice(0, 40);
+    const roomSettings = {
+      deadlineAt: String(rawRs.deadlineAt || '').trim().slice(0, 32),
+      maxAttempts: Math.max(0, Math.min(50, Math.floor(Number(rawRs.maxAttempts) || 0))),
+      classList: Array.from(new Set(cleanClassList))
+    };
+
     const serializeQ = (q) => ({
       id: q.id || '',
       chapterId: q.chapterId || '',
@@ -462,6 +485,8 @@ window.ExamApp = window.ExamApp || {};
       passageGroup: String(q.passageGroup || '').trim(),
       passageTitle: String(q.passageTitle || '').trim(),
       passageText: q.passageText ? normMath(q.passageText) : '',
+      audioUrl: normalizeAudioUrlLocal(q.audioUrl || ''),
+      audioMaxPlays: Math.max(0, Math.min(20, Math.floor(Number(q.audioMaxPlays) || 0))),
       content: normMath(q.content || ''),
       options: Array.isArray(q.options) ? q.options.map(opt => normMath(stripOptPrefix(opt))) : [],
       answer: String(q.answer || ''),
@@ -481,6 +506,7 @@ window.ExamApp = window.ExamApp || {};
       durationMin,
       tfScoringMode,
       examCounts,
+      roomSettings,
       matrixSlots: {
         mcq: simplifySlots(rawReqs.mcq, 'mcq'),
         tf: simplifySlots(rawReqs.tf, 'tf'),
@@ -520,6 +546,7 @@ window.ExamApp = window.ExamApp || {};
 <title>${escHtml(title)}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: #f1f5f9; color: #0f172a; line-height: 1.6; }
@@ -1389,6 +1416,7 @@ window.ExamApp = window.ExamApp || {};
     return '<div class="q-card' + statusCls + '" id="' + item.type + '_' + item.subIdx + '">'
       + '<div class="q-meta"><span class="q-part-badge">' + esc(item.partLabel) + '</span>' + scorePillHtml + '</div>'
       + passageBoxHtml
+      + (q.audioUrl ? '<div style="margin:0 0 12px;padding:10px 12px;background:#eef2ff;border:1px solid #c7d2fe;border-left:4px solid #4f46e5;border-radius:10px;"><div style="font-size:12px;font-weight:700;color:#3730a3;margin-bottom:6px;">🎧 Bài nghe Listening' + (q.audioMaxPlays > 0 ? ' (Tối đa ' + q.audioMaxPlays + ' lần nghe)' : '') + '</div><audio controls preload="none" style="width:100%;height:38px;" src="' + esc(q.audioUrl) + '"></audio></div>' : '')
       + '<div class="q-stem"><strong>' + esc(item.qNumLabel) + '.</strong> ' + renderMath(q.content) + '</div>'
       + (q.visualHtml ? '<div class="visual">' + q.visualHtml + '</div>' : '')
       + bodyHtml
@@ -2276,7 +2304,76 @@ window.ExamApp = window.ExamApp || {};
     return fname;
   }
 
+  function normalizeAudioUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s || !/^https?:\/\//i.test(s) || s.length > 500) return '';
+    const gdFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    if (gdFile) return `https://drive.google.com/uc?export=download&id=${gdFile[1]}`;
+    const gdOpen = s.match(/drive\.google\.com\/open\?[^#]*id=([a-zA-Z0-9_-]{10,})/);
+    if (gdOpen) return `https://drive.google.com/uc?export=download&id=${gdOpen[1]}`;
+    return s;
+  }
+
+  function summarizeItemAnalysis(logs, questionBank, poolQuestions) {
+    const arr = Array.isArray(logs) ? logs : [];
+    const statsById = new Map();
+    const parseIds = (v) => {
+      if (Array.isArray(v)) return v.map(x => String(x || '').trim()).filter(Boolean);
+      if (typeof v === 'string' && v.trim()) return v.split(',').map(x => x.trim()).filter(Boolean);
+      return [];
+    };
+
+    let attemptsWithItemData = 0;
+    arr.forEach(r => {
+      if (!r) return;
+      const seen = parseIds(r.seenQIds);
+      const wrong = parseIds(r.wrongQIds);
+      if (seen.length === 0 && wrong.length === 0) return;
+      attemptsWithItemData++;
+      const seenSet = new Set([...seen, ...wrong]);
+      const wrongSet = new Set(wrong);
+      seenSet.forEach(qid => {
+        if (!statsById.has(qid)) statsById.set(qid, { qId: qid, seenCount: 0, wrongCount: 0 });
+        const st = statsById.get(qid);
+        st.seenCount++;
+        if (wrongSet.has(qid)) st.wrongCount++;
+      });
+    });
+
+    const qLookup = new Map();
+    (Array.isArray(questionBank) ? questionBank : []).forEach(q => {
+      if (q && q.id) qLookup.set(String(q.id), q);
+    });
+    if (poolQuestions && typeof poolQuestions === 'object') {
+      ['mcq', 'tf', 'short', 'essay'].forEach(k => {
+        (Array.isArray(poolQuestions[k]) ? poolQuestions[k] : []).forEach(q => {
+          if (q && q.id && !qLookup.has(String(q.id))) qLookup.set(String(q.id), q);
+        });
+      });
+    }
+
+    const items = Array.from(statsById.values())
+      .filter(it => it.wrongCount > 0)
+      .map(it => ({
+        qId: it.qId,
+        wrongCount: it.wrongCount,
+        seenCount: Math.max(it.seenCount, it.wrongCount),
+        wrongPct: Math.round((it.wrongCount / Math.max(it.seenCount, it.wrongCount)) * 100),
+        question: qLookup.get(it.qId) || null
+      }))
+      .sort((a, b) => b.wrongPct - a.wrongPct || b.wrongCount - a.wrongCount);
+
+    return {
+      attemptsWithItemData,
+      totalTrackedQuestions: statsById.size,
+      topWrong: items.slice(0, 10),
+      allWrong: items
+    };
+  }
+
   ExamApp.PracticeExport = {
+    normalizeAudioUrl,
+    summarizeItemAnalysis,
     buildStudyGuideTopics,
     buildStudyGuideQuestions,
     buildPracticeRoomPayload,

@@ -1322,17 +1322,50 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>
           </div>
 
-          <div class="btn-group" style="margin-bottom:8px;">
-            <button class="btn btn-soft btn-sm" id="btnExamImport">📥 Nhập Đề (.pdf/.docx/.tex)</button>
-            <button class="btn btn-primary btn-sm" id="btnAutoPick">Bốc ${activeExamSet === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức'} từ Ngân hàng</button>
-            <button class="btn btn-warning btn-sm" id="btnAiFillGaps">AI sinh câu hỏi còn thiếu</button>
-            <button class="btn btn-success btn-sm" id="btnAiGenerateSimilar">✨ AI sinh đề tương tự</button>
-            <button class="btn btn-sm" id="btnAiCheckOrigAccuracy" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="AI tự giải lại, kiểm tra độ chính xác từng câu của Đề gốc trước khi trộn & in">🛡️ AI kiểm tra tính chính xác đề gốc</button>
-            <button class="btn btn-sm" id="btnExamDupReplace" style="background:#1e40af;color:#fff;border-color:#1e40af;" title="Rà soát câu bị trùng nội dung trong Đề gốc, nhờ AI đề xuất câu hỏi khác và tự động điều chỉnh Ma trận – Bảng đặc tả">🔁 Câu trùng &amp; AI thay thế</button>
-            <button class="btn btn-outline btn-sm" id="btnAiNormalizeFormulas" title="AI rà soát lỗi công thức LaTeX & đối chiếu đáp án toàn đề">🔧 AI chuẩn hóa công thức</button>
-            <button class="btn btn-outline btn-sm" id="btnStampExamUsage" title="Đánh dấu lịch sử đã ra đề cho tất cả câu hỏi trong đề này để tránh lặp ở các kì/năm học sau">📌 Chốt lịch sử ra đề</button>
-            <button class="btn btn-outline btn-sm" id="btnCopyAllExam">📋 Copy toàn bộ đề</button>
-          </div>
+          ${(() => {
+            const uSt = (ExamApp.Store && typeof ExamApp.Store.getUndoState === 'function')
+              ? ExamApp.Store.getUndoState(profile.id)
+              : { canUndo: false, canRedo: false, undoCount: 0, redoCount: 0 };
+            return `
+          <div class="btn-group" style="margin-bottom:8px;align-items:center;">
+            <button class="btn btn-primary btn-sm" id="btnAutoPick">🎲 Bốc ${activeExamSet === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức'} từ Ngân hàng</button>
+            <button class="btn btn-warning btn-sm" id="btnAiFillGaps" title="Tự động chia lô 6 câu/lượt để AI sinh đầy đủ các ô còn thiếu và kiểm định chuẩn SGK">✨ AI sinh ô thiếu</button>
+            <button class="btn btn-soft btn-sm" id="btnExamImport">📥 Nhập Đề</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnExamUndo" ${uSt.canUndo ? '' : 'disabled'} title="${uSt.canUndo ? 'Hoàn tác: ' + esc(uSt.lastLabel || '') : 'Chưa có thao tác để hoàn tác'}">↩</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnExamRedo" ${uSt.canRedo ? '' : 'disabled'} title="Làm lại thao tác vừa hoàn tác">↪</button>
+
+            <div class="bank-dropdown" id="ddExamTools">
+              <button type="button" class="btn btn-outline btn-sm bank-dd-trigger" id="btnToggleExamTools" aria-expanded="false">⋯ Công cụ AI &amp; Tiện ích ▾</button>
+              <div class="bank-dd-menu" role="menu">
+                <button type="button" class="bank-dd-item" id="btnAiGenerateSimilar">
+                  <span class="dd-ico">✨</span>
+                  <span><strong>AI sinh đề tương tự</strong><small>Sinh đề mới giữ nguyên 100% Ma trận – Đặc tả</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnAiCheckOrigAccuracy" title="AI tự giải lại, kiểm tra độ chính xác từng câu của Đề gốc trước khi trộn &amp; in">
+                  <span class="dd-ico">🛡️</span>
+                  <span><strong>AI kiểm tra tính chính xác đề gốc</strong><small>Tự giải lại đối chiếu SGK &amp; đáp án trước khi in</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnExamDupReplace" title="Rà soát câu bị trùng nội dung trong Đề gốc, nhờ AI đề xuất câu hỏi khác và tự động điều chỉnh Ma trận – Bảng đặc tả">
+                  <span class="dd-ico">🔁</span>
+                  <span><strong>Câu trùng &amp; AI thay thế</strong><small>Quét trùng lặp &amp; thay câu khớp Ma trận</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnAiNormalizeFormulas" title="AI rà soát lỗi công thức LaTeX &amp; đối chiếu đáp án toàn đề">
+                  <span class="dd-ico">🔧</span>
+                  <span><strong>AI chuẩn hóa công thức SGK</strong><small>Sửa chuẩn ký hiệu LaTeX / Hóa học toàn đề</small></span>
+                </button>
+                <div class="bank-dd-sep"></div>
+                <button type="button" class="bank-dd-item" id="btnStampExamUsage" title="Đánh dấu lịch sử đã ra đề cho tất cả câu hỏi trong đề này để tránh lặp ở các kì/năm học sau">
+                  <span class="dd-ico">📌</span>
+                  <span><strong>Chốt lịch sử ra đề</strong><small>Đánh dấu đã sử dụng để tự tránh lặp 12 tháng</small></span>
+                </button>
+                <button type="button" class="bank-dd-item" id="btnCopyAllExam">
+                  <span class="dd-ico">📋</span>
+                  <span><strong>Copy toàn bộ đề</strong><small>Sao chép nhanh văn bản đề vào clipboard</small></span>
+                </button>
+              </div>
+            </div>
+          </div>`;
+          })()}
           <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;padding:7px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;">
             <label style="display:inline-flex;align-items:center;gap:5px;color:#15803d;font-weight:600;cursor:pointer;">
               <input type="checkbox" id="chkShowSlotSol" ${showSolutionsInSlots ? 'checked' : ''}>
@@ -1566,8 +1599,56 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
 
+    // ===== Dropdown menu & Undo/Redo cho Tab 4 =====
+    const ddExamTools = container.querySelector('#ddExamTools');
+    const btnToggleExamTools = container.querySelector('#btnToggleExamTools');
+    if (ddExamTools && btnToggleExamTools) {
+      btnToggleExamTools.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = ddExamTools.classList.toggle('open');
+        btnToggleExamTools.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      ddExamTools.querySelectorAll('.bank-dd-item').forEach(it => {
+        it.addEventListener('click', () => {
+          ddExamTools.classList.remove('open');
+          btnToggleExamTools.setAttribute('aria-expanded', 'false');
+        });
+      });
+      document.addEventListener('click', (e) => {
+        if (!document.body.contains(ddExamTools)) return;
+        if (!e.target || !e.target.closest || !e.target.closest('#ddExamTools')) {
+          ddExamTools.classList.remove('open');
+          btnToggleExamTools.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    const btnExamUndo = container.querySelector('#btnExamUndo');
+    if (btnExamUndo) {
+      btnExamUndo.addEventListener('click', () => {
+        const res = ExamApp.Store.undoProfileChange(profile.id);
+        if (res && res.ok) {
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast(`↩ Đã hoàn tác: ${res.label || 'thao tác đề gốc'}`, 'info');
+          render(container);
+        }
+      });
+    }
+    const btnExamRedo = container.querySelector('#btnExamRedo');
+    if (btnExamRedo) {
+      btnExamRedo.addEventListener('click', () => {
+        const res = ExamApp.Store.redoProfileChange(profile.id);
+        if (res && res.ok) {
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast(`↪ Đã làm lại: ${res.label || 'thao tác đề gốc'}`, 'info');
+          render(container);
+        }
+      });
+    }
+
     container.querySelector('#btnExamImport').addEventListener('click', () => ExamApp.UI.Importer.openModal());
     container.querySelector('#btnAutoPick').addEventListener('click', () => {
+      if (ExamApp.Store.pushProfileSnapshot) ExamApp.Store.pushProfileSnapshot(profile, 'Bốc đề từ Ngân hàng');
       const res = ExamApp.Mixer.autoPickFromBank(profile, bank, {
         examSet: activeExamSet,
         avoidOtherSet: true,
@@ -1583,60 +1664,94 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (res.missing.length === 0) {
         ExamApp.App.showToast(`Đã bốc đủ 100% (${st.pickedCount || 0} câu) cho ${setLbl} chuẩn Ma trận – Đặc tả${skipNote}!`, 'success');
       } else {
-        ExamApp.App.showToast(`Đã bốc ${st.pickedCount || 0}/${st.totalSlots || 0} câu cho ${setLbl}${skipNote}; còn thiếu ${res.missing.length} vị trí (bấm "AI sinh câu hỏi còn thiếu").`, 'warn');
+        ExamApp.App.showToast(`Đã bốc ${st.pickedCount || 0}/${st.totalSlots || 0} câu cho ${setLbl}${skipNote}; còn thiếu ${res.missing.length} vị trí (bấm "✨ AI sinh ô thiếu").`, 'warn');
       }
       render(container);
     });
 
     container.querySelector('#btnAiFillGaps').addEventListener('click', () => {
-      let gaps = ExamApp.Mixer.findMissingSlots
+      const allGaps = ExamApp.Mixer.findMissingSlots
         ? ExamApp.Mixer.findMissingSlots(profile, bank, activeExamSet)
         : ExamApp.Mixer.autoPickFromBank(profile, bank, { examSet: activeExamSet, avoidOtherSet: true }).missing;
-      if (gaps.length === 0) {
+      if (allGaps.length === 0) {
         ExamApp.App.showToast(`${activeSetLabel} đã đủ câu hỏi, không có ô thiếu!`, 'success');
         return;
       }
       ExamApp.App.ensureAiKeyOrPrompt(async () => {
+        if (ExamApp.Store.pushProfileSnapshot) ExamApp.Store.pushProfileSnapshot(profile, 'AI sinh câu hỏi còn thiếu');
         const btn = container.querySelector('#btnAiFillGaps');
         btn.disabled = true;
-        btn.textContent = `AI đang sinh ${Math.min(8, gaps.length)} câu...`;
+        const BATCH_SIZE = 6;
+        const MAX_PER_CLICK = 30;
+        const planGaps = allGaps.slice(0, MAX_PER_CLICK);
+        const totalBatches = Math.ceil(planGaps.length / BATCH_SIZE);
+        let addedCount = 0;
+        const savedList = [];
+        const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
+        let lastErr = null;
+
         try {
-          const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, gaps);
-          let addedCount = 0;
-          const savedList = [];
-          const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
-          generated.forEach((gq, gIdx) => {
-            const arrType = (gq && gq.type) || (gaps[gIdx] && gaps[gIdx].type) || 'mcq';
-            const arr = targetAssigned[arrType] || [];
-            const matchingGap = gaps.find(g => g.type === arrType && arr[g.slotIdx] == null) || gaps[gIdx];
-            const cleanQ = alignQuestionWithSlotSpec(
-              Object.assign({ sourceFile: 'AI_dien_lo_hong' }, gq),
-              matchingGap || { type: arrType },
-              profile
-            );
-            const savedQ = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
-            savedList.push(savedQ);
-            addedCount++;
-            const targetArr = targetAssigned[savedQ.type] || [];
-            if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
-              targetArr[matchingGap.slotIdx] = savedQ.id;
-            } else {
-              const emptyIdx = targetArr.indexOf(null);
-              if (emptyIdx >= 0) targetArr[emptyIdx] = savedQ.id;
-              else targetArr.push(savedQ.id);
+          for (let b = 0; b < totalBatches; b++) {
+            const batchGaps = planGaps.slice(b * BATCH_SIZE, (b + 1) * BATCH_SIZE);
+            btn.textContent = totalBatches > 1
+              ? `🤖 Đang sinh lô ${b + 1}/${totalBatches} (${addedCount}/${planGaps.length} câu)...`
+              : `🤖 AI đang sinh ${batchGaps.length} câu...`;
+            try {
+              const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, batchGaps);
+              (generated || []).forEach((gq, gIdx) => {
+                const arrType = (gq && gq.type) || (batchGaps[gIdx] && batchGaps[gIdx].type) || 'mcq';
+                const arr = targetAssigned[arrType] || [];
+                const matchingGap = batchGaps.find(g => g.type === arrType && arr[g.slotIdx] == null) || batchGaps[gIdx];
+                const cleanQ = alignQuestionWithSlotSpec(
+                  Object.assign({ sourceFile: 'AI_dien_lo_hong' }, gq),
+                  matchingGap || { type: arrType },
+                  profile
+                );
+                const savedQ = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
+                savedList.push(savedQ);
+                addedCount++;
+                const targetArr = targetAssigned[savedQ.type] || [];
+                if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
+                  targetArr[matchingGap.slotIdx] = savedQ.id;
+                } else {
+                  const emptyIdx = targetArr.indexOf(null);
+                  if (emptyIdx >= 0) targetArr[emptyIdx] = savedQ.id;
+                  else targetArr.push(savedQ.id);
+                }
+                targetAssigned[savedQ.type] = targetArr;
+              });
+              ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+              ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
+              ExamApp.Store.save();
+            } catch (batchErr) {
+              lastErr = batchErr;
+              break;
             }
-            targetAssigned[savedQ.type] = targetArr;
-          });
-          ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
-          ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
-          persistExamQuestionsToBank(savedList);
-          ExamApp.App.refreshHeader();
-          ExamApp.App.showToast(`AI đã sinh ${addedCount} câu hỏi khớp Ma trận – Đặc tả, nạp vào Đề & đồng bộ Ngân hàng!`, 'success');
-          render(container);
+          }
+
+          if (savedList.length > 0) {
+            persistExamQuestionsToBank(savedList);
+            ExamApp.App.refreshHeader();
+            const remainingAfter = Math.max(0, allGaps.length - addedCount);
+            if (lastErr) {
+              ExamApp.App.showToast(`Đã lưu ${addedCount} câu (dừng giữa chừng do: ${lastErr.message}). Bấm lại để sinh tiếp ${remainingAfter} ô còn lại.`, 'warn');
+            } else if (remainingAfter > 0) {
+              ExamApp.App.showToast(`✅ Đã sinh & kiểm định ${addedCount} câu (${totalBatches} lô). Còn ${remainingAfter} ô — bấm tiếp để hoàn thiện 100%!`, 'success');
+            } else {
+              ExamApp.App.showToast(`✅ AI đã sinh đủ ${addedCount} câu hỏi khớp Ma trận – Đặc tả (${totalBatches} lô), nạp vào Đề & đồng bộ Ngân hàng!`, 'success');
+            }
+            render(container);
+          } else if (lastErr) {
+            throw lastErr;
+          } else {
+            ExamApp.App.showToast('AI chưa trả về câu hỏi mới nào. Vui lòng thử lại.', 'warn');
+            btn.disabled = false;
+            btn.textContent = '✨ AI sinh ô thiếu';
+          }
         } catch (err) {
           ExamApp.App.showToast(err.message, 'error');
           btn.disabled = false;
-          btn.textContent = 'AI sinh câu hỏi còn thiếu';
+          btn.textContent = '✨ AI sinh ô thiếu';
         }
       });
     });

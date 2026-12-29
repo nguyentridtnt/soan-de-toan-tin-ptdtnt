@@ -4223,6 +4223,108 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
+  // ===== Hệ thống Hoàn tác (Undo / Redo) theo phiên cho Hồ sơ Ma trận & Đề gốc =====
+  const profileUndoStacks = new Map();
+  const profileRedoStacks = new Map();
+  const MAX_UNDO_STEPS = 15;
+
+  function captureProfileState(p) {
+    if (!p) return null;
+    return clone({
+      meta: p.meta,
+      matrixRows: p.matrixRows,
+      assignedQuestions: p.assignedQuestions,
+      backupAssignedQuestions: p.backupAssignedQuestions,
+      variants: p.variants,
+      backupVariants: p.backupVariants
+    });
+  }
+
+  function restoreProfileState(p, snap) {
+    if (!p || !snap) return;
+    p.meta = clone(snap.meta);
+    p.matrixRows = clone(snap.matrixRows || []);
+    p.assignedQuestions = clone(snap.assignedQuestions || { mcq: [], tf: [], short: [], essay: [] });
+    if (snap.backupAssignedQuestions !== undefined) {
+      p.backupAssignedQuestions = clone(snap.backupAssignedQuestions);
+    }
+    p.variants = clone(snap.variants || []);
+    if (snap.backupVariants !== undefined) {
+      p.backupVariants = clone(snap.backupVariants);
+    }
+  }
+
+  function resolveProfileRef(profileOrId) {
+    if (!profileOrId) return getActiveProfile();
+    if (typeof profileOrId === 'string') {
+      return (state.profiles || []).find(x => x && x.id === profileOrId) || null;
+    }
+    return profileOrId;
+  }
+
+  function pushProfileSnapshot(profileOrId, label) {
+    const p = resolveProfileRef(profileOrId);
+    if (!p || !p.id) return false;
+    const snap = captureProfileState(p);
+    if (!snap) return false;
+    const uStack = profileUndoStacks.get(p.id) || [];
+    const serialized = JSON.stringify(snap);
+    if (uStack.length > 0 && uStack[uStack.length - 1]._sig === serialized) {
+      return false;
+    }
+    uStack.push({ label: String(label || 'Thay đổi gần nhất'), snap, _sig: serialized, at: Date.now() });
+    if (uStack.length > MAX_UNDO_STEPS) uStack.shift();
+    profileUndoStacks.set(p.id, uStack);
+    profileRedoStacks.set(p.id, []);
+    return true;
+  }
+
+  function getUndoState(profileOrId) {
+    const p = resolveProfileRef(profileOrId);
+    if (!p || !p.id) return { canUndo: false, canRedo: false, undoCount: 0, redoCount: 0, lastLabel: '' };
+    const uStack = profileUndoStacks.get(p.id) || [];
+    const rStack = profileRedoStacks.get(p.id) || [];
+    return {
+      canUndo: uStack.length > 0,
+      canRedo: rStack.length > 0,
+      undoCount: uStack.length,
+      redoCount: rStack.length,
+      lastLabel: uStack.length > 0 ? uStack[uStack.length - 1].label : ''
+    };
+  }
+
+  function undoProfileChange(profileOrId) {
+    const p = resolveProfileRef(profileOrId);
+    if (!p || !p.id) return null;
+    const uStack = profileUndoStacks.get(p.id) || [];
+    if (uStack.length === 0) return null;
+    const currentSnap = captureProfileState(p);
+    const entry = uStack.pop();
+    const rStack = profileRedoStacks.get(p.id) || [];
+    rStack.push({ label: entry.label, snap: currentSnap, _sig: JSON.stringify(currentSnap), at: Date.now() });
+    if (rStack.length > MAX_UNDO_STEPS) rStack.shift();
+    profileRedoStacks.set(p.id, rStack);
+    restoreProfileState(p, entry.snap);
+    save();
+    return { ok: true, label: entry.label };
+  }
+
+  function redoProfileChange(profileOrId) {
+    const p = resolveProfileRef(profileOrId);
+    if (!p || !p.id) return null;
+    const rStack = profileRedoStacks.get(p.id) || [];
+    if (rStack.length === 0) return null;
+    const currentSnap = captureProfileState(p);
+    const entry = rStack.pop();
+    const uStack = profileUndoStacks.get(p.id) || [];
+    uStack.push({ label: entry.label, snap: currentSnap, _sig: JSON.stringify(currentSnap), at: Date.now() });
+    if (uStack.length > MAX_UNDO_STEPS) uStack.shift();
+    profileUndoStacks.set(p.id, uStack);
+    restoreProfileState(p, entry.snap);
+    save();
+    return { ok: true, label: entry.label };
+  }
+
   ExamApp.Store = {
     TYPES,
     LEVELS,
@@ -4282,6 +4384,10 @@ window.ExamApp = window.ExamApp || {};
     importBankJson,
     exportBankJson,
     exportAllBackup,
-    importAllBackup
+    importAllBackup,
+    pushProfileSnapshot,
+    undoProfileChange,
+    redoProfileChange,
+    getUndoState
   };
 })();

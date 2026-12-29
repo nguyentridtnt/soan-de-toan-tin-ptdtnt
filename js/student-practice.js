@@ -20,6 +20,7 @@ window.ExamApp = window.ExamApp || {};
   let timerId = null;
   let roomLoadedForUid = '';
   let rootEl = null;
+  let audioPlaysByKey = {};
 
   function fmtPt(v) {
     const n = Math.round((Number(v) || 0) * 100) / 100;
@@ -33,6 +34,51 @@ window.ExamApp = window.ExamApp || {};
 
   function normCls(c) {
     return String(c || '').trim().toUpperCase().replace(/\s+/g, '') || 'CHƯA RÕ';
+  }
+
+  function normStudentName(n) {
+    return String(n || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function normalizeAudioUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s || !/^https?:\/\//i.test(s) || s.length > 500) return '';
+    const gdFile = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    if (gdFile) return `https://drive.google.com/uc?export=download&id=${gdFile[1]}`;
+    const gdOpen = s.match(/drive\.google\.com\/open\?[^#]*id=([a-zA-Z0-9_-]{10,})/);
+    if (gdOpen) return `https://drive.google.com/uc?export=download&id=${gdOpen[1]}`;
+    return s;
+  }
+
+  function formatDeadlineText(isoStr) {
+    const ts = Date.parse(isoStr);
+    if (!Number.isFinite(ts)) return isoStr;
+    const d = new Date(ts);
+    const pad = (x) => String(x).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())} ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+
+  function getRoomRestrictionState() {
+    const rs = (roomData && roomData.payload && roomData.payload.roomSettings) || {};
+    const deadlineAt = String(rs.deadlineAt || '').trim();
+    const maxAttempts = Math.max(0, Math.floor(Number(rs.maxAttempts) || 0));
+    const classList = Array.isArray(rs.classList) ? rs.classList.filter(Boolean) : [];
+    const deadlineTs = deadlineAt ? Date.parse(deadlineAt) : NaN;
+    const isExpired = Number.isFinite(deadlineTs) && Date.now() > deadlineTs;
+    const isLimitReached = maxAttempts > 0 && myAttempts.length >= maxAttempts;
+    let reason = '';
+    if (isExpired) reason = `Phòng tự luyện đã hết hạn nộp bài lúc ${formatDeadlineText(deadlineAt)}.`;
+    else if (isLimitReached) reason = `Bạn đã hoàn thành đủ ${myAttempts.length}/${maxAttempts} lượt làm bài cho phép.`;
+    return {
+      deadlineAt,
+      deadlineText: deadlineAt ? formatDeadlineText(deadlineAt) : '',
+      maxAttempts,
+      classList,
+      isExpired,
+      isLimitReached,
+      blocked: isExpired || isLimitReached,
+      reason
+    };
   }
 
   function normNum(s) {
@@ -575,6 +621,14 @@ window.ExamApp = window.ExamApp || {};
         + Object.keys(du.essay || {}).filter(k => String(du.essay[k] || '').trim() !== '').length;
     }
 
+    const rs = getRoomRestrictionState();
+    const classInputHtml = rs.classList.length > 0
+      ? `<select id="spStuClass" class="sp-inp">
+          <option value="">-- Chọn lớp --</option>
+          ${rs.classList.map(c => `<option value="${esc(c)}" ${normCls(savedCls) === normCls(c) ? 'selected' : ''}>Lớp ${esc(c)}</option>`).join('')}
+        </select>`
+      : `<input type="text" id="spStuClass" class="sp-inp" value="${esc(savedCls)}" placeholder="Ví dụ: 12A1">`;
+
     rootEl.innerHTML = `
       <div class="sp-gate" id="spStartGate">
         <div class="sp-card">
@@ -585,12 +639,18 @@ window.ExamApp = window.ExamApp || {};
             ${ec.tf > 0 ? `<span class="sp-pill">Đ/S: ${ec.tf}</span>` : ''}
             ${ec.short > 0 ? `<span class="sp-pill">TLN: ${ec.short}</span>` : ''}
             ${ec.essay > 0 ? `<span class="sp-pill">TL: ${ec.essay}</span>` : ''}
+            ${rs.deadlineText ? `<span class="sp-pill" style="${rs.isExpired ? 'background:#fee2e2;color:#b91c1c;border-color:#fca5a5;' : 'background:#fef3c7;color:#92400e;border-color:#fcd34d;'}">⏳ Hạn nộp: ${esc(rs.deadlineText)}</span>` : ''}
+            ${rs.maxAttempts > 0 ? `<span class="sp-pill" style="${rs.isLimitReached ? 'background:#fee2e2;color:#b91c1c;border-color:#fca5a5;' : 'background:#eef2ff;color:#3730a3;border-color:#c7d2fe;'}">🔁 Lượt: ${myAttempts.length}/${rs.maxAttempts}</span>` : ''}
           </div>
           ${myAttempts.length > 0 ? `
           <div style="padding:8px 11px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;font-size:12.5px;color:#166534;margin-bottom:12px;">
             ✅ Bạn đã luyện <strong>${myAttempts.length} lần</strong> · Điểm cao nhất: <strong>${bestScore.toFixed(2).replace('.', ',')}</strong>
           </div>` : ''}
-          ${savedDraft ? `
+          ${rs.blocked ? `
+          <div style="padding:11px 12px;background:#fef2f2;border:1px solid #fca5a5;border-radius:11px;font-size:13px;color:#b91c1c;font-weight:700;margin-bottom:12px;">
+            🔒 ${esc(rs.reason)}
+          </div>` : ''}
+          ${!rs.blocked && savedDraft ? `
           <div style="padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:11px;font-size:12.5px;color:#1e3a8a;margin-bottom:12px;">
             <div style="font-weight:700;margin-bottom:6px;">♻️ Có bài làm đang dở (đã trả lời ${draftDoneCnt}/${draftTotalCnt} câu)</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -600,14 +660,14 @@ window.ExamApp = window.ExamApp || {};
           </div>` : ''}
           <div style="margin-bottom:10px;">
             <label for="spStuName" style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px;">Họ và tên học sinh *</label>
-            <input type="text" id="spStuName" class="sp-inp" value="${esc(defaultName)}" placeholder="Ví dụ: Nguyễn Văn An">
+            <input type="text" id="spStuName" class="sp-inp" value="${esc(defaultName)}" placeholder="Ví dụ: Nguyễn Văn An" ${rs.blocked ? 'disabled' : ''}>
           </div>
           <div style="margin-bottom:12px;">
             <label for="spStuClass" style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px;">Lớp *</label>
-            <input type="text" id="spStuClass" class="sp-inp" value="${esc(savedCls)}" placeholder="Ví dụ: 12A1">
+            ${classInputHtml}
           </div>
           <div id="spGateErr" style="color:#dc2626;font-size:13px;font-weight:600;margin-bottom:8px;display:none;"></div>
-          <button type="button" class="sp-btn sp-btn-primary" id="spBtnStart" style="width:100%;padding:13px;font-size:15.5px;">🚀 Bắt đầu làm bài</button>
+          <button type="button" class="sp-btn sp-btn-primary" id="spBtnStart" style="width:100%;padding:13px;font-size:15.5px;" ${rs.blocked ? 'disabled' : ''}>${rs.blocked ? '🔒 Không thể bắt đầu lượt mới' : '🚀 Bắt đầu làm bài'}</button>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:#64748b;">
             <span>☁️ Tự động lưu điểm về web GV</span>
             <button type="button" id="spBtnSignOut" style="border:none;background:none;color:#2563eb;font-weight:600;cursor:pointer;font-size:12px;">Đổi Gmail</button>
@@ -638,7 +698,7 @@ window.ExamApp = window.ExamApp || {};
     const btnResume = rootEl.querySelector('#spBtnResumeDraft');
     if (btnResume && savedDraft) {
       btnResume.addEventListener('click', () => {
-        const name = (rootEl.querySelector('#spStuName').value || (savedDraft.student && savedDraft.student.name) || '').trim();
+        const name = normStudentName(rootEl.querySelector('#spStuName').value || (savedDraft.student && savedDraft.student.name) || '');
         const cls = normCls(rootEl.querySelector('#spStuClass').value || (savedDraft.student && savedDraft.student.className) || '');
         if (!name || cls === 'CHƯA RÕ') {
           const errEl = rootEl.querySelector('#spGateErr');
@@ -659,11 +719,17 @@ window.ExamApp = window.ExamApp || {};
     }
 
     rootEl.querySelector('#spBtnStart').addEventListener('click', () => {
-      const name = (rootEl.querySelector('#spStuName').value || '').trim();
-      const cls = normCls(rootEl.querySelector('#spStuClass').value);
+      const checkRs = getRoomRestrictionState();
       const errEl = rootEl.querySelector('#spGateErr');
+      if (checkRs.blocked) {
+        errEl.textContent = checkRs.reason;
+        errEl.style.display = 'block';
+        return;
+      }
+      const name = normStudentName(rootEl.querySelector('#spStuName').value || '');
+      const cls = normCls(rootEl.querySelector('#spStuClass').value);
       if (!name || cls === 'CHƯA RÕ') {
-        errEl.textContent = 'Vui lòng nhập đầy đủ Họ và tên và Lớp (ví dụ: 12A1) trước khi bắt đầu!';
+        errEl.textContent = 'Vui lòng nhập đầy đủ Họ và tên và chọn/nhập Lớp (ví dụ: 12A1) trước khi bắt đầu!';
         errEl.style.display = 'block';
         return;
       }
@@ -788,9 +854,28 @@ window.ExamApp = window.ExamApp || {};
         </div>`
       : '';
 
+    const audioSrc = normalizeAudioUrl(q.audioUrl || '');
+    const audioKey = `${item.type}_${item.subIdx}_${q.id || ''}`;
+    const audioMax = Math.max(0, Math.floor(Number(q.audioMaxPlays) || 0));
+    const audioUsed = Number(audioPlaysByKey[audioKey]) || 0;
+    const audioLocked = !submitted && audioMax > 0 && audioUsed >= audioMax;
+    const audioBoxHtml = audioSrc
+      ? `<div class="sp-audio-box" style="margin:0 0 12px;padding:10px 12px;background:#eef2ff;border:1px solid #c7d2fe;border-left:4px solid #4f46e5;border-radius:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <span style="font-size:12.5px;font-weight:700;color:#3730a3;">🎧 Bài nghe Listening</span>
+            ${audioMax > 0 ? `<span class="sp-audio-counter" data-audio-counter="${esc(audioKey)}" style="font-size:11.5px;font-weight:700;color:${audioLocked ? '#dc2626' : '#4338ca'};">${audioLocked ? `Đã hết ${audioMax}/${audioMax} lượt nghe` : `Đã nghe ${audioUsed}/${audioMax} lượt`}</span>` : ''}
+          </div>
+          ${audioLocked
+            ? `<div style="font-size:12.5px;color:#b91c1c;background:#fef2f2;padding:7px 10px;border-radius:8px;border:1px solid #fca5a5;">🔇 Em đã sử dụng hết số lượt nghe cho phép (${audioMax} lần).</div>`
+            : `<audio controls preload="none" controlsList="nodownload" data-audio-key="${esc(audioKey)}" data-audio-max="${audioMax}" style="width:100%;height:38px;" src="${esc(audioSrc)}"></audio>`}
+          <div style="margin-top:4px;font-size:11px;color:#64748b;">Nếu trình duyệt chặn phát từ Google Drive, <a href="${esc(audioSrc)}" target="_blank" rel="noopener" style="color:#4f46e5;font-weight:600;">mở file nghe tại tab mới</a>.</div>
+        </div>`
+      : '';
+
     return `<div class="sp-q-card${statusCls}" id="sp_${item.type}_${item.subIdx}">
       <div class="sp-q-meta"><span class="sp-part-badge">${esc(item.partLabel)}</span>${scorePillHtml}</div>
       ${passageBoxHtml}
+      ${audioBoxHtml}
       <div class="sp-q-stem"><strong>${esc(item.qNumLabel)}.</strong> ${renderMath(q.content)}</div>
       ${q.visualHtml ? `<div style="text-align:center;margin:10px 0 14px;">${q.visualHtml}</div>` : ''}
       ${bodyHtml}
@@ -860,7 +945,9 @@ window.ExamApp = window.ExamApp || {};
       ${legendHtml}
       <div style="margin-top:10px;">
         ${submitted
-          ? '<button type="button" class="sp-btn sp-btn-success" id="spSideBtnNew" style="width:100%;padding:9px;font-size:13.5px;">🔄 Làm đề tương tự mới</button>'
+          ? (getRoomRestrictionState().blocked
+            ? '<div style="font-size:12px;color:#64748b;text-align:center;padding:6px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">🔒 Đã kết thúc lượt làm bài</div>'
+            : '<button type="button" class="sp-btn sp-btn-success" id="spSideBtnNew" style="width:100%;padding:9px;font-size:13.5px;">🔄 Làm đề tương tự mới</button>')
           : '<button type="button" class="sp-btn sp-btn-primary" id="spSideBtnSub" style="width:100%;padding:9px;font-size:13.5px;">✅ Nộp bài</button>'}
       </div>
     `;
@@ -962,6 +1049,33 @@ window.ExamApp = window.ExamApp || {};
         ta.addEventListener('input', () => {
           userAnswers.essay[Number(ta.getAttribute('data-essay-idx'))] = ta.value;
           updateExamChrome();
+        });
+      });
+      stage.querySelectorAll('audio[data-audio-key]').forEach(aud => {
+        aud.addEventListener('play', () => {
+          const aKey = aud.getAttribute('data-audio-key');
+          const aMax = Math.max(0, Number(aud.getAttribute('data-audio-max')) || 0);
+          if (!aKey || aMax <= 0) return;
+          if (aud._countedCurrentRun) return;
+          const used = Number(audioPlaysByKey[aKey]) || 0;
+          if (used >= aMax) {
+            aud.pause();
+            showToast(`Em đã nghe hết ${aMax} lượt cho phép!`, 'warn');
+            renderStage();
+            return;
+          }
+          aud._countedCurrentRun = true;
+          audioPlaysByKey[aKey] = used + 1;
+          const ctr = stage.querySelector(`[data-audio-counter="${aKey}"]`);
+          if (ctr) ctr.textContent = `Đã nghe ${audioPlaysByKey[aKey]}/${aMax} lượt`;
+        });
+        aud.addEventListener('ended', () => {
+          aud._countedCurrentRun = false;
+          const aKey = aud.getAttribute('data-audio-key');
+          const aMax = Math.max(0, Number(aud.getAttribute('data-audio-max')) || 0);
+          if (aKey && aMax > 0 && (Number(audioPlaysByKey[aKey]) || 0) >= aMax) {
+            renderStage();
+          }
         });
       });
     }
@@ -1208,7 +1322,7 @@ window.ExamApp = window.ExamApp || {};
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="sp-btn" id="spBtnJumpDetail" style="background:#fff;color:#0b2239;padding:8px 13px;font-size:13px;">📖 Xem đáp án chi tiết từng câu</button>
         ${wrongCount > 0 ? `<button type="button" class="sp-btn" id="spBtnNextWrong" style="background:#fee2e2;color:#991b1b;padding:8px 13px;font-size:13px;">❌ Xem câu sai (${wrongCount})</button>` : ''}
-        <button type="button" class="sp-btn" id="spBtnNewFromBanner" style="background:#facc15;color:#0f172a;padding:8px 13px;font-size:13px;">🔄 Làm đề tương tự mới</button>
+        ${!getRoomRestrictionState().blocked ? `<button type="button" class="sp-btn" id="spBtnNewFromBanner" style="background:#facc15;color:#0f172a;padding:8px 13px;font-size:13px;">🔄 Làm đề tương tự mới</button>` : ''}
       </div>
     `;
     const btnDet = banner.querySelector('#spBtnJumpDetail');
@@ -1278,17 +1392,22 @@ window.ExamApp = window.ExamApp || {};
     let score = 0;
     let maxAuto = 0;
     let rightMcq = 0, rightShort = 0, tfFull = 0;
+    const seenQIds = [];
+    const wrongQIds = [];
 
     currentAttempt.mcq.forEach((q, idx) => {
       maxAuto += pts.mcq;
+      if (q && q.id) seenQIds.push(String(q.id));
       const sel = String(userAnswers.mcq[idx] || '').trim().toUpperCase();
       const ans = String(q.answer || '').trim().toUpperCase();
       if (sel && sel === ans) { score += pts.mcq; rightMcq++; }
+      else if (q && q.id) wrongQIds.push(String(q.id));
     });
 
     const tfScale = roomData.tfScoringMode === 'per_item' ? [0, 0.25, 0.5, 0.75, 1.0] : [0, 0.1, 0.25, 0.5, 1.0];
     currentAttempt.tf.forEach((q, idx) => {
       maxAuto += pts.tf;
+      if (q && q.id) seenQIds.push(String(q.id));
       const cur = userAnswers.tf[idx] || {};
       let cnt = 0;
       (q.tfItems || []).forEach((it, si) => {
@@ -1296,11 +1415,14 @@ window.ExamApp = window.ExamApp || {};
       });
       score += pts.tf * (tfScale[cnt] || 0);
       if (cnt === 4) tfFull++;
+      else if (q && q.id) wrongQIds.push(String(q.id));
     });
 
     currentAttempt.short.forEach((q, idx) => {
       maxAuto += pts.short;
+      if (q && q.id) seenQIds.push(String(q.id));
       if (isShortAnswerMatch(userAnswers.short[idx] || '', q.answer)) { score += pts.short; rightShort++; }
+      else if (q && q.id) wrongQIds.push(String(q.id));
     });
 
     const rec = {
@@ -1315,15 +1437,19 @@ window.ExamApp = window.ExamApp || {};
       totalTf: currentAttempt.tf.length,
       rightShort,
       totalShort: currentAttempt.short.length,
-      examCode: currentExamCode
+      examCode: currentExamCode,
+      wrongQIds,
+      seenQIds
     };
     lastSubmitRec = rec;
 
     const btnSubTop = rootEl.querySelector('#spBtnSubmitTop');
     const btnNewTop = rootEl.querySelector('#spBtnNewTop');
     const modal = rootEl.querySelector('#spGridModal');
+    const nextRs = getRoomRestrictionState();
+    const canRetry = !nextRs.isExpired && !(nextRs.maxAttempts > 0 && (myAttempts.length + 1) >= nextRs.maxAttempts);
     if (btnSubTop) btnSubTop.style.display = 'none';
-    if (btnNewTop) btnNewTop.style.display = 'inline-flex';
+    if (btnNewTop) btnNewTop.style.display = canRetry ? 'inline-flex' : 'none';
     if (modal) modal.style.display = 'none';
 
     renderStage();
@@ -1352,6 +1478,15 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function startNewAttempt(resumeDraft) {
+    if (!resumeDraft) {
+      const checkRs = getRoomRestrictionState();
+      if (checkRs.blocked) {
+        showToast(checkRs.reason, 'warn');
+        renderStartGate();
+        return;
+      }
+    }
+    audioPlaysByKey = {};
     if (resumeDraft && resumeDraft.attempt) {
       currentAttempt = resumeDraft.attempt;
       flatList = buildFlatList(currentAttempt, roomData.payload);

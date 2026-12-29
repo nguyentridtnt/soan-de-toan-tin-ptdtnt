@@ -250,6 +250,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p class="card-subtitle">Môn ${ExamApp.Presets.getSubjectName(m.subject)} – Lớp ${m.grade} (${ExamApp.Presets.getSubjectBookName(m.subject)}) | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> để tính tỉ lệ <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong> và xuất Word chuẩn CV 7991.</p>
           </div>
           <div class="btn-group">
+            ${(() => {
+              const u = (ExamApp.Store && ExamApp.Store.getUndoState) ? ExamApp.Store.getUndoState(profile.id) : { canUndo: false, canRedo: false, undoCount: 0, lastLabel: '' };
+              return `
+                <button type="button" class="btn btn-outline btn-sm" id="btnMatrixUndo" ${u.canUndo ? '' : 'disabled'} title="${u.canUndo ? esc('Hoàn tác: ' + u.lastLabel) : 'Chưa có thao tác để hoàn tác'}">↩ Hoàn tác${u.undoCount ? ` (${u.undoCount})` : ''}</button>
+                ${u.canRedo ? '<button type="button" class="btn btn-outline btn-sm" id="btnMatrixRedo" title="Làm lại thao tác vừa hoàn tác">↪</button>' : ''}
+              `;
+            })()}
             <button class="btn btn-soft btn-sm" id="btnMatrixImport">📥 Nhập Đề (.pdf/.docx/.tex)</button>
             <button class="btn btn-primary btn-sm" id="btnPickUnits">+ Chọn chủ đề/đơn vị</button>
             <button class="btn btn-success btn-sm" id="btnExportMatrixQuick">Xuất Word Ma trận</button>
@@ -357,6 +364,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>
     `;
 
+    const btnUndo = container.querySelector('#btnMatrixUndo');
+    if (btnUndo) {
+      btnUndo.addEventListener('click', () => {
+        const res = ExamApp.Store.undoProfileChange(profile);
+        if (res) {
+          ExamApp.App.showToast(`↩ Đã hoàn tác: ${res.label}`, 'info');
+          ExamApp.App.refreshHeader();
+          render(container);
+        }
+      });
+    }
+    const btnRedo = container.querySelector('#btnMatrixRedo');
+    if (btnRedo) {
+      btnRedo.addEventListener('click', () => {
+        const res = ExamApp.Store.redoProfileChange(profile);
+        if (res) {
+          ExamApp.App.showToast(`↪ Đã làm lại: ${res.label}`, 'info');
+          ExamApp.App.refreshHeader();
+          render(container);
+        }
+      });
+    }
+
     container.querySelector('#btnMatrixImport').addEventListener('click', async () => {
       try {
         if (ExamApp.LazyLoader) await ExamApp.LazyLoader.ensureGroup('importer');
@@ -365,9 +395,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ExamApp.App.showToast('Không tải được mô-đun Nhập đề: ' + (err && err.message ? err.message : err), 'error');
       }
     });
-    container.querySelector('#btnPickUnits').addEventListener('click', () => openAddUnitsModal(profile, () => render(container)));
+    container.querySelector('#btnPickUnits').addEventListener('click', () => {
+      ExamApp.Store.pushProfileSnapshot(profile, 'Chọn chủ đề/đơn vị Ma trận');
+      openAddUnitsModal(profile, () => render(container));
+    });
 
     container.querySelector('#btnAutoDistribute').addEventListener('click', () => {
+      ExamApp.Store.pushProfileSnapshot(profile, 'Phân bổ tự động Ma trận');
       openAutoDistributeModal(profile, () => {
         ExamApp.App.refreshHeader();
         render(container);
@@ -388,6 +422,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelectorAll('.cell-input').forEach(inp => {
       inp.addEventListener('change', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, 'Chỉnh số câu trên Ma trận');
         const r = Number(inp.getAttribute('data-row'));
         const t = inp.getAttribute('data-type');
         const l = inp.getAttribute('data-level');
@@ -405,6 +440,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelectorAll('.essay-pt-input').forEach(inp => {
       inp.addEventListener('change', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, 'Chỉnh điểm Tự luận trên Ma trận');
         const r = Number(inp.getAttribute('data-row'));
         profile.matrixRows[r].essayPoints = Math.max(0, parseFloat(inp.value) || 0);
         ExamApp.Store.save();
@@ -423,6 +459,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelectorAll('.btn-del-row').forEach(btn => {
       btn.addEventListener('click', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, 'Xóa dòng bài học khỏi Ma trận');
         const r = Number(btn.getAttribute('data-row'));
         profile.matrixRows.splice(r, 1);
         ExamApp.Store.save();
