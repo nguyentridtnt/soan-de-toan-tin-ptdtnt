@@ -622,6 +622,36 @@ window.ExamApp = window.ExamApp || {};
   }
 
   // Trộn nhiều mã đề chuẩn 4 phần CV 7991 (hỗ trợ trộn riêng Đề chính thức hoặc Đề dự phòng)
+  function hasPositionalMcqOption(opts) {
+    return (opts || []).some(txt =>
+      /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D])\b/i.test(String(txt || ''))
+    );
+  }
+
+  function syncMcqSolutionLetter(solution, oldLetter, newLetter) {
+    const s = String(solution || '');
+    const oldL = String(oldLetter || '').trim().toUpperCase();
+    const newL = String(newLetter || '').trim().toUpperCase();
+    if (!s || !oldL || !newL || oldL === newL) return s;
+    return s.replace(
+      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
+      (full, pfx, label, ltr) => (ltr.toUpperCase() === oldL ? `${pfx}${label}${newL}` : full)
+    );
+  }
+
+  function remapTfSolutionLetters(solution, oldToNewMap) {
+    const s = String(solution || '');
+    if (!s || !oldToNewMap) return s;
+    const changed = Object.keys(oldToNewMap).some(k => oldToNewMap[k] && oldToNewMap[k] !== k);
+    if (!changed) return s;
+    return s.replace(/(^|[\n\r.;:\s(\[])([a-d])(\))/gi, (full, pfx, ltr, cl) => {
+      const mapped = oldToNewMap[ltr.toLowerCase()];
+      if (!mapped) return full;
+      const out = ltr === ltr.toUpperCase() ? mapped.toUpperCase() : mapped;
+      return `${pfx}${out}${cl}`;
+    });
+  }
+
   function generateVariants(profile, bank, opts) {
     const setKey = normalizeExamSet(opts && opts.examSet);
     const options = Object.assign({
@@ -647,20 +677,20 @@ window.ExamApp = window.ExamApp || {};
       if (options.shuffleMcqOrder) mcqList = shuffleArray(mcqList);
       if (options.shuffleMcqOptions) {
         mcqList = mcqList.map(q => {
-          const opts = q.options || [];
+          const optsArr = q.options || [];
           // Giữ nguyên thứ tự A–D nếu câu có phương án phụ thuộc vị trí chữ cái (Cả A và B, Tất cả đều đúng...)
-          const hasPositionalOption = opts.some(txt =>
-            /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D])\b/i.test(String(txt || ''))
-          );
-          if (hasPositionalOption) return q;
+          if (hasPositionalMcqOption(optsArr)) return q;
 
           const letters = ['A', 'B', 'C', 'D'];
-          const correctIdx = Math.max(0, letters.indexOf(String(q.answer || 'A').trim().toUpperCase()));
-          const tagged = opts.map((txt, idx) => ({ txt, isCorrect: idx === correctIdx }));
+          const oldAns = String(q.answer || 'A').trim().toUpperCase();
+          const correctIdx = Math.max(0, letters.indexOf(oldAns));
+          const tagged = optsArr.map((txt, idx) => ({ txt, isCorrect: idx === correctIdx }));
           const mixed = shuffleArray(tagged);
           const newCorrectIdx = mixed.findIndex(item => item.isCorrect);
+          const newAns = letters[newCorrectIdx >= 0 ? newCorrectIdx : 0];
           q.options = mixed.map(item => item.txt);
-          q.answer = letters[newCorrectIdx >= 0 ? newCorrectIdx : 0];
+          q.answer = newAns;
+          if (q.solution) q.solution = syncMcqSolutionLetter(q.solution, oldAns, newAns);
           return q;
         });
       }
@@ -670,7 +700,17 @@ window.ExamApp = window.ExamApp || {};
       if (options.shuffleTfOrder) tfList = shuffleArray(tfList);
       if (options.shuffleTfStatements) {
         tfList = tfList.map(q => {
-          if (Array.isArray(q.tfItems)) q.tfItems = shuffleArray(q.tfItems);
+          if (Array.isArray(q.tfItems)) {
+            const subLetters = ['a', 'b', 'c', 'd'];
+            const tagged = q.tfItems.map((it, idx) => ({ it, oldL: subLetters[idx] || '' }));
+            const mixed = shuffleArray(tagged);
+            const map = {};
+            mixed.forEach((entry, newIdx) => {
+              if (entry.oldL && subLetters[newIdx]) map[entry.oldL] = subLetters[newIdx];
+            });
+            q.tfItems = mixed.map(entry => entry.it);
+            if (q.solution) q.solution = remapTfSolutionLetters(q.solution, map);
+          }
           return q;
         });
       }
@@ -694,6 +734,13 @@ window.ExamApp = window.ExamApp || {};
     });
 
     setVariantsArr(profile, setKey, variants);
+    if (setKey === 'backup') {
+      profile._backupVariantsStale = false;
+      profile._backupVariantsStaleReason = '';
+    } else {
+      profile._variantsStale = false;
+      profile._variantsStaleReason = '';
+    }
     ExamApp.Store.save();
     return variants;
   }
@@ -713,6 +760,9 @@ window.ExamApp = window.ExamApp || {};
     autoPickBothSets,
     syncAssignedWithMatrix,
     resolveOriginalExamData,
+    hasPositionalMcqOption,
+    syncMcqSolutionLetter,
+    remapTfSolutionLetters,
     generateVariants
   };
 })();

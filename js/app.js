@@ -917,6 +917,15 @@ window.ExamApp = window.ExamApp || {};
     renderAll();
     renderAuthGate();
 
+    if (ExamApp.Store && typeof ExamApp.Store.hydrateFromIndexedDB === 'function') {
+      ExamApp.Store.hydrateFromIndexedDB().then((res) => {
+        if (res && res.hydrated) {
+          refreshProfileSelect();
+          renderAll();
+        }
+      }).catch(() => {});
+    }
+
     if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
       ExamApp.CloudBank.init().catch(() => {});
     }
@@ -926,6 +935,9 @@ window.ExamApp = window.ExamApp || {};
       try {
         if (ExamApp.Store && typeof ExamApp.Store.save === 'function') {
           ExamApp.Store.save();
+        }
+        if (ExamApp.Store && typeof ExamApp.Store.writeStateToIdbNow === 'function') {
+          ExamApp.Store.writeStateToIdbNow();
         }
       } catch (e) {}
     };

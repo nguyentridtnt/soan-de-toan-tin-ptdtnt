@@ -39,6 +39,90 @@ window.ExamApp = window.ExamApp || {};
     return String(s || '').trim().replace(/,/g, '.').replace(/\s+/g, '').toLowerCase();
   }
 
+  function parseMathNum(s) {
+    const clean = String(s || '').trim().replace(/,/g, '.').replace(/\s+/g, '').replace(/−/g, '-');
+    if (!clean) return null;
+    if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(clean)) {
+      const v = Number(clean);
+      return Number.isFinite(v) ? v : null;
+    }
+    const fm = clean.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\/([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/);
+    if (fm) {
+      const num = Number(fm[1]);
+      const den = Number(fm[2]);
+      if (Number.isFinite(num) && Number.isFinite(den) && den !== 0) return num / den;
+    }
+    return null;
+  }
+
+  function isShortAnswerMatch(userRaw, keyRaw) {
+    const uNorm = normNum(userRaw);
+    if (!uNorm) return false;
+    const keys = String(keyRaw || '').split(/[;|]/).map(k => k.trim()).filter(Boolean);
+    if (keys.length === 0) return false;
+    const uNum = parseMathNum(userRaw);
+    return keys.some(k => {
+      if (uNorm === normNum(k)) return true;
+      if (uNum !== null) {
+        const kNum = parseMathNum(k);
+        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-6) return true;
+      }
+      return false;
+    });
+  }
+
+  function getDraftStorageKey() {
+    const uid = (ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().user && ExamApp.CloudBank.getStatus().user.uid) || 'anon';
+    return `examapp_sp_draft_${activeRoomId || 'room'}_${uid}`;
+  }
+
+  function saveDraft() {
+    if (submitted || !currentAttempt || !activeRoomId) return;
+    try {
+      localStorage.setItem(getDraftStorageKey(), JSON.stringify({
+        savedAt: Date.now(),
+        student: currentStudent,
+        examCode: currentExamCode,
+        currentIdx,
+        secLeft,
+        attempt: currentAttempt,
+        userAnswers
+      }));
+    } catch (e) {}
+  }
+
+  function loadDraft() {
+    if (!activeRoomId) return null;
+    try {
+      const raw = localStorage.getItem(getDraftStorageKey());
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || !d.attempt || !d.savedAt || (Date.now() - d.savedAt) > 6 * 3600 * 1000) return null;
+      const total = (d.attempt.mcq || []).length + (d.attempt.tf || []).length + (d.attempt.short || []).length + (d.attempt.essay || []).length;
+      return total > 0 ? d : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearDraft() {
+    try { localStorage.removeItem(getDraftStorageKey()); } catch (e) {}
+  }
+
+  function getPartRomans(attemptObj) {
+    const att = attemptObj || currentAttempt || { mcq: [], tf: [], short: [], essay: [] };
+    if (ExamApp.Presets && typeof ExamApp.Presets.getActivePartRomans === 'function') {
+      return ExamApp.Presets.getActivePartRomans(att);
+    }
+    const romans = ['I', 'II', 'III', 'IV'];
+    const map = {};
+    let idx = 0;
+    ['mcq', 'tf', 'short', 'essay'].forEach(k => {
+      if (Array.isArray(att[k]) && att[k].length > 0) map[k] = romans[idx++] || 'IV';
+    });
+    return map;
+  }
+
   function renderMath(str) {
     if (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.renderRichContent === 'function') {
       return ExamApp.MathRenderer.renderRichContent(String(str || ''));
@@ -55,13 +139,33 @@ window.ExamApp = window.ExamApp || {};
     return a;
   }
 
+  function syncSolutionLetterLocal(solution, oldL, newL) {
+    if (ExamApp.Mixer && typeof ExamApp.Mixer.syncMcqSolutionLetter === 'function') {
+      return ExamApp.Mixer.syncMcqSolutionLetter(solution, oldL, newL);
+    }
+    const s = String(solution || '');
+    if (!s || !oldL || !newL || oldL === newL) return s;
+    return s.replace(
+      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
+      (full, pfx, label, ltr) => (ltr.toUpperCase() === oldL ? `${pfx}${label}${newL}` : full)
+    );
+  }
+
   function shuffleMcqOptions(q) {
+    const optsArr = q.options || [];
+    const hasPos = (ExamApp.Mixer && typeof ExamApp.Mixer.hasPositionalMcqOption === 'function')
+      ? ExamApp.Mixer.hasPositionalMcqOption(optsArr)
+      : optsArr.some(txt => /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D])\b/i.test(String(txt || '')));
+    if (hasPos) return Object.assign({}, q);
+
     const letters = ['A', 'B', 'C', 'D'];
-    const ansIdx = Math.max(0, letters.indexOf(String(q.answer || 'A').trim().toUpperCase()));
-    const pairs = letters.map((L, i) => ({ text: (q.options || [])[i] || '', isCorrect: i === ansIdx }));
+    const oldAns = String(q.answer || 'A').trim().toUpperCase();
+    const ansIdx = Math.max(0, letters.indexOf(oldAns));
+    const pairs = letters.map((L, i) => ({ text: optsArr[i] || '', isCorrect: i === ansIdx }));
     const mixed = shuffleArr(pairs);
     const newAns = letters[mixed.findIndex(p => p.isCorrect)] || 'A';
-    return Object.assign({}, q, { options: mixed.map(p => p.text), answer: newAns });
+    const nextSol = q.solution ? syncSolutionLetterLocal(q.solution, oldAns, newAns) : q.solution;
+    return Object.assign({}, q, { options: mixed.map(p => p.text), answer: newAns, solution: nextSol });
   }
 
   function drawMatrixAttempt(payload) {
@@ -258,11 +362,12 @@ window.ExamApp = window.ExamApp || {};
 
   function buildFlatList(attempt, payload) {
     const pts = (payload && payload.pointsPerQ) || { mcq: 0.25, tf: 1.0, short: 0.5, essay: 1.0 };
+    const rom = getPartRomans(attempt);
     const list = [];
-    (attempt.mcq || []).forEach((q, i) => list.push({ idx: list.length, type: 'mcq', subIdx: i, partLabel: 'PHẦN I · Trắc nghiệm 4 chọn 1', qNumLabel: `Câu ${i + 1}`, pts: pts.mcq, q }));
-    (attempt.tf || []).forEach((q, i) => list.push({ idx: list.length, type: 'tf', subIdx: i, partLabel: 'PHẦN II · Trắc nghiệm Đúng – Sai', qNumLabel: `Câu ${i + 1}`, pts: pts.tf, q }));
-    (attempt.short || []).forEach((q, i) => list.push({ idx: list.length, type: 'short', subIdx: i, partLabel: 'PHẦN III · Trả lời ngắn', qNumLabel: `Câu ${i + 1}`, pts: pts.short, q }));
-    (attempt.essay || []).forEach((q, i) => list.push({ idx: list.length, type: 'essay', subIdx: i, partLabel: 'PHẦN IV · Tự luận', qNumLabel: `Câu ${i + 1}`, pts: pts.essay, q }));
+    (attempt.mcq || []).forEach((q, i) => list.push({ idx: list.length, type: 'mcq', subIdx: i, partLabel: `PHẦN ${rom.mcq || 'I'} · Trắc nghiệm 4 chọn 1`, qNumLabel: `Câu ${i + 1}`, pts: pts.mcq, q }));
+    (attempt.tf || []).forEach((q, i) => list.push({ idx: list.length, type: 'tf', subIdx: i, partLabel: `PHẦN ${rom.tf || 'II'} · Trắc nghiệm Đúng – Sai`, qNumLabel: `Câu ${i + 1}`, pts: pts.tf, q }));
+    (attempt.short || []).forEach((q, i) => list.push({ idx: list.length, type: 'short', subIdx: i, partLabel: `PHẦN ${rom.short || 'III'} · Trả lời ngắn`, qNumLabel: `Câu ${i + 1}`, pts: pts.short, q }));
+    (attempt.essay || []).forEach((q, i) => list.push({ idx: list.length, type: 'essay', subIdx: i, partLabel: `PHẦN ${rom.essay || 'IV'} · Tự luận`, qNumLabel: `Câu ${i + 1}`, pts: pts.essay, q }));
     return list;
   }
 
@@ -288,8 +393,7 @@ window.ExamApp = window.ExamApp || {};
       return items.length > 0 && items.every((it, si) => a[si] === String(Boolean(it.correct)));
     }
     if (item.type === 'short') {
-      const val = userAnswers.short[item.subIdx] || '';
-      return normNum(val) !== '' && normNum(val) === normNum(item.q.answer);
+      return isShortAnswerMatch(userAnswers.short[item.subIdx] || '', item.q.answer);
     }
     return null;
   }
@@ -343,7 +447,7 @@ window.ExamApp = window.ExamApp || {};
     }
     if (item.type === 'short') {
       const raw = String(userAnswers.short[item.subIdx] || '').trim();
-      const ok = normNum(raw) !== '' && normNum(raw) === normNum(q.answer);
+      const ok = isShortAnswerMatch(raw, q.answer);
       return {
         earned: ok ? max : 0,
         max,
@@ -434,6 +538,17 @@ window.ExamApp = window.ExamApp || {};
 
     const bestScore = myAttempts.length > 0 ? Math.max(...myAttempts.map(a => Number(a.score) || 0)) : null;
     const topics = Array.isArray(payload.topics) ? payload.topics : [];
+    const savedDraft = loadDraft();
+    let draftDoneCnt = 0, draftTotalCnt = 0;
+    if (savedDraft && savedDraft.attempt) {
+      const da = savedDraft.attempt;
+      const du = savedDraft.userAnswers || { mcq: {}, tf: {}, short: {}, essay: {} };
+      draftTotalCnt = (da.mcq || []).length + (da.tf || []).length + (da.short || []).length + (da.essay || []).length;
+      draftDoneCnt = Object.keys(du.mcq || {}).filter(k => du.mcq[k]).length
+        + Object.keys(du.tf || {}).filter(k => du.tf[k] && Object.values(du.tf[k]).some(v => v === 'true' || v === 'false')).length
+        + Object.keys(du.short || {}).filter(k => String(du.short[k] || '').trim() !== '').length
+        + Object.keys(du.essay || {}).filter(k => String(du.essay[k] || '').trim() !== '').length;
+    }
 
     rootEl.innerHTML = `
       <div class="sp-gate" id="spStartGate">
@@ -449,6 +564,14 @@ window.ExamApp = window.ExamApp || {};
           ${myAttempts.length > 0 ? `
           <div style="padding:8px 11px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;font-size:12.5px;color:#166534;margin-bottom:12px;">
             ✅ Bạn đã luyện <strong>${myAttempts.length} lần</strong> · Điểm cao nhất: <strong>${bestScore.toFixed(2).replace('.', ',')}</strong>
+          </div>` : ''}
+          ${savedDraft ? `
+          <div style="padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:11px;font-size:12.5px;color:#1e3a8a;margin-bottom:12px;">
+            <div style="font-weight:700;margin-bottom:6px;">♻️ Có bài làm đang dở (đã trả lời ${draftDoneCnt}/${draftTotalCnt} câu)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="sp-btn sp-btn-primary" id="spBtnResumeDraft" style="flex:1;padding:8px 12px;font-size:13px;">▶️ Tiếp tục bài đang làm</button>
+              <button type="button" class="sp-btn sp-btn-outline" id="spBtnDiscardDraft" style="padding:8px 11px;font-size:12.5px;">Bỏ nháp</button>
+            </div>
           </div>` : ''}
           <div style="margin-bottom:10px;">
             <label for="spStuName" style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px;">Họ và tên học sinh *</label>
@@ -487,6 +610,29 @@ window.ExamApp = window.ExamApp || {};
       </div>
     `;
 
+    const btnResume = rootEl.querySelector('#spBtnResumeDraft');
+    if (btnResume && savedDraft) {
+      btnResume.addEventListener('click', () => {
+        const name = (rootEl.querySelector('#spStuName').value || (savedDraft.student && savedDraft.student.name) || '').trim();
+        const cls = normCls(rootEl.querySelector('#spStuClass').value || (savedDraft.student && savedDraft.student.className) || '');
+        if (!name || cls === 'CHƯA RÕ') {
+          const errEl = rootEl.querySelector('#spGateErr');
+          errEl.textContent = 'Vui lòng nhập đầy đủ Họ và tên và Lớp trước khi tiếp tục!';
+          errEl.style.display = 'block';
+          return;
+        }
+        currentStudent = { name, className: cls };
+        startNewAttempt(savedDraft);
+      });
+    }
+    const btnDiscard = rootEl.querySelector('#spBtnDiscardDraft');
+    if (btnDiscard) {
+      btnDiscard.addEventListener('click', () => {
+        clearDraft();
+        renderStartGate();
+      });
+    }
+
     rootEl.querySelector('#spBtnStart').addEventListener('click', () => {
       const name = (rootEl.querySelector('#spStuName').value || '').trim();
       const cls = normCls(rootEl.querySelector('#spStuClass').value);
@@ -499,6 +645,7 @@ window.ExamApp = window.ExamApp || {};
       errEl.style.display = 'none';
       currentStudent = { name, className: cls };
       try { localStorage.setItem('examapp_sp_profile', JSON.stringify(currentStudent)); } catch (e) {}
+      clearDraft();
       startNewAttempt();
     });
 
@@ -621,11 +768,12 @@ window.ExamApp = window.ExamApp || {};
     const side = rootEl.querySelector('#spSideNav');
     if (!side) return;
     const done = countAnswered();
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
-      { key: 'tf', title: 'Phần II – Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: `Phần ${rom.mcq || 'I'} – Trắc nghiệm NLC` },
+      { key: 'tf', title: `Phần ${rom.tf || 'II'} – Đúng / Sai` },
+      { key: 'short', title: `Phần ${rom.short || 'III'} – Trả lời ngắn` },
+      { key: 'essay', title: `Phần ${rom.essay || 'IV'} – Tự luận` }
     ];
     let hasPart = false;
     let partsHtml = '';
@@ -688,9 +836,9 @@ window.ExamApp = window.ExamApp || {};
       btn.addEventListener('click', () => goToQuestion(Number(btn.getAttribute('data-side-jump'))));
     });
     const bSub = side.querySelector('#spSideBtnSub');
-    if (bSub) bSub.addEventListener('click', gradeExam);
+    if (bSub) bSub.addEventListener('click', () => requestGradeExam());
     const bNew = side.querySelector('#spSideBtnNew');
-    if (bNew) bNew.addEventListener('click', startNewAttempt);
+    if (bNew) bNew.addEventListener('click', () => startNewAttempt());
   }
 
   function updateExamChrome() {
@@ -723,6 +871,7 @@ window.ExamApp = window.ExamApp || {};
       }
     }
     renderSideNav();
+    saveDraft();
   }
 
   function renderStage() {
@@ -804,11 +953,12 @@ window.ExamApp = window.ExamApp || {};
     if (btnMode) btnMode.textContent = viewAllMode ? '🎯 Xem từng câu (1 câu/màn hình)' : '👁️ Xem tất cả câu';
     if (btnSub) btnSub.style.display = submitted ? 'none' : 'inline-flex';
 
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
-      { key: 'tf', title: 'Phần II – Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: `Phần ${rom.mcq || 'I'} – Trắc nghiệm NLC` },
+      { key: 'tf', title: `Phần ${rom.tf || 'II'} – Đúng / Sai` },
+      { key: 'short', title: `Phần ${rom.short || 'III'} – Trả lời ngắn` },
+      { key: 'essay', title: `Phần ${rom.essay || 'IV'} – Tự luận` }
     ];
     let html = '';
     groups.forEach(g => {
@@ -871,11 +1021,12 @@ window.ExamApp = window.ExamApp || {};
       return true;
     });
 
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm nhiều lựa chọn' },
-      { key: 'tf', title: 'Phần II – Trắc nghiệm Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: `Phần ${rom.mcq || 'I'} – Trắc nghiệm nhiều lựa chọn` },
+      { key: 'tf', title: `Phần ${rom.tf || 'II'} – Trắc nghiệm Đúng / Sai` },
+      { key: 'short', title: `Phần ${rom.short || 'III'} – Trả lời ngắn` },
+      { key: 'essay', title: `Phần ${rom.essay || 'IV'} – Tự luận` }
     ];
 
     let rowsHtml = '';
@@ -927,7 +1078,7 @@ window.ExamApp = window.ExamApp || {};
                 <span><strong>Bài làm của em:</strong> ${esc(ev.userText)}</span>
                 <span><strong>Đáp án đúng:</strong> ${ansRich}</span>
               </div>
-              <details class="sp-dr-det"${ev.status !== 'ok' ? '' : ''}>
+              <details class="sp-dr-det">
                 <summary>📖 Xem đề &amp; lời giải chi tiết ${esc(item.qNumLabel)}</summary>
                 <div class="sp-dr-det-body">${detailInner}</div>
               </details>
@@ -982,13 +1133,15 @@ window.ExamApp = window.ExamApp || {};
         ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#bbf7d0;color:#14532d;font-size:12px;font-weight:700;">☁️ Đã tự động thống kê gửi về giáo viên giao bài ✓</span>'
         : '<button type="button" id="spBtnRetrySync" style="padding:4px 10px;border-radius:999px;border:none;background:#fde047;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">⚠️ Chưa đồng bộ — Bấm gửi lại</button>');
 
+    const rom = getPartRomans();
     const partDefs = [
-      { key: 'mcq', label: 'Phần I (NLC)' },
-      { key: 'tf', label: 'Phần II (Đ/S)' },
-      { key: 'short', label: 'Phần III (TLN)' },
-      { key: 'essay', label: 'Phần IV (Tự luận)' }
+      { key: 'mcq', label: `Phần ${rom.mcq || 'I'} (NLC)` },
+      { key: 'tf', label: `Phần ${rom.tf || 'II'} (Đ/S)` },
+      { key: 'short', label: `Phần ${rom.short || 'III'} (TLN)` },
+      { key: 'essay', label: `Phần ${rom.essay || 'IV'} (Tự luận)` }
     ];
     let wrongCount = 0;
+    let essayTotalPts = 0;
     const partChipsHtml = partDefs.map(pd => {
       const items = flatList.filter(it => it.type === pd.key);
       if (items.length === 0) return '';
@@ -997,8 +1150,8 @@ window.ExamApp = window.ExamApp || {};
       const partN = evs.filter(e => e.status === 'part').length;
       wrongCount += evs.filter(e => e.status === 'bad' || e.status === 'part').length;
       if (pd.key === 'essay') {
-        const totMax = items.reduce((s, it) => s + (Number(it.pts) || 0), 0);
-        return `<div class="sp-ps-chip">${pd.label}<strong>${items.length} câu (${fmtPt(totMax)}đ)</strong><span>Tự đối chiếu lời giải</span></div>`;
+        essayTotalPts = items.reduce((s, it) => s + (Number(it.pts) || 0), 0);
+        return `<div class="sp-ps-chip">${pd.label}<strong>${items.length} câu (${fmtPt(essayTotalPts)}đ)</strong><span>Tự đối chiếu lời giải</span></div>`;
       }
       const sumEarned = evs.reduce((s, e) => s + (Number(e.earned) || 0), 0);
       const sumMax = evs.reduce((s, e) => s + (Number(e.max) || 0), 0);
@@ -1016,6 +1169,7 @@ window.ExamApp = window.ExamApp || {};
       </div>
       <div style="font-size:13px;opacity:0.95;">
         <strong>${esc(rec.name)}</strong> · Lớp <strong>${esc(rec.className)}</strong> · Đã làm <strong>${myAttempts.length} lần</strong> · Cao nhất: <strong>${best.toFixed(2).replace('.', ',')}</strong>
+        ${essayTotalPts > 0 ? `<div style="margin-top:4px;font-size:12px;color:#fef08a;">ℹ️ Thang chấm tự động: ${rec.maxScore.toFixed(2).replace('.', ',')}đ phần Trắc nghiệm (chưa gồm ${fmtPt(essayTotalPts)}đ Tự luận tự đối chiếu).</div>` : ''}
       </div>
       ${partChipsHtml ? `<div class="sp-part-scores">${partChipsHtml}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -1036,7 +1190,7 @@ window.ExamApp = window.ExamApp || {};
     const btnWrong = banner.querySelector('#spBtnNextWrong');
     if (btnWrong) btnWrong.addEventListener('click', jumpToNextWrong);
     const btnNew = banner.querySelector('#spBtnNewFromBanner');
-    if (btnNew) btnNew.addEventListener('click', startNewAttempt);
+    if (btnNew) btnNew.addEventListener('click', () => startNewAttempt());
     const btnRetry = banner.querySelector('#spBtnRetrySync');
     if (btnRetry) btnRetry.addEventListener('click', () => syncAttemptToCloud(lastSubmitRec));
   }
@@ -1059,6 +1213,21 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  function requestGradeExam() {
+    if (submitted || !currentAttempt) return;
+    const unanswered = flatList.length - countAnswered();
+    const cModal = rootEl.querySelector('#spConfirmModal');
+    const cMsg = rootEl.querySelector('#spConfirmMsg');
+    if (unanswered > 0 && cModal && cMsg) {
+      const gm = rootEl.querySelector('#spGridModal');
+      if (gm) gm.style.display = 'none';
+      cMsg.innerHTML = `Em mới trả lời <strong>${countAnswered()}/${flatList.length}</strong> câu (còn <strong>${unanswered} câu</strong> chưa làm).<br>Em có chắc chắn muốn nộp bài ngay không?`;
+      cModal.style.display = 'flex';
+      return;
+    }
+    gradeExam();
+  }
+
   function gradeExam() {
     if (submitted || !currentAttempt) return;
     submitted = true;
@@ -1066,7 +1235,10 @@ window.ExamApp = window.ExamApp || {};
     currentIdx = 0;
     detailFilter = 'all';
     detailExpanded = true;
+    clearDraft();
     if (timerId) clearInterval(timerId);
+    const cModal = rootEl.querySelector('#spConfirmModal');
+    if (cModal) cModal.style.display = 'none';
 
     const payload = roomData.payload;
     const pts = payload.pointsPerQ || { mcq: 0.25, tf: 1.0, short: 0.5, essay: 1.0 };
@@ -1095,8 +1267,7 @@ window.ExamApp = window.ExamApp || {};
 
     currentAttempt.short.forEach((q, idx) => {
       maxAuto += pts.short;
-      const val = userAnswers.short[idx] || '';
-      if (normNum(val) !== '' && normNum(val) === normNum(q.answer)) { score += pts.short; rightShort++; }
+      if (isShortAnswerMatch(userAnswers.short[idx] || '', q.answer)) { score += pts.short; rightShort++; }
     });
 
     const rec = {
@@ -1143,28 +1314,42 @@ window.ExamApp = window.ExamApp || {};
       const mm = Math.floor(secLeft / 60);
       const ss = String(secLeft % 60).padStart(2, '0');
       if (tb) tb.textContent = `⏱️ ${mm}:${ss}`;
+      if (secLeft % 15 === 0) saveDraft();
     }, 1000);
   }
 
-  function startNewAttempt() {
-    currentAttempt = drawMatrixAttempt(roomData.payload);
-    flatList = buildFlatList(currentAttempt, roomData.payload);
-    currentIdx = 0;
+  function startNewAttempt(resumeDraft) {
+    if (resumeDraft && resumeDraft.attempt) {
+      currentAttempt = resumeDraft.attempt;
+      flatList = buildFlatList(currentAttempt, roomData.payload);
+      currentIdx = Math.max(0, Math.min(flatList.length - 1, Number(resumeDraft.currentIdx) || 0));
+      userAnswers = Object.assign({ mcq: {}, tf: {}, short: {}, essay: {} }, resumeDraft.userAnswers || {});
+      currentExamCode = String(resumeDraft.examCode || (1000 + Math.floor(Math.random() * 9000)));
+      secLeft = Math.max(30, Number(resumeDraft.secLeft) || (Math.max(5, Number(roomData.durationMin) || 45) * 60));
+    } else {
+      clearDraft();
+      currentAttempt = drawMatrixAttempt(roomData.payload);
+      flatList = buildFlatList(currentAttempt, roomData.payload);
+      currentIdx = 0;
+      userAnswers = { mcq: {}, tf: {}, short: {}, essay: {} };
+      currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
+      secLeft = Math.max(5, Number(roomData.durationMin) || 45) * 60;
+    }
     viewAllMode = false;
-    userAnswers = { mcq: {}, tf: {}, short: {}, essay: {} };
-    currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
     submitted = false;
     lastSubmitSaved = false;
     lastSubmitRec = null;
     detailFilter = 'all';
     detailExpanded = true;
-    secLeft = Math.max(5, Number(roomData.durationMin) || 45) * 60;
+
+    const initMm = Math.floor(secLeft / 60);
+    const initSs = String(secLeft % 60).padStart(2, '0');
 
     rootEl.innerHTML = `
       <div class="sp-bar">
         <div class="sp-bar-inner">
-          <button type="button" class="sp-bar-btn" id="spBtnOpenGrid">☰ <span id="spBarCounter">1/${flatList.length}</span> <span id="spBarDone" style="font-size:11.5px;color:#2563eb;">(Đã làm 0)</span></button>
-          <span class="sp-timer" id="spTimer">⏱️ ${roomData.durationMin}:00</span>
+          <button type="button" class="sp-bar-btn" id="spBtnOpenGrid">☰ <span id="spBarCounter">${currentIdx + 1}/${flatList.length}</span> <span id="spBarDone" style="font-size:11.5px;color:#2563eb;">(Đã làm 0)</span></button>
+          <span class="sp-timer" id="spTimer">⏱️ ${initMm}:${initSs}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <button type="button" class="sp-bar-btn sp-bar-submit" id="spBtnSubmitTop">Nộp bài</button>
             <button type="button" class="sp-bar-btn sp-bar-new" id="spBtnNewTop" style="display:none;">🔄 Đề mới</button>
@@ -1187,7 +1372,7 @@ window.ExamApp = window.ExamApp || {};
       <div class="sp-bottom-nav" id="spBottomNav">
         <div class="sp-bottom-inner">
           <button type="button" class="sp-nav-btn" id="spBtnPrev">◀ Câu trước</button>
-          <button type="button" class="sp-nav-mid" id="spMidGrid">☰ Câu 1 / ${flatList.length}</button>
+          <button type="button" class="sp-nav-mid" id="spMidGrid">☰ Câu ${currentIdx + 1} / ${flatList.length}</button>
           <button type="button" class="sp-nav-btn sp-nav-next" id="spBtnNext">Câu tiếp ▶</button>
         </div>
       </div>
@@ -1205,21 +1390,34 @@ window.ExamApp = window.ExamApp || {};
           </div>
         </div>
       </div>
+
+      <div class="sp-modal-bg" id="spConfirmModal" style="align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#fff;border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,0.24);">
+          <strong style="display:block;font-size:16px;color:#0f294a;margin-bottom:8px;">⚠️ Xác nhận nộp bài</strong>
+          <div id="spConfirmMsg" style="font-size:14px;color:#334155;line-height:1.55;margin-bottom:14px;"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="sp-btn sp-btn-outline" id="spBtnCancelSubmit" style="padding:9px 14px;font-size:13.5px;">◀ Làm tiếp</button>
+            <button type="button" class="sp-btn sp-btn-primary" id="spBtnConfirmSubmit" style="padding:9px 14px;font-size:13.5px;">✅ Vẫn nộp bài</button>
+          </div>
+        </div>
+      </div>
     `;
 
     rootEl.querySelector('#spBtnOpenGrid').addEventListener('click', openGridModal);
     rootEl.querySelector('#spMidGrid').addEventListener('click', openGridModal);
     rootEl.querySelector('#spBtnCloseGrid').addEventListener('click', () => { rootEl.querySelector('#spGridModal').style.display = 'none'; });
     rootEl.querySelector('#spGridModal').addEventListener('click', (e) => { if (e.target.id === 'spGridModal') e.target.style.display = 'none'; });
-    rootEl.querySelector('#spBtnSubmitTop').addEventListener('click', gradeExam);
-    rootEl.querySelector('#spBtnSubGrid').addEventListener('click', gradeExam);
-    rootEl.querySelector('#spBtnNewTop').addEventListener('click', startNewAttempt);
+    rootEl.querySelector('#spBtnCancelSubmit').addEventListener('click', () => { rootEl.querySelector('#spConfirmModal').style.display = 'none'; });
+    rootEl.querySelector('#spBtnConfirmSubmit').addEventListener('click', () => gradeExam());
+    rootEl.querySelector('#spBtnSubmitTop').addEventListener('click', () => requestGradeExam());
+    rootEl.querySelector('#spBtnSubGrid').addEventListener('click', () => requestGradeExam());
+    rootEl.querySelector('#spBtnNewTop').addEventListener('click', () => startNewAttempt());
 
     rootEl.querySelector('#spBtnPrev').addEventListener('click', () => {
       if (currentIdx > 0) goToQuestion(currentIdx - 1);
     });
     rootEl.querySelector('#spBtnNext').addEventListener('click', () => {
-      if (!submitted && currentIdx >= flatList.length - 1) gradeExam();
+      if (!submitted && currentIdx >= flatList.length - 1) requestGradeExam();
       else if (currentIdx < flatList.length - 1) goToQuestion(currentIdx + 1);
     });
 

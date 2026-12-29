@@ -554,19 +554,135 @@ window.ExamApp = window.ExamApp || {};
     return compact;
   }
 
+  const IDB_NAME = 'ptdtnt_exam_builder_idb_v1';
+  const IDB_STORE = 'kv';
+  const IDB_STATE_KEY = 'full_state';
+  let idbDbPromise = null;
+  let idbReadyFlag = false;
+  let idbWriteTimer = null;
+  let lastLocalMirrorOk = true;
+
+  function openStateIdb() {
+    if (idbDbPromise) return idbDbPromise;
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    idbDbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => {
+          idbReadyFlag = true;
+          resolve(req.result);
+        };
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return idbDbPromise;
+  }
+
+  function writeStateToIdbNow() {
+    return openStateIdb().then(db => {
+      if (!db) return false;
+      return new Promise(resolve => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(clone(state), IDB_STATE_KEY);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }).catch(() => false);
+  }
+
+  function scheduleIdbWrite() {
+    if (typeof indexedDB === 'undefined') return;
+    if (idbWriteTimer) clearTimeout(idbWriteTimer);
+    idbWriteTimer = setTimeout(() => {
+      idbWriteTimer = null;
+      writeStateToIdbNow();
+    }, 120);
+  }
+
+  async function hydrateFromIndexedDB() {
+    const db = await openStateIdb();
+    if (!db) return { hydrated: false, reason: 'unavailable' };
+    const idbData = await new Promise(resolve => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_STATE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    if (!idbData || !Array.isArray(idbData.profiles) || idbData.profiles.length === 0) {
+      // Seed IndexedDB lần đầu từ state hiện tại
+      writeStateToIdbNow();
+      return { hydrated: false, reason: 'seeded' };
+    }
+    const localTs = Date.parse((state.settings && state.settings.lastSavedAt) || '') || 0;
+    const idbTs = Date.parse((idbData.settings && idbData.settings.lastSavedAt) || '') || 0;
+    const localBankLen = Array.isArray(state.questionBank) ? state.questionBank.length : 0;
+    const idbBankLen = Array.isArray(idbData.questionBank) ? idbData.questionBank.length : 0;
+    const shouldHydrate = (idbTs > localTs + 500) || (idbBankLen > localBankLen && idbTs >= localTs - 2000);
+    if (!shouldHydrate) {
+      if (localTs > idbTs) writeStateToIdbNow();
+      return { hydrated: false, reason: 'local_up_to_date' };
+    }
+
+    state = Object.assign({
+      activeTab: state.activeTab || 'setup',
+      activeProfileId: null,
+      profiles: [],
+      questionBank: [],
+      settings: {}
+    }, idbData);
+    if (!state.activeProfileId || !state.profiles.find(p => p.id === state.activeProfileId)) {
+      state.activeProfileId = state.profiles[0].id;
+    }
+    emitBankChange('idb_hydrate');
+    return { hydrated: true, bankCount: (state.questionBank || []).length, profileCount: state.profiles.length };
+  }
+
+  function getStorageDiagnostics() {
+    let approxKb = 0;
+    try { approxKb = Math.round((JSON.stringify(state).length * 2) / 1024); } catch (e) {}
+    return {
+      idbSupported: typeof indexedDB !== 'undefined',
+      idbReady: idbReadyFlag,
+      localMirrorOk: lastLocalMirrorOk,
+      bankCount: Array.isArray(state.questionBank) ? state.questionBank.length : 0,
+      profileCount: Array.isArray(state.profiles) ? state.profiles.length : 0,
+      approxKb
+    };
+  }
+
   function save() {
     state.settings = state.settings || {};
     state.settings.lastSavedAt = new Date().toISOString();
+    scheduleIdbWrite();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      lastLocalMirrorOk = true;
     } catch (e) {
       const isQuota = e && (e.name === 'QuotaExceededError' || e.code === 22 || /quota/i.test(String(e.message || '')));
       if (isQuota) {
+        lastLocalMirrorOk = false;
+        writeStateToIdbNow();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(buildCompactStateForStorage()));
-          console.warn('localStorage gần đầy — đã lưu bản gọn (giữ nguyên Hồ sơ, Cài đặt, câu hỏi cục bộ & câu đã sửa).');
+          console.warn('localStorage vượt ngưỡng 5MB — toàn bộ dữ liệu đầy đủ đã được bảo lưu an toàn trong IndexedDB (localStorage giữ bản gọn khởi động nhanh).');
         } catch (e2) {
-          console.warn('Lỗi lưu localStorage (kể cả bản gọn):', e2);
+          console.warn('Lỗi lưu bản gọn localStorage (dữ liệu vẫn an toàn trong IndexedDB):', e2);
         }
       } else {
         console.warn('Lỗi lưu localStorage:', e);
@@ -3135,6 +3251,82 @@ window.ExamApp = window.ExamApp || {};
     return q;
   }
 
+  function syncProfilesAfterQuestionChange(q, changeType) {
+    if (!q || !q.id) return;
+    const qid = q.id;
+    const letters = ['A', 'B', 'C', 'D'];
+    const syncVariantList = (variants, qObj) => {
+      let touched = false;
+      if (!Array.isArray(variants)) return false;
+      variants.forEach(v => {
+        if (!v) return;
+        TYPES.forEach(t => {
+          const arr = Array.isArray(v[t]) ? v[t] : [];
+          arr.forEach((vq, idx) => {
+            if (!vq || vq.id !== qid) return;
+            touched = true;
+            if (changeType === 'delete') return;
+            vq.content = qObj.content;
+            vq.visualHtml = qObj.visualHtml || '';
+            vq.answerDisplay = qObj.answerDisplay || '';
+            if (t === 'short' || t === 'essay') {
+              vq.answer = qObj.answer;
+              vq.solution = qObj.solution || '';
+            } else if (t === 'mcq') {
+              const oldAns = String(vq.answer || '').trim().toUpperCase();
+              const newOrigAns = String(qObj.answer || 'A').trim().toUpperCase();
+              const newAnsIdx = letters.indexOf(newOrigAns);
+              const targetOptTxt = (qObj.options || [])[newAnsIdx];
+              const matchInVarIdx = targetOptTxt !== undefined
+                ? (vq.options || []).findIndex(o => String(o || '').trim() === String(targetOptTxt || '').trim())
+                : -1;
+              if (matchInVarIdx >= 0) {
+                const mappedAns = letters[matchInVarIdx];
+                vq.answer = mappedAns;
+                const solBase = qObj.solution || '';
+                vq.solution = (ExamApp.Mixer && typeof ExamApp.Mixer.syncMcqSolutionLetter === 'function')
+                  ? ExamApp.Mixer.syncMcqSolutionLetter(solBase, newOrigAns, mappedAns)
+                  : solBase;
+              } else {
+                vq.options = clone(qObj.options || []);
+                vq.answer = newOrigAns;
+                vq.solution = qObj.solution || '';
+              }
+              if (oldAns && vq.answer !== oldAns) touched = true;
+            } else if (t === 'tf') {
+              vq.tfItems = clone(qObj.tfItems || []);
+              vq.solution = qObj.solution || '';
+            }
+          });
+        });
+      });
+      return touched;
+    };
+
+    (state.profiles || []).forEach(p => {
+      if (!p) return;
+      const inOff = TYPES.some(t => p.assignedQuestions && Array.isArray(p.assignedQuestions[t]) && p.assignedQuestions[t].includes(qid));
+      const inBak = TYPES.some(t => p.backupAssignedQuestions && Array.isArray(p.backupAssignedQuestions[t]) && p.backupAssignedQuestions[t].includes(qid));
+      const touchedOff = syncVariantList(p.mixedVariants, q);
+      const touchedBak = syncVariantList(p.backupMixedVariants, q);
+      if ((inOff || touchedOff) && Array.isArray(p.mixedVariants) && p.mixedVariants.length > 0) {
+        p._variantsStale = true;
+        p._variantsStaleReason = changeType === 'delete'
+          ? 'Một câu hỏi trong đề chính thức vừa bị xóa — hãy kiểm tra Đề gốc và trộn lại mã đề.'
+          : 'Câu hỏi trong Đề chính thức vừa được chỉnh sửa — bấm "Trộn lại mã đề" để đảm bảo đồng bộ 100%.';
+      }
+      if ((inBak || touchedBak) && Array.isArray(p.backupMixedVariants) && p.backupMixedVariants.length > 0) {
+        p._backupVariantsStale = true;
+        p._backupVariantsStaleReason = changeType === 'delete'
+          ? 'Một câu hỏi trong Đề dự phòng vừa bị xóa — hãy kiểm tra và trộn lại mã đề.'
+          : 'Câu hỏi trong Đề dự phòng vừa được chỉnh sửa — bấm "Trộn lại mã đề" để đảm bảo đồng bộ 100%.';
+      }
+      if (p._practiceRoomId && (inOff || inBak || (p.meta && p.meta.subject === q.subject && Number(p.meta.grade) === Number(q.grade)))) {
+        p._practiceRoomStale = true;
+      }
+    });
+  }
+
   function upsertQuestion(q, opts) {
     const o = opts || {};
     if (!q.id) q.id = uid('q');
@@ -3147,6 +3339,7 @@ window.ExamApp = window.ExamApp || {};
     const idx = state.questionBank.findIndex(item => item.id === q.id);
     if (idx >= 0) {
       state.questionBank[idx] = q;
+      if (!o.skipLocalModified) syncProfilesAfterQuestionChange(q, 'update');
     } else {
       state.questionBank.unshift(q);
     }
@@ -3164,6 +3357,7 @@ window.ExamApp = window.ExamApp || {};
     if (o.replaceWithId && o.replaceWithId !== id) {
       replaceQuestionIdInProfiles(id, o.replaceWithId);
     }
+    if (target) syncProfilesAfterQuestionChange(target, 'delete');
     state.questionBank = state.questionBank.filter(q => q.id !== id);
     state.profiles.forEach(p => {
       if (!p) return;
@@ -3903,6 +4097,9 @@ window.ExamApp = window.ExamApp || {};
     round2,
     formatVnNum,
     init,
+    hydrateFromIndexedDB,
+    writeStateToIdbNow,
+    getStorageDiagnostics,
     resetToSampleData,
     save,
     getState,

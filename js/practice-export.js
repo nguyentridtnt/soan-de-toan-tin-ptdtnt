@@ -667,6 +667,7 @@ window.ExamApp = window.ExamApp || {};
   table.stat-tbl th, table.stat-tbl td, table.md-tbl th, table.md-tbl td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
   table.stat-tbl th, table.md-tbl th { background: #f1f5f9; color: #0f294a; }
   .topic-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .code-blk { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 10px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; margin: 8px 0; white-space: pre; }
   .toast { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; display: none; z-index: 60; box-shadow: 0 4px 14px rgba(0,0,0,0.28); max-width: 92vw; text-align: center; }
 </style>
 </head>
@@ -682,6 +683,7 @@ window.ExamApp = window.ExamApp || {};
         ${examCounts.short > 0 ? `<span class="pill">TLN: ${examCounts.short}</span>` : ''}
         ${examCounts.essay > 0 ? `<span class="pill">TL: ${examCounts.essay}</span>` : ''}
       </div>
+      <div id="draftResumeBox" style="display:none;"></div>
       <div style="margin-bottom:10px;">
         <label for="stuName" style="display:block;font-size:12.5px;font-weight:700;color:#334155;margin-bottom:4px;">Họ và tên học sinh *</label>
         <input type="text" id="stuName" class="inp-field" placeholder="Ví dụ: Nguyễn Văn An" autocomplete="name">
@@ -741,6 +743,17 @@ window.ExamApp = window.ExamApp || {};
       <div id="qGridBody"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="btn btn-primary" id="btnSubmitFromGrid" style="flex:1;font-size:13px;">✅ Nộp bài ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="confirmSubmitModal" style="align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,0.24);">
+      <strong style="display:block;font-size:16px;color:#0f294a;margin-bottom:8px;">⚠️ Xác nhận nộp bài</strong>
+      <div id="confirmSubmitMsg" style="font-size:14px;color:#334155;line-height:1.55;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" id="btnCancelSubmit" style="padding:9px 14px;font-size:13.5px;">◀ Làm tiếp</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSubmit" style="padding:9px 14px;font-size:13.5px;">✅ Vẫn nộp bài</button>
       </div>
     </div>
   </div>
@@ -824,13 +837,56 @@ window.ExamApp = window.ExamApp || {};
     }
     return a;
   }
+  function syncSolLetter(solution, oldL, newL) {
+    const s = String(solution || '');
+    if (!s || !oldL || !newL || oldL === newL) return s;
+    return s.replace(
+      /(^|[\\s.,;:(\\-–—→⇒])((?:chọn|đáp\\s*án(?:\\s*đúng)?(?:\\s*là)?|phương\\s*án(?:\\s*đúng)?(?:\\s*là)?)\\s*(?:đáp\\s*án\\s*|phương\\s*án\\s*)?:?\\s*)([A-D])(?=$|[\\s.,;:)!?])/gi,
+      (full, pfx, label, ltr) => (ltr.toUpperCase() === oldL ? pfx + label + newL : full)
+    );
+  }
   function shuffleMcqOptions(q) {
+    const optsArr = q.options || [];
+    const hasPos = optsArr.some(txt => /\\b(?:cả\\s+[A-D]\\s*(?:,|và|với)\\s*[A-D]|tất cả\\s+(?:các|những)?\\s*(?:phương án|đáp án|ý)\\s*trên|câu\\s+[A-D]\\s*(?:và|&)\\s*[A-D])\\b/i.test(String(txt || '')));
+    if (hasPos) return Object.assign({}, q);
     const letters = ['A', 'B', 'C', 'D'];
-    const ansIdx = Math.max(0, letters.indexOf(String(q.answer || 'A').trim().toUpperCase()));
-    const pairs = letters.map((L, i) => ({ text: (q.options || [])[i] || '', isCorrect: i === ansIdx }));
+    const oldAns = String(q.answer || 'A').trim().toUpperCase();
+    const ansIdx = Math.max(0, letters.indexOf(oldAns));
+    const pairs = letters.map((L, i) => ({ text: optsArr[i] || '', isCorrect: i === ansIdx }));
     const mixed = shuffleArr(pairs);
     const newAns = letters[mixed.findIndex(p => p.isCorrect)] || 'A';
-    return Object.assign({}, q, { options: mixed.map(p => p.text), answer: newAns });
+    const nextSol = q.solution ? syncSolLetter(q.solution, oldAns, newAns) : q.solution;
+    return Object.assign({}, q, { options: mixed.map(p => p.text), answer: newAns, solution: nextSol });
+  }
+  function getPartRomans(att) {
+    const a = att || currentAttempt || { mcq: [], tf: [], short: [], essay: [] };
+    const romans = ['I', 'II', 'III', 'IV'];
+    const map = {};
+    let idx = 0;
+    ['mcq', 'tf', 'short', 'essay'].forEach(k => {
+      if (Array.isArray(a[k]) && a[k].length > 0) map[k] = romans[idx++] || 'IV';
+    });
+    return map;
+  }
+  function saveDraft() {
+    if (submitted || !currentAttempt) return;
+    try {
+      localStorage.setItem(STORAGE_KEY + '_draft', JSON.stringify({
+        savedAt: Date.now(), student: currentStudent, examCode: currentExamCode,
+        currentIdx, secLeft, attempt: currentAttempt, userAnswers
+      }));
+    } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORAGE_KEY + '_draft') || 'null');
+      if (!d || !d.attempt || !d.savedAt || (Date.now() - d.savedAt) > 6 * 3600 * 1000) return null;
+      const tot = (d.attempt.mcq || []).length + (d.attempt.tf || []).length + (d.attempt.short || []).length + (d.attempt.essay || []).length;
+      return tot > 0 ? d : null;
+    } catch (e) { return null; }
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(STORAGE_KEY + '_draft'); } catch (e) {}
   }
   function drawMatrixAttempt() {
     const pickByMatrix = (typeKey, poolArr, targetN) => {
@@ -876,7 +932,7 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  /* ===== BỘ RENDER CÔNG THỨC TOÁN CHUẨN SGK (KaTeX + Auto-wrap LaTeX trần + Fallback offline) ===== */
+  /* ===== BỘ RENDER CÔNG THỨC TOÁN CHUẨN SGK (KaTeX + Auto-wrap LaTeX trần + Code Block + Fallback offline) ===== */
   function formatSgkTex(tex) {
     let s = String(tex || '').trim();
     if (!s) return s;
@@ -926,6 +982,8 @@ window.ExamApp = window.ExamApp || {};
   function renderInlineMath(str) {
     const s = normalizeRawMathInput(str);
     const parts = s.split(/(\\$\\$[\\s\\S]+?\\$\\$|\\$[^$\\n]+?\\$)/g);
+    const bt = String.fromCharCode(96);
+    const inlineCodeRe = new RegExp(bt + '([^' + bt + '\\n]+)' + bt, 'g');
     return parts.map(p => {
       if (p.startsWith('$$') && p.endsWith('$$')) {
         const tex = formatSgkTex(p.slice(2, -2));
@@ -942,6 +1000,7 @@ window.ExamApp = window.ExamApp || {};
         return fallbackTexHtml(tex);
       }
       return esc(p)
+        .replace(inlineCodeRe, '<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:monospace;font-size:0.92em;">$1</code>')
         .replace(/\\*\\*([^\\n*]+?)\\*\\*/g, '<strong>$1</strong>')
         .replace(/\\n/g, '<br>');
     }).join('');
@@ -950,8 +1009,7 @@ window.ExamApp = window.ExamApp || {};
     const stripped = String(line || '').replace(/\\$\\$[\\s\\S]+?\\$\\$/g, '').replace(/\\$[^$\\n]+?\\$/g, '');
     return stripped.includes('|');
   }
-  function renderMath(str) {
-    const s = String(str === null || str === undefined ? '' : str);
+  function renderMathBlock(s) {
     if (!s.includes('|') || !s.includes('\\n')) return renderInlineMath(s);
     const lines = s.split(/\\r?\\n/);
     let out = [];
@@ -975,16 +1033,59 @@ window.ExamApp = window.ExamApp || {};
     }
     return out.join('<br>');
   }
+  function renderMath(str) {
+    const s = String(str === null || str === undefined ? '' : str);
+    const fence = String.fromCharCode(96).repeat(3);
+    if (!s.includes(fence)) return renderMathBlock(s);
+    const segs = s.split(fence);
+    return segs.map((seg, idx) => {
+      if (idx % 2 === 1) {
+        const cleaned = seg.replace(/^[a-zA-Z0-9_-]*\\r?\\n/, '').replace(/\\r?\\n$/, '');
+        return '<pre class="code-blk"><code>' + esc(cleaned) + '</code></pre>';
+      }
+      return seg.trim() ? renderMathBlock(seg.replace(/^\\r?\\n|\\r?\\n$/g, '')) : '';
+    }).join('');
+  }
   function normNum(s) {
     return String(s || '').trim().replace(/,/g, '.').replace(/\\s+/g, '').toLowerCase();
   }
+  function parseMathNum(s) {
+    const clean = String(s || '').trim().replace(/,/g, '.').replace(/\\s+/g, '').replace(/−/g, '-');
+    if (!clean) return null;
+    if (/^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/.test(clean)) {
+      const v = Number(clean);
+      return Number.isFinite(v) ? v : null;
+    }
+    const fm = clean.match(/^([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))\\/([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))$/);
+    if (fm) {
+      const num = Number(fm[1]), den = Number(fm[2]);
+      if (Number.isFinite(num) && Number.isFinite(den) && den !== 0) return num / den;
+    }
+    return null;
+  }
+  function isShortAnswerMatch(userRaw, keyRaw) {
+    const uNorm = normNum(userRaw);
+    if (!uNorm) return false;
+    const keys = String(keyRaw || '').split(/[;|]/).map(k => k.trim()).filter(Boolean);
+    if (keys.length === 0) return false;
+    const uNum = parseMathNum(userRaw);
+    return keys.some(k => {
+      if (uNorm === normNum(k)) return true;
+      if (uNum !== null) {
+        const kNum = parseMathNum(k);
+        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-6) return true;
+      }
+      return false;
+    });
+  }
 
   function buildFlatQuestions(attempt) {
+    const rom = getPartRomans(attempt);
     const list = [];
-    (attempt.mcq || []).forEach((q, i) => list.push({ idx: list.length, type: 'mcq', subIdx: i, partLabel: 'PHẦN I · Trắc nghiệm 4 chọn 1', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.mcq, q }));
-    (attempt.tf || []).forEach((q, i) => list.push({ idx: list.length, type: 'tf', subIdx: i, partLabel: 'PHẦN II · Trắc nghiệm Đúng – Sai', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.tf, q }));
-    (attempt.short || []).forEach((q, i) => list.push({ idx: list.length, type: 'short', subIdx: i, partLabel: 'PHẦN III · Trả lời ngắn', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.short, q }));
-    (attempt.essay || []).forEach((q, i) => list.push({ idx: list.length, type: 'essay', subIdx: i, partLabel: 'PHẦN IV · Tự luận', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.essay, q }));
+    (attempt.mcq || []).forEach((q, i) => list.push({ idx: list.length, type: 'mcq', subIdx: i, partLabel: 'PHẦN ' + (rom.mcq || 'I') + ' · Trắc nghiệm 4 chọn 1', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.mcq, q }));
+    (attempt.tf || []).forEach((q, i) => list.push({ idx: list.length, type: 'tf', subIdx: i, partLabel: 'PHẦN ' + (rom.tf || 'II') + ' · Trắc nghiệm Đúng – Sai', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.tf, q }));
+    (attempt.short || []).forEach((q, i) => list.push({ idx: list.length, type: 'short', subIdx: i, partLabel: 'PHẦN ' + (rom.short || 'III') + ' · Trả lời ngắn', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.short, q }));
+    (attempt.essay || []).forEach((q, i) => list.push({ idx: list.length, type: 'essay', subIdx: i, partLabel: 'PHẦN ' + (rom.essay || 'IV') + ' · Tự luận', qNumLabel: 'Câu ' + (i + 1), pts: DATA.pointsPerQ.essay, q }));
     return list;
   }
 
@@ -1010,8 +1111,7 @@ window.ExamApp = window.ExamApp || {};
       return items.length > 0 && items.every((it, si) => a[si] === String(Boolean(it.correct)));
     }
     if (item.type === 'short') {
-      const val = userAnswers.short[item.subIdx] || '';
-      return normNum(val) !== '' && normNum(val) === normNum(item.q.answer);
+      return isShortAnswerMatch(userAnswers.short[item.subIdx] || '', item.q.answer);
     }
     return null;
   }
@@ -1063,7 +1163,7 @@ window.ExamApp = window.ExamApp || {};
     }
     if (item.type === 'short') {
       const raw = String(userAnswers.short[item.subIdx] || '').trim();
-      const ok = normNum(raw) !== '' && normNum(raw) === normNum(q.answer);
+      const ok = isShortAnswerMatch(raw, q.answer);
       return {
         earned: ok ? max : 0,
         max,
@@ -1120,17 +1220,19 @@ window.ExamApp = window.ExamApp || {};
       }
     }
     renderSideNav();
+    saveDraft();
   }
 
   function renderSideNav() {
     const side = document.getElementById('qSideNav');
     if (!side) return;
     const done = countAnswered();
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
-      { key: 'tf', title: 'Phần II – Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: 'Phần ' + (rom.mcq || 'I') + ' – Trắc nghiệm NLC' },
+      { key: 'tf', title: 'Phần ' + (rom.tf || 'II') + ' – Đúng / Sai' },
+      { key: 'short', title: 'Phần ' + (rom.short || 'III') + ' – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần ' + (rom.essay || 'IV') + ' – Tự luận' }
     ];
     let hasPart = false;
     let partsHtml = '';
@@ -1175,9 +1277,9 @@ window.ExamApp = window.ExamApp || {};
       btn.addEventListener('click', () => goToQuestion(Number(btn.getAttribute('data-side-jump'))));
     });
     const bSub = document.getElementById('sideBtnSub');
-    if (bSub) bSub.addEventListener('click', gradeExam);
+    if (bSub) bSub.addEventListener('click', () => requestGradeExam());
     const bNew = document.getElementById('sideBtnNew');
-    if (bNew) bNew.addEventListener('click', startNewAttempt);
+    if (bNew) bNew.addEventListener('click', () => startNewAttempt());
   }
 
   function buildQuestionCardHtml(item) {
@@ -1347,11 +1449,12 @@ window.ExamApp = window.ExamApp || {};
     if (btnMode) btnMode.textContent = viewAllMode ? '🎯 Chế độ từng câu (1 câu/màn hình)' : '👁️ Xem tất cả câu';
     if (btnSub) btnSub.style.display = submitted ? 'none' : 'inline-flex';
 
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm NLC' },
-      { key: 'tf', title: 'Phần II – Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: 'Phần ' + (rom.mcq || 'I') + ' – Trắc nghiệm NLC' },
+      { key: 'tf', title: 'Phần ' + (rom.tf || 'II') + ' – Đúng / Sai' },
+      { key: 'short', title: 'Phần ' + (rom.short || 'III') + ' – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần ' + (rom.essay || 'IV') + ' – Tự luận' }
     ];
     let html = '';
     groups.forEach(g => {
@@ -1512,11 +1615,12 @@ window.ExamApp = window.ExamApp || {};
       if (detailFilter === 'ok') return x.ev.status === 'ok';
       return true;
     });
+    const rom = getPartRomans();
     const groups = [
-      { key: 'mcq', title: 'Phần I – Trắc nghiệm nhiều lựa chọn' },
-      { key: 'tf', title: 'Phần II – Trắc nghiệm Đúng / Sai' },
-      { key: 'short', title: 'Phần III – Trả lời ngắn' },
-      { key: 'essay', title: 'Phần IV – Tự luận' }
+      { key: 'mcq', title: 'Phần ' + (rom.mcq || 'I') + ' – Trắc nghiệm nhiều lựa chọn' },
+      { key: 'tf', title: 'Phần ' + (rom.tf || 'II') + ' – Trắc nghiệm Đúng / Sai' },
+      { key: 'short', title: 'Phần ' + (rom.short || 'III') + ' – Trả lời ngắn' },
+      { key: 'essay', title: 'Phần ' + (rom.essay || 'IV') + ' – Tự luận' }
     ];
     let rowsHtml = '';
     if (detailExpanded) {
@@ -1586,18 +1690,28 @@ window.ExamApp = window.ExamApp || {};
     });
   }
 
-  function startNewAttempt() {
-    currentAttempt = drawMatrixAttempt();
-    flatList = buildFlatQuestions(currentAttempt);
-    currentIdx = 0;
+  function startNewAttempt(resumeDraft) {
+    if (resumeDraft && resumeDraft.attempt) {
+      currentAttempt = resumeDraft.attempt;
+      flatList = buildFlatQuestions(currentAttempt);
+      currentIdx = Math.max(0, Math.min(flatList.length - 1, Number(resumeDraft.currentIdx) || 0));
+      userAnswers = Object.assign({ mcq: {}, tf: {}, short: {}, essay: {} }, resumeDraft.userAnswers || {});
+      currentExamCode = String(resumeDraft.examCode || (1000 + Math.floor(Math.random() * 9000)));
+      secLeft = Math.max(30, Number(resumeDraft.secLeft) || (DATA.durationMin * 60));
+    } else {
+      clearDraft();
+      currentAttempt = drawMatrixAttempt();
+      flatList = buildFlatQuestions(currentAttempt);
+      currentIdx = 0;
+      userAnswers = { mcq: {}, tf: {}, short: {}, essay: {} };
+      currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
+      secLeft = DATA.durationMin * 60;
+    }
     viewAllMode = false;
-    userAnswers = { mcq: {}, tf: {}, short: {}, essay: {} };
-    currentExamCode = String(1000 + Math.floor(Math.random() * 9000));
     submitted = false;
     lastSubmitRec = null;
     detailFilter = 'all';
     detailExpanded = true;
-    secLeft = DATA.durationMin * 60;
     document.getElementById('startGate').style.display = 'none';
     document.getElementById('examArea').style.display = 'block';
     document.getElementById('btnSubmitTop').style.display = 'inline-flex';
@@ -1606,10 +1720,25 @@ window.ExamApp = window.ExamApp || {};
     const dp = document.getElementById('detailPanel');
     if (dp) { dp.style.display = 'none'; dp.innerHTML = ''; }
     document.getElementById('timerBox').className = 'timer-pill';
-    document.getElementById('timerBox').textContent = '⏱️ ' + DATA.durationMin + ':00';
+    const mm = Math.floor(secLeft / 60), ss = String(secLeft % 60).padStart(2, '0');
+    document.getElementById('timerBox').textContent = '⏱️ ' + mm + ':' + ss;
     renderExam();
     startTimer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function requestGradeExam() {
+    if (submitted || !currentAttempt) return;
+    const unanswered = flatList.length - countAnswered();
+    const cm = document.getElementById('confirmSubmitModal');
+    const cmsg = document.getElementById('confirmSubmitMsg');
+    if (unanswered > 0 && cm && cmsg) {
+      document.getElementById('qGridModal').style.display = 'none';
+      cmsg.innerHTML = 'Em mới trả lời <strong>' + countAnswered() + '/' + flatList.length + '</strong> câu (còn <strong>' + unanswered + ' câu</strong> chưa làm).<br>Em có chắc chắn muốn nộp bài ngay không?';
+      cm.style.display = 'flex';
+      return;
+    }
+    gradeExam();
   }
 
   function gradeExam() {
@@ -1618,7 +1747,10 @@ window.ExamApp = window.ExamApp || {};
     currentIdx = 0;
     detailFilter = 'all';
     detailExpanded = true;
+    clearDraft();
     if (timerId) clearInterval(timerId);
+    const cm = document.getElementById('confirmSubmitModal');
+    if (cm) cm.style.display = 'none';
     let score = 0;
     let maxAuto = 0;
     let rightMcq = 0, rightShort = 0, tfFull = 0;
@@ -1644,8 +1776,7 @@ window.ExamApp = window.ExamApp || {};
 
     currentAttempt.short.forEach((q, idx) => {
       maxAuto += DATA.pointsPerQ.short;
-      const val = userAnswers.short[idx] || '';
-      if (normNum(val) !== '' && normNum(val) === normNum(q.answer)) { score += DATA.pointsPerQ.short; rightShort++; }
+      if (isShortAnswerMatch(userAnswers.short[idx] || '', q.answer)) { score += DATA.pointsPerQ.short; rightShort++; }
     });
 
     const now = new Date();
@@ -1670,13 +1801,15 @@ window.ExamApp = window.ExamApp || {};
     const reportLine = 'KQ|' + rec.className + '|' + rec.name + '|Lan ' + rec.attemptNo + '|' + rec.score.toFixed(2) + '/' + rec.maxScore.toFixed(2) + '|' + rec.submittedAt + '|Ma:' + rec.examCode;
     const pct = rec.maxScore > 0 ? Math.round((rec.score / rec.maxScore) * 100) : 0;
 
+    const rom = getPartRomans();
     const partDefs = [
-      { key: 'mcq', label: 'Phần I (NLC)' },
-      { key: 'tf', label: 'Phần II (Đ/S)' },
-      { key: 'short', label: 'Phần III (TLN)' },
-      { key: 'essay', label: 'Phần IV (Tự luận)' }
+      { key: 'mcq', label: 'Phần ' + (rom.mcq || 'I') + ' (NLC)' },
+      { key: 'tf', label: 'Phần ' + (rom.tf || 'II') + ' (Đ/S)' },
+      { key: 'short', label: 'Phần ' + (rom.short || 'III') + ' (TLN)' },
+      { key: 'essay', label: 'Phần ' + (rom.essay || 'IV') + ' (Tự luận)' }
     ];
     let wrongCount = 0;
+    let essayTotalPts = 0;
     const partChipsHtml = partDefs.map(pd => {
       const items = flatList.filter(it => it.type === pd.key);
       if (items.length === 0) return '';
@@ -1685,8 +1818,8 @@ window.ExamApp = window.ExamApp || {};
       const partN = evs.filter(e => e.status === 'part').length;
       wrongCount += evs.filter(e => e.status === 'bad' || e.status === 'part').length;
       if (pd.key === 'essay') {
-        const totMax = items.reduce((s, it) => s + (Number(it.pts) || 0), 0);
-        return '<div class="ps-chip">' + pd.label + '<strong>' + items.length + ' câu (' + fmtPt(totMax) + 'đ)</strong><span>Tự đối chiếu lời giải</span></div>';
+        essayTotalPts = items.reduce((s, it) => s + (Number(it.pts) || 0), 0);
+        return '<div class="ps-chip">' + pd.label + '<strong>' + items.length + ' câu (' + fmtPt(essayTotalPts) + 'đ)</strong><span>Tự đối chiếu lời giải</span></div>';
       }
       const sumEarned = evs.reduce((s, e) => s + (Number(e.earned) || 0), 0);
       const sumMax = evs.reduce((s, e) => s + (Number(e.max) || 0), 0);
@@ -1699,7 +1832,9 @@ window.ExamApp = window.ExamApp || {};
     const banner = document.getElementById('resultBanner');
     banner.style.display = 'block';
     banner.innerHTML = '<div style="font-size:21px;font-weight:800;margin-bottom:4px;">🎉 Lần ' + attemptNo + ': ' + rec.score.toFixed(2).replace('.', ',') + ' / ' + rec.maxScore.toFixed(2).replace('.', ',') + ' điểm <span style="font-size:14px;font-weight:700;opacity:0.9;">(' + pct + '%)</span></div>'
-      + '<div style="font-size:13px;opacity:0.95;"><strong>' + esc(rec.name) + '</strong> · Lớp <strong>' + esc(rec.className) + '</strong> · Đã làm <strong>' + attemptNo + ' lần</strong> · Cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong></div>'
+      + '<div style="font-size:13px;opacity:0.95;"><strong>' + esc(rec.name) + '</strong> · Lớp <strong>' + esc(rec.className) + '</strong> · Đã làm <strong>' + attemptNo + ' lần</strong> · Cao nhất: <strong>' + myBest.toFixed(2).replace('.', ',') + '</strong>'
+      + (essayTotalPts > 0 ? '<div style="margin-top:4px;font-size:12px;color:#fef08a;">ℹ️ Thang chấm tự động: ' + rec.maxScore.toFixed(2).replace('.', ',') + 'đ phần Trắc nghiệm (chưa gồm ' + fmtPt(essayTotalPts) + 'đ Tự luận tự đối chiếu).</div>' : '')
+      + '</div>'
       + (partChipsHtml ? '<div class="part-scores">' + partChipsHtml + '</div>' : '')
       + '<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">'
       + '<button type="button" class="btn" id="btnJumpDetail" style="background:#fff;color:#0b2239;padding:8px 12px;font-size:13px;">📖 Xem đáp án chi tiết từng câu</button>'
@@ -1718,7 +1853,7 @@ window.ExamApp = window.ExamApp || {};
     document.getElementById('btnCopyMyResult').addEventListener('click', () => {
       copyTextSafe(reportLine, 'Đã copy kết quả! Học sinh dán gửi vào nhóm Zalo cho thầy/cô.');
     });
-    document.getElementById('btnNewAttempt').addEventListener('click', startNewAttempt);
+    document.getElementById('btnNewAttempt').addEventListener('click', () => startNewAttempt());
 
     document.getElementById('btnSubmitTop').style.display = 'none';
     document.getElementById('btnNewTop').style.display = 'inline-flex';
@@ -1743,6 +1878,7 @@ window.ExamApp = window.ExamApp || {};
       const mm = Math.floor(secLeft / 60);
       const ss = String(secLeft % 60).padStart(2, '0');
       if (tb) tb.textContent = '⏱️ ' + mm + ':' + ss;
+      if (secLeft % 15 === 0) saveDraft();
     }, 1000);
   }
 
@@ -1756,6 +1892,34 @@ window.ExamApp = window.ExamApp || {};
       }
     } catch (e) {}
 
+    const draft = loadDraft();
+    const dBox = document.getElementById('draftResumeBox');
+    if (draft && dBox) {
+      const da = draft.attempt, du = draft.userAnswers || { mcq: {}, tf: {}, short: {}, essay: {} };
+      const dTot = (da.mcq || []).length + (da.tf || []).length + (da.short || []).length + (da.essay || []).length;
+      const dDone = Object.keys(du.mcq || {}).filter(k => du.mcq[k]).length
+        + Object.keys(du.tf || {}).filter(k => du.tf[k] && Object.values(du.tf[k]).some(v => v === 'true' || v === 'false')).length
+        + Object.keys(du.short || {}).filter(k => String(du.short[k] || '').trim() !== '').length
+        + Object.keys(du.essay || {}).filter(k => String(du.essay[k] || '').trim() !== '').length;
+      dBox.style.display = 'block';
+      dBox.innerHTML = '<div style="padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:11px;font-size:12.5px;color:#1e3a8a;margin-bottom:12px;">'
+        + '<div style="font-weight:700;margin-bottom:6px;">♻️ Có bài làm đang dở (đã trả lời ' + dDone + '/' + dTot + ' câu)</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
+        + '<button type="button" class="btn btn-primary" id="btnResumeDraft" style="flex:1;padding:8px 12px;font-size:13px;">▶️ Tiếp tục bài đang làm</button>'
+        + '<button type="button" class="btn btn-outline" id="btnDiscardDraft" style="padding:8px 11px;font-size:12.5px;">Bỏ nháp</button>'
+        + '</div></div>';
+      document.getElementById('btnResumeDraft').addEventListener('click', () => {
+        const name = (document.getElementById('stuName').value || (draft.student && draft.student.name) || '').trim();
+        const cls = normCls(document.getElementById('stuClass').value || (draft.student && draft.student.className) || '');
+        currentStudent = { name: name || 'Học sinh', className: cls };
+        startNewAttempt(draft);
+      });
+      document.getElementById('btnDiscardDraft').addEventListener('click', () => {
+        clearDraft();
+        dBox.style.display = 'none';
+      });
+    }
+
     document.getElementById('btnStartExam').addEventListener('click', () => {
       const name = document.getElementById('stuName').value.trim();
       const cls = normCls(document.getElementById('stuClass').value);
@@ -1768,6 +1932,7 @@ window.ExamApp = window.ExamApp || {};
       errEl.style.display = 'none';
       currentStudent = { name, className: cls };
       try { localStorage.setItem(STORAGE_KEY + '_stu', JSON.stringify(currentStudent)); } catch (e) {}
+      clearDraft();
       startNewAttempt();
     });
 
@@ -1775,16 +1940,18 @@ window.ExamApp = window.ExamApp || {};
     document.getElementById('btnMidGrid').addEventListener('click', openQuestionGrid);
     document.getElementById('btnCloseGrid').addEventListener('click', () => { document.getElementById('qGridModal').style.display = 'none'; });
     document.getElementById('qGridModal').addEventListener('click', (e) => { if (e.target.id === 'qGridModal') e.target.style.display = 'none'; });
-    document.getElementById('btnSubmitTop').addEventListener('click', gradeExam);
-    document.getElementById('btnSubmitFromGrid').addEventListener('click', gradeExam);
-    document.getElementById('btnNewTop').addEventListener('click', startNewAttempt);
+    document.getElementById('btnCancelSubmit').addEventListener('click', () => { document.getElementById('confirmSubmitModal').style.display = 'none'; });
+    document.getElementById('btnConfirmSubmit').addEventListener('click', () => gradeExam());
+    document.getElementById('btnSubmitTop').addEventListener('click', () => requestGradeExam());
+    document.getElementById('btnSubmitFromGrid').addEventListener('click', () => requestGradeExam());
+    document.getElementById('btnNewTop').addEventListener('click', () => startNewAttempt());
 
     document.getElementById('btnPrevQ').addEventListener('click', () => {
       if (currentIdx > 0) goToQuestion(currentIdx - 1);
     });
     document.getElementById('btnNextQ').addEventListener('click', () => {
       if (!submitted && currentIdx >= flatList.length - 1) {
-        gradeExam();
+        requestGradeExam();
       } else if (currentIdx < flatList.length - 1) {
         goToQuestion(currentIdx + 1);
       }

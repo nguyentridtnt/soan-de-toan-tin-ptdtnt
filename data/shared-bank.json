@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.26.2",
-  "updatedAt": "2026-12-28T10:33:30.434Z",
+  "version": "2026-12-28-p2-full",
+  "updatedAt": "2026-12-29T07:06:15.108Z",
   "source": "built-in-ptdtnt",
   "questions": [
     {
@@ -342,7 +342,7 @@
       "chapterId": "m10-c3",
       "unitId": "m10-b6",
       "type": "short",
-      "level": "hieu",
+      "level": "biet",
       "competency": "MH",
       "content": "Để đo khoảng cách giữa hai điểm $A$ và $B$ bị ngăn cách bởi một hồ nước, người ta chọn điểm $C$ sao cho đo được $CA = 50\\text{ m}$, $CB = 80\\text{ m}$ và $\\widehat{ACB} = 60^\\circ$. Khoảng cách $AB$ bằng bao nhiêu mét?",
       "answer": "70",
@@ -370,7 +370,7 @@
       "chapterId": "m10-c4",
       "unitId": "m10-b11",
       "type": "short",
-      "level": "vd",
+      "level": "hieu",
       "competency": "GQ",
       "content": "Cho hai vectơ $\\vec{a}, \\vec{b}$ có $|\\vec{a}| = 3$, $|\\vec{b}| = 4$ và góc giữa hai vectơ bằng $120^\\circ$. Tính giá trị của $|\\vec{a} + \\vec{b}|^2$.",
       "answer": "13",
@@ -1944,6 +1944,1249 @@
       "answer": "6,4",
       "solution": "Khoảng cách từ camera $A(2; 1; 5)$ đến bức tường $(P)$ là $AO' = \\frac{|2\\cdot 2 - 1 - 2\\cdot 5 + 13|}{\\sqrt{2^2 + (-1)^2 + (-2)^2}} = \\frac{6}{3} = 2$. Do góc mở là $\\widehat{BAC} = 116^\\circ$, trong tam giác vuông $AO'B$ có $\\widehat{BAO'} = 58^\\circ$, nên bán kính $O'B = AO'\\tan 58^\\circ = 2\\tan 58^\\circ$. Đường kính vùng quan sát là $BC = 2O'B = 4\\tan 58^\\circ \\approx 6{,}4$.",
       "contentHash": "d6d97b2c13f9f34cf56e0ff26840d041a9b71fe66f7583996773e684311a64c2"
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_1",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m11-c1",
+      "unitId": "m11-b1",
+      "competency": "TD",
+      "content": "Đổi số đo của góc $\\alpha = 120^\\circ$ sang đơn vị rađian ta được",
+      "options": [
+        "$\\frac{\\pi}{3}$",
+        "$\\frac{2\\pi}{3}$",
+        "$\\frac{3\\pi}{4}$",
+        "$\\frac{5\\pi}{6}$"
+      ],
+      "answer": "B",
+      "solution": "Ta có $120^\\circ = 120 \\cdot \\frac{\\pi}{180} = \\frac{2\\pi}{3}$ rad."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_2",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m11-c1",
+      "unitId": "m11-b2",
+      "competency": "GQ",
+      "content": "Cho $\\sin \\alpha = \\frac{3}{5}$ và $\\frac{\\pi}{2} < \\alpha < \\pi$. Giá trị của $\\cos \\alpha$ bằng",
+      "options": [
+        "$\\frac{4}{5}$",
+        "$-\\frac{4}{5}$",
+        "$\\frac{16}{25}$",
+        "$-\\frac{3}{4}$"
+      ],
+      "answer": "B",
+      "solution": "Vì $\\frac{\\pi}{2} < \\alpha < \\pi$ nên $\\cos \\alpha < 0$. Ta có $\\cos \\alpha = -\\sqrt{1 - \\sin^2\\alpha} = -\\sqrt{1 - \\frac{9}{25}} = -\\frac{4}{5}$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_3",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m11-c2",
+      "unitId": "m11-b6",
+      "competency": "TD",
+      "content": "Cho cấp số cộng $(u_n)$ có $u_1 = 2$ và công sai $d = 3$. Giá trị của $u_5$ bằng",
+      "options": [
+        "$11$",
+        "$14$",
+        "$15$",
+        "$17$"
+      ],
+      "answer": "B",
+      "solution": "Áp dụng công thức số hạng tổng quát $u_n = u_1 + (n-1)d$, ta có $u_5 = 2 + 4 \\cdot 3 = 14$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_4",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m11-c2",
+      "unitId": "m11-b7",
+      "competency": "GQ",
+      "content": "Cho cấp số nhân $(u_n)$ có $u_1 = 3$ và công bội $q = 2$. Tổng $4$ số hạng đầu tiên $S_4$ của cấp số nhân bằng",
+      "options": [
+        "$24$",
+        "$45$",
+        "$48$",
+        "$93$"
+      ],
+      "answer": "B",
+      "solution": "Ta có $S_4 = u_1 \\cdot \\frac{q^4 - 1}{q - 1} = 3 \\cdot \\frac{2^4 - 1}{2 - 1} = 3 \\cdot 15 = 45$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_5",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m11-c3",
+      "unitId": "m11-b8",
+      "competency": "TD",
+      "content": "Trong mẫu số liệu ghép nhóm, giá trị đại diện của nhóm $[10; 20)$ là",
+      "options": [
+        "$10$",
+        "$15$",
+        "$20$",
+        "$30$"
+      ],
+      "answer": "B",
+      "solution": "Giá trị đại diện của nhóm $[a; b)$ là $\\frac{a + b}{2} = \\frac{10 + 20}{2} = 15$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_6",
+      "subject": "math",
+      "grade": 11,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m11-c4",
+      "unitId": "m11-b10",
+      "competency": "TD",
+      "content": "Trong không gian, qua ba điểm không thẳng hàng xác định được bao nhiêu mặt phẳng?",
+      "options": [
+        "$0$",
+        "$1$",
+        "$2$",
+        "Vô số"
+      ],
+      "answer": "B",
+      "solution": "Theo tính chất thừa nhận của hình học không gian, có một và chỉ một mặt phẳng đi qua ba điểm không thẳng hàng."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_tf1",
+      "subject": "math",
+      "grade": 11,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m11-c2",
+      "unitId": "m11-b6",
+      "competency": "GQ",
+      "content": "Cho cấp số cộng $(u_n)$ có số hạng đầu $u_1 = -1$ và công sai $d = 4$. Xét tính đúng, sai của các mệnh đề sau:",
+      "tfItems": [
+        {
+          "text": "Số hạng thứ hai của cấp số cộng là $u_2 = 3$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Số hạng tổng quát của cấp số cộng là $u_n = 4n - 5$.",
+          "correct": true,
+          "level": "hieu"
+        },
+        {
+          "text": "Số $39$ là số hạng thứ $10$ của cấp số cộng.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Tổng $10$ số hạng đầu tiên của cấp số cộng bằng $170$.",
+          "correct": true,
+          "level": "vd"
+        }
+      ],
+      "solution": "a) $u_2 = -1 + 4 = 3$ (Đúng).\nb) $u_n = -1 + (n-1)\\cdot 4 = 4n - 5$ (Đúng).\nc) $4n - 5 = 39 \\Leftrightarrow n = 11$, nên $39$ là số hạng thứ $11$ (Sai).\nd) $S_{10} = \\frac{10(2u_1 + 9d)}{2} = 5(-2 + 36) = 170$ (Đúng)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_tf2",
+      "subject": "math",
+      "grade": 11,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m11-c4",
+      "unitId": "m11-b12",
+      "competency": "GQ",
+      "content": "Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình bình hành. Gọi $M, N$ lần lượt là trung điểm của $SA, SB$. Xét tính đúng, sai của các khẳng định sau:",
+      "tfItems": [
+        {
+          "text": "Đường thẳng $MN$ song song với đường thẳng $AB$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Đường thẳng $MN$ song song với mặt phẳng $(ABCD)$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Đường thẳng $CD$ cắt mặt phẳng $(SAB)$.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Giao tuyến của hai mặt phẳng $(MCD)$ và $(SAB)$ là đường thẳng $MN$.",
+          "correct": true,
+          "level": "vd"
+        }
+      ],
+      "solution": "a) $MN$ là đường trung bình tam giác $SAB$ nên $MN \\parallel AB$ (Đúng).\nb) $MN \\parallel AB \\subset (ABCD)$ và $MN \\not\\subset (ABCD)$ nên $MN \\parallel (ABCD)$ (Đúng).\nc) $CD \\parallel AB \\subset (SAB)$ nên $CD \\parallel (SAB)$ (Sai).\nd) Hai mặt phẳng $(MCD)$ và $(SAB)$ có điểm chung $M$ và chứa hai đường thẳng song song $CD \\parallel AB$, nên giao tuyến đi qua $M$ và song song $AB$, chính là $MN$ (Đúng)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_s1",
+      "subject": "math",
+      "grade": 11,
+      "type": "short",
+      "level": "hieu",
+      "chapterId": "m11-c1",
+      "unitId": "m11-b3",
+      "competency": "GQ",
+      "content": "Tìm giá trị lớn nhất của hàm số $y = 3\\sin x + 2$ trên $\\mathbb{R}$.",
+      "answer": "5",
+      "solution": "Vì $-1 \\le \\sin x \\le 1$ nên $-1 \\le 3\\sin x + 2 \\le 5$. Giá trị lớn nhất là $5$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_s2",
+      "subject": "math",
+      "grade": 11,
+      "type": "short",
+      "level": "vd",
+      "chapterId": "m11-c2",
+      "unitId": "m11-b6",
+      "competency": "MH",
+      "content": "Một rạp chiếu phim có $10$ hàng ghế, hàng đầu tiên có $15$ ghế và mỗi hàng sau nhiều hơn hàng ngay trước nó $2$ ghế. Hỏi rạp chiếu phim có tất cả bao nhiêu ghế?",
+      "answer": "240",
+      "solution": "Số ghế mỗi hàng lập thành cấp số cộng với $u_1 = 15, d = 2, n = 10$. Tổng số ghế là $S_{10} = \\frac{10(2\\cdot 15 + 9\\cdot 2)}{2} = 5 \\cdot 48 = 240$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_e1",
+      "subject": "math",
+      "grade": 11,
+      "type": "essay",
+      "level": "hieu",
+      "chapterId": "m11-c1",
+      "unitId": "m11-b2",
+      "competency": "GQ",
+      "content": "Cho $\\cos x = \\frac{1}{3}$. Tính giá trị của $\\cos 2x$ và $\\sin^2 x$.",
+      "answer": "",
+      "solution": "Ta có $\\cos 2x = 2\\cos^2 x - 1 = 2\\cdot\\frac{1}{9} - 1 = -\\frac{7}{9}$ (0,5đ).\nTa có $\\sin^2 x = 1 - \\cos^2 x = 1 - \\frac{1}{9} = \\frac{8}{9}$ (0,5đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m11_e2",
+      "subject": "math",
+      "grade": 11,
+      "type": "essay",
+      "level": "vd",
+      "chapterId": "m11-c4",
+      "unitId": "m11-b12",
+      "competency": "GQ",
+      "content": "Cho hình chóp $S.ABCD$ có đáy $ABCD$ là hình thang đáy lớn $AD = 2BC$. Gọi $O$ là giao điểm của $AC$ và $BD$, $E$ là điểm trên cạnh $SA$ sao cho $SE = \\frac{1}{3}SA$. Chứng minh rằng $OE \\parallel (SCD)$.",
+      "answer": "",
+      "solution": "Trong hình thang $ABCD$ ($BC \\parallel AD$), theo định lí Thalès ta có $\\frac{OA}{OC} = \\frac{AD}{BC} = 2 \\Rightarrow \\frac{OA}{AC} = \\frac{2}{3}$, suy ra $\\frac{OC}{CA} = \\frac{1}{3}$ (0,5đ).\nMặt khác $\\frac{SE}{SA} = \\frac{1}{3} \\Rightarrow \\frac{AE}{AS} = \\frac{2}{3}$. Xét tam giác $SAC$ có $\\frac{AE}{AS} = \\frac{AO}{AC} = \\frac{2}{3} \\Rightarrow OE \\parallel SC$ (0,25đ).\nVì $OE \\not\\subset (SCD)$ và $SC \\subset (SCD)$ nên $OE \\parallel (SCD)$ (0,25đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_1",
+      "subject": "math",
+      "grade": 6,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m6-c1",
+      "unitId": "m6-b1",
+      "competency": "TD",
+      "content": "Cho tập hợp $A = \\{1; 3; 5; 7\\}$. Khẳng định nào sau đây là đúng?",
+      "options": [
+        "$2 \\in A$",
+        "$3 \\in A$",
+        "$5 \\notin A$",
+        "$7 \\notin A$"
+      ],
+      "answer": "B",
+      "solution": "Phần tử $3$ thuộc tập hợp $A$ nên viết là $3 \\in A$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_2",
+      "subject": "math",
+      "grade": 6,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m6-c2",
+      "unitId": "m6-b10",
+      "competency": "TD",
+      "content": "Trong các số sau, số nào là số nguyên tố?",
+      "options": [
+        "$9$",
+        "$15$",
+        "$17$",
+        "$21$"
+      ],
+      "answer": "C",
+      "solution": "Số $17$ chỉ có hai ước tự nhiên là $1$ và $17$ nên $17$ là số nguyên tố."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_3",
+      "subject": "math",
+      "grade": 6,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m6-c3",
+      "unitId": "m6-b14",
+      "competency": "GQ",
+      "content": "Kết quả của phép tính $(-12) + 7$ bằng",
+      "options": [
+        "$-19$",
+        "$-5$",
+        "$5$",
+        "$19$"
+      ],
+      "answer": "B",
+      "solution": "Ta có $(-12) + 7 = -(12 - 7) = -5$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_tf1",
+      "subject": "math",
+      "grade": 6,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m6-c2",
+      "unitId": "m6-b9",
+      "competency": "TD",
+      "content": "Cho số tự nhiên $n = 2340$. Xét tính đúng, sai của các khẳng định sau:",
+      "tfItems": [
+        {
+          "text": "Số $n$ chia hết cho $2$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Số $n$ chia hết cho $5$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Số $n$ chia hết cho $9$.",
+          "correct": true,
+          "level": "hieu"
+        },
+        {
+          "text": "Số $n$ là số nguyên tố.",
+          "correct": false,
+          "level": "biet"
+        }
+      ],
+      "solution": "a) Tận cùng là $0$ nên chia hết cho $2$ (Đúng).\nb) Tận cùng là $0$ nên chia hết cho $5$ (Đúng).\nc) Tổng các chữ số $2+3+4+0 = 9 \\vdots 9$ nên chia hết cho $9$ (Đúng).\nd) $2340$ có nhiều hơn $2$ ước nên là hợp số (Sai)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_s1",
+      "subject": "math",
+      "grade": 6,
+      "type": "short",
+      "level": "hieu",
+      "chapterId": "m6-c3",
+      "unitId": "m6-b15",
+      "competency": "GQ",
+      "content": "Tính giá trị của biểu thức $A = (125 - 48) - (25 - 48)$.",
+      "answer": "100",
+      "solution": "Bỏ dấu ngoặc ta được $A = 125 - 48 - 25 + 48 = (125 - 25) + (-48 + 48) = 100$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m6_e1",
+      "subject": "math",
+      "grade": 6,
+      "type": "essay",
+      "level": "vd",
+      "chapterId": "m6-c3",
+      "unitId": "m6-b14",
+      "competency": "MH",
+      "content": "Nhiệt độ buổi sáng tại một thị trấn vùng núi là $-3^\\circ\\text{C}$. Đến buổi trưa nhiệt độ tăng thêm $8^\\circ\\text{C}$, đến tối lại giảm đi $6^\\circ\\text{C}$. Tính nhiệt độ tại thị trấn đó vào buổi tối.",
+      "answer": "",
+      "solution": "Nhiệt độ buổi trưa là: $(-3) + 8 = 5^\\circ\\text{C}$ (0,5đ).\nNhiệt độ buổi tối là: $5 - 6 = -1^\\circ\\text{C}$ (0,5đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_1",
+      "subject": "math",
+      "grade": 7,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m7-c1",
+      "unitId": "m7-b1",
+      "competency": "TD",
+      "content": "Số đối của số hữu tỉ $-\\frac{3}{5}$ là",
+      "options": [
+        "$-\\frac{5}{3}$",
+        "$\\frac{3}{5}$",
+        "$\\frac{5}{3}$",
+        "$-\\frac{3}{5}$"
+      ],
+      "answer": "B",
+      "solution": "Số đối của $-\\frac{3}{5}$ là $\\frac{3}{5}$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_2",
+      "subject": "math",
+      "grade": 7,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m7-c2",
+      "unitId": "m7-b6",
+      "competency": "TD",
+      "content": "Căn bậc hai số học của $49$ là",
+      "options": [
+        "$-7$",
+        "$7$",
+        "$\\pm 7$",
+        "$49$"
+      ],
+      "answer": "B",
+      "solution": "Vì $7 > 0$ và $7^2 = 49$ nên $\\sqrt{49} = 7$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_3",
+      "subject": "math",
+      "grade": 7,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m7-c4",
+      "unitId": "m7-b12",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$ có $\\widehat{A} = 50^\\circ$, $\\widehat{B} = 65^\\circ$. Số đo góc $C$ bằng",
+      "options": [
+        "$55^\\circ$",
+        "$60^\\circ$",
+        "$65^\\circ$",
+        "$75^\\circ$"
+      ],
+      "answer": "C",
+      "solution": "Tổng ba góc trong tam giác bằng $180^\\circ$ nên $\\widehat{C} = 180^\\circ - (50^\\circ + 65^\\circ) = 65^\\circ$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_tf1",
+      "subject": "math",
+      "grade": 7,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m7-c3",
+      "unitId": "m7-b10",
+      "competency": "TD",
+      "content": "Cho hai đường thẳng song song $a \\parallel b$ bị cắt bởi đường thẳng $c$. Biết một góc tạo bởi $a$ và $c$ có số đo $60^\\circ$. Xét tính đúng, sai của các khẳng định sau:",
+      "tfItems": [
+        {
+          "text": "Góc đối đỉnh với góc $60^\\circ$ có số đo bằng $60^\\circ$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Góc kề bù với góc $60^\\circ$ có số đo bằng $120^\\circ$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Góc so le trong với góc $60^\\circ$ có số đo bằng $120^\\circ$.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Góc đồng vị với góc $60^\\circ$ có số đo bằng $60^\\circ$.",
+          "correct": true,
+          "level": "biet"
+        }
+      ],
+      "solution": "Hai góc đối đỉnh, so le trong, đồng vị đều bằng $60^\\circ$; hai góc kề bù có tổng bằng $180^\\circ$ nên góc kề bù bằng $120^\\circ$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_s1",
+      "subject": "math",
+      "grade": 7,
+      "type": "short",
+      "level": "hieu",
+      "chapterId": "m7-c1",
+      "unitId": "m7-b2",
+      "competency": "GQ",
+      "content": "Tìm $x$ biết $2x - \\frac{3}{2} = \\frac{5}{2}$.",
+      "answer": "2",
+      "solution": "Ta có $2x = \\frac{5}{2} + \\frac{3}{2} = 4 \\Rightarrow x = 2$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m7_e1",
+      "subject": "math",
+      "grade": 7,
+      "type": "essay",
+      "level": "vd",
+      "chapterId": "m7-c1",
+      "unitId": "m7-b3",
+      "competency": "GQ",
+      "content": "Tính hợp lí giá trị biểu thức: $B = \\left(\\frac{1}{2}\\right)^2 \\cdot 4 + \\frac{3}{5} \\cdot \\frac{7}{4} + \\frac{3}{5} \\cdot \\frac{1}{4}$.",
+      "answer": "",
+      "solution": "Ta có $\\left(\\frac{1}{2}\\right)^2 \\cdot 4 = \\frac{1}{4} \\cdot 4 = 1$ (0,5đ).\n$\\frac{3}{5}\\left(\\frac{7}{4} + \\frac{1}{4}\\right) = \\frac{3}{5} \\cdot 2 = \\frac{6}{5}$ (0,25đ).\nVậy $B = 1 + \\frac{6}{5} = \\frac{11}{5} = 2,2$ (0,25đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_1",
+      "subject": "math",
+      "grade": 8,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m8-c1",
+      "unitId": "m8-b1",
+      "competency": "TD",
+      "content": "Bậc của đơn thức $-5x^2y^3$ là",
+      "options": [
+        "$2$",
+        "$3$",
+        "$5$",
+        "$-5$"
+      ],
+      "answer": "C",
+      "solution": "Bậc của đơn thức $-5x^2y^3$ là tổng số mũ các biến: $2 + 3 = 5$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_2",
+      "subject": "math",
+      "grade": 8,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m8-c2",
+      "unitId": "m8-b6",
+      "competency": "TD",
+      "content": "Khai triển hằng đẳng thức $(x - 3)^2$ ta được",
+      "options": [
+        "$x^2 - 9$",
+        "$x^2 - 3x + 9$",
+        "$x^2 - 6x + 9$",
+        "$x^2 + 6x + 9$"
+      ],
+      "answer": "C",
+      "solution": "Áp dụng $(A - B)^2 = A^2 - 2AB + B^2$ ta có $(x - 3)^2 = x^2 - 6x + 9$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_3",
+      "subject": "math",
+      "grade": 8,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m8-c4",
+      "unitId": "m8-b15",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$, đường thẳng $DE \\parallel BC$ ($D \\in AB, E \\in AC$) biết $AD = 2\\text{ cm}, DB = 4\\text{ cm}, AE = 3\\text{ cm}$. Độ dài đoạn thẳng $EC$ bằng",
+      "options": [
+        "$4\\text{ cm}$",
+        "$5\\text{ cm}$",
+        "$6\\text{ cm}$",
+        "$9\\text{ cm}$"
+      ],
+      "answer": "C",
+      "solution": "Theo định lí Thalès: $\\frac{AD}{DB} = \\frac{AE}{EC} \\Rightarrow \\frac{2}{4} = \\frac{3}{EC} \\Rightarrow EC = 6\\text{ cm}$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_tf1",
+      "subject": "math",
+      "grade": 8,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m8-c3",
+      "unitId": "m8-b12",
+      "competency": "TD",
+      "content": "Cho hình bình hành $ABCD$ có $AB = 6\\text{ cm}, AD = 4\\text{ cm}, \\widehat{A} = 110^\\circ$. Xét tính đúng, sai của các khẳng định sau:",
+      "tfItems": [
+        {
+          "text": "Độ dài cạnh $CD = 6\\text{ cm}$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Số đo góc $\\widehat{C} = 110^\\circ$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Số đo góc $\\widehat{B} = 80^\\circ$.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Hai đường chéo $AC$ và $BD$ cắt nhau tại trung điểm của mỗi đường.",
+          "correct": true,
+          "level": "biet"
+        }
+      ],
+      "solution": "Trong hình bình hành: các cạnh đối bằng nhau ($CD=AB=6\\text{ cm}$), các góc đối bằng nhau ($\\widehat{C}=\\widehat{A}=110^\\circ$), hai góc kề bù nhau ($\\widehat{B}=180^\\circ-110^\\circ=70^\\circ$), hai đường chéo cắt nhau tại trung điểm mỗi đường."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_s1",
+      "subject": "math",
+      "grade": 8,
+      "type": "short",
+      "level": "hieu",
+      "chapterId": "m8-c2",
+      "unitId": "m8-b6",
+      "competency": "GQ",
+      "content": "Tính nhanh giá trị của biểu thức $P = 101^2 - 1^2$.",
+      "answer": "10200",
+      "solution": "Ta có $P = (101 - 1)(101 + 1) = 100 \\cdot 102 = 10200$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m8_e1",
+      "subject": "math",
+      "grade": 8,
+      "type": "essay",
+      "level": "vd",
+      "chapterId": "m8-c4",
+      "unitId": "m8-b16",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$ có $BC = 10\\text{ cm}$. Gọi $M, N$ lần lượt là trung điểm của $AB$ và $AC$. Tính độ dài đoạn thẳng $MN$ và chứng minh tứ giác $BMNC$ là hình thang.",
+      "answer": "",
+      "solution": "Vì $M, N$ là trung điểm $AB, AC$ nên $MN$ là đường trung bình của $\\triangle ABC$ (0,25đ).\nSuy ra $MN \\parallel BC$ và $MN = \\frac{1}{2}BC = 5\\text{ cm}$ (0,5đ).\nTứ giác $BMNC$ có $MN \\parallel BC$ nên là hình thang (0,25đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_1",
+      "subject": "math",
+      "grade": 9,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m9-c1",
+      "unitId": "m9-b1",
+      "competency": "TD",
+      "content": "Cặp số $(x; y)$ nào sau đây là nghiệm của phương trình $2x - y = 3$?",
+      "options": [
+        "$(1; 1)$",
+        "$(2; 1)$",
+        "$(1; -2)$",
+        "$(0; 3)$"
+      ],
+      "answer": "B",
+      "solution": "Thay $(2; 1)$ vào vế trái: $2\\cdot 2 - 1 = 3$ đúng bằng vế phải."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_2",
+      "subject": "math",
+      "grade": 9,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "m9-c3",
+      "unitId": "m9-b7",
+      "competency": "TD",
+      "content": "Điều kiện xác định của căn thức $\\sqrt{x - 2}$ là",
+      "options": [
+        "$x > 2$",
+        "$x \\ge 2$",
+        "$x \\le 2$",
+        "$x \\ne 2$"
+      ],
+      "answer": "B",
+      "solution": "Căn thức $\\sqrt{x - 2}$ xác định khi $x - 2 \\ge 0 \\Leftrightarrow x \\ge 2$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_3",
+      "subject": "math",
+      "grade": 9,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "m9-c4",
+      "unitId": "m9-b11",
+      "competency": "GQ",
+      "content": "Cho tam giác $ABC$ vuông tại $A$ có $AB = 3\\text{ cm}, AC = 4\\text{ cm}, BC = 5\\text{ cm}$. Giá trị của $\\sin B$ bằng",
+      "options": [
+        "$\\frac{3}{5}$",
+        "$\\frac{4}{5}$",
+        "$\\frac{3}{4}$",
+        "$\\frac{4}{3}$"
+      ],
+      "answer": "B",
+      "solution": "Trong tam giác vuông $ABC$ tại $A$: $\\sin B = \\frac{AC}{BC} = \\frac{4}{5}$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_tf1",
+      "subject": "math",
+      "grade": 9,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "m9-c1",
+      "unitId": "m9-b2",
+      "competency": "GQ",
+      "content": "Cho hệ phương trình $\\begin{cases} x + y = 5 \\\\ 2x - y = 1 \\end{cases}$. Xét tính đúng, sai của các khẳng định sau:",
+      "tfItems": [
+        {
+          "text": "Cộng vế theo vế hai phương trình ta được $3x = 6$.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Nghiệm duy nhất của hệ phương trình là $(2; 3)$.",
+          "correct": true,
+          "level": "hieu"
+        },
+        {
+          "text": "Giá trị của tích $x \\cdot y$ bằng $5$.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Điểm $M(2; 3)$ là giao điểm của hai đường thẳng $x + y = 5$ và $2x - y = 1$.",
+          "correct": true,
+          "level": "hieu"
+        }
+      ],
+      "solution": "Cộng hai phương trình: $3x = 6 \\Rightarrow x = 2$, suy ra $y = 5 - 2 = 3$. Tích $xy = 6 \\ne 5$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_s1",
+      "subject": "math",
+      "grade": 9,
+      "type": "short",
+      "level": "hieu",
+      "chapterId": "m9-c3",
+      "unitId": "m9-b9",
+      "competency": "GQ",
+      "content": "Rút gọn biểu thức $K = \\sqrt{18} + \\sqrt{8} - \\sqrt{50}$.",
+      "answer": "0",
+      "solution": "Ta có $K = 3\\sqrt{2} + 2\\sqrt{2} - 5\\sqrt{2} = 0$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_m9_e1",
+      "subject": "math",
+      "grade": 9,
+      "type": "essay",
+      "level": "vd",
+      "chapterId": "m9-c1",
+      "unitId": "m9-b3",
+      "competency": "MH",
+      "content": "Tổng số học sinh của hai lớp 9A và 9B là $76$ em. Nếu chuyển $2$ học sinh từ lớp 9A sang lớp 9B thì số học sinh hai lớp bằng nhau. Tính số học sinh ban đầu của mỗi lớp.",
+      "answer": "",
+      "solution": "Gọi số học sinh lớp 9A, 9B lần lượt là $x, y$ ($x, y \\in \\mathbb{N}^*, x > 2$). Ta có hệ $\\begin{cases} x + y = 76 \\\\ x - 2 = y + 2 \\end{cases}$ (0,5đ).\nGiải hệ được $x = 40, y = 36$ (thỏa mãn). Vậy lớp 9A có $40$ em, lớp 9B có $36$ em (0,5đ)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it6_1",
+      "subject": "it",
+      "grade": 6,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "it6-c1",
+      "unitId": "it6-b1",
+      "competency": "NLa",
+      "content": "Trong tin học, dữ liệu được lưu trữ và xử lí trong máy tính dưới dạng nào?",
+      "options": [
+        "Văn bản tiếng Việt",
+        "Dãy bit gồm các kí hiệu 0 và 1",
+        "Âm thanh nổi",
+        "Hình ảnh in trên giấy"
+      ],
+      "answer": "B",
+      "solution": "Mọi thông tin trong máy tính đều được số hóa thành các dãy bit (0 và 1)."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it6_2",
+      "subject": "it",
+      "grade": 6,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "it6-c1",
+      "unitId": "it6-b3",
+      "competency": "NLa",
+      "content": "Một tệp ảnh có dung lượng $2\\text{ MB}$ tương đương khoảng bao nhiêu KB (theo quy ước $1\\text{ MB} = 1024\\text{ KB}$)?",
+      "options": [
+        "$512\\text{ KB}$",
+        "$1024\\text{ KB}$",
+        "$2048\\text{ KB}$",
+        "$4096\\text{ KB}$"
+      ],
+      "answer": "C",
+      "solution": "$2\\text{ MB} = 2 \\times 1024\\text{ KB} = 2048\\text{ KB}$."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it7_1",
+      "subject": "it",
+      "grade": 7,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "it7-c1",
+      "unitId": "it7-b1",
+      "competency": "NLa",
+      "content": "Thiết bị nào sau đây là thiết bị vào (Input device) của máy tính?",
+      "options": [
+        "Màn hình",
+        "Máy in",
+        "Bàn phím",
+        "Loa"
+      ],
+      "answer": "C",
+      "solution": "Bàn phím dùng để nhập dữ liệu vào máy tính nên là thiết bị vào."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it7_2",
+      "subject": "it",
+      "grade": 7,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "it7-c4",
+      "unitId": "it7-b8",
+      "competency": "NLc",
+      "content": "Trong phần mềm bảng tính Excel, hàm nào dùng để tính giá trị trung bình cộng của vùng dữ liệu `A1:A5`?",
+      "options": [
+        "`=SUM(A1:A5)`",
+        "`=AVERAGE(A1:A5)`",
+        "`=MAX(A1:A5)`",
+        "`=COUNT(A1:A5)`"
+      ],
+      "answer": "B",
+      "solution": "Hàm `AVERAGE` tính trung bình cộng các giá trị số trong vùng chọn."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it7_tf1",
+      "subject": "it",
+      "grade": 7,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "it7-c5",
+      "unitId": "it7-b13",
+      "competency": "NLd",
+      "content": "Xét thuật toán tìm kiếm tuần tự và tìm kiếm nhị phân trên một danh sách số. Xác định tính đúng, sai của các phát biểu sau:",
+      "tfItems": [
+        {
+          "text": "Tìm kiếm tuần tự có thể áp dụng cho danh sách chưa được sắp xếp.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Tìm kiếm nhị phân yêu cầu danh sách đầu vào phải đã được sắp xếp.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Ở mỗi bước, tìm kiếm nhị phân thu hẹp phạm vi tìm kiếm đi một nửa.",
+          "correct": true,
+          "level": "hieu"
+        },
+        {
+          "text": "Tìm kiếm tuần tự luôn nhanh hơn tìm kiếm nhị phân trên danh sách 1000 phần tử đã sắp xếp.",
+          "correct": false,
+          "level": "hieu"
+        }
+      ],
+      "solution": "Tìm kiếm nhị phân đòi hỏi danh sách đã sắp xếp và chia đôi vùng tìm ở mỗi bước, nhanh hơn rất nhiều so với tìm kiếm tuần tự trên danh sách lớn."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it8_1",
+      "subject": "it",
+      "grade": 8,
+      "type": "mcq",
+      "level": "biet",
+      "chapterId": "it8-c4",
+      "unitId": "it8-b5",
+      "competency": "NLc",
+      "content": "Trong phần mềm bảng tính Excel, khi sao chép công thức có chứa địa chỉ tuyệt đối sang ô khác thì địa chỉ đó thay đổi như thế nào?",
+      "options": [
+        "Tự động thay đổi cả tên cột và số hàng",
+        "Chỉ thay đổi tên cột, giữ nguyên số hàng",
+        "Chỉ thay đổi số hàng, giữ nguyên tên cột",
+        "Được giữ nguyên cố định cả tên cột và số hàng"
+      ],
+      "answer": "D",
+      "solution": "Địa chỉ tuyệt đối (đánh dấu bằng kí hiệu đô la trước tên cột và số hàng) luôn giữ nguyên cố định khi sao chép công thức sang ô khác."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it8_2",
+      "subject": "it",
+      "grade": 8,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "it8-c3",
+      "unitId": "it8-b4",
+      "competency": "NLb",
+      "content": "Hành vi nào sau đây thể hiện ứng xử có văn hóa và tôn trọng bản quyền khi dùng thông tin số?",
+      "options": [
+        "Sao chép nguyên bài viết trên mạng rồi ghi tên mình",
+        "Trích dẫn rõ tên tác giả và nguồn khi sử dụng tài liệu",
+        "Tự ý đăng ảnh riêng tư của bạn lên mạng xã hội",
+        "Tải và chia sẻ phần mềm bẻ khóa (crack)"
+      ],
+      "answer": "B",
+      "solution": "Trích dẫn đầy đủ nguồn và tác giả thể hiện tôn trọng bản quyền và văn hóa số."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it9_1",
+      "subject": "it",
+      "grade": 9,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "it9-c4",
+      "unitId": "it9-b9a",
+      "competency": "NLc",
+      "content": "Trong bảng tính Excel, công thức `=COUNTIF(C2:C40, \">=8\")` dùng để làm gì?",
+      "options": [
+        "Tính tổng các ô trong vùng C2:C40 lớn hơn hoặc bằng 8",
+        "Đếm số ô trong vùng C2:C40 có giá trị lớn hơn hoặc bằng 8",
+        "Tìm giá trị lớn nhất trong vùng C2:C40",
+        "Sắp xếp vùng C2:C40 theo thứ tự giảm dần"
+      ],
+      "answer": "B",
+      "solution": "Hàm `COUNTIF(vùng, điều_kiện)` dùng để đếm số ô thỏa mãn điều kiện cho trước."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it9_tf1",
+      "subject": "it",
+      "grade": 9,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "it9-c2",
+      "unitId": "it9-b2",
+      "competency": "NLb",
+      "content": "Khi đánh giá chất lượng thông tin tìm được trên Internet để giải quyết vấn đề học tập, xét tính đúng, sai của các nhận xét sau:",
+      "tfItems": [
+        {
+          "text": "Tính mới (cập nhật) là một tiêu chí quan trọng để đánh giá chất lượng thông tin.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Mọi thông tin xuất hiện đầu tiên trên kết quả tìm kiếm đều chắc chắn chính xác 100%.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Cần kiểm chứng thông tin từ các nguồn chính thống, uy tín.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Thông tin cần đầy đủ và phù hợp với mục tiêu giải quyết vấn đề.",
+          "correct": true,
+          "level": "hieu"
+        }
+      ],
+      "solution": "Chất lượng thông tin được đánh giá qua các tiêu chí: tính mới, tính chính xác, tính đầy đủ, tính sử dụng được; kết quả đầu tiên trên mạng vẫn có thể là quảng cáo hoặc nguồn chưa kiểm chứng."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it11_2",
+      "subject": "it",
+      "grade": 11,
+      "type": "mcq",
+      "level": "hieu",
+      "chapterId": "it11-c4",
+      "unitId": "it11-b14",
+      "competency": "NLc",
+      "content": "Câu lệnh SQL nào sau đây lấy danh sách `HoTen` và `DiemTB` của các học sinh trong bảng `HocSinh` có `DiemTB >= 8.0`?",
+      "options": [
+        "`SELECT HoTen, DiemTB FROM HocSinh WHERE DiemTB >= 8.0;`",
+        "`GET HoTen, DiemTB FROM HocSinh IF DiemTB >= 8.0;`",
+        "`UPDATE HocSinh SET DiemTB >= 8.0;`",
+        "`DELETE FROM HocSinh WHERE DiemTB >= 8.0;`"
+      ],
+      "answer": "A",
+      "solution": "Trong SQL, truy vấn lấy dữ liệu có điều kiện dùng cú pháp `SELECT ... FROM ... WHERE ...;`."
+    },
+    {
+      "_source": "seed",
+      "id": "q_it11_tf1",
+      "subject": "it",
+      "grade": 11,
+      "type": "tf",
+      "level": "hieu",
+      "chapterId": "it11-c4",
+      "unitId": "it11-b13",
+      "competency": "NLc",
+      "content": "Cho CSDL quản lí thư viện gồm 2 bảng: `Sach(MaSach, TenSach, TacGia)` và `MuonTra(MaPhieu, MaSach, MaHS, NgayMuon)`. Xét tính đúng, sai của các nhận xét sau:",
+      "tfItems": [
+        {
+          "text": "Trường `MaSach` thích hợp làm khóa chính của bảng `Sach`.",
+          "correct": true,
+          "level": "biet"
+        },
+        {
+          "text": "Trường `MaSach` trong bảng `MuonTra` là khóa ngoài (Foreign Key) liên kết tới bảng `Sach`.",
+          "correct": true,
+          "level": "hieu"
+        },
+        {
+          "text": "Trong bảng `MuonTra`, một giá trị `MaSach` chỉ được xuất hiện tối đa một lần.",
+          "correct": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Việc tách thành 2 bảng giúp hạn chế dư thừa dữ liệu và đảm bảo tính nhất quán.",
+          "correct": true,
+          "level": "vd"
+        }
+      ],
+      "solution": "a) `MaSach` xác định duy nhất mỗi cuốn sách (Đúng).\nb) `MaSach` ở `MuonTra` tham chiếu tới khóa chính `Sach.MaSach` nên là khóa ngoài (Đúng).\nc) Một cuốn sách có thể được mượn nhiều lần nên `MaSach` lặp lại được ở `MuonTra` (Sai).\nd) Thiết kế quan hệ chuẩn giúp tránh lặp tên sách/tác giả ở mỗi lượt mượn (Đúng)."
+    },
+    {
+      "id": "q_m10_sg_1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Phủ định của mệnh đề \"$\\forall x \\in \\mathbb{R},\\; x^2 + 1 > 0$\" là mệnh đề nào sau đây?",
+      "options": [
+        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$",
+        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 < 0$",
+        "$\\forall x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$",
+        "$\\exists x \\in \\mathbb{R},\\; x^2 + 1 = 0$"
+      ],
+      "answer": "A",
+      "solution": "Phủ định của $\\forall$ là $\\exists$, phủ định của $>$ là $\\le$, nên mệnh đề phủ định là $\\exists x \\in \\mathbb{R},\\; x^2 + 1 \\le 0$. Chọn A."
+    },
+    {
+      "id": "q_m10_sg_2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c1",
+      "unitId": "m10-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho hai tập hợp $A = (-2; 5]$ và $B = [1; 7)$. Tập hợp $A \\cap B$ là",
+      "options": [
+        "$[1; 5]$",
+        "$(-2; 7)$",
+        "$(-2; 1)$",
+        "$(5; 7)$"
+      ],
+      "answer": "A",
+      "solution": "Ta có $A \\cap B = (-2; 5] \\cap [1; 7) = [1; 5]$. Chọn A."
+    },
+    {
+      "id": "q_m10_sg_3",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Cặp số $(x; y)$ nào sau đây là một nghiệm của bất phương trình $3x - 2y \\le 4$?",
+      "options": [
+        "$(1; 1)$",
+        "$(3; 1)$",
+        "$(4; 2)$",
+        "$(2; -1)$"
+      ],
+      "answer": "A",
+      "solution": "Thay $(1; 1)$ vào vế trái: $3(1) - 2(1) = 1 \\le 4$ (đúng). Các cặp khác đều cho giá trị lớn hơn $4$. Chọn A."
+    },
+    {
+      "id": "q_m10_sg_4",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c3",
+      "unitId": "m10-b6",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Tam giác $ABC$ có $AB = 5$, $AC = 8$ và $\\widehat{A} = 60^\\circ$. Độ dài cạnh $BC$ bằng",
+      "options": [
+        "$7$",
+        "$\\sqrt{129}$",
+        "$6$",
+        "$\\sqrt{39}$"
+      ],
+      "answer": "A",
+      "solution": "Theo định lí côsin: $BC^2 = AB^2 + AC^2 - 2AB\\cdot AC\\cos 60^\\circ = 25 + 64 - 2\\cdot 5\\cdot 8\\cdot\\frac{1}{2} = 49 \\Rightarrow BC = 7$. Chọn A."
+    },
+    {
+      "id": "q_m10_sg_tf1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b8",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "TD",
+      "content": "Cho hình bình hành $ABCD$ tâm $O$. Xét tính đúng, sai của các khẳng định sau:",
+      "items": [
+        {
+          "text": "$\\overrightarrow{AB} = \\overrightarrow{DC}$.",
+          "answer": true,
+          "level": "biet"
+        },
+        {
+          "text": "$\\overrightarrow{AB} + \\overrightarrow{AD} = \\overrightarrow{AC}$.",
+          "answer": true,
+          "level": "biet"
+        },
+        {
+          "text": "$\\overrightarrow{OA} + \\overrightarrow{OC} = \\overrightarrow{AC}$.",
+          "answer": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Với mọi điểm $M$, ta có $\\overrightarrow{MA} + \\overrightarrow{MC} = \\overrightarrow{MB} + \\overrightarrow{MD}$.",
+          "answer": true,
+          "level": "vd"
+        }
+      ],
+      "solution": "a) Đúng theo định nghĩa hai vectơ bằng nhau. b) Đúng theo quy tắc hình bình hành. c) Sai vì $O$ là trung điểm $AC$ nên $\\overrightarrow{OA} + \\overrightarrow{OC} = \\overrightarrow{0}$. d) Đúng vì cả hai vế đều bằng $2\\overrightarrow{MO}$."
+    },
+    {
+      "id": "q_m10_sg_s1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c4",
+      "unitId": "m10-b11",
+      "type": "short",
+      "level": "hieu",
+      "competency": "GQ",
+      "content": "Cho tam giác đều $ABC$ cạnh bằng $4$. Tính tích vô hướng $\\overrightarrow{AB}\\cdot\\overrightarrow{AC}$.",
+      "answer": "8",
+      "solution": "Ta có $\\overrightarrow{AB}\\cdot\\overrightarrow{AC} = AB\\cdot AC\\cdot\\cos 60^\\circ = 4\\cdot 4\\cdot\\frac{1}{2} = 8$."
+    },
+    {
+      "id": "q_m10_sg_s2",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c5",
+      "unitId": "m10-b13",
+      "type": "short",
+      "level": "biet",
+      "competency": "TD",
+      "content": "Tìm số trung vị của mẫu số liệu sau: $3;\\; 5;\\; 7;\\; 8;\\; 12$.",
+      "answer": "7",
+      "solution": "Mẫu số liệu đã sắp xếp tăng dần gồm $5$ giá trị, số đứng chính giữa là $M_e = 7$."
+    },
+    {
+      "id": "q_m10_sg_e1",
+      "subject": "math",
+      "grade": 10,
+      "chapterId": "m10-c2",
+      "unitId": "m10-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "MH",
+      "content": "Biểu diễn miền nghiệm của hệ bất phương trình $\\begin{cases} x \\ge 0 \\\\ y \\ge 0 \\\\ x + y \\le 4 \\end{cases}$ trên mặt phẳng tọa độ $Oxy$ và tìm giá trị lớn nhất của biểu thức $F(x; y) = 2x + 3y$ trên miền nghiệm đó.",
+      "answer": "GTLN bằng 12 tại $(0; 4)$",
+      "solution": "Miền nghiệm là miền tam giác $OAB$ với $O(0;0)$, $A(4;0)$, $B(0;4)$. Tính $F(0;0)=0$, $F(4;0)=8$, $F(0;4)=12$. Vậy $\\max F = 12$ tại $(x;y)=(0;4)$."
+    },
+    {
+      "id": "q_it12_sg_1",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c1",
+      "unitId": "it12-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Khả năng nào sau đây là đặc trưng cơ bản của trí tuệ nhân tạo (AI)?",
+      "options": [
+        "Học từ dữ liệu, suy luận, nhận thức môi trường và giải quyết vấn đề",
+        "Chỉ lưu trữ tệp văn bản theo thư mục cố định",
+        "Thay thế hoàn toàn nguồn điện của máy tính",
+        "Không cần dữ liệu đầu vào vẫn tự hoạt động chính xác"
+      ],
+      "answer": "A",
+      "solution": "Các đặc trưng cốt lõi của AI gồm học (learning), suy luận (reasoning), nhận thức và giải quyết vấn đề từ dữ liệu. Chọn A."
+    },
+    {
+      "id": "q_it12_sg_2",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c2",
+      "unitId": "it12-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLc",
+      "content": "Thiết bị mạng nào có chức năng định tuyến gói tin giữa các mạng khác nhau (chẳng hạn giữa mạng LAN và Internet)?",
+      "options": [
+        "Router (Bộ định tuyến)",
+        "Hub",
+        "Bàn phím USB",
+        "Máy quét mã vạch"
+      ],
+      "answer": "A",
+      "solution": "Router làm nhiệm vụ định tuyến gói tin giữa các mạng khác nhau dựa trên địa chỉ IP. Chọn A."
+    },
+    {
+      "id": "q_it12_sg_3",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b7",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Trong HTML5, cặp thẻ nào dùng để tạo một liên kết siêu văn bản (hyperlink) trỏ tới địa chỉ URL khác?",
+      "options": [
+        "Thẻ `<a>` với thuộc tính `href`",
+        "Thẻ `<img>` với thuộc tính `src`",
+        "Thẻ `<p>` với thuộc tính `id`",
+        "Thẻ `<ul>` với thuộc tính `type`"
+      ],
+      "answer": "A",
+      "solution": "Thẻ `<a href=\"...\">...</a>` dùng để tạo siêu liên kết trong HTML. Chọn A."
+    },
+    {
+      "id": "q_it12_sg_tf1",
+      "subject": "it",
+      "grade": 12,
+      "chapterId": "it12-c4",
+      "unitId": "it12-b13",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Xét đoạn mã CSS sau: `h1 { color: #0f172a; font-size: 24px; }`. Các nhận định sau đúng hay sai?",
+      "items": [
+        {
+          "text": "Bộ chọn (selector) của quy tắc trên là `h1`.",
+          "answer": true,
+          "level": "biet"
+        },
+        {
+          "text": "Thuộc tính `color` quy định màu chữ của tiêu đề `h1`.",
+          "answer": true,
+          "level": "biet"
+        },
+        {
+          "text": "Thuộc tính `font-size: 24px` quy định màu nền của trang web.",
+          "answer": false,
+          "level": "hieu"
+        },
+        {
+          "text": "Nếu gắn tệp CSS ngoài bằng thẻ `<link rel=\"stylesheet\" href=\"style.css\">`, nhiều trang HTML có thể dùng chung quy tắc định dạng này.",
+          "answer": true,
+          "level": "vd"
+        }
+      ],
+      "solution": "a) Đúng. b) Đúng. c) Sai vì `font-size` quy định cỡ chữ, không phải màu nền (`background-color`). d) Đúng, đó là ưu điểm lớn nhất của External CSS."
     }
   ],
   "totalQuestions": 86

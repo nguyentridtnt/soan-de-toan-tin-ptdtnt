@@ -196,6 +196,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" class="btn btn-soft btn-sm" id="btnGoTab4Review">📋 Mở Phản biện đề (Tab 4)</button>
         </div>
 
+        ${(profile._variantsStale || profile._backupVariantsStale) ? `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border-radius:10px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:12.5px;">
+          <div>
+            <strong>⚠️ Mã đề trộn cần cập nhật:</strong> ${esc(profile._variantsStaleReason || profile._backupVariantsStaleReason || 'Câu hỏi trong đề vừa thay đổi so với lần trộn gần nhất.')}
+          </div>
+          <button type="button" class="btn btn-warning btn-xs" id="btnRemixStaleVariants">🔄 Trộn lại mã đề ngay</button>
+        </div>` : ''}
+
         <div class="grid-3">
           <div class="q-card">
             <strong>Phụ lục I – Ma trận (A4 Ngang / Dọc)</strong>
@@ -386,6 +394,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
           <div class="q-card" style="margin-bottom:0;border-color:#86efac;background:#f0fdf4;">
             <strong>🌐 Tự luyện Online (tự động thống kê)</strong>
+            ${roomId && profile._practiceRoomStale ? `<div style="font-size:11.5px;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:4px 7px;margin:5px 0 6px;font-weight:600;">⚠️ Đề vừa chỉnh sửa — bấm "Cập nhật Link" để đồng bộ đề mới cho học sinh.</div>` : ''}
             <div class="btn-group" style="margin-bottom:${shareUrl ? '8px' : '0'};">
               <button type="button" class="btn btn-success btn-sm" id="btnPublishPracticeLink">${roomId ? '🔄 Cập nhật Link' : '🔗 Tạo Link gửi HS'}</button>
               <button type="button" class="btn btn-outline btn-sm" id="exStudyGuideHtml" title="Tải file chạy ngoại tuyến không cần mạng">⬇️ Offline (.html)</button>
@@ -412,6 +421,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <strong style="color:#0f294a;font-size:13.5px;">📊 Thống kê tự luyện (Lớp · Điểm · Số lần làm bài)</strong>
               ${roomId && cloudReady ? `<span class="badge" style="background:#dcfce7;color:#15803d;font-weight:700;">🟢 Tự động cập nhật</span>` : ''}
+              ${baseCounts.essay > 0 ? `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">ℹ️ Điểm chấm tự động phần Trắc nghiệm (chưa gồm ${baseCounts.essay} câu Tự luận)</span>` : ''}
             </div>
             <div class="btn-group">
               ${pracLogs.length > 0 ? `<button type="button" class="btn btn-success btn-xs" id="btnExportPracStatsCsv">📥 Xuất Excel (.csv)</button>` : ''}
@@ -776,6 +786,22 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const btnSgKey = container.querySelector('#exStudyGuideDocxKey');
     if (btnSgKey) btnSgKey.addEventListener('click', () => exportSgDocx(true, btnSgKey));
 
+    const btnRemixStale = container.querySelector('#btnRemixStaleVariants');
+    if (btnRemixStale) {
+      btnRemixStale.addEventListener('click', () => {
+        if (profile._variantsStale && Array.isArray(profile.mixedVariants) && profile.mixedVariants.length > 0) {
+          const codes = profile.mixedVariants.map(v => v.code).filter(Boolean);
+          ExamApp.Mixer.generateVariants(profile, state.questionBank, { examSet: 'official', codes: codes.length ? codes : undefined });
+        }
+        if (profile._backupVariantsStale && Array.isArray(profile.backupMixedVariants) && profile.backupMixedVariants.length > 0) {
+          const bCodes = profile.backupMixedVariants.map(v => v.code).filter(Boolean);
+          ExamApp.Mixer.generateVariants(profile, state.questionBank, { examSet: 'backup', codes: bCodes.length ? bCodes : undefined });
+        }
+        ExamApp.App.showToast('✅ Đã trộn lại mã đề khớp 100% với đề gốc & ngân hàng mới nhất!', 'success');
+        render(container);
+      });
+    }
+
     // Tự động đăng ký lắng nghe kết quả tự luyện trực tuyến (Firestore) của hồ sơ hiện tại
     lastRenderContainer = container;
     const activeRoomId = String(profile._practiceRoomId || '').trim();
@@ -788,11 +814,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         activePracRoomSubId = activeRoomId;
         unsubPracRoomAttempts = ExamApp.CloudBank.subscribePracticeRoomAttempts(activeRoomId, (cloudList) => {
           cloudPracAttemptsByRoom[activeRoomId] = Array.isArray(cloudList) ? cloudList : [];
-          if (lastRenderContainer && document.body.contains(lastRenderContainer)) {
-            const activeTab = document.querySelector('.nav-item.active');
-            if (!activeTab || activeTab.getAttribute('data-tab') === 'export') {
-              render(lastRenderContainer);
-            }
+          const curTab = (ExamApp.Store && ExamApp.Store.getState && ExamApp.Store.getState().activeTab) || '';
+          const activeBtn = document.querySelector('.nav-btn.active');
+          const isExportVisible = curTab === 'export' || (!curTab && activeBtn && activeBtn.getAttribute('data-tab') === 'export');
+          if (isExportVisible && lastRenderContainer && document.body.contains(lastRenderContainer)) {
+            render(lastRenderContainer);
           }
         });
       }
@@ -841,6 +867,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             examCounts: sg.stats && sg.stats.examCounts
           });
           const res = await ExamApp.CloudBank.publishPracticeRoom(profile, payload);
+          profile._practiceRoomStale = false;
+          ExamApp.Store.save();
           if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
             navigator.clipboard.writeText(res.shareUrl).catch(() => {});
           }

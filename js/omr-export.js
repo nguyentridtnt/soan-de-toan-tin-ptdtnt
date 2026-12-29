@@ -42,7 +42,7 @@ window.ExamApp = window.ExamApp || {};
     `;
   }
 
-  function buildPart1Mcq(count) {
+  function buildPart1Mcq(count, roman) {
     if (!count || count <= 0) return '';
     const perCol = count <= 12 ? 6 : (count <= 20 ? 10 : Math.ceil(count / 4));
     const colCount = Math.min(4, Math.max(1, Math.ceil(count / perCol)));
@@ -58,7 +58,7 @@ window.ExamApp = window.ExamApp || {};
     }
     return `
       <div class="omr-section">
-        <div class="sec-title">PHẦN I. Câu trắc nghiệm nhiều phương án lựa chọn (${count} câu)</div>
+        <div class="sec-title">PHẦN ${roman || 'I'}. Câu trắc nghiệm nhiều phương án lựa chọn (${count} câu)</div>
         <div class="mcq-grid" style="grid-template-columns:repeat(${colCount}, minmax(0, 1fr));">
           ${colsHtml.join('')}
         </div>
@@ -66,7 +66,7 @@ window.ExamApp = window.ExamApp || {};
     `;
   }
 
-  function buildPart2Tf(count) {
+  function buildPart2Tf(count, roman) {
     if (!count || count <= 0) return '';
     const cards = [];
     for (let i = 1; i <= count; i++) {
@@ -88,7 +88,7 @@ window.ExamApp = window.ExamApp || {};
     const cols = Math.min(4, Math.max(2, count));
     return `
       <div class="omr-section">
-        <div class="sec-title">PHẦN II. Câu trắc nghiệm đúng sai (${count} câu — mỗi câu gồm 4 ý a, b, c, d)</div>
+        <div class="sec-title">PHẦN ${roman || 'II'}. Câu trắc nghiệm đúng sai (${count} câu — mỗi câu gồm 4 ý a, b, c, d)</div>
         <div class="tf-grid" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr));">
           ${cards.join('')}
         </div>
@@ -96,7 +96,7 @@ window.ExamApp = window.ExamApp || {};
     `;
   }
 
-  function buildPart3Short(count) {
+  function buildPart3Short(count, roman) {
     if (!count || count <= 0) return '';
     const symbols = ['-', ',', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
     const cards = [];
@@ -122,7 +122,7 @@ window.ExamApp = window.ExamApp || {};
     const cols = Math.min(6, Math.max(2, count));
     return `
       <div class="omr-section">
-        <div class="sec-title">PHẦN III. Câu trắc nghiệm trả lời ngắn (${count} câu — ghi kết quả vào ô vuông và tô tương ứng)</div>
+        <div class="sec-title">PHẦN ${roman || 'III'}. Câu trắc nghiệm trả lời ngắn (${count} câu — ghi kết quả vào ô vuông và tô tương ứng)</div>
         <div class="sh-grid" style="grid-template-columns:repeat(${cols}, minmax(0, 1fr));">
           ${cards.join('')}
         </div>
@@ -136,6 +136,14 @@ window.ExamApp = window.ExamApp || {};
       ? ExamApp.Presets.getSubjectFullName(m.subject)
       : (m.subject || 'Toán');
     const counts = getExamCounts(profile, examSet);
+    const partRom = (ExamApp.Presets && typeof ExamApp.Presets.getActivePartRomans === 'function')
+      ? ExamApp.Presets.getActivePartRomans({
+          mcq: Array(counts.mcq || 0).fill(1),
+          tf: Array(counts.tf || 0).fill(1),
+          short: Array(counts.short || 0).fill(1),
+          essay: Array(counts.essay || 0).fill(1)
+        })
+      : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
     const setTag = examSet === 'backup' ? ' (ĐỀ DỰ PHÒNG)' : '';
     const title = `PHIẾU TRẢ LỜI TRẮC NGHIỆM – ${m.examType || 'KIỂM TRA ĐỊNH KÌ'}${setTag}`;
 
@@ -225,7 +233,7 @@ window.ExamApp = window.ExamApp || {};
           <span>Điểm bài thi: ..................</span>
         </div>
         <div class="note">
-          <strong>Hướng dẫn tô phiếu chuẩn 2025:</strong> Dùng bút chì đen tô kín tròn đáp án chọn (●). Không tẩy xóa rách giấy. Phần III ghi số từ trái sang phải (kể cả dấu "-" hoặc dấu phẩy ",") rồi tô đúng cột tương ứng.
+          <strong>Hướng dẫn tô phiếu chuẩn 2025:</strong> Dùng bút chì đen tô kín tròn đáp án chọn (●). Không tẩy xóa rách giấy.${counts.short > 0 ? ` Phần ${partRom.short || 'III'} ghi số từ trái sang phải (kể cả dấu "-" hoặc dấu phẩy ",") rồi tô đúng cột tương ứng.` : ''}
         </div>
       </div>
       <div class="digits-wrap">
@@ -234,9 +242,9 @@ window.ExamApp = window.ExamApp || {};
       </div>
     </div>
 
-    ${buildPart1Mcq(counts.mcq)}
-    ${buildPart2Tf(counts.tf)}
-    ${buildPart3Short(counts.short)}
+    ${buildPart1Mcq(counts.mcq, partRom.mcq)}
+    ${buildPart2Tf(counts.tf, partRom.tf)}
+    ${buildPart3Short(counts.short, partRom.short)}
     ${(counts.mcq + counts.tf + counts.short === 0) ? '<div class="omr-section" style="text-align:center;padding:24px;">Đề kiểm tra hiện tại chỉ có phần Tự luận (chưa có câu hỏi Trắc nghiệm).</div>' : ''}
 
     <div class="sign-row">
