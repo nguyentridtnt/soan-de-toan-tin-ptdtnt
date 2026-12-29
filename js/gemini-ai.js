@@ -849,6 +849,39 @@ window.ExamApp = window.ExamApp || {};
     ]
   };
 
+  // Nguồn chính thống trên Internet bắt buộc ưu tiên khi kiểm chứng kiến thức NÂNG CAO / MỞ RỘNG ngoài SGK cơ bản
+  const OFFICIAL_INTERNET_SOURCES = {
+    math: 'Bộ GD&ĐT (moet.gov.vn), NXB Giáo dục Việt Nam (nxbgd.vn – Sách Chuyên đề học tập Toán KNTT), đề thi chính thức THPT Quốc gia & HSG Quốc gia/Sở GD&ĐT, giáo trình toán học chuẩn đại học/chuyên khảo.',
+    it: 'Bộ GD&ĐT, NXB GDVN (Sách Chuyên đề Tin học KNTT), tài liệu chính thức Python (docs.python.org), MDN Web Docs / W3C (developer.mozilla.org), chuẩn SQL ISO, đề thi HSG Tin học / Tin học trẻ Quốc gia.',
+    lit: 'Bộ GD&ĐT (CV 3175/BGDĐT-GDTrH), NXB Văn học, NXB Giáo dục Việt Nam (Chuyên đề Ngữ văn KNTT), Thư viện Quốc gia Việt Nam, báo/tạp chí văn học chính thống (xác minh chính xác văn bản gốc, tên tác giả, năm sáng tác).',
+    eng: 'NXB Giáo dục Việt Nam (Global Success KNTT), Oxford Learner’s Dictionaries, Cambridge Dictionary, British Council, đề thi chính thức THPT Quốc gia / IELTS / Cambridge English.',
+    khtn: 'Bộ GD&ĐT, NXB GDVN (KHTN KNTT), chuẩn danh pháp IUPAC (iupac.org), hằng số vật lí chuẩn CODATA/NIST, tài liệu học thuật chuẩn KHTN.',
+    phy: 'Bộ GD&ĐT, NXB GDVN (Sách Chuyên đề Vật lí KNTT), chuẩn hằng số vật lí CODATA/NIST, đề thi chính thức THPT Quốc gia & HSG Vật lí Quốc gia/Sở GD&ĐT.',
+    chem: 'Bộ GD&ĐT, NXB GDVN (Sách Chuyên đề Hóa học KNTT), chuẩn danh pháp quốc tế IUPAC (iupac.org), cơ sở dữ liệu hóa học PubChem/NIST, đề thi THPT Quốc gia & HSG Hóa học.',
+    bio: 'Bộ GD&ĐT, NXB GDVN (Sách Chuyên đề Sinh học KNTT), giáo trình sinh học chuẩn quốc tế (Campbell Biology), đề thi THPT Quốc gia & HSG Sinh học Quốc gia/Sở GD&ĐT.',
+    lsdl: 'Bộ GD&ĐT, NXB GDVN (LS&ĐL KNTT), Viện Sử học Việt Nam, Cổng thông tin Chính phủ (chinhphu.vn), Tổng cục Thống kê Việt Nam (gso.gov.vn), Atlat Địa lí Việt Nam.',
+    hist: 'Bộ GD&ĐT, NXB GDVN (Chuyên đề Lịch sử KNTT), Viện Sử học Việt Nam, Bảo tàng Lịch sử Quốc gia, Cổng thông tin Chính phủ (chinhphu.vn), văn kiện lịch sử chính thống.',
+    geo: 'Bộ GD&ĐT, NXB GDVN (Chuyên đề Địa lí KNTT & Atlat Địa lí Việt Nam), Tổng cục Thống kê Việt Nam (gso.gov.vn – Niên giám thống kê), Ngân hàng Thế giới (data.worldbank.org), Liên Hợp Quốc (UN Data).',
+    gdcd: 'Bộ GD&ĐT, NXB GDVN (GDCD KNTT), Hiến pháp 2013, Cơ sở dữ liệu Quốc gia về Văn bản pháp luật (vbpl.vn), Cổng thông tin Quốc hội (quochoi.vn).',
+    ktpl: 'Bộ GD&ĐT, NXB GDVN (Chuyên đề GDKT&PL KNTT), Hiến pháp 2013, Cơ sở dữ liệu Quốc gia về Văn bản pháp luật (vbpl.vn), Cổng thông tin Chính phủ (chinhphu.vn), Tổng cục Thống kê (gso.gov.vn).',
+    tech: 'Bộ GD&ĐT, NXB GDVN (Chuyên đề Công nghệ KNTT), Tiêu chuẩn Việt Nam (TCVN), tài liệu kỹ thuật chính thống của Bộ KH&CN, Bộ NN&PTNT.'
+  };
+
+  async function callGeminiJsonWithSearchFallback(prompt, opts) {
+    const o = Object.assign({ temperature: 0.1, maxOutputTokens: 32768 }, opts || {});
+    try {
+      const res = await callGemini(prompt, true, Object.assign({}, o, { useGoogleSearch: true, includeGrounding: true }));
+      if (res && typeof res === 'object' && res.data !== undefined && res.grounding) {
+        return { data: res.data, grounding: res.grounding };
+      }
+      return { data: res, grounding: { usedSearch: false, queries: [], sources: [] } };
+    } catch (searchErr) {
+      // Nếu bật tìm kiếm web khiến đầu ra JSON bị lẫn văn bản hoặc API không hỗ trợ search, fallback an toàn sang JSON chuẩn
+      const data = await callGemini(prompt, true, Object.assign({}, o, { useGoogleSearch: false, includeGrounding: false }));
+      return { data, grounding: { usedSearch: false, queries: [], sources: [] } };
+    }
+  }
+
   function buildSgkKnowledgeAnchor(subject, grade, targetUnitIds, opts) {
     const o = opts || {};
     const subjId = (subject && ExamApp.Presets && ExamApp.Presets.isValidSubject(subject)) ? subject : 'math';
@@ -856,6 +889,7 @@ window.ExamApp = window.ExamApp || {};
     const subjName = ExamApp.Presets ? ExamApp.Presets.getSubjectFullName(subjId) : subjId;
     const bookName = ExamApp.Presets ? ExamApp.Presets.getSubjectBookName(subjId) : 'Kết nối tri thức với cuộc sống (KNTT)';
     const rules = SGK_SUBJECT_STANDARDS[subjId] || SGK_SUBJECT_STANDARDS.math;
+    const officialSrc = OFFICIAL_INTERNET_SOURCES[subjId] || OFFICIAL_INTERNET_SOURCES.math;
 
     const chapters = (ExamApp.Store && typeof ExamApp.Store.getCurriculumBySubjectGrade === 'function')
       ? (ExamApp.Store.getCurriculumBySubjectGrade(subjId, gr) || [])
@@ -886,16 +920,20 @@ window.ExamApp = window.ExamApp || {};
     });
 
     const lines = [
-      `=== HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT (BẮT BUỘC ĐỐI CHIẾU) ===`,
-      `- Bộ SGK thống nhất toàn trường: ${bookName} — Lớp ${gr} (${subjName}, Chương trình GDPT 2018).`,
+      `=== HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT & NGUỒN CHÍNH THỐNG (BẮT BUỘC ĐỐI CHIẾU) ===`,
+      `- TẦNG 1 — Bộ SGK thống nhất toàn trường: ${bookName} — Lớp ${gr} (${subjName}, Chương trình GDPT 2018).`,
       `- Quy chuẩn bắt buộc của bộ môn:`,
       ...rules.map(r => `  * ${r}`),
-      tocLines.length > 0 ? `- Mục lục chương trình chuẩn SGK KNTT Lớp ${gr} (tuyệt đối KHÔNG ra kiến thức ngoài mục lục này):\n${tocLines.join('\n')}` : ''
+      `- TẦNG 2 — Xử lí KIẾN THỨC NÂNG CAO / CHUYÊN ĐỀ / MỞ RỘNG NGOÀI SGK CƠ BẢN (câu Vận dụng cao, HSG, ngữ liệu ngoài SGK theo CV 3175, số liệu kinh tế–xã hội/pháp luật cập nhật):`,
+      `  * KHÔNG bác bỏ máy móc câu hỏi nâng cao chỉ vì nằm ngoài SGK cơ bản; nhưng BẮT BUỘC phải tra cứu & kiểm tra thật kĩ độ chính xác học thuật, công thức, định lí, số liệu, trích dẫn tác phẩm và quy định pháp luật hiện hành từ CÁC NGUỒN CHÍNH THỐNG TRÊN INTERNET:`,
+      `    → Nguồn chính thống ưu tiên: ${officialSrc}`,
+      `  * TUYỆT ĐỐI KHÔNG dùng thông tin chưa kiểm chứng từ diễn đàn/blog tự phát hoặc tự suy diễn số liệu/trích dẫn. Nếu phát hiện sai lệch hoặc không khớp nguồn chính thống thì PHẢI cảnh báo và sửa lại cho chính xác tuyệt đối.`,
+      tocLines.length > 0 ? `- Mục lục chương trình cơ bản SGK KNTT Lớp ${gr} (dùng để phân định rõ câu thuộc SGK cơ bản hay Nâng cao ngoài SGK):\n${tocLines.join('\n')}` : ''
     ];
     if (unitDetails.length > 0) {
       lines.push(`- Yêu cầu cần đạt (YCCĐ) chi tiết của bài học đang đối chiếu:\n${unitDetails.slice(0, 12).join('\n')}`);
     }
-    lines.push('=== HẾT HỒ SƠ CHUẨN SGK THỐNG NHẤT ===');
+    lines.push('=== HẾT HỒ SƠ CHUẨN SGK & NGUỒN CHÍNH THỐNG ===');
     return lines.filter(Boolean).join('\n');
   }
 
@@ -919,14 +957,14 @@ window.ExamApp = window.ExamApp || {};
         issues.push({
           severity: 'major',
           code: 'OUT_OF_CT2018',
-          message: 'Phát hiện nội dung "Số phức" đã được lược bỏ khỏi Chương trình Toán GDPT 2018 (SGK KNTT).'
+          message: 'Nội dung "Số phức" nằm ngoài SGK Toán GDPT 2018 (đã lược bỏ ở CT cơ bản) — nếu dùng cho bồi dưỡng nâng cao/HSG hãy bấm AI kiểm định đối chiếu nguồn học thuật chính thống, còn đề kiểm tra định kì cần thay bằng kiến thức SGK KNTT.'
         });
       }
       if (/\b(?:tích\s*phân\s*từng\s*phần|nguyên\s*hàm\s*từng\s*phần)\b/i.test(fullText)) {
         issues.push({
           severity: 'minor',
           code: 'OUT_OF_KNTT_MATH',
-          message: 'Lưu ý: Phương pháp tích phân từng phần không nằm trong YCCĐ cốt lõi của SGK Toán 12 KNTT (GDPT 2018).'
+          message: 'Kiến thức nâng cao ngoài SGK cơ bản (tích phân từng phần): nên bấm AI kiểm định để đối chiếu chặt độ chính xác theo nguồn học thuật/đề thi chính thống trên Internet.'
         });
       }
     } else if (subj === 'chem' || subj === 'khtn') {
@@ -959,7 +997,7 @@ window.ExamApp = window.ExamApp || {};
           issues.push({
             severity: 'minor',
             code: 'UNIT_GRADE_MISMATCH',
-            message: `Mã bài học "${q.unitId}" không nằm trong mục lục SGK KNTT ${ExamApp.Presets.getSubjectName(subj)} Lớp ${gr} — cần đối chiếu lại phân loại chương/bài.`
+            message: `Mã bài học "${q.unitId}" không nằm trong mục lục SGK KNTT ${ExamApp.Presets.getSubjectName(subj)} Lớp ${gr} — cần đối chiếu lại phân loại chương/bài hoặc xác minh nguồn nâng cao chính thống.`
           });
         }
       }
@@ -999,7 +1037,28 @@ window.ExamApp = window.ExamApp || {};
     return issues;
   }
 
-  // Vòng 2: Kiểm định ĐỘC LẬP bắt buộc cho câu hỏi AI mới sinh ra (giải lại từ đầu + đối chiếu SGK KNTT ở temperature 0.1)
+  function mergeOfficialSources(aiSources, groundingSources) {
+    const out = [];
+    const seen = new Set();
+    const pushOne = (title, url) => {
+      const t = String(title || '').trim();
+      const u = String(url || '').trim();
+      const key = (u || t).toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push({ title: t || u, url: /^https?:\/\//i.test(u) ? u : '' });
+    };
+    (Array.isArray(groundingSources) ? groundingSources : []).forEach(s => {
+      if (s && typeof s === 'object') pushOne(s.title, s.url);
+    });
+    (Array.isArray(aiSources) ? aiSources : []).forEach(s => {
+      if (typeof s === 'string') pushOne(s, '');
+      else if (s && typeof s === 'object') pushOne(s.title || s.name, s.url);
+    });
+    return out.slice(0, 6);
+  }
+
+  // Vòng 2: Kiểm định ĐỘC LẬP bắt buộc cho câu hỏi AI mới sinh ra (giải lại từ đầu + đối chiếu SGK KNTT & nguồn chính thống Internet ở temperature 0.1)
   async function verifyGeneratedQuestionsBatch(questions, ctx) {
     const list = Array.isArray(questions) ? questions.filter(Boolean) : [];
     if (list.length === 0) return [];
@@ -1029,21 +1088,26 @@ window.ExamApp = window.ExamApp || {};
 
     const prompt = `Bạn là CHỦ TỊCH HỘI ĐỒNG THẨM ĐỊNH ĐỀ KIỂM TRA (Tổ trưởng chuyên môn môn ${subjName} – Trường PTDTNT tỉnh Tây Ninh).
 Các câu hỏi dưới đây vừa được một trợ lí AI khác sinh ra. Đừng tin mặc định vào đáp án hay lời giải của nó!
-Hãy thực hiện **KIỂM ĐỊNH ĐỘC LẬP VÒNG 2** thật khắt khe theo ĐÚNG bộ Sách giáo khoa thống nhất:
+Hãy thực hiện **KIỂM ĐỊNH ĐỘC LẬP VÒNG 2** thật khắt khe theo 2 TẦNG CHUẨN:
+- **Tầng 1:** Bộ Sách giáo khoa thống nhất (${bookName} Lớp ${grade}).
+- **Tầng 2:** Với mọi nội dung **kiến thức nâng cao / chuyên đề / mở rộng ngoài SGK cơ bản** (hoặc ngữ liệu, số liệu thực tế, văn bản pháp luật), BẮT BUỘC dùng tìm kiếm web đối chiếu thật kĩ từ **các nguồn học thuật / cơ quan chính thống trên Internet**!
 
 ${sgkAnchor}
 
 NHIỆM VỤ BẮT BUỘC CHO TỪNG CÂU HỎI:
-1. **Đối chiếu bộ SGK thống nhất (${bookName} Lớp ${grade})**:
-   - Câu hỏi có nằm ĐÚNG kiến thức, YCCĐ và thuật ngữ/danh pháp của SGK KNTT Lớp ${grade} không? (Ví dụ: Hóa học phải dùng IUPAC tiếng Anh, Sinh học dùng DNA/RNA/gene/allele, Toán không dùng số phức/kiến thức CT 2006, Lịch sử/Địa lí/KT&PL đúng mốc & số liệu SGK KNTT).
-   - Ghi rõ tên Chương/Bài tương ứng trong trường \`"textbookRef"\`.
+1. **Phân loại phạm vi & đối chiếu nguồn chuẩn**:
+   - Ghi \`"knowledgeScope"\`:
+     + \`"sgk"\` nếu câu hỏi thuộc kiến thức chuẩn **${bookName} Lớp ${grade}**.
+     + \`"advanced_verified"\` nếu câu hỏi có kiến thức nâng cao / mở rộng ngoài SGK cơ bản NHƯNG đã tra cứu & xác minh chính xác 100% từ nguồn chính thống trên Internet.
+     + \`"unverified"\` nếu câu chứa kiến thức sai lệch, lỗi thời hoặc không khớp nguồn chính thống (khi đó PHẢI sửa lại cho chuẩn xác trong \`"fixed"\`).
+   - Ghi rõ Chương/Bài SGK KNTT hoặc Chuyên đề nâng cao + tên nguồn chính thống vào \`"textbookRef"\`, và liệt kê nguồn chính thống đã đối chiếu vào \`"officialSources"\`.
 2. **Tự giải lại ĐỘC LẬP từ đầu**:
    - Tính toán/lập luận lại toàn bộ bài toán hoặc kiến thức chuyên môn.
    - Với NLC (\`mcq\`): xác nhận tồn tại DUY NHẤT 1 phương án đúng, trùng khớp 100% với trường \`"answer"\` và kết luận trong \`"solution"\`; 3 phương án nhiễu phải đều sai và không trùng nhau.
    - Với Đúng–Sai (\`tf\`): kiểm chứng ĐỘC LẬP từng ý a), b), c), d) xem \`"correct"\` (true/false) đã đúng 100% chưa.
    - Với Trả lời ngắn (\`short\`): kiểm chứng đáp số cuối cùng, quy tắc làm tròn và đơn vị.
    - Với Tự luận (\`essay\`): kiểm chứng lời giải chặt chẽ và biểu điểm \`"rubric"\` bội số 0,25đ.
-3. **Sửa ngay nếu phát hiện BẤT KỲ sai sót nào** (kể cả lỗi nhỏ về thuật ngữ SGK, công thức LaTeX, hay tính nhầm đáp án): điền bản đã sửa chuẩn xác tuyệt đối vào \`"fixed"\` và liệt kê lỗi đã sửa vào \`"fixedIssues"\`. Nếu câu đã hoàn toàn chính xác 100% theo SGK KNTT thì để \`"fixed": null, "fixedIssues": []\`.
+3. **Sửa ngay nếu phát hiện BẤT KỲ sai sót nào** (kể cả lỗi nhỏ về thuật ngữ SGK, công thức LaTeX, số liệu nâng cao hay tính nhầm đáp án): điền bản đã sửa chuẩn xác tuyệt đối vào \`"fixed"\` và liệt kê lỗi đã sửa vào \`"fixedIssues"\`. Nếu câu đã hoàn toàn chính xác 100% thì để \`"fixed": null, "fixedIssues": []\`.
 
 Danh sách ${payload.length} câu hỏi cần thẩm định độc lập:
 ${JSON.stringify(payload)}
@@ -1053,14 +1117,16 @@ Trả về DUY NHẤT mảng JSON gồm đúng ${payload.length} phần tử the
   {
     "idx": 0,
     "sgkAligned": true,
-    "textbookRef": "Tên Chương / Bài trong SGK KNTT Lớp ${grade}",
+    "knowledgeScope": "sgk | advanced_verified | unverified",
+    "textbookRef": "Tên Chương / Bài trong SGK KNTT Lớp ${grade} (hoặc Chuyên đề nâng cao + nguồn chính thống)",
+    "officialSources": ["Tên nguồn chính thống đã đối chiếu (nếu là kiến thức nâng cao/số liệu thực tế)"],
     "fixedIssues": ["Mô tả lỗi đã tự phát hiện & sửa (rỗng nếu đã đúng hoàn toàn)"],
     "fixed": null
   }
 ]`;
 
     try {
-      const reviewArr = await callGemini(prompt, true, { temperature: 0.1, maxOutputTokens: 32768 });
+      const { data: reviewArr, grounding } = await callGeminiJsonWithSearchFallback(prompt, { temperature: 0.1, maxOutputTokens: 32768 });
       const byIdx = new Map();
       if (Array.isArray(reviewArr)) {
         reviewArr.forEach((item, pos) => {
@@ -1116,12 +1182,21 @@ Trả về DUY NHẤT mảng JSON gồm đúng ${payload.length} phần tử the
         }
 
         const postOffline = auditSgkComplianceOffline(q);
+        const rawScope = rev && rev.knowledgeScope;
+        const knowledgeScope = ['sgk', 'advanced_verified', 'unverified'].includes(rawScope)
+          ? rawScope
+          : (rev && rev.sgkAligned === false ? 'unverified' : 'sgk');
+        const mergedSources = mergeOfficialSources(rev && rev.officialSources, grounding && grounding.sources);
+
         q.sgkAudit = {
-          verified: Boolean(rev) && postOffline.filter(x => x.severity === 'major').length === 0,
+          verified: Boolean(rev) && knowledgeScope !== 'unverified' && postOffline.filter(x => x.severity === 'major').length === 0,
           passes: rev ? 2 : 1,
           bookName,
+          knowledgeScope,
           textbookRef: (rev && rev.textbookRef) ? String(rev.textbookRef).trim() : '',
           sgkAligned: rev ? rev.sgkAligned !== false : true,
+          usedWebGrounding: Boolean(grounding && grounding.usedSearch),
+          officialSources: mergedSources,
           autoFixedCount: fixedIssues.length,
           autoFixedIssues: fixedIssues.slice(0, 6),
           offlineWarnings: postOffline.map(x => x.message),
@@ -1138,8 +1213,11 @@ Trả về DUY NHẤT mảng JSON gồm đúng ${payload.length} phần tử the
           verified: false,
           passes: 1,
           bookName,
+          knowledgeScope: 'unverified',
           textbookRef: '',
           sgkAligned: postOffline.filter(x => x.severity === 'major').length === 0,
+          usedWebGrounding: false,
+          officialSources: [],
           autoFixedCount: 0,
           autoFixedIssues: [],
           offlineWarnings: postOffline.map(x => x.message),
@@ -1341,11 +1419,13 @@ Hãy TỰ GIẢI & ĐỐI CHIẾU CHẶT CHẼ với bộ SGK thống nhất KNT
 ${sampleText || '(Chưa gán câu hỏi vào đề)'}
 
 Hãy kiểm tra 5 điểm bắt buộc:
-1. **Đúng bộ SGK thống nhất KNTT lớp ${m.grade}**: Có câu nào vượt quá YCCĐ, nhầm sang lớp khác, dùng kiến thức đã bỏ (CT 2006), sai danh pháp IUPAC/thuật ngữ KNTT hay sai số liệu/sự kiện trong SGK KNTT không?
+1. **Đúng bộ SGK thống nhất KNTT lớp ${m.grade} & Kiểm chứng kiến thức nâng cao ngoài SGK**:
+   - Với các câu thuộc chương trình cơ bản: kiểm tra có đúng YCCĐ, danh pháp IUPAC/thuật ngữ và kiến thức SGK KNTT lớp ${m.grade} không.
+   - Với các câu **kiến thức nâng cao / chuyên đề / ngữ liệu & số liệu mở rộng ngoài SGK cơ bản**: BẮT BUỘC dùng tìm kiếm web kiểm tra thật kĩ từ **các nguồn chính thống trên Internet** (Bộ GD&ĐT, NXB GDVN, sách Chuyên đề KNTT, Tổng cục Thống kê, CSDL Pháp luật, đề thi chính thức THPT/HSG, từ điển/tài liệu học thuật chuẩn) và ghi rõ nguồn đối chiếu; chỉ rõ ngay nếu có chi tiết sai lệch so với nguồn chính thống.
 2. **Tính chính xác chuyên môn & đáp án**: Tự giải kiểm tra nhanh các câu hỏi — có câu nào sai đáp án, mơ hồ dữ kiện hoặc 2 phương án cùng đúng không?
 3. **Khớp Ma trận – Đặc tả**: Phân tầng Biết – Hiểu – Vận dụng và mã năng lực đặc thù đã hợp lí chưa?
 4. **Chuẩn trình bày & công thức**: Kí hiệu, công thức, chính tả đã chuẩn SGK Việt Nam chưa?
-5. **Đề xuất chỉnh sửa cụ thể theo từng câu** (ghi rõ Câu số mấy, sai ở đâu, sửa lại như thế nào cho đúng SGK KNTT).`;
+5. **Đề xuất chỉnh sửa cụ thể theo từng câu** (ghi rõ Câu số mấy, sai ở đâu, sửa lại như thế nào cho đúng SGK KNTT hoặc nguồn chính thống).`;
 
     const res = await callGemini(prompt, false, { temperature: 0.15, useGoogleSearch: true, includeGrounding: true });
     if (res && typeof res === 'object' && typeof res.data === 'string') {
@@ -2203,20 +2283,24 @@ ${JSON.stringify(batch)}`;
    - Nếu có bảng số liệu, trình bày bằng bảng Markdown sạch đẹp.
 3. **Hình vẽ minh họa**: Luôn để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\` trừ khi câu thực sự yêu cầu đồ thị.`;
 
-      const prompt = `Bạn là Tổ trưởng chuyên môn (${primarySubjInfo ? primarySubjInfo.defaultGroup : 'Tổ chuyên môn'} – môn ${batchSubjNames}) phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (bộ SGK thống nhất Kết nối tri thức với cuộc sống).${origExamCtx}
+      const prompt = `Bạn là Tổ trưởng chuyên môn (${primarySubjInfo ? primarySubjInfo.defaultGroup : 'Tổ chuyên môn'} – môn ${batchSubjNames}) phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (bộ SGK thống nhất Kết nối tri thức với cuộc sống) kết hợp kiểm chứng nguồn chính thống trên Internet cho kiến thức nâng cao ngoài SGK.${origExamCtx}
 
 ${sgkAnchor}
 
-Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (đối chiếu thật kĩ kiến thức trong **HỒ SƠ CHUẨN BỘ SÁCH GIÁO KHOA THỐNG NHẤT** ở trên, độ khớp Ma trận – Đặc tả, đáp án, lời giải và chuẩn trình bày):
+Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (đối chiếu thật kĩ kiến thức trong **HỒ SƠ CHUẨN BỘ SGK THỐNG NHẤT & NGUỒN CHÍNH THỐNG** ở trên, độ khớp Ma trận – Đặc tả, đáp án, lời giải và chuẩn trình bày):
 
 YÊU CẦU RÀ SOÁT & ĐIỀU CHỈNH:
-1. **Kiểm tra tính đúng/sai chuyên môn & đối chiếu SGK thống nhất KNTT (${batchSubjNames})**:
-   - Tự giải/kiểm chứng ĐỘC LẬP từng câu. Kiểm tra đề bài có đủ dữ kiện và chặt chẽ chưa, có dùng đúng kiến thức/danh pháp/thuật ngữ của SGK KNTT lớp tương ứng không (KHÔNG để lọt kiến thức CT cũ 2006, sách bộ khác hay vượt YCCĐ lớp).
+1. **Kiểm tra tính đúng/sai chuyên môn, đối chiếu SGK thống nhất KNTT & kiểm chứng kiến thức nâng cao từ nguồn chính thống Internet (${batchSubjNames})**:
+   - Tự giải/kiểm chứng ĐỘC LẬP từng câu. Kiểm tra đề bài có đủ dữ kiện và chặt chẽ chưa, có dùng đúng danh pháp/thuật ngữ chuẩn CT GDPT 2018 không.
+   - Phân định rõ phạm vi kiến thức vào \`"knowledgeScope"\`:
+     + \`"sgk"\`: câu hỏi thuộc chuẩn **SGK KNTT Lớp ${primaryGrade}** (đúng YCCĐ & mục lục KNTT).
+     + \`"advanced_verified"\`: câu hỏi chứa **kiến thức nâng cao / chuyên đề / Vận dụng cao / ngữ liệu hoặc số liệu thực tế ngoài SGK cơ bản** NHƯNG đã dùng tìm kiếm web kiểm tra thật kĩ và **xác minh chính xác 100% theo nguồn chính thống trên Internet** (ghi rõ nguồn chính thống vào \`"officialSources"\`, KHÔNG coi là sai chỉ vì vượt SGK cơ bản).
+     + \`"unverified"\`: câu hỏi có kiến thức sai lệch, số liệu/sự kiện không khớp nguồn chính thống, lỗi danh pháp cũ CT 2006 hoặc dữ kiện mâu thuẫn (PHẢI sửa lại cho chuẩn xác trong \`"fixed"\`).
    - Kiểm tra đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp kiến thức/giải thích không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không.
    - Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` & SGK KNTT, nêu rõ lý do trong \`issues\`.
-   - Ghi rõ tên Chương/Bài tương ứng trong SGK KNTT vào trường \`"textbookRef"\` và đánh giá \`"sgkAligned": true/false\`.
+   - Ghi rõ Chương/Bài trong SGK KNTT (hoặc Chuyên đề nâng cao + tên nguồn chính thống) vào \`"textbookRef"\`.
 ${mathFormulaGuide}
-4. Nếu câu hỏi đã hoàn toàn chính xác, bám sát SGK KNTT, khớp Ma trận – Đặc tả và trình bày chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "sgkAligned": true, "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
+4. Nếu câu hỏi đã hoàn toàn chính xác (thuộc SGK KNTT hoặc kiến thức nâng cao đã kiểm chứng nguồn chính thống Internet), khớp Ma trận – Đặc tả và trình bày chuẩn thì ghi \`"status": "ok", "severity": "none", "sgkAligned": true, "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
 
 Danh sách câu hỏi cần rà soát:
 ${JSON.stringify(payload)}
@@ -2228,7 +2312,9 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
     "status": "ok|needs_fix",
     "severity": "none|minor|major",
     "sgkAligned": true,
-    "textbookRef": "Chương / Bài trong SGK KNTT Lớp ${primaryGrade}",
+    "knowledgeScope": "sgk|advanced_verified|unverified",
+    "textbookRef": "Chương / Bài trong SGK KNTT Lớp ${primaryGrade} (hoặc Chuyên đề nâng cao + nguồn chính thống)",
+    "officialSources": ["Tên nguồn chính thống đã đối chiếu trên Internet (nếu là kiến thức nâng cao/số liệu thực tế)"],
     "issues": ["Mô tả ngắn gọn từng vấn đề đã phát hiện & cách sửa"],
     "fixed": {
       "content": "...",
@@ -2244,7 +2330,7 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
   }
 ]`;
 
-      const arr = await callGemini(prompt, true, { temperature: 0.1, maxOutputTokens: 32768 });
+      const { data: arr, grounding } = await callGeminiJsonWithSearchFallback(prompt, { temperature: 0.1, maxOutputTokens: 32768 });
       const byId = new Map(slice.map(q => [q.id, q]));
       const batchOut = [];
       if (Array.isArray(arr)) {
@@ -2303,14 +2389,23 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
           }
 
           const hasChange = Boolean(fixed);
-          const sgkAligned = item.sgkAligned !== false;
+          const rawScope = item.knowledgeScope;
+          const knowledgeScope = ['sgk', 'advanced_verified', 'unverified'].includes(rawScope)
+            ? rawScope
+            : (item.sgkAligned === false ? 'unverified' : 'sgk');
+          const sgkAligned = knowledgeScope === 'unverified' ? false : (item.sgkAligned !== false || knowledgeScope === 'advanced_verified');
           const textbookRef = item.textbookRef ? String(item.textbookRef).trim() : '';
+          const officialSources = mergeOfficialSources(item.officialSources, grounding && grounding.sources);
+          const needsFix = hasChange || knowledgeScope === 'unverified' || !sgkAligned || item.status === 'needs_fix';
           const resItem = {
             id: item.id,
-            status: hasChange || !sgkAligned ? 'needs_fix' : (item.status === 'needs_fix' ? 'needs_fix' : 'ok'),
-            severity: (hasChange || !sgkAligned) ? (item.severity === 'major' || !sgkAligned ? 'major' : 'minor') : 'none',
+            status: needsFix ? 'needs_fix' : 'ok',
+            severity: needsFix ? (item.severity === 'major' || knowledgeScope === 'unverified' || !sgkAligned ? 'major' : 'minor') : 'none',
             sgkAligned,
+            knowledgeScope,
             textbookRef,
+            officialSources,
+            usedWebGrounding: Boolean(grounding && grounding.usedSearch),
             issues,
             fixed
           };
@@ -2611,23 +2706,28 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
     };
 
     const prompt = `Bạn là CHỦ TỊCH HỘI ĐỒNG THẨM ĐỊNH môn ${subjLabel} lớp ${grade} (Chương trình GDPT 2018 – Bộ SGK thống nhất ${bookName}, CV 7991).
-Hãy dùng khả năng tìm kiếm đối chiếu (nếu có) và TỰ GIẢI LẠI TỪ ĐẦU (tuyệt đối không tin mặc định vào đáp án hay lời giải sẵn có) để kiểm định TOÀN DIỆN câu hỏi dưới đây:
+Hãy dùng tìm kiếm web đối chiếu nguồn chính thống và TỰ GIẢI LẠI TỪ ĐẦU (tuyệt đối không tin mặc định vào đáp án hay lời giải sẵn có) để kiểm định TOÀN DIỆN câu hỏi dưới đây:
 
 ${sgkAnchor}
 
-5 HẠNG MỤC BẮT BUỘC PHẢI KIỂM TRA THẬT KĨ:
-1. "textbook" (Đúng bộ SGK thống nhất KNTT & YCCĐ lớp ${grade}):
-   - Kiến thức, khái niệm, định nghĩa, định lí, danh pháp (VD: Hóa học IUPAC tiếng Anh, Sinh học DNA/RNA/gene/allele), số liệu/sự kiện (Lịch sử/Địa lí/KT&PL), ngữ liệu (Ngữ văn/Tiếng Anh) có CHÍNH XÁC 100% theo **${bookName} Lớp ${grade}** không?
-   - Có bị vượt quá YCCĐ, nhầm lớp khác, nhầm sang sách bộ khác hoặc kiến thức CT cũ 2006 đã bỏ không?
-   - Chỉ rõ tên Chương/Bài tương ứng trong SGK KNTT vào trường \`"textbookRef"\`.
-2. "stem" (Đề bài): Giả thiết có đầy đủ, chặt chẽ, rõ ràng, không mâu thuẫn, không thiếu điều kiện xác định không?
-3. "answer" (Đáp án):
+6 HẠNG MỤC BẮT BUỘC PHẢI KIỂM TRA THẬT KĨ:
+1. "textbook" (Đối chiếu Bộ SGK thống nhất ${bookName} Lớp ${grade} & phân loại phạm vi):
+   - Xác định câu hỏi nằm trong **SGK cơ bản KNTT Lớp ${grade}** (\`"knowledgeScope": "sgk"\`) hay có **kiến thức nâng cao / chuyên đề / Vận dụng cao / ngữ liệu hoặc số liệu mở rộng ngoài SGK cơ bản**.
+   - Nếu thuộc SGK cơ bản: đối chiếu chặt khái niệm, định nghĩa, định lí, danh pháp (Hóa học IUPAC tiếng Anh, Sinh học DNA/RNA/gene/allele), số liệu/sự kiện theo đúng **${bookName} Lớp ${grade}**.
+   - Chỉ rõ Chương/Bài trong SGK KNTT (hoặc Chuyên đề nâng cao) vào \`"textbookRef"\`.
+2. "advancedSources" (Kiểm chứng nguồn chính thống trên Internet cho kiến thức nâng cao ngoài SGK):
+   - NẾU câu hỏi có nội dung nâng cao, chuyên đề học tập, đề thi HSG, ngữ liệu ngoài SGK (CV 3175), trích dẫn tác phẩm, số liệu thống kê thực tế hoặc điều luật hiện hành: **BẮT BUỘC tra cứu & kiểm tra thật kĩ từ các nguồn chính thống trên Internet** (Bộ GD&ĐT, NXB GDVN, sách Chuyên đề KNTT, Tổng cục Thống kê, CSDL Văn bản pháp luật vbpl.vn, IUPAC/CODATA/NIST, Oxford/Cambridge, tài liệu học thuật chuẩn).
+   - Nếu xác minh chính xác 100% theo nguồn chính thống → đặt \`"knowledgeScope": "advanced_verified"\`, \`"advancedSources": {"ok": true, "note": "Đã kiểm chứng chính xác từ nguồn chính thống: ..."}\` và liệt kê rõ nguồn vào \`"officialSources"\`.
+   - Nếu có chi tiết sai lệch, số liệu cũ/sai, trích dẫn bịa đặt hoặc không thể xác minh trên nguồn chính thống → đặt \`"knowledgeScope": "unverified"\`, \`"advancedSources": {"ok": false, "note": "Phát hiện sai lệch so với nguồn chính thống: ..."}\` và sửa chuẩn trong \`"fixed"\`.
+   - Nếu câu hoàn toàn nằm trong SGK cơ bản KNTT → ghi \`"advancedSources": {"ok": true, "note": "Kiến thức nằm trong SGK chuẩn KNTT Lớp ${grade}, không có nội dung nâng cao ngoài SGK."}\`.
+3. "stem" (Đề bài): Giả thiết có đầy đủ, chặt chẽ, rõ ràng, không mâu thuẫn, không thiếu điều kiện xác định không?
+4. "answer" (Đáp án):
    - Nếu "mcq": tự tính/giải lại từ đầu và đối chiếu đáp án A/B/C/D; kiểm tra xem có đúng 1 phương án đúng duy nhất và 3 phương án nhiễu đều sai không.
    - Nếu "tf": tự giải và kiểm định ĐỘC LẬP từng mệnh đề a), b), c), d) xem Đúng/Sai đã chính xác chưa.
    - Nếu "short": tự tính kết quả cuối cùng, kiểm tra quy tắc làm tròn và định dạng đáp số.
    - Nếu "essay": kiểm tra tính hợp lí và phân bổ điểm (bội số 0,25đ) của biểu điểm hướng dẫn chấm.
-4. "solution" (Lời giải chi tiết): Kiểm tra từng phép tính, dấu, lập luận, kết luận trong lời giải; nếu lời giải thiếu hoặc có bước sai, viết lại lời giải chuẩn mực theo SGK KNTT (mỗi ý a, b, c, d trên một dòng riêng cho câu Đúng–Sai).
-5. "formula" (Công thức & Kí hiệu chuẩn SGK): Kiểm tra và sửa mọi lỗi hiển thị LaTeX/KaTeX (như \`\\bvec\`, \`\\tg\`, \`\\hoac\`, thiếu \`$\`, thiếu \`\\\`, tọa độ dùng dấu \`;\` như \`(1; -2; 3)\`) hoặc danh pháp cũ.
+5. "solution" (Lời giải chi tiết): Kiểm tra từng phép tính, dấu, lập luận, kết luận trong lời giải; nếu lời giải thiếu hoặc có bước sai, viết lại lời giải chuẩn mực (mỗi ý a, b, c, d trên một dòng riêng cho câu Đúng–Sai).
+6. "formula" (Công thức & Kí hiệu chuẩn SGK): Kiểm tra và sửa mọi lỗi hiển thị LaTeX/KaTeX (như \`\\bvec\`, \`\\tg\`, \`\\hoac\`, thiếu \`$\`, thiếu \`\\\`, tọa độ dùng dấu \`;\` như \`(1; -2; 3)\`) hoặc danh pháp cũ.
 
 Dữ liệu câu hỏi cần kiểm định:
 ${JSON.stringify(payload)}
@@ -2635,10 +2735,13 @@ ${JSON.stringify(payload)}
 Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngoài JSON):
 {
   "status": "ok | warning | error",
+  "knowledgeScope": "sgk | advanced_verified | unverified",
   "summary": "1–2 câu tóm tắt kết luận kiểm định rõ ràng",
-  "textbookRef": "Tên Chương / Bài cụ thể trong ${bookName} Lớp ${grade}",
+  "textbookRef": "Tên Chương / Bài cụ thể trong ${bookName} Lớp ${grade} (hoặc Chuyên đề nâng cao + nguồn chính thống)",
+  "officialSources": ["Tên cơ quan / tài liệu chính thống đã đối chiếu (đặc biệt khi có kiến thức nâng cao ngoài SGK)"],
   "checks": {
     "textbook": { "ok": true, "note": "Kết quả đối chiếu kiến thức & YCCĐ với ${bookName} Lớp ${grade}" },
+    "advancedSources": { "ok": true, "note": "Kết quả kiểm chứng từ nguồn chính thống trên Internet đối với nội dung nâng cao ngoài SGK" },
     "stem": { "ok": true, "note": "Nhận xét ngắn gọn về đề bài" },
     "answer": { "ok": true, "note": "Kết quả tự giải lại & đối chiếu đáp án" },
     "solution": { "ok": true, "note": "Nhận xét độ chính xác từng bước lời giải" },
@@ -2655,16 +2758,10 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
   }
 }`;
 
-    const rawCall = await callGemini(prompt, true, {
+    const { data: res, grounding } = await callGeminiJsonWithSearchFallback(prompt, {
       temperature: 0.1,
-      useGoogleSearch: true,
-      includeGrounding: true,
       maxOutputTokens: 16384
     });
-    const res = (rawCall && typeof rawCall === 'object' && rawCall.data !== undefined && rawCall.grounding)
-      ? rawCall.data
-      : rawCall;
-    const grounding = (rawCall && rawCall.grounding) ? rawCall.grounding : { usedSearch: false, queries: [], sources: [] };
     if (!res || typeof res !== 'object') {
       throw new Error('AI không trả về kết quả kiểm định hợp lệ.');
     }
@@ -2674,8 +2771,19 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       ok: c && typeof c.ok === 'boolean' ? c.ok : true,
       note: String((c && c.note) || fallback || '').trim()
     });
+    const rawScope = res.knowledgeScope;
+    const knowledgeScope = ['sgk', 'advanced_verified', 'unverified'].includes(rawScope)
+      ? rawScope
+      : (checks.textbook && checks.textbook.ok === false ? 'unverified' : 'sgk');
+
     const cleanChecks = {
       textbook: normCheck(checks.textbook, `Phù hợp chuẩn ${bookName} Lớp ${grade}.`),
+      advancedSources: normCheck(
+        checks.advancedSources,
+        knowledgeScope === 'advanced_verified'
+          ? 'Đã kiểm chứng nội dung nâng cao ngoài SGK theo nguồn học thuật chính thống.'
+          : `Nội dung thuộc phạm vi SGK chuẩn ${bookName} Lớp ${grade}.`
+      ),
       stem: normCheck(checks.stem, 'Đề bài rõ ràng, đủ giả thiết.'),
       answer: normCheck(checks.answer, 'Đáp án khớp với kết quả tính toán.'),
       solution: normCheck(checks.solution, 'Lời giải chi tiết và chính xác.'),
@@ -2689,6 +2797,10 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       if (!issues.some(it => it.includes(e.expr))) issues.push(msg);
     });
     offlineSgkIssues.forEach(it => {
+      // Nếu AI đã xác minh đây là câu nâng cao ngoài SGK chuẩn xác theo nguồn chính thống, không coi cảnh báo mở rộng ngoài SGK là lỗi
+      if (knowledgeScope === 'advanced_verified' && (it.code === 'OUT_OF_KNTT_MATH' || it.code === 'OUT_OF_CT2018' || it.code === 'UNIT_GRADE_MISMATCH')) {
+        return;
+      }
       if (it.severity === 'major') {
         if (it.code === 'MCQ_ANSWER_SOLUTION_CONFLICT') cleanChecks.answer.ok = false;
         else cleanChecks.textbook.ok = false;
@@ -2724,18 +2836,25 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       }));
     }
 
-    const allOk = cleanChecks.textbook.ok && cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && issues.length === 0;
+    const officialSources = mergeOfficialSources(res.officialSources, grounding && grounding.sources);
+    const allOk = cleanChecks.textbook.ok && cleanChecks.advancedSources.ok && cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && knowledgeScope !== 'unverified' && issues.length === 0;
     const status = ['ok', 'warning', 'error'].includes(res.status)
       ? (allOk ? 'ok' : (res.status === 'ok' ? 'warning' : res.status))
-      : (allOk ? 'ok' : (!cleanChecks.textbook.ok || !cleanChecks.answer.ok || !cleanChecks.stem.ok ? 'error' : 'warning'));
+      : (allOk ? 'ok' : (!cleanChecks.textbook.ok || !cleanChecks.advancedSources.ok || !cleanChecks.answer.ok || !cleanChecks.stem.ok || knowledgeScope === 'unverified' ? 'error' : 'warning'));
 
     return {
       status,
+      knowledgeScope,
       bookName,
       textbookRef: String(res.textbookRef || '').trim(),
-      groundingSources: Array.isArray(grounding.sources) ? grounding.sources.slice(0, 5) : [],
-      usedWebGrounding: Boolean(grounding.usedSearch),
-      summary: String(res.summary || (status === 'ok' ? `Câu hỏi, đáp án, lời giải và công thức đều chính xác theo ${bookName} Lớp ${grade}.` : 'Phát hiện một số điểm cần điều chỉnh để đúng chuẩn SGK thống nhất KNTT.')).trim(),
+      officialSources,
+      groundingSources: officialSources,
+      usedWebGrounding: Boolean(grounding && grounding.usedSearch),
+      summary: String(res.summary || (status === 'ok'
+        ? (knowledgeScope === 'advanced_verified'
+          ? 'Nội dung nâng cao ngoài SGK đã được kiểm chứng chính xác theo nguồn chính thống trên Internet.'
+          : `Câu hỏi, đáp án, lời giải và công thức đều chính xác theo ${bookName} Lớp ${grade}.`)
+        : 'Phát hiện một số điểm cần điều chỉnh để đúng chuẩn SGK thống nhất KNTT / nguồn chính thống.')).trim(),
       checks: cleanChecks,
       issues,
       fixed: cleanFixed
@@ -2746,6 +2865,7 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     DEFAULT_MODEL_BY_PROVIDER,
     PROVIDER_LABEL_MAP,
     SGK_SUBJECT_STANDARDS,
+    OFFICIAL_INTERNET_SOURCES,
     sanitizeApiKey,
     inspectApiKey,
     isOpenAiModel,

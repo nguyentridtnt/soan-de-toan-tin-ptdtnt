@@ -2828,9 +2828,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${hasFixObj ? `<input type="checkbox" class="chk-orig-acc-apply" data-key="${esc(res._key)}" ${checkedFixKeys.has(res._key) ? 'checked' : ''}>` : (needsFix ? '⚠️' : '✅')}
                         <strong>${esc(res._slotLabel)}</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
-                          ${res.severity === 'major' ? 'Lỗi đáp án / lệch SGK' : (needsFix ? 'Chuẩn hóa công thức/hình' : 'Chính xác chuẩn SGK')}
+                          ${res.severity === 'major' ? 'Lỗi đáp án / chưa khớp nguồn' : (needsFix ? 'Chuẩn hóa công thức/hình' : (res.knowledgeScope === 'advanced_verified' ? 'Chính xác · Nâng cao' : 'Chính xác chuẩn SGK'))}
                         </span>
-                        ${res.sgkAligned === false ? '<span class="badge badge-vd">⚠️ Lệch SGK KNTT / CT 2018</span>' : ''}
+                        ${res.knowledgeScope === 'advanced_verified' ? '<span class="badge badge-info">🎓 Nâng cao ngoài SGK (Đã kiểm chứng)</span>' : ''}
+                        ${(res.sgkAligned === false || res.knowledgeScope === 'unverified') ? '<span class="badge badge-vd">⚠️ Chưa khớp SGK / Nguồn chính thống</span>' : ''}
                         ${res.textbookRef ? `<span style="font-size:11.5px;color:#1e3a8a;background:#eef2ff;padding:2px 6px;border-radius:4px;">📖 ${esc(res.textbookRef)}</span>` : ''}
                       </div>
                       <div class="btn-group" style="gap:4px;">
@@ -2838,6 +2839,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${hasFixObj ? `<button type="button" class="btn btn-xs btn-success btn-orig-acc-single" data-key="${esc(res._key)}">Áp dụng câu này</button>` : ''}
                       </div>
                     </div>
+                    ${Array.isArray(res.officialSources) && res.officialSources.length > 0 ? `<div style="margin-top:4px;font-size:11.5px;color:#334155;">🌐 <strong>Nguồn chính thống:</strong> ${res.officialSources.slice(0, 3).map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;margin-right:8px;">${esc(s.title)}</a>` : `<span style="margin-right:8px;">${esc(s.title)}</span>`).join('')}</div>` : ''}
                     ${res.issues && res.issues.length > 0 ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;color:#991b1b;">${res.issues.map(ms => `<li>${esc(ms)}</li>`).join('')}</ul>` : ''}
                     ${hasFixObj ? `
                       <div class="bank-review-diff">
@@ -2864,7 +2866,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             Tổng <strong>${taggedList.length} câu hỏi</strong> (${liveOrig.mcq.length} NLC · ${liveOrig.tf.length} Đ/S · ${liveOrig.short.length} TLN · ${liveOrig.essay.length} TL)
           </div>
           <div style="margin-top:4px;font-size:12px;color:#1e3a8a;">
-            📚 <strong>Bộ SGK thống nhất đối chiếu:</strong> ${esc(ExamApp.Presets.getSubjectBookName(m.subject))} Lớp ${m.grade || 12} (AI tự giải độc lập &amp; kiểm tra danh pháp/thuật ngữ/YCCĐ CT GDPT 2018).
+            📚 <strong>Đối chiếu 2 tầng:</strong> Bộ SGK thống nhất <strong>${esc(ExamApp.Presets.getSubjectBookName(m.subject))} Lớp ${m.grade || 12}</strong>; với kiến thức nâng cao ngoài SGK tự động tra cứu &amp; xác minh từ <strong>nguồn chính thống trên Internet</strong>.
           </div>
           ${structWarnCount > 0 ? `<div style="margin-top:4px;color:#b91c1c;font-weight:600;">⚠️ Cảnh báo cấu trúc Đề gốc: phát hiện ${dupCount} câu trùng nội dung${structWarnCount > dupCount ? ` và ${structWarnCount - dupCount} lỗi lệch điểm hướng dẫn chấm` : ''}. Hãy bấm "AI đề xuất câu hỏi khác" ở mục màu tím bên dưới để thay thế và tự động cập nhật Ma trận – Đặc tả.</div>` : ''}
         </div>

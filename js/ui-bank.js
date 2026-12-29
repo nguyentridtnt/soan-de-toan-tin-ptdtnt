@@ -1288,10 +1288,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const res = await ExamApp.GeminiAI.verifySingleQuestionWithAI(draft);
               const isOk = res.status === 'ok';
               const isErr = res.status === 'error';
+              const isAdv = res.knowledgeScope === 'advanced_verified';
               const bg = isOk ? '#f0fdf4' : (isErr ? '#fef2f2' : '#fffbeb');
               const bd = isOk ? '#86efac' : (isErr ? '#fca5a5' : '#fcd34d');
               const titleColor = isOk ? '#166534' : (isErr ? '#b91c1c' : '#92400e');
-              const badgeTxt = isOk ? '✅ CHÍNH XÁC CHUẨN SGK KNTT' : (isErr ? '❌ PHÁT HIỆN SAI SÓT / LỆCH SGK' : '⚠️ CẦN LƯU Ý / CHỈNH SỬA');
+              const badgeTxt = isOk
+                ? (isAdv ? '✅ CHÍNH XÁC · NÂNG CAO NGOÀI SGK (ĐÃ ĐỐI CHIẾU NGUỒN CHÍNH THỐNG)' : '✅ CHÍNH XÁC CHUẨN SGK KNTT')
+                : (isErr ? '❌ PHÁT HIỆN SAI SÓT / CHƯA KHỚP NGUỒN CHUẨN' : '⚠️ CẦN LƯU Ý / CHỈNH SỬA');
 
               const chkItem = (lbl, obj, fullSpan) => {
                 const ok = obj && obj.ok !== false;
@@ -1301,13 +1304,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 </div>`;
               };
               const c = res.checks || {};
-              const refLineHtml = res.textbookRef
-                ? `<div style="margin-bottom:6px;padding:4px 8px;border-radius:5px;background:#eef2ff;border:1px solid #c7d2fe;font-size:12px;color:#1e3a8a;">
-                    📖 <strong>Tham chiếu SGK thống nhất (${esc(res.bookName || 'KNTT')}):</strong> ${esc(res.textbookRef)}${res.usedWebGrounding ? ' <span class="badge badge-info" style="margin-left:6px;font-size:10.5px;">🌐 Có đối chiếu Web</span>' : ''}
+              const scopePill = isAdv
+                ? '<span class="badge badge-info" style="margin-right:6px;font-size:10.5px;">🎓 Kiến thức nâng cao ngoài SGK</span>'
+                : (res.knowledgeScope === 'unverified'
+                  ? '<span class="badge badge-vd" style="margin-right:6px;font-size:10.5px;">⚠️ Chưa khớp SGK / Nguồn chính thống</span>'
+                  : '<span class="badge badge-biet" style="margin-right:6px;font-size:10.5px;">📚 Chuẩn SGK KNTT</span>');
+              const refLineHtml = (res.textbookRef || scopePill)
+                ? `<div style="margin-bottom:6px;padding:5px 8px;border-radius:5px;background:#eef2ff;border:1px solid #c7d2fe;font-size:12px;color:#1e3a8a;">
+                    ${scopePill}${res.textbookRef ? `📖 <strong>Tham chiếu (${esc(res.bookName || 'KNTT')}):</strong> ${esc(res.textbookRef)}` : ''}${res.usedWebGrounding ? ' <span class="badge badge-info" style="margin-left:6px;font-size:10.5px;">🌐 Đã tra cứu Internet chính thống</span>' : ''}
                   </div>`
                 : '';
-              const srcHtml = (Array.isArray(res.groundingSources) && res.groundingSources.length > 0)
-                ? `<div style="margin-top:6px;font-size:11.5px;color:#475569;"><strong>🌐 Nguồn đối chiếu:</strong> ${res.groundingSources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;margin-right:8px;">${esc(s.title)}</a>`).join('')}</div>`
+              const srcList = Array.isArray(res.officialSources) && res.officialSources.length > 0
+                ? res.officialSources
+                : (Array.isArray(res.groundingSources) ? res.groundingSources : []);
+              const srcHtml = srcList.length > 0
+                ? `<div style="margin-top:6px;padding:5px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;font-size:11.5px;color:#334155;"><strong>🌐 Nguồn chính thống đã đối chiếu:</strong> ${srcList.map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;margin-right:8px;">${esc(s.title)}</a>` : `<span style="margin-right:8px;">• ${esc(s.title)}</span>`).join('')}</div>`
                 : '';
               const issuesHtml = (res.issues && res.issues.length > 0)
                 ? `<ul style="margin:6px 0 0 18px;padding:0;color:#991b1b;">${res.issues.map(it => `<li>${ExamApp.MathRenderer.renderRichContent(it)}</li>`).join('')}</ul>`
@@ -1325,7 +1336,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   </div>
                   ${refLineHtml}
                   <div class="grid-2" style="gap:6px;font-size:12px;">
-                    ${chkItem('📚 Bộ SGK thống nhất KNTT & YCCĐ', c.textbook, true)}
+                    ${chkItem('📚 Bộ SGK thống nhất KNTT & YCCĐ', c.textbook, !c.advancedSources)}
+                    ${c.advancedSources ? chkItem('🌐 Nguồn chính thống Internet (kiến thức nâng cao)', c.advancedSources) : ''}
                     ${chkItem('Đề bài', c.stem)}
                     ${chkItem('Đáp án', c.answer)}
                     ${chkItem('Lời giải', c.solution)}
@@ -3976,13 +3988,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${needsFix ? `<input type="checkbox" class="chk-rv-apply" data-id="${esc(orig.id)}" ${checkedFixIds.has(orig.id) ? 'checked' : ''}>` : '✅'}
                         <strong>Câu ${dispNo} (${esc(ExamApp.Presets.getSubjectShortName(orig.subject))} ${orig.grade} · ${esc(unitInfo.short)})</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
-                          ${res.severity === 'major' ? 'Cần sửa đáp án / lệch SGK' : (needsFix ? 'Chuẩn hóa SGK' : 'Đạt chuẩn SGK')}
+                          ${res.severity === 'major' ? 'Cần sửa đáp án / chưa khớp nguồn' : (needsFix ? 'Chuẩn hóa SGK' : (res.knowledgeScope === 'advanced_verified' ? 'Đạt chuẩn · Nâng cao' : 'Đạt chuẩn SGK'))}
                         </span>
-                        ${res.sgkAligned === false ? '<span class="badge badge-vd">⚠️ Lệch SGK KNTT / CT 2018</span>' : ''}
+                        ${res.knowledgeScope === 'advanced_verified' ? '<span class="badge badge-info">🎓 Nâng cao ngoài SGK (Đã kiểm chứng)</span>' : ''}
+                        ${(res.sgkAligned === false || res.knowledgeScope === 'unverified') ? '<span class="badge badge-vd">⚠️ Chưa khớp SGK / Nguồn chính thống</span>' : ''}
                         ${res.textbookRef ? `<span style="font-size:11.5px;color:#1e3a8a;background:#eef2ff;padding:2px 6px;border-radius:4px;">📖 ${esc(res.textbookRef)}</span>` : ''}
                       </div>
                       ${needsFix ? `<button type="button" class="btn btn-xs btn-success btn-rv-single" data-id="${esc(orig.id)}" ${isRunning ? 'disabled' : ''}>Áp dụng câu này</button>` : ''}
                     </div>
+                    ${Array.isArray(res.officialSources) && res.officialSources.length > 0 ? `<div style="margin-top:4px;font-size:11.5px;color:#334155;">🌐 <strong>Nguồn chính thống:</strong> ${res.officialSources.slice(0, 3).map(s => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:#1d4ed8;margin-right:8px;">${esc(s.title)}</a>` : `<span style="margin-right:8px;">${esc(s.title)}</span>`).join('')}</div>` : ''}
                     ${res.issues && res.issues.length > 0 ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;color:#991b1b;">${res.issues.map(ms => `<li>${esc(ms)}</li>`).join('')}</ul>` : ''}
                     ${needsFix ? `
                       <div class="bank-review-diff">
@@ -4008,7 +4022,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <strong>Lượt rà soát lần lượt (25 câu/lượt):</strong>
             <span style="color:#0f294a;font-weight:700;">Câu ${chunk.startNo}–${chunk.endNo}</span> / ${allTargets.length} câu
             <span style="color:#64748b;">(${scoped.length} câu hiển thị · Lượt ${chunk.chunkIdx + 1}/${chunk.totalChunks})</span>
-            <div style="font-size:12px;color:#1e3a8a;margin-top:3px;">📚 Đối chiếu chặt theo <strong>Bộ SGK thống nhất Kết nối tri thức với cuộc sống (GDPT 2018)</strong> — tự giải kiểm chứng đáp án, danh pháp &amp; YCCĐ.</div>
+            <div style="font-size:12px;color:#1e3a8a;margin-top:3px;">📚 <strong>Đối chiếu 2 tầng:</strong> Bộ SGK thống nhất <strong>KNTT (GDPT 2018)</strong>; với kiến thức nâng cao ngoài SGK tự động tra cứu &amp; kiểm chứng từ <strong>các nguồn chính thống trên Internet</strong>.</div>
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-xs btn-outline" id="btnRvPrevChunk" ${(isRunning || chunk.chunkIdx <= 0) ? 'disabled' : ''}>◀ 25 câu trước</button>
