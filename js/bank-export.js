@@ -71,7 +71,11 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
-    const subjLabel = subjVal === 'it' ? 'TIN HỌC' : (subjVal === 'math' ? 'TOÁN' : 'TOÁN – TIN');
+    const subjInfo = (subjVal && subjVal !== 'all' && ExamApp.Presets && ExamApp.Presets.getSubjectInfo)
+      ? ExamApp.Presets.getSubjectInfo(subjVal)
+      : null;
+    const subjLabel = subjInfo ? subjInfo.upperName : 'ĐA MÔN';
+    const groupLabel = subjInfo ? subjInfo.defaultGroup : 'CÁC TỔ CHUYÊN MÔN';
     const gradeLabel = gradeVal !== 'all' ? `LỚP ${gradeVal}` : 'CÁC KHỐI 6–12';
     const title = `NGÂN HÀNG CÂU HỎI MÔN ${subjLabel} – ${gradeLabel}`;
 
@@ -92,7 +96,7 @@ window.ExamApp = window.ExamApp || {};
     parts.push(`Tổng số: ${list.length} câu hỏi`);
 
     const slugParts = ['NganHang'];
-    slugParts.push(subjVal === 'it' ? 'TinHoc' : (subjVal === 'math' ? 'Toan' : 'ToanTin'));
+    slugParts.push(subjInfo ? subjInfo.slug : 'DaMon');
     if (gradeVal !== 'all') slugParts.push(`Lop${gradeVal}`);
     if (chapterName) slugParts.push(slugifyVn(chapterName).slice(0, 26));
     if (unitName) slugParts.push(slugifyVn(unitName).slice(0, 28));
@@ -104,6 +108,7 @@ window.ExamApp = window.ExamApp || {};
       chapterName,
       unitName,
       subjLabel,
+      groupLabel,
       gradeLabel,
       fileSlug: slugParts.filter(Boolean).join('_')
     };
@@ -178,7 +183,7 @@ window.ExamApp = window.ExamApp || {};
       };
 
       doc.p('SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH', { bold: false, align: 'center', sizePt: 11, before: 0, after: 10 });
-      doc.p('TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH – TỔ TOÁN – TIN', { bold: true, align: 'center', sizePt: 11, before: 0, after: 30 });
+      doc.p(`TRƯỜNG PHỔ THÔNG DÂN TỘC NỘI TRÚ TỈNH TÂY NINH – ${meta.groupLabel || 'CÁC TỔ CHUYÊN MÔN'}`, { bold: true, align: 'center', sizePt: 11, before: 0, after: 30 });
       doc.p(meta.title, { bold: true, align: 'center', sizePt: 13.5, before: 20, after: 20 });
       doc.p(meta.subtitle, { italic: true, align: 'center', sizePt: 11, before: 0, after: 80 });
 
@@ -272,7 +277,7 @@ window.ExamApp = window.ExamApp || {};
       }
 
       const estPages = Math.max(1, Math.ceil(list.length / 5));
-      doc.setFooter('Ngân hàng câu hỏi Tổ Toán – Tin', { showPageNumber: true, estPages });
+      doc.setFooter(`Ngân hàng câu hỏi ${meta.groupLabel || 'Đa môn'}`, { showPageNumber: true, estPages });
       ExamApp.DocxExport.downloadBlob(doc.buildBlob(false), `${meta.fileSlug}.docx`);
       return `${meta.fileSlug}.docx`;
     } finally {
@@ -389,7 +394,7 @@ window.ExamApp = window.ExamApp || {};
     const sheetHtml = `
       <div class="a4-paper" style="padding:14mm 14mm 14mm 20mm;font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.42;color:#000;background:#fff;">
         <div style="text-align:center;font-weight:400;font-size:11pt;">SỞ GIÁO DỤC VÀ ĐÀO TẠO TÂY NINH</div>
-        <div style="text-align:center;font-weight:700;font-size:11pt;margin-bottom:6px;">TRƯỜNG PTDTNT TỈNH TÂY NINH – TỔ TOÁN – TIN</div>
+        <div style="text-align:center;font-weight:700;font-size:11pt;margin-bottom:6px;">TRƯỜNG PTDTNT TỈNH TÂY NINH – ${esc(meta.groupLabel || 'CÁC TỔ CHUYÊN MÔN')}</div>
         <div style="text-align:center;font-weight:700;font-size:13.5pt;">${esc(meta.title)}</div>
         <div style="text-align:center;font-style:italic;font-size:10.5pt;margin-bottom:10px;border-bottom:1px solid #94a3b8;padding-bottom:6px;">${esc(meta.subtitle)}</div>
         ${partsHtml.join('')}
@@ -398,7 +403,7 @@ window.ExamApp = window.ExamApp || {};
 
     const bytes = await ExamApp.PdfExport.renderHtmlToPdfBytes(sheetHtml, {
       landscape: false,
-      footerLeft: 'Ngân hàng câu hỏi Tổ Toán – Tin',
+      footerLeft: `Ngân hàng câu hỏi ${meta.groupLabel || 'Đa môn'}`,
       showPageNumber: true
     });
     if (!bytes) throw new Error('Không thể khởi tạo PDF.');

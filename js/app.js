@@ -73,6 +73,11 @@ window.ExamApp = window.ExamApp || {};
 
     const subjLabel = ExamApp.Presets.getSubjectFullName(m.subject);
     const bookName = ExamApp.Presets.getSubjectBookName(m.subject);
+    const brandEl = document.getElementById('sidebarBrandGroup');
+    if (brandEl) {
+      const grp = String(m.group || ExamApp.Presets.getSubjectGroup(m.subject) || 'Soạn đề Đa môn').trim();
+      brandEl.textContent = grp.length <= 26 ? grp : `Môn ${ExamApp.Presets.getSubjectName(m.subject)}`;
+    }
     document.getElementById('topbarTitle').textContent = `${m.examType} – Môn ${subjLabel} – Lớp ${m.grade}`;
     document.getElementById('topbarMeta').innerHTML = `
       <span>🏫 ${ExamApp.MathRenderer.escapeHtml(m.school)}</span>
@@ -669,7 +674,7 @@ window.ExamApp = window.ExamApp || {};
           <div class="auth-gate-card">
             <div class="auth-gate-crest">📘</div>
             <h2>Hệ thống Soạn đề Kiểm tra GDPT 2018</h2>
-            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Tổ Toán – Tin</p>
+            <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · Đa môn THCS &amp; THPT</p>
             ${userBoxHtml}
             <div class="auth-gate-status is-pending" style="text-align:center;">
               ⏳ Đang kiểm tra trạng thái đăng nhập và phân quyền môn học / khối dạy...

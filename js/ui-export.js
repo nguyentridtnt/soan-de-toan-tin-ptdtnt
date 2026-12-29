@@ -233,7 +233,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-success btn-sm" id="exAllInOne">Tải Trọn bộ Word + PDF (.zip)</button>
           </div>
           <div class="q-card">
-            <strong>Biên bản Phản biện Tổ Toán - Tin</strong>
+            <strong>Biên bản Phản biện Tổ chuyên môn</strong>
             <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Tự động điền sẵn kết quả kiểm định bộ ba theo mẫu tập huấn.</p>
             <button class="btn btn-warning btn-sm" id="exMinutes">Tải Biên bản (.docx)</button>
           </div>

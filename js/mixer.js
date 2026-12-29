@@ -624,7 +624,7 @@ window.ExamApp = window.ExamApp || {};
   // Trộn nhiều mã đề chuẩn 4 phần CV 7991 (hỗ trợ trộn riêng Đề chính thức hoặc Đề dự phòng)
   function hasPositionalMcqOption(opts) {
     return (opts || []).some(txt =>
-      /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D])\b/i.test(String(txt || ''))
+      /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D]|both\s+\(?[A-D]\)?\s*(?:and|&)\s*\(?[A-D]\)?|all\s+of\s+the\s+above|none\s+of\s+the\s+above|\(?[A-D]\)?\s+and\s+\(?[A-D]\)?\s+are\s+correct)\b/i.test(String(txt || ''))
     );
   }
 
@@ -634,7 +634,7 @@ window.ExamApp = window.ExamApp || {};
     const newL = String(newLetter || '').trim().toUpperCase();
     if (!s || !oldL || !newL || oldL === newL) return s;
     return s.replace(
-      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
+      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?|choose|correct\s+answer(?:\s+is)?|answer(?:\s+is)?|key)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
       (full, pfx, label, ltr) => (ltr.toUpperCase() === oldL ? `${pfx}${label}${newL}` : full)
     );
   }

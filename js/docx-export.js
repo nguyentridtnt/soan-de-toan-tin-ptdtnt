@@ -1572,9 +1572,11 @@ window.ExamApp = window.ExamApp || {};
     doc.p('- Về sự bám sát YCCĐ (không vượt mức): ..........................................................................................................', { sizePt: 12 });
     doc.p('- Kết luận: .............................................................................................................................................................', { sizePt: 12 });
 
+    const reviewerSignName = String(m.reviewerName || '').trim()
+      || (/toán\s*[–\-]\s*tin/i.test(String(m.group || '')) ? 'Nguyễn Minh Trí' : '.............................................');
     doc.table([4800, 4800], [[
       { text: 'NGƯỜI BIÊN SOẠN\n\n\n\n.............................................', align: 'center', bold: true, sizePt: 11.5 },
-      { text: 'TỔ TRƯỞNG CHUYÊN MÔN / PHẢN BIỆN\n\n\n\nNguyễn Minh Trí', align: 'center', bold: true, sizePt: 11.5 }
+      { text: `TỔ TRƯỞNG CHUYÊN MÔN / PHẢN BIỆN\n\n\n\n${reviewerSignName}`, align: 'center', bold: true, sizePt: 11.5 }
     ]], { noBorder: true });
   }
 
@@ -1897,17 +1899,20 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function getBankImportTemplateData(subject, grade) {
-    const isIt = subject === 'it';
-    const subjLabel = ExamApp.Presets.getSubjectUpperName(subject);
-    const subjSlug = isIt ? 'TinHoc' : 'Toan';
+    const subjCode = subject || 'math';
+    const isIt = subjCode === 'it';
+    const subjLabel = ExamApp.Presets.getSubjectUpperName(subjCode);
+    const subjSlug = (ExamApp.Presets && typeof ExamApp.Presets.getSubjectSlug === 'function')
+      ? ExamApp.Presets.getSubjectSlug(subjCode)
+      : (isIt ? 'TinHoc' : 'Toan');
     const gr = Number(grade || 10);
 
     const rules = [
       'Mỗi câu hỏi bắt đầu bằng "Câu 1.", "Câu 2.", ... Có thể gắn nhãn mức độ [NB], [TH], [VD] ngay sau số câu.',
       'Phần I (Nhiều lựa chọn): Ghi 4 phương án A. B. C. D.; đánh dấu đáp án đúng bằng dấu * trước chữ cái (VD: *B.), gạch chân/tô đỏ chữ cái, hoặc ghi dòng "Đáp án: C".',
       'Phần II (Đúng – Sai): Gồm 4 ý a), b), c), d) gắn [Đ] hoặc [S] ở đầu mỗi ý (VD: a) [Đ] ...), hoặc ghi dòng "Đáp án: Đ - S - Đ - S".',
-      'Phần III (Trả lời ngắn): Ghi dòng "Đáp số: ..." ở cuối câu (hỗ trợ số nguyên, số thập phân hoặc biểu thức ngắn).',
-      'Phần IV (Tự luận): Ghi đề bài và dòng "Lời giải: ..." (nếu có). Hỗ trợ công thức Toán chuẩn Word Equation / MathType và hình vẽ đính kèm.'
+      'Phần III (Trả lời ngắn): Ghi dòng "Đáp số: ..." ở cuối câu (hỗ trợ số, phân số, công thức hoặc từ khóa ngắn).',
+      'Phần IV (Tự luận): Ghi đề bài và dòng "Lời giải: ..." / "Hướng dẫn chấm: ..." (nếu có). Hỗ trợ công thức chuẩn Word Equation / MathType, mã nguồn và hình vẽ đính kèm.'
     ];
 
     const sections = isIt

@@ -1140,6 +1140,26 @@ window.ExamApp = window.ExamApp || {};
 
       TYPES.forEach(t => {
         const nc = t === 'essay' ? essayNorm : normalizeCellCounts(counts[t]);
+        const rowTfTotal = t === 'tf' ? (nc.biet + nc.hieu + nc.vdt + nc.vdc) : 0;
+        const canInterleaveTf = t === 'tf' && rowTfTotal >= 8 && (rowTfTotal % 4 === 0) && (counters.tf % 4 === 0);
+        const tfPreLabels = canInterleaveTf ? { biet: [], hieu: [], vdt: [], vdc: [] } : null;
+        if (canInterleaveTf) {
+          const kQ = rowTfTotal / 4;
+          const baseQ = Math.floor(counters.tf / 4) + 1;
+          const subIdx = Array(kQ).fill(0);
+          let rr = 0;
+          LEVELS_4.forEach(l4 => {
+            for (let i = 0; i < nc[l4]; i++) {
+              const qi = rr % kQ;
+              rr++;
+              const ch = String.fromCharCode(97 + subIdx[qi]);
+              subIdx[qi]++;
+              tfPreLabels[l4].push(`${baseQ + qi}${ch}`);
+            }
+          });
+          counters.tf += rowTfTotal;
+        }
+
         LEVELS_4.forEach(l4 => {
           const c = nc[l4];
           colCounts4[`${t}-${l4}`] += c;
@@ -1149,15 +1169,19 @@ window.ExamApp = window.ExamApp || {};
           else if (l4 === 'vdt') rVdt += c;
           else rVdc += c;
 
-          const labels = [];
-          for (let i = 0; i < c; i++) {
-            counters[t] += 1;
-            if (t === 'tf') {
-              const qIdx = Math.floor((counters.tf - 1) / 4) + 1;
-              const subChar = String.fromCharCode(97 + ((counters.tf - 1) % 4)); // a, b, c, d
-              labels.push(`${qIdx}${subChar}`);
-            } else {
-              labels.push(String(counters[t]));
+          let labels = [];
+          if (canInterleaveTf) {
+            labels = tfPreLabels[l4];
+          } else {
+            for (let i = 0; i < c; i++) {
+              counters[t] += 1;
+              if (t === 'tf') {
+                const qIdx = Math.floor((counters.tf - 1) / 4) + 1;
+                const subChar = String.fromCharCode(97 + ((counters.tf - 1) % 4)); // a, b, c, d
+                labels.push(`${qIdx}${subChar}`);
+              } else {
+                labels.push(String(counters[t]));
+              }
             }
           }
           cellNumbers4[`${t}-${l4}`] = labels;
@@ -1612,6 +1636,28 @@ window.ExamApp = window.ExamApp || {};
       plan[it.type][it.level] += 1;
     });
 
+    // Đảm bảo câu Đúng-Sai luôn phân tầng đa mức độ (không dồn cả 4 ý vào cùng 1 mức Biết/Hiểu/VD)
+    if (mt.tfCount > 0 && typeWeight.tf > 0 && Math.abs(typeWeight.tf - typeWeight.mcq) < 1e-6) {
+      const tfLvPts = {
+        biet: plan.tf.biet,
+        hieu: plan.tf.hieu,
+        vd: plan.tf.vdt + plan.tf.vdc
+      };
+      const activeTfLvs = Object.keys(tfLvPts).filter(k => tfLvPts[k] > 0);
+      if (activeTfLvs.length === 1) {
+        const onlyLv = activeTfLvs[0];
+        const donorKey = onlyLv === 'hieu' ? (plan.mcq.biet >= mt.tfCount ? 'biet' : (plan.mcq.vdt >= mt.tfCount ? 'vdt' : '')) : (plan.mcq.hieu >= mt.tfCount ? 'hieu' : '');
+        const tfSrcKey = onlyLv === 'vd' ? (plan.tf.vdt >= mt.tfCount ? 'vdt' : 'vdc') : onlyLv;
+        const swapN = Math.min(mt.tfCount * 2, plan.tf[tfSrcKey] || 0, donorKey ? (plan.mcq[donorKey] || 0) : 0);
+        if (donorKey && swapN >= mt.tfCount) {
+          plan.tf[tfSrcKey] -= swapN;
+          plan.tf[donorKey] += swapN;
+          plan.mcq[donorKey] -= swapN;
+          plan.mcq[tfSrcKey] += swapN;
+        }
+      }
+    }
+
     // Chuẩn bị mảng làm việc (bản sao nếu dryRun) và reset sạch trước khi rải đều toàn bộ bài học đã chọn
     const workRows = dryRun ? clone(rows) : rows;
     workRows.forEach(r => {
@@ -1758,13 +1804,94 @@ window.ExamApp = window.ExamApp || {};
       });
     });
     ensureChapterLevelDiversity(workRows, typeWeight);
+    const subjCode = (profile && profile.meta && profile.meta.subject) || 'math';
+    const subjComps = (ExamApp.Presets && typeof ExamApp.Presets.getCompetenciesBySubject === 'function')
+      ? ExamApp.Presets.getCompetenciesBySubject(subjCode)
+      : [];
+    const compForLevel = (lv) => {
+      if (!subjComps || subjComps.length === 0) {
+        return (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode) ? ExamApp.Presets.getDefaultCompCode(subjCode) : 'TD';
+      }
+      if (lv === 'biet') return subjComps[0].code;
+      if (lv === 'hieu') return (subjComps[1] || subjComps[0]).code;
+      return (subjComps[2] || subjComps[1] || subjComps[0]).code;
+    };
+
     workRows.forEach(r => {
       TYPES.forEach(t => {
         r.counts[t].vd = r.counts[t].vdt + r.counts[t].vdc;
       });
+      if (!r.compCodes || typeof r.compCodes !== 'object') r.compCodes = {};
+      TYPES.forEach(t => {
+        ['biet', 'hieu', 'vd'].forEach(lv => {
+          const cellKey = `${t}-${lv}`;
+          if ((r.counts[t][lv] || 0) > 0 && !String(r.compCodes[cellKey] || '').trim()) {
+            r.compCodes[cellKey] = compForLevel(lv);
+          }
+        });
+      });
       const rEssayCnt = r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd;
       r.essayPoints = rEssayCnt > 0 ? round2(rEssayCnt * typeWeight.essay) : 0;
     });
+
+    // Đề 100% Tự luận (VD: Ngữ văn 5 câu): phân nhóm dòng theo 3 mức Biết/Hiểu/VD và cân chỉnh điểm Tự luận từng dòng (bội 0,25đ) để đạt chuẩn 40%-30%-30% trên 10,0đ
+    const isPureEssay = totalNeeded.mcq === 0 && totalNeeded.tf === 0 && totalNeeded.short === 0 && totalNeeded.essay > 0;
+    if (isPureEssay && workRows.length >= 3 && (plan.essay.biet > 0 && plan.essay.hieu > 0 && (plan.essay.vdt + plan.essay.vdc) > 0)) {
+      const nR = workRows.length;
+      const bCnt = plan.essay.biet;
+      const hCnt = plan.essay.hieu;
+      const vdtCnt = plan.essay.vdt;
+      const vdcCnt = plan.essay.vdc;
+      const vCnt = vdtCnt + vdcCnt;
+      const totE = bCnt + hCnt + vCnt;
+
+      // Chia nR dòng thành 3 nhóm rời nhau (mỗi nhóm >= 1 dòng)
+      let bRowsN = Math.max(1, Math.round((nR * bCnt) / totE));
+      let hRowsN = Math.max(1, Math.round((nR * hCnt) / totE));
+      let vRowsN = nR - bRowsN - hRowsN;
+      while (vRowsN < 1) {
+        if (bRowsN >= hRowsN && bRowsN > 1) bRowsN--;
+        else if (hRowsN > 1) hRowsN--;
+        vRowsN = nR - bRowsN - hRowsN;
+      }
+
+      workRows.forEach(r => {
+        r.counts.essay = { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 };
+        r.essayPoints = 0;
+        if (!r.compCodes || typeof r.compCodes !== 'object') r.compCodes = {};
+      });
+
+      const fillBucket = (startIdx, rowSpan, lvList, targetGroupPts) => {
+        const bucket = workRows.slice(startIdx, startIdx + rowSpan);
+        lvList.forEach((lv, i) => {
+          const r = bucket[i % bucket.length];
+          r.counts.essay[lv] = (r.counts.essay[lv] || 0) + 1;
+        });
+        const activeRows = bucket.filter(r => (r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vdt + r.counts.essay.vdc) > 0);
+        const totalQ = activeRows.reduce((s, r) => s + r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vdt + r.counts.essay.vdc, 0) || 1;
+        let rem = round2(targetGroupPts);
+        activeRows.forEach((r, idx) => {
+          r.counts.essay.vd = r.counts.essay.vdt + r.counts.essay.vdc;
+          const cnt = r.counts.essay.biet + r.counts.essay.hieu + r.counts.essay.vd;
+          if (idx === activeRows.length - 1) {
+            r.essayPoints = Math.max(0.25, round2(rem));
+          } else {
+            const p = Math.max(0.25, Math.round(((targetGroupPts * cnt) / totalQ) * 4) / 4);
+            r.essayPoints = p;
+            rem = round2(rem - p);
+          }
+          ['biet', 'hieu', 'vd'].forEach(lv3 => {
+            if ((r.counts.essay[lv3] || 0) > 0 && !String(r.compCodes[`essay-${lv3}`] || '').trim()) {
+              r.compCodes[`essay-${lv3}`] = compForLevel(lv3);
+            }
+          });
+        });
+      };
+
+      fillBucket(0, bRowsN, Array(bCnt).fill('biet'), goalBiet);
+      fillBucket(bRowsN, hRowsN, Array(hCnt).fill('hieu'), goalHieu);
+      fillBucket(bRowsN + hRowsN, vRowsN, [...Array(vdtCnt).fill('vdt'), ...Array(vdcCnt).fill('vdc')], goalVd);
+    }
 
     const evalProfile = dryRun ? Object.assign({}, profile, { matrixRows: workRows }) : profile;
     const stats = computeMatrixStats(evalProfile);
@@ -2973,13 +3100,23 @@ window.ExamApp = window.ExamApp || {};
     // 8. Kiểm tra tính chính xác của Đề trộn & Đáp án sau khi trộn
     const variants = profile.mixedVariants || [];
     const variantReport = [];
+    const isPureEssayMatrix = (stats.counters.mcq || 0) === 0 && (stats.counters.tf || 0) === 0 && (stats.counters.short || 0) === 0 && (stats.counters.essay || 0) > 0;
     if (variants.length === 0) {
-      findings.push({
-        level: 'warn',
-        category: 'Đề trộn & Đáp án sau trộn',
-        legalRef: 'CV 7991 & CV 471',
-        message: 'Chưa tạo mã đề trộn. Hãy vào Tab 4 bấm "Trộn mã đề ngay" để đối chiếu chéo độ chính xác của từng mã đề.'
-      });
+      if (isPureEssayMatrix) {
+        findings.push({
+          level: 'ok',
+          category: 'Đề trộn & Đáp án sau trộn',
+          legalRef: 'CV 3175 & CV 7991',
+          message: 'Đề kiểm tra 100% Tự luận (không yêu cầu trộn mã đề trắc nghiệm).'
+        });
+      } else {
+        findings.push({
+          level: 'warn',
+          category: 'Đề trộn & Đáp án sau trộn',
+          legalRef: 'CV 7991 & CV 471',
+          message: 'Chưa tạo mã đề trộn. Hãy vào Tab 4 bấm "Trộn mã đề ngay" để đối chiếu chéo độ chính xác của từng mã đề.'
+        });
+      }
     } else {
       const origMcqMap = new Map(origMcq.map(q => [q.id, q]));
       const origTfMap = new Map(origTf.map(q => [q.id, q]));

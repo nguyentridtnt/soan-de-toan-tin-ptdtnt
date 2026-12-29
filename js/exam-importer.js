@@ -1167,14 +1167,43 @@ window.ExamApp = window.ExamApp || {};
 
   function classifyCompetency(text, subject, level) {
     const t = String(text || '').toLowerCase();
-    if (subject === 'it') {
+    const s = subject || 'math';
+    if (s === 'it') {
       if (/đạo đức|bản quyền|pháp luật|nhân văn|lừa đảo|deepfake|an toàn|riêng tư|mật khẩu/.test(t)) return 'NLb';
       if (/python|html|css|sql|thuật toán|chương trình|câu lệnh|vòng lặp|truy vấn|biểu mẫu|switch|router|thiết kế/.test(t)) return 'NLc';
       return 'NLa';
     }
-    if (/thực tế|lợi nhuận|chi phí|xưởng|tàu|hồ nước|bóng chuyền|nhiệt độ|máy bay|dân số|chiều cao/.test(t)) return 'MH';
-    if (level === 'biet') return 'TD';
-    return 'GQ';
+    if (s === 'math') {
+      if (/thực tế|lợi nhuận|chi phí|xưởng|tàu|hồ nước|bóng chuyền|nhiệt độ|máy bay|dân số|chiều cao/.test(t)) return 'MH';
+      if (level === 'biet') return 'TD';
+      return 'GQ';
+    }
+    if (s === 'lit') {
+      if (/viết\s+bài|nghị luận|đoạn văn|bài văn|kể lại|phân tích tác phẩm|thuyết minh/.test(t)) return 'V';
+      if (/biện pháp tu từ|hình tượng|giá trị nhân đạo|giá trị hiện thực|nghệ thuật|cảm hứng/.test(t)) return 'VH';
+      return 'ĐH';
+    }
+    if (s === 'eng') {
+      if (/write|essay|paragraph|letter|email|rewrite|combine the sentences|rearrange/.test(t)) return 'V';
+      if (/passage|read the following|according to the text|main idea|closest in meaning|best title/.test(t)) return 'ĐH';
+      if (/dialogue|conversation|speaking|respond|thank you|could you/.test(t)) return 'GT';
+      return 'KTNN';
+    }
+    if (s === 'lsdl') {
+      const isGeo = /địa lí|khí hậu|sông ngòi|địa hình|bản đồ|kinh độ|vĩ độ|dân số|biển đảo|đất đai|nhiệt đới|mưa|gió mùa/.test(t);
+      if (level === 'vd') return 'VDKT';
+      if (isGeo) return level === 'biet' ? 'NTĐL' : 'THĐL';
+      return level === 'biet' ? 'NTLS' : 'THLS';
+    }
+    const comps = (ExamApp.Presets && typeof ExamApp.Presets.getCompetenciesBySubject === 'function')
+      ? ExamApp.Presets.getCompetenciesBySubject(s)
+      : [];
+    if (comps && comps.length > 0) {
+      if (level === 'biet') return comps[0].code;
+      if (level === 'vd') return (comps[2] || comps[1] || comps[0]).code;
+      return (comps[1] || comps[0]).code;
+    }
+    return (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode) ? ExamApp.Presets.getDefaultCompCode(s) : 'TD';
   }
 
   function classifyQuestionsOffline(questions, profile) {

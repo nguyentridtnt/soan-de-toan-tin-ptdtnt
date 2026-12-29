@@ -36,7 +36,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     bank: {
       title: '6. Ngân hàng câu hỏi Đám mây',
-      desc: 'Kho câu hỏi dùng chung của Tổ Toán – Tin (tự đồng bộ Firestore), hỗ trợ kéo-thả nhiều file PDF/Word cùng lúc, AI phân loại mức độ, rà soát trùng và bản đồ độ phủ.',
+      desc: 'Kho câu hỏi dùng chung cho tất cả 14 môn học (tự đồng bộ Firestore theo môn), hỗ trợ kéo-thả nhiều file PDF/Word cùng lúc, AI phân loại mức độ, rà soát trùng và bản đồ độ phủ.',
       tip: 'Mọi cập nhật câu hỏi tự động lưu cho lần đăng nhập tiếp theo.'
     }
   };
@@ -391,7 +391,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     exMinutes: {
       title: 'Tải Biên bản phản biện / duyệt đề (.docx)',
-      desc: 'Xuất mẫu Biên bản thẩm định đề kiểm tra của Tổ Toán – Tin với đầy đủ thông tin kì thi và chữ ký.'
+      desc: 'Xuất mẫu Biên bản thẩm định đề kiểm tra của Tổ chuyên môn với đầy đủ thông tin kì thi và chữ ký.'
     },
     exportExcelExamSet: {
       title: 'Chọn bộ đề xuất Excel đáp án',
@@ -1112,7 +1112,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       label: '🚀 Bắt đầu nhanh',
       html: `
         <div class="guide-banner">
-          <strong>Chào mừng thầy/cô đến với Hệ thống Soạn đề Kiểm tra GDPT 2018 (CV 7991)</strong> — Tổ Toán – Tin, Trường PTDTNT tỉnh Tây Ninh.
+          <strong>Chào mừng thầy/cô đến với Hệ thống Soạn đề Kiểm tra Đa môn GDPT 2018 (CV 7991)</strong> — Trường PTDTNT tỉnh Tây Ninh (hỗ trợ đầy đủ 14 môn học THCS &amp; THPT).
           Mọi thao tác trên web đều có <strong>gợi ý nổi trực tiếp khi rê chuột tới từng nút/mục</strong>.
         </div>
 

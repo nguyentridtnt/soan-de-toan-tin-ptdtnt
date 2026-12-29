@@ -751,7 +751,7 @@ window.ExamApp = window.ExamApp || {};
     const finalProvider = getProviderForModel(finalModel);
     const providerLabel = `${PROVIDER_LABEL_MAP[finalProvider] || finalProvider} (${finalModel})`;
     try {
-      return await callGemini(`Hãy trả lời đúng một câu ngắn bằng tiếng Việt: Kết nối trợ lí AI ${providerLabel} cho Tổ Toán - Tin Trường PTDTNT tỉnh Tây Ninh đã sẵn sàng.`, false);
+      return await callGemini(`Hãy trả lời đúng một câu ngắn bằng tiếng Việt: Kết nối trợ lí AI ${providerLabel} cho Hệ thống Soạn đề Đa môn Trường PTDTNT tỉnh Tây Ninh đã sẵn sàng.`, false);
     } catch (err) {
       // Nếu khóa sk-... bị 401 ở OpenAI (nhưng thực chất là DeepSeek hoặc ngược lại), thử kiểm tra chéo 1 lần
       if (/401/.test(err.message) && /^sk-[0-9a-zA-Z_-]+$/.test(activeKey) && !/^sk-(?:proj|ant|or)-/i.test(activeKey)) {
@@ -762,7 +762,7 @@ window.ExamApp = window.ExamApp || {};
           ExamApp.Store.save();
           try {
             const altLabel = `${PROVIDER_LABEL_MAP[altPv]} (${settings.geminiModel})`;
-            return await callGemini(`Hãy trả lời đúng một câu ngắn bằng tiếng Việt: Kết nối trợ lí AI ${altLabel} cho Tổ Toán - Tin Trường PTDTNT tỉnh Tây Ninh đã sẵn sàng.`, false);
+            return await callGemini(`Hãy trả lời đúng một câu ngắn bằng tiếng Việt: Kết nối trợ lí AI ${altLabel} cho Hệ thống Soạn đề Đa môn Trường PTDTNT tỉnh Tây Ninh đã sẵn sàng.`, false);
           } catch (e2) {
             settings.aiProvider = finalProvider;
             settings.geminiModel = finalModel;
@@ -1727,23 +1727,34 @@ ${JSON.stringify(batch)}`;
         };
       });
 
-      const prompt = `Bạn là Tổ trưởng chuyên môn Toán – Tin phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống).${origExamCtx}
-Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (về tính đúng/sai chuyên môn, độ khớp Ma trận – Đặc tả, đáp án, lời giải, chuẩn công thức toán học và hình vẽ SVG theo SGK):
+      const batchSubjs = Array.from(new Set(slice.map(q => (q && q.subject) || 'math')));
+      const batchSubjNames = batchSubjs.map(s => ExamApp.Presets.getSubjectName(s)).join(', ');
+      const primarySubjInfo = ExamApp.Presets.getSubjectInfo(batchSubjs[0] || 'math');
+      const hasMathOrStem = batchSubjs.some(s => ['math', 'phy', 'chem', 'bio', 'khtn', 'it', 'tech'].includes(s));
+      const mathFormulaGuide = hasMathOrStem
+        ? `2. **Chuẩn hóa công thức & trình bày chuẩn SGK Việt Nam**:
+   - Mọi biểu thức toán/lí/hóa bọc chuẩn trong cặp \`$...$\` (trong JSON escape \`\\\\\` trước lệnh LaTeX; KHÔNG dùng \`\\(...\\)\` hay \`\\[...\\]\`, KHÔNG để chuỗi \`\\n\` literal hay tiếng Việt trần dính trong \`$...$\`).
+   - Dùng dấu chấm phẩy \`;\` phân cách tọa độ điểm/vectơ/khoảng/đoạn chuẩn SGK Việt Nam (VD: \`$A(1; 2; 3)$\`, \`$(-\\infty; 1)$\`). Mã nguồn Tin học bọc trong khối \`\`\`lang ... \`\`\`.
+   - KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong \`options\` và KHÔNG lặp "a)", "b)", "c)", "d)" trong \`tfItems[i].text\`.
+   - Nếu có bảng số liệu, chuẩn hóa thành bảng Markdown chuẩn; KHÔNG dùng \`\\begin{array}\`.
+3. **Chuẩn hóa hình vẽ SVG chuẩn SGK (chỉ áp dụng khi câu hỏi Toán/KHTN thực sự cần hình)**:
+   - Nếu câu có/cần **Bảng biến thiên**: trả về \`"variationSpec"\` chuẩn (\`{"xLabel":"x","yPrimeLabel":"y'","yLabel":"y","x":[...],"yPrimeSigns":[...],"yPrimeNodes":[...],"y":[...]}\`).
+   - Nếu câu có/cần **Đồ thị hàm số**: trả về \`"graphSpec": {"expr":"JS math expr","expr2":"","xmin":-4,"xmax":4,"ymin":-4,"ymax":5,"label":"..."}\`.
+   - Nếu câu Hình học không gian cần vẽ hình minh họa: trả về \`"solidSpec": {"shape":"...","vertices":"...","showHeight":true,"showRightAngle":true,"showDiagonals":true,"dimH":"h","dimBase":"a"}\`.
+   - Nếu không cần hình vẽ toán học hoặc đã có ảnh/SVG đúng chuẩn thì để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\`.`
+        : `2. **Chuẩn hóa diễn đạt, chính tả & cấu trúc chuẩn SGK GDPT 2018**:
+   - Đảm bảo ngữ liệu, sự kiện lịch sử, số liệu địa lí, kiến thức pháp luật, ngữ pháp/từ vựng Tiếng Anh hoặc trích dẫn Ngữ văn hoàn toàn chính xác, khách quan.
+   - KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong \`options\` và KHÔNG lặp "a)", "b)", "c)", "d)" trong \`tfItems[i].text\`.
+   - Nếu có bảng số liệu, trình bày bằng bảng Markdown sạch đẹp.
+3. **Hình vẽ minh họa**: Luôn để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\` trừ khi câu thực sự yêu cầu đồ thị.`;
+
+      const prompt = `Bạn là Tổ trưởng chuyên môn (${primarySubjInfo ? primarySubjInfo.defaultGroup : 'Tổ chuyên môn'} – môn ${batchSubjNames}) phản biện & chuẩn hóa câu hỏi theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống).${origExamCtx}
+Hãy kiểm tra TOÀN DIỆN từng câu hỏi dưới đây (về tính đúng/sai chuyên môn, độ khớp Ma trận – Đặc tả, đáp án, lời giải và chuẩn trình bày):
 
 YÊU CẦU RÀ SOÁT & ĐIỀU CHỈNH:
-1. **Kiểm tra tính đúng/sai Toán học / Tin học & độ khớp Ma trận – Đặc tả**: Tự giải lại cẩn thận từng câu. Kiểm tra đề bài có đủ điều kiện và chặt chẽ chưa, phép tính đúng chưa, đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp phép giải không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không. Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` và nêu rõ lý do trong \`issues\`. Nếu sai đáp án hoặc lời giải mâu thuẫn thì PHẢI sửa chuẩn xác cả đáp án lẫn lời giải sạch sẽ, ngắn gọn.
-2. **Chuẩn hóa công thức Toán học & trình bày chuẩn SGK Việt Nam**:
-   - Mọi biểu thức toán bọc chuẩn trong cặp \`$...$\` (trong JSON escape \`\\\\\` trước lệnh LaTeX; KHÔNG dùng \`\\(...\\)\` hay \`\\[...\\]\`, KHÔNG để chuỗi \`\\n\` literal hay tiếng Việt trần dính trong \`$...$\`).
-   - Dùng dấu chấm phẩy \`;\` phân cách tọa độ điểm/vectơ/khoảng/đoạn chuẩn SGK Việt Nam (VD: \`$A(1; 2; 3)$\`, \`$\\vec{a} = (1; -2; 0)$\`, \`$(-\\infty; 1)$\`, \`$[0; 2]$\`).
-   - Khôi phục mọi lệnh LaTeX hỏng (\`rac{\` -> \`\\frac{\`, \`\\lim\`, \`\\int\`, \`\\mathbb{R}\`, \`\\overrightarrow{AB}\`, \`\\widehat{ABC}\`, \`\\Delta_Q\`, \`\\overline{x}\`, \`s^2\`).
-   - KHÔNG lặp tiền tố "A.", "B.", "C.", "D." trong \`options\` và KHÔNG lặp "a)", "b)", "c)", "d)" trong \`tfItems[i].text\`.
-   - Nếu có bảng số liệu ghép nhóm, chuẩn hóa thành bảng Markdown chuẩn; KHÔNG dùng \`\\begin{array}\`.
-3. **Chuẩn hóa hình vẽ SVG chuẩn SGK**:
-   - Nếu câu có/cần **Bảng biến thiên** (hoặc BBT hiện tại là text/Markdown/sai dấu): trả về \`"variationSpec"\` chuẩn (\`{"xLabel":"x","yPrimeLabel":"y'","yLabel":"y","x":[...],"yPrimeSigns":[...],"yPrimeNodes":[...],"y":[...]}\`, tiệm cận đứng ghi \`"||"\` ở \`yPrimeNodes\` và \`{"left":"+\\\\infty","right":"-\\\\infty"}\` ở \`y\`) để app tự vẽ SVG chuẩn SGK, đồng thời bỏ bảng BBT text thừa trong \`content\`.
-   - Nếu câu hỏi có/cần **Đồ thị hàm số** (như có \`[Đồ thị ...]\` nhưng \`hasSvg: false\` hoặc hình sai): trả về \`"graphSpec": {"expr":"JS math expr","expr2":"","xmin":-4,"xmax":4,"ymin":-4,"ymax":5,"label":"..."}\`.
-   - Nếu câu hỏi Hình học không gian cần vẽ hình minh họa chuẩn SGK: trả về \`"solidSpec": {"shape":"pyramid_tri|pyramid_tri_sa|pyramid_quad|pyramid_quad_sa|frustum_quad|prism_tri|prism_tri_oblique|box|cone|frustum_cone|cylinder|sphere","vertices":"S,A,B,C,D","showHeight":true,"showRightAngle":true,"showDiagonals":true,"dimH":"h","dimBase":"a"}\`.
-   - Nếu câu đã có ảnh tải lên (\`hasImage: true\`) hoặc \`hasSvg: true\` và hình đã đúng chuẩn thì để \`"variationSpec": null, "graphSpec": null, "solidSpec": null\`.
-4. Nếu câu hỏi đã hoàn toàn chính xác, khớp Ma trận – Đặc tả, công thức và hình vẽ chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
+1. **Kiểm tra tính đúng/sai chuyên môn (${batchSubjNames}) & độ khớp Ma trận – Đặc tả**: Tự giải/kiểm chứng cẩn thận từng câu. Kiểm tra đề bài có đủ dữ kiện và chặt chẽ chưa, đáp án "answer" (NLC / TLN) có đúng không, từng mệnh đề "tfItems[i].correct" có khớp kiến thức/giải thích không, hướng dẫn chấm "rubric" (bội số 0,25đ) có hợp lí không. Nếu có \`matrixSpec\` mà câu bị lệch bài học / sai mức độ / lệch YCCĐ thì PHẢI điều chỉnh hoặc viết câu mới trong \`fixed\` khớp hoàn toàn với \`matrixSpec\` và nêu rõ lý do trong \`issues\`. Nếu sai đáp án hoặc lời giải mâu thuẫn thì PHẢI sửa chuẩn xác cả đáp án lẫn lời giải sạch sẽ, ngắn gọn.
+${mathFormulaGuide}
+4. Nếu câu hỏi đã hoàn toàn chính xác, khớp Ma trận – Đặc tả và trình bày chuẩn SGK thì ghi \`"status": "ok", "severity": "none", "issues": [], "fixed": null\`. Chỉ điền \`fixed\` khi cần sửa.
 
 Danh sách câu hỏi cần rà soát:
 ${JSON.stringify(payload)}
@@ -1866,7 +1877,8 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
 
     const unitLines = rows.map((r, i) => `${i + 1}. unitId="${r.unitId}" | Chương: "${r.chapterName}" | Bài: "${r.unitName}"`).join('\n');
 
-    const prompt = `Bạn là Tổ trưởng chuyên môn Toán – Tin (Trường PTDTNT tỉnh Tây Ninh).
+    const groupLabel = m.group || ExamApp.Presets.getSubjectGroup(m.subject) || 'Tổ chuyên môn';
+    const prompt = `Bạn là Tổ trưởng chuyên môn (${groupLabel} – Trường PTDTNT tỉnh Tây Ninh).
 TRƯỚC KHI gợi ý ma trận, hãy dùng tìm kiếm web tham khảo các ĐỀ KIỂM TRA và MA TRẬN ĐỀ KIỂM TRA THẬT trên Internet của các trường THPT/THCS và Sở GD&ĐT Việt Nam theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống & Công văn 7991/BGDĐT-GDTrH) cho kì kiểm tra sau:
 - Môn: ${subjLabel} – Lớp ${m.grade}
 - Kì kiểm tra: ${m.examType || semText} (${semText}), Thời gian làm bài: ${m.duration || 90} phút

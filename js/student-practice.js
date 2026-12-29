@@ -55,14 +55,20 @@ window.ExamApp = window.ExamApp || {};
     return null;
   }
 
+  function normTextAns(s) {
+    return String(s || '').trim().replace(/\s+/g, ' ').replace(/[.!?]+$/g, '').trim().toLowerCase();
+  }
+
   function isShortAnswerMatch(userRaw, keyRaw) {
     const uNorm = normNum(userRaw);
-    if (!uNorm) return false;
+    const uTxt = normTextAns(userRaw);
+    if (!uNorm && !uTxt) return false;
     const keys = String(keyRaw || '').split(/[;|]/).map(k => k.trim()).filter(Boolean);
     if (keys.length === 0) return false;
     const uNum = parseMathNum(userRaw);
     return keys.some(k => {
-      if (uNorm === normNum(k)) return true;
+      if (uNorm && uNorm === normNum(k)) return true;
+      if (uTxt && uTxt === normTextAns(k)) return true;
       if (uNum !== null) {
         const kNum = parseMathNum(k);
         if (kNum !== null && Math.abs(uNum - kNum) <= 1e-6) return true;
@@ -146,7 +152,7 @@ window.ExamApp = window.ExamApp || {};
     const s = String(solution || '');
     if (!s || !oldL || !newL || oldL === newL) return s;
     return s.replace(
-      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
+      /(^|[\s.,;:(\-–—→⇒])((?:chọn|đáp\s*án(?:\s*đúng)?(?:\s*là)?|phương\s*án(?:\s*đúng)?(?:\s*là)?|choose|correct\s+answer(?:\s+is)?|answer(?:\s+is)?|key)\s*(?:đáp\s*án\s*|phương\s*án\s*)?:?\s*)([A-D])(?=$|[\s.,;:)\!\?])/gi,
       (full, pfx, label, ltr) => (ltr.toUpperCase() === oldL ? `${pfx}${label}${newL}` : full)
     );
   }
@@ -155,7 +161,7 @@ window.ExamApp = window.ExamApp || {};
     const optsArr = q.options || [];
     const hasPos = (ExamApp.Mixer && typeof ExamApp.Mixer.hasPositionalMcqOption === 'function')
       ? ExamApp.Mixer.hasPositionalMcqOption(optsArr)
-      : optsArr.some(txt => /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D])\b/i.test(String(txt || '')));
+      : optsArr.some(txt => /\b(?:cả\s+[A-D]\s*(?:,|và|với)\s*[A-D]|tất cả\s+(?:các|những)?\s*(?:phương án|đáp án|ý)\s*trên|câu\s+[A-D]\s*(?:và|&)\s*[A-D]|both\s+\(?[A-D]\)?\s*(?:and|&)\s*\(?[A-D]\)?|all\s+of\s+the\s+above|none\s+of\s+the\s+above|\(?[A-D]\)?\s+and\s+\(?[A-D]\)?\s+are\s+correct)\b/i.test(String(txt || '')));
     if (hasPos) return Object.assign({}, q);
 
     const letters = ['A', 'B', 'C', 'D'];

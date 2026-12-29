@@ -272,7 +272,7 @@ window.ExamApp = window.ExamApp || {};
     CUSTOM: {
       id: 'CUSTOM',
       name: 'Tùy chỉnh linh hoạt (Tự nhập số câu & điểm từng phần)',
-      description: 'Cho phép giáo viên tự chọn số câu và số điểm mỗi câu cho cả 4 phần phù hợp đề xuất của Tổ Toán - Tin.',
+      description: 'Cho phép giáo viên tự chọn số câu và số điểm mỗi câu cho cả 4 phần phù hợp đề xuất của Tổ chuyên môn.',
       weights: { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 },
       tfScoringMode: 'tnthpt_2026',
       targets: { mcqCount: 12, tfCount: 2, shortCount: 4, essayCount: 3 },
@@ -531,7 +531,7 @@ window.ExamApp = window.ExamApp || {};
     },
     {
       id: 'summary',
-      name: 'Tổng hợp chuẩn Tổ Toán – Tin',
+      name: 'Tổng hợp chuẩn Tổ chuyên môn',
       note: 'Bảng tổng hợp đầy đủ tiêu đề Trường PTDTNT Tây Ninh, đối chiếu tất cả mã đề (a)Đ b)S c)Đ d)S).'
     },
     {
