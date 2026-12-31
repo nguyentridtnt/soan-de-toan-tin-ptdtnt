@@ -735,6 +735,31 @@ window.ExamApp = window.ExamApp || {};
               } catch (e) {}
               // Tự động rà soát, chuẩn hóa công thức, xóa câu trùng & đồng bộ các câu hỏi cục bộ lên Ngân hàng dùng chung
               try {
+                // Dọn ngay các bản cục bộ đã tồn tại sẵn trong cloudDocsById (tránh kẹt trạng thái Cục bộ do _localModified cũ)
+                let cleanedStaleLocal = 0;
+                if (ExamApp.Store && typeof ExamApp.Store.getState === 'function' && typeof ExamApp.Store.deleteQuestion === 'function') {
+                  const cloudIdBySig = new Map();
+                  cloudDocsById.forEach((cd, cid) => cloudIdBySig.set(computeLocalSig(cd), cid));
+                  const curBank = (ExamApp.Store.getState().questionBank || []).slice();
+                  curBank.forEach(lq => {
+                    if (!lq || lq._source === 'cloud' || !lq.id) return;
+                    const sig = computeLocalSig(lq);
+                    if (cloudIdBySig.has(sig)) {
+                      const keepCloudId = cloudIdBySig.get(sig);
+                      ExamApp.Store.deleteQuestion(lq.id, {
+                        replaceWithId: (keepCloudId && keepCloudId !== lq.id) ? keepCloudId : '',
+                        skipSave: true,
+                        skipEmit: true
+                      });
+                      cleanedStaleLocal++;
+                    }
+                  });
+                  if (cleanedStaleLocal > 0) {
+                    if (typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+                    if (typeof ExamApp.Store.emit === 'function') ExamApp.Store.emit('bank');
+                  }
+                }
+
                 const unsynced = getUnsyncedLocalQuestions();
                 if (unsynced.length > 0) {
                   const upRes = await uploadQuestions(unsynced, {
@@ -742,7 +767,7 @@ window.ExamApp = window.ExamApp || {};
                     fileType: 'auto_sync',
                     grade: 0
                   });
-                  if (upRes && (upRes.uploaded > 0 || upRes.duplicatesDeleted > 0)) {
+                  if (upRes && (upRes.uploaded > 0 || upRes.duplicatesDeleted > 0 || cleanedStaleLocal > 0)) {
                     if (upRes.uploaded > 0 && ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
                       ExamApp.DriveBank.autoSyncIfAuthorized(unsynced, { interactive: false }).catch(() => {});
                     }
@@ -750,8 +775,11 @@ window.ExamApp = window.ExamApp || {};
                       const parts = [];
                       if (upRes.uploaded > 0) parts.push(`cập nhật +${upRes.uploaded} câu vào Ngân hàng dùng chung`);
                       if (upRes.autoFixed > 0) parts.push(`tự chỉnh sửa/chuẩn hóa ${upRes.autoFixed} câu`);
-                      if (upRes.duplicatesDeleted > 0) parts.push(`tự xóa ${upRes.duplicatesDeleted} câu trùng`);
-                      ExamApp.App.showToast(`☁️ Đã tự động rà soát: ${parts.join(' · ')}!`, 'success');
+                      const delTotal = (upRes.duplicatesDeleted || 0) + cleanedStaleLocal;
+                      if (delTotal > 0) parts.push(`tự xóa ${delTotal} câu trùng`);
+                      if (parts.length > 0) {
+                        ExamApp.App.showToast(`☁️ Đã tự động rà soát: ${parts.join(' · ')}!`, 'success');
+                      }
                     }
                   }
                 }
@@ -2002,6 +2030,7 @@ window.ExamApp = window.ExamApp || {};
         continue;
       }
       finalSigs.add(built.sig);
+      built.original = entry.original;
       toWrite.push(built);
     }
 
@@ -2011,6 +2040,22 @@ window.ExamApp = window.ExamApp || {};
         try { ExamApp.Store.emit('bank'); } catch (e) {}
       }
     }
+
+    const markUploadedLocally = (origQ, newCloudId) => {
+      if (!origQ || typeof origQ !== 'object') return;
+      delete origQ._localModified;
+      delete origQ._localUpdatedAt;
+      if (origQ._source !== 'cloud' && origQ.id && newCloudId && origQ.id !== newCloudId
+        && ExamApp.Store && typeof ExamApp.Store.deleteQuestion === 'function') {
+        ExamApp.Store.deleteQuestion(origQ.id, {
+          replaceWithId: newCloudId,
+          skipSave: true,
+          skipEmit: true
+        });
+      } else {
+        origQ._source = 'cloud';
+      }
+    };
 
     if (toWrite.length > 0) {
       const { db, fsMod } = sdk;
@@ -2057,7 +2102,7 @@ window.ExamApp = window.ExamApp || {};
       }
 
       // Mỗi writeBatch giới hạn tối đa 20 lần gọi exists()/get() trong security rules -> chia lô 4 câu/batch (<= 8 get)
-      // Nếu 1 lô gặp lỗi quyền/định dạng từ 1 câu cá biệt, tự động tách ghi từng câu và thử bỏ SVG/ảnh lỗi để không làm hỏng toàn bộ đợt đồng bộ
+      // Nếu 1 lô gặp lỗi quyền/định dạng từ 1 câu cá biệt, tự động tách ghi từng câu và thử làm sạch trường tùy chọn để không bỏ sót câu nào
       const CHUNK = 4;
       let committedCount = 0;
       const failedItems = [];
@@ -2072,17 +2117,19 @@ window.ExamApp = window.ExamApp || {};
             batch.set(ref, payload);
           });
           await batch.commit();
+          chunk.forEach(({ docId, original }) => markUploadedLocally(original, docId));
           committedCount += chunk.length;
         } catch (batchErr) {
           lastWriteErr = batchErr;
           for (const item of chunk) {
-            const { docId, payload } = item;
+            const { docId, payload, original } = item;
             const ref = fsMod.doc(db, 'shared_questions', docId);
             try {
               await fsMod.setDoc(ref, payload);
+              markUploadedLocally(original, docId);
               committedCount++;
             } catch (singleErr) {
-              // Thử lại bỏ SVG/ảnh nếu hình nhúng vi phạm luật kiểm tra chuỗi chặt trên Firestore
+              // Thử lại 1: bỏ SVG/ảnh nếu hình nhúng vi phạm luật kiểm tra chuỗi chặt trên Firestore
               let recovered = false;
               if (payload.svg || payload.imageDataUrl) {
                 try {
@@ -2093,10 +2140,58 @@ window.ExamApp = window.ExamApp || {};
                     updatedAt: fsMod.serverTimestamp()
                   });
                   await fsMod.setDoc(ref, fallbackPayload);
+                  markUploadedLocally(original, docId);
                   committedCount++;
                   recovered = true;
                 } catch (retryErr) {
                   lastWriteErr = retryErr;
+                }
+              }
+              // Thử lại 2: bản tối giản chuẩn 100% firestore.rules (loại bỏ mọi trường tùy chọn có thể dính ký tự điều khiển)
+              if (!recovered) {
+                try {
+                  const cleanMinimal = {
+                    id: docId,
+                    contentHash: payload.contentHash,
+                    subject: payload.subject,
+                    grade: payload.grade,
+                    chapterId: safeStr(payload.chapterId || '', 80),
+                    unitId: safeStr(payload.unitId || '', 80),
+                    type: payload.type,
+                    level: payload.level,
+                    competency: safeStr(payload.competency || '', 30),
+                    content: safeStr(payload.content || '', 15000).trim(),
+                    solution: safeStr(payload.solution || '', 15000),
+                    svg: '',
+                    imageDataUrl: '',
+                    sourceFile: '',
+                    batchId: payload.batchId || '',
+                    approvalStatus: 'approved',
+                    lastUsedLabel: '',
+                    lastUsedAt: 0,
+                    usedCount: 0,
+                    ownerId: payload.ownerId,
+                    authorName: payload.authorName,
+                    createdAt: fsMod.serverTimestamp(),
+                    updatedAt: fsMod.serverTimestamp()
+                  };
+                  if (payload.type === 'mcq') {
+                    cleanMinimal.options = payload.options;
+                    cleanMinimal.answer = payload.answer;
+                  } else if (payload.type === 'tf') {
+                    cleanMinimal.tfItems = payload.tfItems;
+                    cleanMinimal.answer = '';
+                  } else if (payload.type === 'short') {
+                    cleanMinimal.answer = safeStr(payload.answer || '', 2000).trim();
+                  } else {
+                    cleanMinimal.answer = '';
+                  }
+                  await fsMod.setDoc(ref, cleanMinimal);
+                  markUploadedLocally(original, docId);
+                  committedCount++;
+                  recovered = true;
+                } catch (retryErr2) {
+                  lastWriteErr = retryErr2;
                 }
               }
               if (!recovered) {
@@ -2112,6 +2207,10 @@ window.ExamApp = window.ExamApp || {};
             }
           }
         }
+      }
+
+      if (committedCount > 0 && ExamApp.Store && typeof ExamApp.Store.save === 'function') {
+        try { ExamApp.Store.save(); } catch (e) {}
       }
 
       if (committedCount === 0 && failedItems.length > 0) {
