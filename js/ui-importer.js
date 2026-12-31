@@ -710,7 +710,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const hasAiKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
               if (hasAiKey && currentPdfBase64) {
                 const pgTxt = pdfRes && pdfRes.numPages ? ` (${pdfRes.numPages} trang)` : '';
-                statusEl.innerHTML = `<span style="color:#1d4ed8;font-weight:600;">🤖 Phát hiện PDF dạng ảnh${pgTxt} — đã có API Key AI, đang tự động đọc đề, phân loại Chương/Bài/Mức độ &amp; đề xuất Ma trận...</span>`;
+                statusEl.innerHTML = `<span style="color:#1d4ed8;font-weight:600;">🤖 Phát hiện PDF dạng ảnh${pgTxt} — đang tự động đọc đề, phân loại Chương/Bài/Mức độ &amp; đề xuất Ma trận...</span>`;
                 const aiBtnEl = modal.querySelector('#btnImpAnalyzeAi');
                 if (aiBtnEl && !aiBtnEl.disabled) {
                   setTimeout(() => aiBtnEl.click(), 60);
@@ -768,9 +768,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           return;
         }
         if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
-          ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi phân tích bằng AI.', 'warn');
-          const kInp = modal.querySelector('#examImpAiBar .inline-ai-key-inp');
-          if (kInp) kInp.focus();
+          ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
           return;
         }
         const btn = modal.querySelector('#btnImpAnalyzeAi');
@@ -815,9 +813,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         reclassBtn.addEventListener('click', async () => {
           if (classifiedItems.length === 0) return;
           if (!ExamApp.GeminiAI || !ExamApp.GeminiAI.hasValidSharedKey()) {
-            ExamApp.App.showToast('Vui lòng dán API Key AI ở ô 🔑 phía trên để AI rà soát Chương/Bài & Mức độ.', 'warn');
-            const kInp = modal.querySelector('#examImpAiBar .inline-ai-key-inp');
-            if (kInp) kInp.focus();
+            ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
             return;
           }
           reclassBtn.disabled = true;

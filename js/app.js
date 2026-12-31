@@ -216,7 +216,6 @@ window.ExamApp = window.ExamApp || {};
       const shortName = (cst.signedIn && cst.user)
         ? String(cst.user.displayName || 'Tài khoản').trim().split(/\s+/).slice(-2).join(' ')
         : (cst.isHttp ? 'Tài khoản' : 'Cài đặt');
-      const aiTag = aiSt.ready ? 'AI ✓' : 'Chưa có AI Key';
       topAccBtn.style.display = 'inline-flex';
       topAccBtn.style.alignItems = 'center';
       topAccBtn.style.gap = '4px';
@@ -224,7 +223,7 @@ window.ExamApp = window.ExamApp || {};
         topAccBtn.style.background = '#fffbeb';
         topAccBtn.style.color = '#92400e';
         topAccBtn.style.borderColor = '#fcd34d';
-      } else if (aiSt.ready && cst.signedIn) {
+      } else if (cst.signedIn) {
         topAccBtn.style.background = '#f0fdf4';
         topAccBtn.style.color = '#15803d';
         topAccBtn.style.borderColor = '#86efac';
@@ -233,8 +232,8 @@ window.ExamApp = window.ExamApp || {};
         topAccBtn.style.color = '';
         topAccBtn.style.borderColor = '';
       }
-      topAccBtn.innerHTML = `<span>${cst.user && cst.user.isAdmin ? '👑' : '⚙️'} ${esc(shortName)} · ${esc(aiTag)}</span>${pCnt > 0 ? `<span class="admin-pending-pill" title="${pUsers} tài khoản + ${pProfs} đề chờ duyệt">${pCnt}</span>` : ''}`;
-      topAccBtn.title = 'Mở tab Tài khoản & Cài đặt (Gmail, API Key AI, duyệt tài khoản & duyệt đề Tổ chuyên môn)';
+      topAccBtn.innerHTML = `<span>${cst.user && cst.user.isAdmin ? '👑' : '⚙️'} ${esc(shortName)}</span>${pCnt > 0 ? `<span class="admin-pending-pill" title="${pUsers} tài khoản + ${pProfs} đề chờ duyệt">${pCnt}</span>` : ''}`;
+      topAccBtn.title = 'Mở tab Tài khoản & Cài đặt';
     }
 
     const navBadge = document.getElementById('navAccountBadge');
@@ -242,8 +241,6 @@ window.ExamApp = window.ExamApp || {};
       const pCnt = (cst.user && cst.user.isAdmin) ? ((cst.pendingUsersCount || 0) + (cst.pendingProfilesCount || 0)) : 0;
       if (pCnt > 0) {
         navBadge.innerHTML = `<span class="admin-pending-pill">${pCnt}</span>`;
-      } else if (!aiSt.ready) {
-        navBadge.innerHTML = `<span style="font-size:10px;padding:1px 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:700;">API</span>`;
       } else {
         navBadge.innerHTML = '';
       }
@@ -300,7 +297,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20261230_bankfix1';
+  const LAZY_VERSION = '20261230_hideapi1';
   const LAZY_GROUPS = {
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
@@ -716,8 +713,7 @@ window.ExamApp = window.ExamApp || {};
       if (typeof onReady === 'function') onReady();
       return true;
     }
-    showToast('Chưa có API Key dùng chung. Vui lòng nhập 1 khóa để sử dụng cho toàn bộ tính năng AI.', 'warn');
-    openSharedAiKeyModal(onReady);
+    showToast('Tính năng AI chưa được cấu hình. Vui lòng vào tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
     return false;
   }
 

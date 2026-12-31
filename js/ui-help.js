@@ -6,7 +6,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   const HELP_BY_TAB = {
     account: {
       title: '⚙️ Tài khoản & Cài đặt',
-      desc: 'Đăng nhập/đăng xuất Gmail, dán 1 API Key AI dùng chung toàn web, đồng bộ Hồ sơ đề lên Đám mây & duyệt Tổ chuyên môn, sao lưu dữ liệu.',
+      desc: 'Đăng nhập/đăng xuất Gmail, cấu hình hệ thống & trợ lý AI, đồng bộ Hồ sơ đề lên Đám mây & duyệt Tổ chuyên môn, sao lưu dữ liệu.',
       tip: 'Admin Nguyentridtnt01@gmail.com theo dõi, đổi khối dạy THCS/THPT, đổi môn dạy, khóa hoặc xóa tài khoản tại tab này.'
     },
     setup: {
@@ -66,8 +66,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       desc: 'Hiển thị danh sách 7 mục chức năng và bộ chọn Hồ sơ đề trên màn hình điện thoại hoặc máy tính bảng.'
     },
     btnTopbarAccount: {
-      title: 'Trạng thái Tài khoản & API Key AI',
-      desc: 'Xem nhanh tài khoản Gmail đang đăng nhập, trạng thái khóa AI và số yêu cầu chờ duyệt (nếu là Tổ trưởng). Bấm để mở Tab Tài khoản & Cài đặt.'
+      title: 'Tài khoản & Cài đặt',
+      desc: 'Xem nhanh tài khoản Gmail đang đăng nhập và số yêu cầu chờ duyệt (nếu là Tổ trưởng). Bấm để mở Tab Tài khoản & Cài đặt.'
     },
     btnOpenImporter: {
       title: 'Nhập đề thi sẵn có (.pdf / .docx / .tex)',
@@ -1140,7 +1140,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
 
         <div class="guide-quick-actions">
-          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="account">⚙️ Mở Tab Tài khoản &amp; API Key</button>
+          <button type="button" class="btn btn-primary btn-sm" data-guide-jump="account">⚙️ Mở Tab Tài khoản &amp; Cài đặt</button>
           <button type="button" class="btn btn-outline btn-sm" data-guide-jump="setup">1. Bắt đầu soạn đề từ Bước 1</button>
         </div>
       `

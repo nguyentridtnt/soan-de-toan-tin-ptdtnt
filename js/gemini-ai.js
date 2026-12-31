@@ -467,30 +467,17 @@ window.ExamApp = window.ExamApp || {};
       : String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function renderInlineKeyBarHtml(barId) {
-    const id = escHtmlSafe(barId || 'inlineAiKeyBar');
-    const st = getSharedApiStatus();
-    if (st.ready) {
-      return `
-        <div id="${id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;margin-bottom:10px;font-size:12px;color:#166534;">
-          <span>🔑 <strong>Đang dùng chung API Key:</strong> ${escHtmlSafe(st.providerLabel)} (${escHtmlSafe(st.model)})</span>
-          <button type="button" class="btn btn-xs btn-outline inline-ai-change-btn" data-bar="${id}">Đổi khóa</button>
-        </div>
-      `;
-    }
-    const hintColor = st.status === 'incomplete' ? '#b45309' : (st.status === 'unknown' ? '#b91c1c' : '#475569');
-    return `
-      <div id="${id}" style="padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:10px;font-size:12px;">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <strong style="color:#92400e;">🔑 API Key dùng chung:</strong>
-          <input type="password" class="form-control inline-ai-key-inp" data-bar="${id}" value="${escHtmlSafe(st.apiKey)}" placeholder="Dán API Key bất kỳ (AIza... / AQ.... / sk-... / sk-ant-...) — tự lưu dùng chung toàn app" style="flex:1;min-width:220px;font-size:12px;padding:4px 8px;">
-        </div>
-        <div class="inline-ai-key-msg" style="margin-top:4px;color:${hintColor};">${escHtmlSafe(st.message || 'Chưa có API Key. Dán trực tiếp vào ô trên để lưu dùng chung cho mọi tab & modal AI.')}</div>
-      </div>
-    `;
+  function renderInlineKeyBarHtml() {
+    // Ẩn thanh nhập API Key ở tất cả modal/tab ngoài — chỉ cấu hình duy nhất tại Tab Tài khoản & Cài đặt
+    return '';
   }
 
-  function bindInlineKeyBar(rootEl, barId) {
+  function bindInlineKeyBar() {
+    // Không cần gắn sự kiện khi thanh nhập API Key inline đã được ẩn
+    return;
+  }
+
+  function _unusedLegacyBindInlineKeyBar(rootEl, barId) {
     const wrap = (rootEl || document).querySelector(`#${barId || 'inlineAiKeyBar'}`);
     if (!wrap) return;
     const renderInside = (showInput) => {

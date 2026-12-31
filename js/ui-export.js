@@ -636,7 +636,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;">
           <div>
             <strong>⚙️ Cài đặt hệ thống &amp; Quản trị Tổ:</strong>
-            API Key AI (${aiReady ? '<span style="color:#15803d;font-weight:700;">Đã kết nối ✓</span>' : '<span style="color:#b45309;font-weight:600;">Chưa cấu hình</span>'}), Đăng nhập/Đăng xuất Gmail, Duyệt đề Tổ chuyên môn &amp; Sao lưu JSON đều nằm gọn tại Tab đầu tiên.
+            Đăng nhập/Đăng xuất Gmail, cấu hình trợ lý AI, Duyệt đề Tổ chuyên môn &amp; Sao lưu JSON đều nằm gọn tại Tab đầu tiên.
           </div>
           <button type="button" class="btn btn-outline btn-sm" id="btnGoAccountFromExport">⚙️ Mở Tài khoản &amp; Cài đặt</button>
         </div>

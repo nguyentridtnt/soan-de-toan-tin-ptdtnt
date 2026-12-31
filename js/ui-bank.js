@@ -1980,7 +1980,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <input type="checkbox" id="chkAutoAiOcr" ${hasAiKey ? 'checked' : ''}>
               <span>🤖 AI OCR (PDF ảnh / iExam)</span>
             </label>
-            ${!hasAiKey ? '<button type="button" class="btn btn-xs btn-soft" id="btnDropOpenApiTab">🔑 Cài API Key AI</button>' : '<span class="badge badge-biet" style="font-size:11px;">✓ AI OCR sẵn sàng</span>'}
+            ${hasAiKey ? '<span class="badge badge-biet" style="font-size:11px;">✓ AI OCR sẵn sàng</span>' : ''}
           </div>
         </div>
         <div id="autoPdfProgress" class="auto-pdf-progress" style="display:none;">
@@ -3819,7 +3819,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const hasAiKey = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
               if (hasAiKey && pdfBase64) {
                 const pgTxt = pdfRes && pdfRes.numPages ? ` (${pdfRes.numPages} trang)` : '';
-                statusMsg = `🤖 Phát hiện PDF dạng ảnh${pgTxt} — đã có API Key AI, đang tự động đọc bằng AI OCR...`;
+                statusMsg = `🤖 Phát hiện PDF dạng ảnh${pgTxt} — đang tự động đọc bằng AI OCR...`;
                 shouldAutoAiOcr = true;
               } else {
                 statusMsg = (pdfRes && pdfRes.reason) || 'PDF này là bản scan/ảnh. Thầy hãy dùng nút "Phân tích bằng AI" để OCR.';
@@ -3879,9 +3879,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         btnBiAiLv.addEventListener('click', async () => {
           if (classifiedItems.length === 0) return;
           if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
-            ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi dùng AI.', 'warn');
-            const kInp = modal.querySelector('#bankImpAiBar .inline-ai-key-inp');
-            if (kInp) kInp.focus();
+            ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
             return;
           }
           btnBiAiLv.disabled = true;
@@ -3940,9 +3938,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           return;
         }
         if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
-          ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi phân tích bằng AI.', 'warn');
-          const kInp = modal.querySelector('#bankImpAiBar .inline-ai-key-inp');
-          if (kInp) kInp.focus();
+          ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
           return;
         }
         syncHeaderMetaFromText(rawText);

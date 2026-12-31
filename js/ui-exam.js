@@ -221,9 +221,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       startBtn.addEventListener('click', async () => {
         if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
-          ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi AI sinh đề.', 'warn');
-          const kInp = modal.querySelector('#simExamAiBar .inline-ai-key-inp');
-          if (kInp) kInp.focus();
+          ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
           return;
         }
         const mode = modal.querySelector('input[name="simMode"]:checked').value;
@@ -263,7 +261,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           });
 
           if (countSaved === 0) {
-            throw new Error('AI chưa trả về câu hỏi mới nào. Thầy vui lòng kiểm tra API Key hoặc thử lại.');
+            throw new Error('AI chưa trả về câu hỏi mới nào. Thầy vui lòng kiểm tra cấu hình trong Tab Tài khoản & Cài đặt hoặc thử lại.');
           }
           persistExamQuestionsToBank(newlyGeneratedQs);
 
@@ -867,9 +865,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (aiBtn) {
         aiBtn.addEventListener('click', async () => {
           if (ExamApp.GeminiAI && !ExamApp.GeminiAI.hasValidSharedKey()) {
-            ExamApp.App.showToast('Vui lòng dán API Key dùng chung vào thanh 🔑 phía trên trước khi AI sinh câu mới.', 'warn');
-            const kInp = modal.querySelector('#swapSlotAiBar .inline-ai-key-inp');
-            if (kInp) kInp.focus();
+            ExamApp.App.showToast('Tính năng AI chưa được cấu hình — vui lòng mở tab ⚙️ Tài khoản & Cài đặt để thiết lập.', 'warn');
             return;
           }
           if (!allowedUnitIds[0]) {
