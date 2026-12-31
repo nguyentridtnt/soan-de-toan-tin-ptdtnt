@@ -1031,11 +1031,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           rubric: t === 'essay' ? Array.from(modal.querySelectorAll('.qe-rb-step')).map(el => ({ step: el.value })) : undefined
         });
         const liveErrHtml = liveErrs.length > 0
-          ? `<div style="margin-bottom:6px;padding:5px 8px;border-radius:5px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-size:11.5px;"><strong>⚠️ Phát hiện ${liveErrs.length} lỗi cú pháp KaTeX:</strong> ${esc(liveErrs.slice(0, 3).map(e => `${e.field}: ${e.message}`).join(' · '))}</div>`
+          ? `<div style="margin-bottom:8px;padding:7px 10px;border-radius:6px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;font-size:11.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="flex:1;min-width:220px;"><strong>⚠️ Phát hiện ${liveErrs.length} lỗi cú pháp KaTeX:</strong> ${esc(liveErrs.slice(0, 3).map(e => `${e.field}: ${e.message}`).join(' · '))}</div>
+              <div class="btn-group">
+                <button type="button" class="btn btn-xs btn-success" id="btnQeQuickFixLatex">🔧 Tự sửa mã LaTeX ngay</button>
+                <button type="button" class="btn btn-xs btn-warning" id="btnQeAiRewriteLatex">✨ AI viết lại LaTeX chuẩn</button>
+              </div>
+            </div>`
           : '';
 
         previewEl.innerHTML = `<div style="font-size:11px;color:#0f766e;font-weight:700;margin-bottom:4px;">👁️ Xem trước hiển thị chuẩn Sách giáo khoa (KaTeX):</div>
           ${liveErrHtml}<div>${renderRich(stem)}</div>${extraHtml}${solHtml}`;
+
+        const btnQuickFix = previewEl.querySelector('#btnQeQuickFixLatex');
+        if (btnQuickFix) {
+          btnQuickFix.addEventListener('click', () => {
+            const topNormBtn = modal.querySelector('#btnQeNormOffline');
+            if (topNormBtn) topNormBtn.click();
+          });
+        }
+        const btnAiRewrite = previewEl.querySelector('#btnQeAiRewriteLatex');
+        if (btnAiRewrite) {
+          btnAiRewrite.addEventListener('click', () => {
+            const topAiBtn = modal.querySelector('#btnQeNormAi');
+            if (topAiBtn) topAiBtn.click();
+          });
+        }
       };
 
       const renderTypeSpecific = () => {

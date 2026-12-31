@@ -2043,7 +2043,7 @@ QUY TẮC BẮT BUỘC:
    - Sửa các lệnh bị thiếu dấu \`\\\` như \`rac{...}\` -> \`\\frac{...}\`, \`sqrt{...}\` -> \`\\sqrt{...}\`, \`ext{...}\` -> \`\\text{...}\`, \`overrightarrow{...}\` -> \`\\overrightarrow{...}\`, thiếu ngoặc \`{}\` hoặc thiếu dấu \`$\`.
    - Đặc biệt ưu tiên sửa toàn bộ các lỗi trong \`detectedFormulaErrors\` và \`detectedSgkWarnings\` (nếu có, ví dụ danh pháp hóa học cũ CT 2006 -> IUPAC tiếng Anh chuẩn KNTT 2018, ADN/ARN -> DNA/RNA).
 2. Xóa bỏ các cụm ghi chú lặp/tự sửa thừa bị sinh lỗi trong đề (ví dụ: \`và \\bvecb = (-2; 4; 1) (hoặc $\\vec{b} = (-2; 4; 1)$)\` -> sửa gọn thành \`và $\\vec{b} = (-2; 4; 1)$\`).
-3. Mọi công thức toán học, tọa độ, vectơ, phương trình PHẢI bọc chuẩn trong cặp \`$...$\` (tọa độ dùng dấu chấm phẩy \`(1; -2; 3)\`; trong JSON nhớ escape hai dấu gạch chéo ngược \`\\\\\`). Không để chữ tiếng Việt dính bên trong \`$...$\`.
+3. Mọi công thức toán học, tọa độ, vectơ, phương trình PHẢI bọc chuẩn trong cặp \`$...$\` (hoặc \`$$...$$\` trên dòng riêng cho công thức dài). TUYỆT ĐỐI KHÔNG lồng dấu \`$\` vào bên trong \`$$...$$\`, KHÔNG mở bằng \`$$\` rồi đóng bằng 1 dấu \`$\`, KHÔNG để chữ tiếng Việt dính bên trong \`$...$\` hoặc \`$$...$$\`, và đảm bảo tổng số dấu \`$\` luôn chẵn hợp lệ (tọa độ dùng dấu chấm phẩy \`(1; -2; 3)\`; trong JSON escape hai dấu gạch chéo ngược \`\\\\\`).
 4. Tự giải kiểm tra lại tính khớp 100% giữa đáp án và lời giải theo SGK KNTT; KHÔNG làm thay đổi ý nghĩa đề gốc trừ khi sửa lỗi sai đáp án/công thức/danh pháp SGK.
 5. Trả về DUY NHẤT mảng JSON giữ nguyên ĐÚNG trường \`"id"\` cho đủ ${batch.length} câu hỏi:
 [

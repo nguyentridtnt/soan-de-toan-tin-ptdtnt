@@ -89,6 +89,134 @@ window.ExamApp = window.ExamApp || {};
     return `<span class="math-fallback" style="font-family:'Times New Roman',serif;font-style:italic;">${s}</span>`;
   }
 
+  // Tự động sửa các lỗi cặp dấu $ / $$ bị lệch, lồng nhau hoặc mở $$ mà quên đóng (rất hay gặp khi AI sinh lời giải nhiều dòng)
+  function repairMismatchedMathDelimiters(str) {
+    if (str === null || str === undefined) return '';
+    let s = String(str);
+    if (!s.includes('$')) return s;
+
+    const codeSegs = s.split(/(```[a-zA-Z0-9]*\n[\s\S]*?```)/g);
+    const fixSeg = (seg) => {
+      if (!seg || !seg.includes('$')) return seg;
+      let t = seg;
+
+      // 1. Sửa khối $$...$$ có lỡ đóng bằng 1 dấu $ ngay trước chữ tiếng Việt hoặc xuống dòng:
+      // VD: $$x^2 - 4x + 3 = 0 \Leftrightarrow ... \right.$Diện tích... -> $$...$$\nDiện tích...
+      t = t.replace(/\$\$([^\n$]+?\\(?:right\.|right\)|right\]|right\}|end\{[a-zA-Z*]+\}|dx|dy|dt))\$(?!\$)/g, '$$$$$1$$$$\n');
+
+      // 2. Xử lý từng dòng có lỗi cặp $$ / $ bị lệch
+      const lines = t.split('\n');
+      let inDisplayBlock = false;
+      const fixedLines = [];
+      for (let i = 0; i < lines.length; i++) {
+        let ln = lines[i];
+        const trimmed = ln.trim();
+
+        // Dòng chỉ có $$ thuần túy -> mở/đóng khối display
+        if (trimmed === '$$') {
+          inDisplayBlock = !inDisplayBlock;
+          fixedLines.push('$$');
+          continue;
+        }
+
+        if (inDisplayBlock) {
+          // Đang ở trong khối $$ nhiều dòng: nếu gặp chữ tiếng Việt dài (không nằm trong \text{}) mà chưa đóng $$ -> tự chèn $$ đóng trước dòng đó
+          const hasVnSentence = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀ-Ỹ]{1,}/.test(trimmed)
+            && !/\\text\s*\{|\\mbox\s*\{/.test(trimmed)
+            && !trimmed.includes('$$');
+          if (hasVnSentence && !/^\\/.test(trimmed)) {
+            fixedLines.push('$$');
+            inDisplayBlock = false;
+            // Rơi xuống xử lý dòng hiện tại như dòng văn bản bình thường
+          } else {
+            if (trimmed.endsWith('$$')) {
+              const innerPart = trimmed.slice(0, -2).replace(/(^|[^\\])\$/g, '$1');
+              fixedLines.push(innerPart + '$$');
+              inDisplayBlock = false;
+            } else {
+              // Xóa mọi dấu $ đơn lồng nhầm bên trong khối $$
+              fixedLines.push(ln.replace(/(^|[^\\])\$/g, '$1'));
+            }
+            continue;
+          }
+        }
+
+        // Dòng bắt đầu bằng $$ (công thức hiển thị 1 dòng)
+        if (/^\s*\$\$/.test(ln)) {
+          const afterOpen = ln.replace(/^\s*\$\$/, '');
+          const closeIdx = afterOpen.indexOf('$$');
+          if (closeIdx >= 0) {
+            const inner = afterOpen.slice(0, closeIdx).replace(/(^|[^\\])\$/g, '$1').trim();
+            const rest = afterOpen.slice(closeIdx + 2);
+            fixedLines.push(`$$${inner}$$` + (rest.trim() ? '\n' + rest.trimStart() : ''));
+            continue;
+          }
+          // Không có $$ đóng trên dòng: kiểm tra có phải dòng công thức 1 dòng quên đóng $$ (hoặc đóng nhầm bằng 1 dấu $)
+          const isMultiEnvStart = /\\begin\s*\{(?:aligned|align\*?|cases|array|pmatrix|bmatrix|vmatrix)\}/.test(afterOpen)
+            && !/\\end\s*\{(?:aligned|align\*?|cases|array|pmatrix|bmatrix|vmatrix)\}/.test(afterOpen);
+          if (isMultiEnvStart) {
+            inDisplayBlock = true;
+            fixedLines.push('$$' + afterOpen.replace(/(^|[^\\])\$/g, '$1'));
+            continue;
+          }
+          // Gỡ mọi dấu $ lồng bên trong rồi đóng $$ gọn ở cuối dòng
+          const cleanedInner = afterOpen.replace(/\$\s*$/, '').replace(/(^|[^\\])\$/g, '$1').trim();
+          fixedLines.push(cleanedInner ? `$$${cleanedInner}$$` : '$$');
+          continue;
+        }
+
+        // Dòng kết thúc bằng $$ nhưng chỉ mở bằng 1 dấu $ -> chuẩn hóa thành $$...$$
+        if (/^\s*\$(?!\$)[^$\n]+\$\$\s*$/.test(ln)) {
+          const inner = trimmed.slice(1, -2).trim();
+          fixedLines.push(`$$${inner}$$`);
+          continue;
+        }
+
+        // Dòng chứa $$...$$ xen kẽ với chữ trên cùng 1 dòng: gỡ mọi $ đơn lồng bên trong $$...$$
+        if (ln.includes('$$')) {
+          ln = ln.replace(/\$\$([^$]*(?:\$(?!\$)[^$]*)*)\$\$/g, (_, inner) => `$$${inner.replace(/(^|[^\\])\$/g, '$1').trim()}$$`);
+        }
+
+        // Sửa lỗi chữ tiếng Việt bị lệch $ kiểu "Trên$ đoạn[1; 3]$,$ ta cóx^2 - 4x + 3 \le 0$"
+        ln = ln.replace(/([A-Za-zÀ-ỹ]+)\$\s*([a-zA-ZÀ-ỹ\s]{1,20}?)\s*(\[[^\]\n]+\]|\([^)\n]+\))\$\s*([.,;:])?\s*\$/g, (_, w1, w2, brk, punc) => {
+          return `${w1} ${w2.trim()} $${brk}$${punc || ''} $`;
+        });
+        ln = ln.replace(/\$([^$\n]*)\$/g, (full, inner) => {
+          // Nếu mở đầu bên trong $...$ là chữ tiếng Việt thuần (VD: "$ ta có x^2 - 4x + 3 \le 0$" hoặc "$ đoạn [1; 3]$")
+          const mVnPrefix = inner.match(/^(\s*(?:[A-Za-zÀ-ỹ]+\s+){0,3}[A-Za-zÀ-ỹ]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀ-Ỹ][A-Za-zÀ-ỹ]*)\s*([(\[\\a-zA-Z0-9].*)$/);
+          if (mVnPrefix && !/\\text\s*\{|\\begin\s*\{/.test(inner)) {
+            const vnPart = mVnPrefix[1].trim();
+            const mathPart = mVnPrefix[2].trim();
+            if (vnPart && mathPart) return ` ${vnPart} $${mathPart}$`;
+          }
+          return full;
+        });
+
+        // Kiểm tra lẻ dấu $ trên dòng văn bản thường (bỏ qua $$...$$)
+        const withoutDisp = ln.replace(/\$\$[\s\S]*?\$\$/g, '');
+        const singleDollars = withoutDisp.match(/(^|[^\\])\$/g);
+        if (singleDollars && singleDollars.length % 2 === 1) {
+          // Nếu kết thúc bằng công thức trần sau dấu $ cuối cùng mà quên đóng $ -> tự đóng $ trước dấu câu cuối
+          if (/\$[^$\n]+$/.test(ln) && !/\$\s*$/.test(ln)) {
+            ln = ln.replace(/([.,;:?!]?)\s*$/, '$$$1');
+          } else {
+            // Dấu $ lẻ đứng trơ ở cuối dòng (VD: "Vậy diện tích $") -> gỡ bỏ dấu $ thừa
+            ln = ln.replace(/\s*\$\s*$/, '');
+          }
+        }
+
+        fixedLines.push(ln);
+      }
+
+      if (inDisplayBlock) {
+        fixedLines.push('$$');
+      }
+      return fixedLines.join('\n');
+    };
+
+    return codeSegs.map((seg, idx) => (idx % 2 === 1 ? seg : fixSeg(seg))).join('');
+  }
+
   function repairCorruptedLatex(str) {
     if (str === null || str === undefined) return '';
     let s = String(str);
@@ -97,6 +225,7 @@ window.ExamApp = window.ExamApp || {};
     s = s.replace(/\u0008([a-zA-Z])/g, '\\b$1');
     s = s.replace(/\u0009(extbf|extit|extrm|ext|imes|heta|riangle|abular|oprule|ilde|an|au|op|iny|o\b)/g, '\\t$1');
     s = s.replace(/\u000D(ightarrow|ight|angle|ceil|floor|ho|ule|ef|m\b)/g, '\\r$1');
+    s = repairMismatchedMathDelimiters(s);
 
     const fixInsideMath = (expr) => String(expr || '')
       .replace(/(^|[^\\a-zA-Z])rac\{/g, '$1\\frac{')
@@ -151,8 +280,16 @@ window.ExamApp = window.ExamApp || {};
       return `${lead}$${core}$${trail}`;
     };
 
-    s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) => `$$${fixInsideMath(inner)}$$`);
-    s = s.replace(/\$([^$\n]+?)\$/g, (_, inner) => splitVnWordsInMath(fixInsideMath(inner)));
+    // Tách 1 lần duy nhất ($$...$$ trước, $...$ sau) để tuyệt đối không làm lệch biên $$...$$
+    const parts = s.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+    s = parts.map((tok, idx) => {
+      if (idx % 2 === 0 || !tok) return tok;
+      if (tok.startsWith('$$') && tok.endsWith('$$')) {
+        const cleanDisp = fixInsideMath(tok.slice(2, -2).replace(/(^|[^\\])\$/g, '$1'));
+        return `$$${cleanDisp}$$`;
+      }
+      return splitVnWordsInMath(fixInsideMath(tok.slice(1, -1)));
+    }).join('');
     return ensureMathSpacing(s);
   }
 
