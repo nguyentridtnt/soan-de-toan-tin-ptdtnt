@@ -27,6 +27,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     return String(text || '').replace(/^\s*[a-d][\.\)\:]\s+/i, '').trim();
   }
 
+  function formatShortAnswerHtml(rawVal) {
+    let rawAns = String(rawVal === undefined || rawVal === null ? '' : rawVal).trim();
+    if (!rawAns) return '';
+    if (!rawAns.includes('$') && /[\\^_]/.test(rawAns)) {
+      rawAns = `$${rawAns}$`;
+    }
+    return ExamApp.MathRenderer.renderRichContent(rawAns);
+  }
+
   function isSlotMatchingMatrix(q, slotReq, type) {
     if (!q || !slotReq) return true;
     if (type === 'tf') {
@@ -321,7 +330,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return `<div class="exam-slot-solution"><strong>Đáp án:</strong> <span style="font-weight:700;color:#15803d;">${esc(codeStr)}</span> <span style="color:#475569;">(${esc(detail)})</span>${sol}</div>`;
     }
     if (type === 'short') {
-      const ans = q.answer ? renderRich(String(q.answer)) : '<em>Chưa có đáp số</em>';
+      const ans = q.answer ? formatShortAnswerHtml(q.answer) : '<em>Chưa có đáp số</em>';
       const sol = q.solution ? `<div style="margin-top:3px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : '';
       return `<div class="exam-slot-solution"><strong>Đáp số:</strong> <span style="font-weight:700;color:#15803d;">${ans}</span>${sol}</div>`;
     }
@@ -563,13 +572,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ${Array.from({ length: base.short.length }, (_, i) => `
               <tr>
                 <td style="text-align:center;font-weight:700;">${i + 1}</td>
-                ${list.map(v => {
-                  let rawAns = String((v.short[i] && v.short[i].answer) || '').trim();
-                  if (rawAns && !rawAns.includes('$') && /[\\^_]/.test(rawAns)) {
-                    rawAns = `$${rawAns}$`;
-                  }
-                  return `<td style="text-align:center;font-weight:700;">${renderRich(rawAns)}</td>`;
-                }).join('')}
+                ${list.map(v => `<td style="text-align:center;font-weight:700;">${formatShortAnswerHtml(v.short[i] && v.short[i].answer)}</td>`).join('')}
               </tr>
             `).join('')}
           </tbody>
@@ -1261,7 +1264,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </tr>`).join('')}
               ${Array.from({ length: mixOrigData.short.length }, (_, i) => `<tr>
                 <td style="text-align:center;font-weight:700;">${mixPartRom.short || 'III'} – Câu ${i + 1}</td>
-                ${mixVariants.map(v => `<td style="text-align:center;">${esc((v.short[i] && v.short[i].answer) || '')}</td>`).join('')}
+                ${mixVariants.map(v => `<td style="text-align:center;font-weight:700;">${formatShortAnswerHtml(v.short[i] && v.short[i].answer)}</td>`).join('')}
               </tr>`).join('')}
             </tbody>
           </table>
@@ -2545,7 +2548,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return `<div style="margin:2px 0;"><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))} <strong style="color:${it.correct ? '#15803d' : '#b91c1c'};">[${it.correct ? 'Đúng' : 'Sai'}]</strong></div>`;
       }).join('')}</div>`;
     } else if (q.type === 'short') {
-      ansHtml = `<div style="margin-top:4px;"><strong>Đáp số:</strong> ${renderRich(String(q.answer || ''))}</div>`;
+      ansHtml = `<div style="margin-top:4px;"><strong>Đáp số:</strong> ${formatShortAnswerHtml(q.answer)}</div>`;
     } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
       ansHtml = `<ul style="margin:4px 0 0 16px;padding:0;">${q.rubric.map(r => `<li>${renderRich(r.step || '')} (${esc(String(r.point || 0.25))}đ)</li>`).join('')}</ul>`;
     }
