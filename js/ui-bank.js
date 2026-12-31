@@ -928,18 +928,25 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </details>
 
       <div id="qeVisualPreview" class="svg-holder" style="display:${(q.svg || q.imageDataUrl) ? 'block' : 'none'};">
-        ${renderSafeVisualHtml(q, 220)}
+        ${(() => {
+          if (q.svg && q.svg.includes('data-kind="bbt"') && />\s*(?:plus|minus|zero)\s*</i.test(q.svg) && q.solution && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {
+            const fixedSvgs = ExamApp.GraphBuilder.extractVariationTableSvgsFromText(q.solution);
+            if (fixedSvgs && fixedSvgs.length > 0) q.svg = fixedSvgs[0];
+          }
+          return renderSafeVisualHtml(q, 220);
+        })()}
         <div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>
       </div>
 
       <div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div style="font-size:12.5px;color:#166534;">
-          <strong>📐 Chuẩn hóa công thức &amp; Kiểm định tính chính xác (Đề · Đáp án · Lời giải)</strong>
-          <div style="font-size:11.5px;color:#334155;">Chuẩn hóa vectơ (<code>\\overrightarrow{AB}</code>), tích phân (<code>\\Big|_a^b</code>), phân số, tọa độ dấu <code>;</code> và tự giải lại kiểm tra đáp án + lời giải chi tiết.</div>
+          <strong>📐 Chuẩn hóa công thức · AI Tự giải bài · Kiểm định tính chính xác</strong>
+          <div style="font-size:11.5px;color:#334155;">Chuẩn hóa vectơ, tích phân, phân số, bảng biến thiên chuẩn SGK, tự giải bài chi tiết và kiểm tra đáp án.</div>
         </div>
         <div class="btn-group">
           <button type="button" class="btn btn-xs btn-success" id="btnQeNormOffline">⚡ Chuẩn hóa công thức chuẩn SGK</button>
           <button type="button" class="btn btn-xs btn-warning" id="btnQeNormAi">✨ AI chuẩn hóa công thức SGK</button>
+          <button type="button" class="btn btn-xs btn-primary" id="btnQeSolveAi" title="Nhờ AI tự giải chi tiết từ đầu theo chuẩn SGK KNTT, tự điền đáp án, lời giải, biểu điểm và bảng biến thiên / đồ thị SVG">🧠 AI tự giải bài</button>
           <button type="button" class="btn btn-xs" id="btnQeVerifyAi" style="background:#0f766e;color:#fff;border-color:#0f766e;" title="AI tự giải lại từ đầu để kiểm tra tính chính xác của đề bài, đáp án, từng ý Đúng–Sai, lời giải và công thức">🛡️ AI kiểm tra tính chính xác</button>
         </div>
       </div>
@@ -1298,7 +1305,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         } else if (draftType === 'short' && fx.answer !== undefined) {
           setIfChanged(modal.querySelector('#qeShortAns'), String(fx.answer));
         } else if (draftType === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
-          const stEls = modal.querySelectorAll('.qe-rb-step');
+          let stEls = modal.querySelectorAll('.qe-rb-step');
+          const addStepBtn = modal.querySelector('#btnAddRubricRow');
+          while (stEls.length < fx.rubric.length && addStepBtn) {
+            addStepBtn.click();
+            stEls = modal.querySelectorAll('.qe-rb-step');
+          }
           const ptEls = modal.querySelectorAll('.qe-rb-pt');
           fx.rubric.forEach((r, i) => {
             if (stEls[i]) setIfChanged(stEls[i], r.step || '');
@@ -1308,9 +1320,57 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           });
         }
+        if (fx.svg && String(fx.svg).trim()) {
+          q.svg = String(fx.svg).trim();
+          const visBox = modal.querySelector('#qeVisualPreview');
+          if (visBox) {
+            visBox.style.display = 'block';
+            visBox.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>`;
+            const newClr = visBox.querySelector('#btnClearVisual');
+            if (newClr) {
+              newClr.addEventListener('click', () => {
+                q.svg = '';
+                q.imageDataUrl = '';
+                visBox.style.display = 'none';
+              });
+            }
+          }
+          updatedCnt++;
+        }
         renderLivePreview();
         return updatedCnt;
       };
+
+      const btnSolveAi = modal.querySelector('#btnQeSolveAi');
+      if (btnSolveAi) {
+        btnSolveAi.addEventListener('click', () => {
+          ExamApp.App.ensureAiKeyOrPrompt(async () => {
+            const draft = collectDraftQuestion();
+            if (!draft.content) {
+              ExamApp.App.showToast('Vui lòng nhập nội dung đề bài trước khi nhờ AI tự giải.', 'warn');
+              return;
+            }
+            const oldTxt = btnSolveAi.textContent;
+            btnSolveAi.disabled = true;
+            btnSolveAi.textContent = '🧠 AI đang tự giải bài chuẩn SGK...';
+            try {
+              const solved = await ExamApp.GeminiAI.solveQuestionWithAI(draft, draft.subject, draft.grade);
+              const cnt = applyFixedObjToEditor(solved, draft.type);
+              ExamApp.App.showToast(
+                cnt > 0
+                  ? `🧠 AI đã tự giải chi tiết chuẩn SGK và điền tự động vào ${cnt} mục! Thầy/cô xem trước rồi bấm "Lưu thay đổi".`
+                  : '🧠 AI đã hoàn tất lời giải chuẩn SGK!',
+                'success'
+              );
+            } catch (err) {
+              ExamApp.App.showToast('Lỗi AI tự giải bài: ' + err.message, 'error');
+            } finally {
+              btnSolveAi.disabled = false;
+              btnSolveAi.textContent = oldTxt;
+            }
+          });
+        });
+      }
 
       const btnVerifyAi = modal.querySelector('#btnQeVerifyAi');
       if (btnVerifyAi) {

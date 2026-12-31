@@ -2926,6 +2926,103 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     };
   }
 
+  // AI tự giải chi tiết 1 câu hỏi từ đầu theo chuẩn bộ SGK thống nhất KNTT (điền đáp án, lời giải, biểu điểm, bảng biến thiên / đồ thị SVG chuẩn SGK)
+  async function solveQuestionWithAI(question, subject, grade) {
+    if (!question || !String(question.content || '').trim()) {
+      throw new Error('Vui lòng nhập nội dung câu hỏi trước khi nhờ AI tự giải.');
+    }
+    const subjId = (subject && ExamApp.Presets.isValidSubject(subject)) ? subject : (question.subject || 'math');
+    const subjLabel = ExamApp.Presets.getSubjectName(subjId);
+    const gr = Number(grade || question.grade || 12);
+    const sgkAnchor = buildSgkKnowledgeAnchor(subjId, gr, question.unitId ? [question.unitId] : []);
+    const typeLbl = (ExamApp.Presets.getTypeLabel && ExamApp.Presets.getTypeLabel(question.type)) || question.type || 'mcq';
+
+    const inputObj = {
+      type: question.type || 'mcq',
+      content: String(question.content || '').trim(),
+      options: question.type === 'mcq' ? (question.options || []) : undefined,
+      tfItems: question.type === 'tf' ? (question.tfItems || []).map(it => ({ text: String((it && it.text) || '') })) : undefined
+    };
+
+    const prompt = `Bạn là giáo viên giỏi môn ${subjLabel} lớp ${gr} (CT GDPT 2018 — bộ SGK Kết nối tri thức với cuộc sống). Hãy TỰ GIẢI CHI TIẾT từ đầu câu hỏi dạng "${typeLbl}" dưới đây theo đúng quy trình & kí hiệu chuẩn SGK:
+
+${sgkAnchor}
+
+ĐỀ BÀI CẦN GIẢI:
+${JSON.stringify(inputObj, null, 2)}
+
+YÊU CẦU BẮT BUỘC:
+1. Giải chính xác 100% từng bước theo đúng phương pháp SGK KNTT lớp ${gr}. Đối với bài khảo sát sự biến thiên và vẽ đồ thị hàm số, trình bày đầy đủ 3 bước chuẩn SGK: (1) Tập xác định, (2) Sự biến thiên (đạo hàm, nghiệm, giới hạn vô cực/tiệm cận, chiều biến thiên, cực trị, bảng biến thiên), (3) Đồ thị (giao điểm trục tọa độ, tâm/trục đối xứng).
+2. Mọi công thức toán/lý/hóa PHẢI viết chuẩn KaTeX LaTeX, bọc gọn trong cặp $...$ (hoặc $$...$$ trên dòng riêng). TUYỆT ĐỐI KHÔNG lồng $ vào trong $$...$$, KHÔNG mở $$ rồi đóng $, KHÔNG gộp chữ tiếng Việt dính liền vào công thức (tọa độ dùng dấu chấm phẩy: $(1; -2; 3)$, số thập phân dùng dấu phẩy). Trong JSON escape hai dấu gạch chéo ngược \\\\.
+3. Nếu lời giải có Bảng biến thiên:
+   - BẮT BUỘC trả thêm trường "variationSpec": {"xLabel":"x","yPrimeLabel":"y'","yLabel":"y","x":["-\\\\infty","-1","1","+\\\\infty"],"yPrimeSigns":["+","-","+"],"yPrimeNodes":["0","0"],"y":["-\\\\infty","4","0","+\\\\infty"]}.
+   - CHÚ Ý: "yPrimeSigns" CHỈ dùng đúng kí hiệu "+" hoặc "-" (TUYỆT ĐỐI KHÔNG viết chữ "plus"/"minus"); "yPrimeNodes" CHỈ dùng "0" hoặc "||" (TUYỆT ĐỐI KHÔNG viết chữ "zero").
+   - Nếu là bài vẽ đồ thị hàm số, có thể trả thêm "graphSpec": {"expr":"x^3 - 3*x + 2","xmin":-3,"xmax":3,"ymin":-2,"ymax":6,"label":"Đồ thị hàm số"}.
+4. Trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không thêm chữ ngoài JSON):
+{
+  "answer": "A hoặc B/C/D (nếu mcq) | giá trị đáp số ngắn gọn chuẩn SGK (nếu short) | bỏ trống nếu tf/essay",
+  "tfItems": [{"text":"...","correct":true},{"text":"...","correct":false},{"text":"...","correct":true},{"text":"...","correct":false}],
+  "rubric": [{"step":"Ý chấm chi tiết chuẩn SGK...","point":0.25}],
+  "solution": "Lời giải chi tiết trình bày sạch đẹp chuẩn SGK...",
+  "variationSpec": null,
+  "graphSpec": null
+}`;
+
+    const rawText = await callGeminiText(prompt, { temperature: 0.12, maxOutputTokens: 4096 });
+    const parsed = extractJsonFromText(rawText);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('AI trả về lời giải chưa đúng định dạng JSON. Thầy/cô vui lòng thử lại.');
+    }
+
+    const norm = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function')
+      ? ExamApp.MathRenderer.normalizeSgkMathText
+      : (v => String(v === undefined || v === null ? '' : v));
+
+    const out = {
+      solution: norm(parsed.solution || '').trim()
+    };
+
+    if (question.type === 'mcq' && parsed.answer) {
+      const cleanAns = String(parsed.answer).trim().toUpperCase().replace(/[^A-D]/g, '').slice(0, 1);
+      if (cleanAns) out.answer = cleanAns;
+    } else if (question.type === 'short' && parsed.answer !== undefined && parsed.answer !== null) {
+      out.answer = norm(String(parsed.answer)).trim();
+    } else if (question.type === 'tf' && Array.isArray(parsed.tfItems) && parsed.tfItems.length === 4) {
+      out.tfItems = parsed.tfItems.map((it, idx) => ({
+        text: norm(String((it && it.text) || (question.tfItems && question.tfItems[idx] && question.tfItems[idx].text) || '')).trim(),
+        correct: Boolean(it && it.correct)
+      }));
+    } else if (question.type === 'essay' && Array.isArray(parsed.rubric) && parsed.rubric.length > 0) {
+      out.rubric = parsed.rubric
+        .filter(r => r && String(r.step || '').trim())
+        .map(r => {
+          const pt = Number(r.point);
+          const snapped = Number.isFinite(pt) && pt > 0 ? Math.max(0.25, Math.round(pt * 4) / 4) : 0.25;
+          return { step: norm(String(r.step)).trim(), point: snapped };
+        });
+    }
+
+    // Dựng hình SVG chuẩn SGK nếu AI trả variationSpec / graphSpec (ưu tiên BBT nếu có)
+    if (parsed.variationSpec && Array.isArray(parsed.variationSpec.x) && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildVariationTableSvg === 'function') {
+      try {
+        const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(parsed.variationSpec);
+        if (bbtSvg) out.svg = bbtSvg;
+      } catch (e) {}
+    } else if (parsed.graphSpec && parsed.graphSpec.expr && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildGraphSvg === 'function') {
+      try {
+        const gSvg = ExamApp.GraphBuilder.buildGraphSvg(parsed.graphSpec);
+        if (gSvg) out.svg = gSvg;
+      } catch (e) {}
+    } else if (out.solution && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {
+      try {
+        const bbtSvgs = ExamApp.GraphBuilder.extractVariationTableSvgsFromText(out.solution);
+        if (bbtSvgs && bbtSvgs.length > 0) out.svg = bbtSvgs[0];
+      } catch (e) {}
+    }
+
+    return out;
+  }
+
   ExamApp.GeminiAI = {
     DEFAULT_MODEL_BY_PROVIDER,
     PROVIDER_LABEL_MAP,
@@ -2964,6 +3061,7 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     resolveAuditWarningsWithAI,
     fixFormulasAndAnswersWithAI,
     verifySingleQuestionWithAI,
+    solveQuestionWithAI,
     quickAuditBankQuestionsOffline,
     auditAndFixBankQuestions,
     suggestMatrixFromWebWithAI

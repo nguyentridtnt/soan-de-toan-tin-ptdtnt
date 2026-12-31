@@ -1604,8 +1604,43 @@ window.ExamApp = window.ExamApp || {};
     return String(t || '').replace(/\$/g, '').replace(/\s+/g, '').replace(/\\prime\b/g, '′').replace(/'/g, '′').trim();
   }
 
+  function collapseMultiRowYGrid(grid) {
+    if (!Array.isArray(grid) || grid.length < 4 || grid.length > 6) return grid;
+    const c0 = stripBbtToken((grid[0] && grid[0][0]) || '').toLowerCase();
+    const c1 = stripBbtToken((grid[1] && grid[1][0]) || '').toLowerCase();
+    if (!/^(?:x|t|u)$/.test(c0)) return grid;
+    const hasYPrime = /^(?:y′|y\^\{?′\}?|f′(?:\([^)]*\))?|g′(?:\([^)]*\))?|h′(?:\([^)]*\))?)$/.test(c1);
+    const yStartRow = hasYPrime ? 2 : 1;
+    let yLabelRaw = '';
+    for (let r = yStartRow; r < grid.length; r++) {
+      const lbl = stripBbtToken((grid[r] && grid[r][0]) || '').toLowerCase();
+      if (!lbl) continue;
+      if (/^(?:y|f(?:\([^)]*\))?|g(?:\([^)]*\))?|h(?:\([^)]*\))?)$/.test(lbl)) {
+        yLabelRaw = grid[r][0];
+      } else {
+        return grid; // Một hàng khác không phải phần thân của hàng y
+      }
+    }
+    if (!yLabelRaw) return grid;
+
+    let maxCols = 0;
+    grid.forEach(row => { if (row.length > maxCols) maxCols = row.length; });
+    const mergedYRow = [yLabelRaw];
+    for (let col = 1; col < maxCols; col++) {
+      let picked = '';
+      for (let r = yStartRow; r < grid.length; r++) {
+        const cell = String((grid[r] && grid[r][col]) || '').trim();
+        if (!cell || isArrowOnlyToken(cell)) continue;
+        picked = cell;
+        break;
+      }
+      mergedYRow.push(picked);
+    }
+    return hasYPrime ? [grid[0], grid[1], mergedYRow] : [grid[0], mergedYRow];
+  }
+
   function isVariationTableRows(rows) {
-    const grid = normalizeGridRowsToText(rows);
+    const grid = collapseMultiRowYGrid(normalizeGridRowsToText(rows));
     if (grid.length < 2 || grid.length > 3 || (grid[0] || []).length < 3) return false;
     const c0 = stripBbtToken(grid[0][0]).toLowerCase();
     if (!/^(?:x|t|u)$/.test(c0)) return false;
@@ -1619,7 +1654,7 @@ window.ExamApp = window.ExamApp || {};
       const r0Txt = grid[0].slice(1).join(' ');
       const r1Txt = grid[1].slice(1).join(' ');
       const r2Txt = grid[2].slice(1).join(' ');
-      return /∞|\\infty|\+|-|−|0|\|\||→|↗|↘|\\to|\\nearrow|\\searrow/.test(`${r0Txt} ${r1Txt} ${r2Txt}`);
+      return /∞|\\infty|\+|-|−|0|\|\||→|↗|↘|↑|↓|\\to|\\nearrow|\\searrow/.test(`${r0Txt} ${r1Txt} ${r2Txt}`);
     }
 
     // BBT 2 hàng (lớp 10): x và y
@@ -1627,7 +1662,7 @@ window.ExamApp = window.ExamApp || {};
     if (!/^(?:y|f(?:\([^)]*\))?|g(?:\([^)]*\))?|h(?:\([^)]*\))?)$/.test(c1)) return false;
     const r0Txt = grid[0].slice(1).join(' ');
     const r1Txt = grid[1].slice(1).join(' ');
-    return /∞|\\infty/.test(r0Txt) && /(?:→|↗|↘|\\to|\\nearrow|\\searrow|∞|\\infty)/.test(r1Txt);
+    return /∞|\\infty/.test(r0Txt) && /(?:→|↗|↘|↑|↓|\\to|\\nearrow|\\searrow|∞|\\infty)/.test(r1Txt);
   }
 
   function isArrowOnlyToken(raw) {
@@ -1637,7 +1672,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function parseVariationTableFromGrid(rows) {
-    const grid = normalizeGridRowsToText(rows);
+    const grid = collapseMultiRowYGrid(normalizeGridRowsToText(rows));
     if (!isVariationTableRows(grid)) return null;
 
     const xLabel = cleanBbtExprText(grid[0][0]) || 'x';
@@ -1665,11 +1700,17 @@ window.ExamApp = window.ExamApp || {};
         rawTokens.push(cleaned);
       });
 
-      const normSign = (tok) => (tok === '+' ? '+' : ((tok === '-' || tok === '−') ? '-' : ''));
+      const normSign = (tok) => {
+        const lo = String(tok || '').toLowerCase();
+        if (lo === '+' || lo === 'plus' || lo === 'pos' || lo === 'dương') return '+';
+        if (lo === '-' || lo === '−' || lo === 'minus' || lo === 'neg' || lo === 'âm') return '-';
+        return '';
+      };
       const normNode = (tok) => {
-        if (tok === '||' || tok === '∥' || /\\parallel/.test(tok)) return '||';
-        if (tok === '|') return '|';
-        if (tok === '0') return '0';
+        const lo = String(tok || '').toLowerCase();
+        if (lo === '||' || lo === '∥' || /\\parallel/.test(lo) || lo === 'asymptote' || lo === 'double') return '||';
+        if (lo === '|') return '|';
+        if (lo === '0' || lo === 'zero') return '0';
         return '';
       };
 
@@ -1756,13 +1797,55 @@ window.ExamApp = window.ExamApp || {};
     const yPrimeLabel = spec.yPrimeLabel !== undefined ? String(spec.yPrimeLabel) : "y'";
     const hasYPrime = Boolean(yPrimeLabel.trim());
     const yLabel = String(spec.yLabel || 'y');
+    const yNodesRaw = Array.isArray(spec.y) ? spec.y : [];
+
+    const normalizeSignToken = (raw) => {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === '+' || s === 'plus' || s === 'pos' || s === 'dương') return '+';
+      if (s === '-' || s === '−' || s === 'minus' || s === 'neg' || s === 'âm') return '-';
+      return '';
+    };
+    const normalizeNodeToken = (raw) => {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === '||' || s === '∥' || /\\parallel/.test(s) || s === 'asymptote' || s === 'double' || s === 'kxd') return '||';
+      if (s === '|') return '|';
+      if (s === '0' || s === 'zero') return '0';
+      if (s === '+' || s === '-' || s === '−' || s === 'plus' || s === 'minus') return '';
+      return String(raw || '').trim();
+    };
+    const parseYNumericRank = (val) => {
+      const rawStr = (val && typeof val === 'object') ? String(val.right || val.left || '') : String(val || '');
+      const c = cleanBbtExprText(rawStr).replace(/\s+/g, '');
+      if (/^−∞$|^-∞$/.test(c)) return -Infinity;
+      if (/^\+?∞$/.test(c)) return Infinity;
+      const num = Number(c.replace('−', '-').replace(',', '.'));
+      return Number.isFinite(num) ? num : NaN;
+    };
 
     const yPrimeSigns = Array.from({ length: nIntervals }, (_, i) => {
-      const s = String((spec.yPrimeSigns && spec.yPrimeSigns[i]) || '').trim();
-      return s === '+' ? '+' : ((s === '-' || s === '−') ? '-' : '');
+      let s = normalizeSignToken(spec.yPrimeSigns && spec.yPrimeSigns[i]);
+      if (!s) {
+        const leftObj = yNodesRaw[i];
+        const rightObj = yNodesRaw[i + 1];
+        const aVal = (leftObj && typeof leftObj === 'object') ? leftObj.right : leftObj;
+        const bVal = (rightObj && typeof rightObj === 'object') ? rightObj.left : rightObj;
+        const ra = parseYNumericRank(aVal);
+        const rb = parseYNumericRank(bVal);
+        if (!Number.isNaN(ra) && !Number.isNaN(rb) && ra !== rb) {
+          s = rb > ra ? '+' : '-';
+        }
+      }
+      return s;
     });
-    const yPrimeNodes = Array.from({ length: nInner }, (_, i) => String((spec.yPrimeNodes && spec.yPrimeNodes[i]) || '').trim());
-    const yNodesRaw = Array.isArray(spec.y) ? spec.y : [];
+    const yPrimeNodes = Array.from({ length: nInner }, (_, i) => {
+      let nd = normalizeNodeToken(spec.yPrimeNodes && spec.yPrimeNodes[i]);
+      if (!nd && yPrimeSigns[i] && yPrimeSigns[i + 1] && yPrimeSigns[i] !== yPrimeSigns[i + 1]) {
+        const yv = yNodesRaw[i + 1];
+        const isAsym = (yv && typeof yv === 'object' && yv.isAsymptote) || (typeof yv === 'string' && /\|\||∥/.test(yv));
+        nd = isAsym ? '||' : '0';
+      }
+      return nd;
+    });
 
     const maxLblLen = Math.max(cleanBbtExprText(xLabel).length, cleanBbtExprText(yPrimeLabel).length, cleanBbtExprText(yLabel).length);
     const labelW = Math.max(54, Math.min(72, maxLblLen * 9 + 26));
