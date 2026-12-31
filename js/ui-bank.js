@@ -1018,8 +1018,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const sv = shortEl ? shortEl.value.trim() : '';
           if (sv) extraHtml += `<div style="margin-top:6px;"><strong>Đáp số:</strong> ${renderRich(sv)}</div>`;
         } else if (t === 'essay') {
-          const steps = Array.from(modal.querySelectorAll('.qe-rb-step')).map(el => el.value.trim());
+          const stepEls = Array.from(modal.querySelectorAll('.qe-rb-step'));
+          const steps = stepEls.map(el => el.value.trim());
           const pts = Array.from(modal.querySelectorAll('.qe-rb-pt')).map(el => parseFloat(el.value) || 0.25);
+          stepEls.forEach(el => {
+            const itemWrap = el.closest('.qe-rb-item');
+            const prevBox = itemWrap ? itemWrap.querySelector('.qe-rb-preview') : null;
+            if (prevBox) {
+              const v = el.value.trim();
+              prevBox.innerHTML = v ? renderRich(v) : '<em style="color:#94a3b8;">(Chưa nhập ý chấm)</em>';
+            }
+          });
           if (steps.some(Boolean)) {
             extraHtml += `<div style="margin-top:6px;font-size:12px;"><strong>Hướng dẫn chấm:</strong><ul style="margin:3px 0 0 18px;padding:0;">${steps.map((st, i) => st ? `<li>${renderRich(st)} (<em>${pts[i]}đ</em>)</li>` : '').join('')}</ul></div>`;
           }
@@ -1126,9 +1135,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>
             <div id="qeRubricList">
               ${rb.map((r, i) => `
-                <div style="display:flex;gap:8px;margin-bottom:6px;">
-                  <input type="text" class="form-control qe-rb-step" data-idx="${i}" value="${esc(r.step || '')}" placeholder="Nội dung bước giải...">
-                  <input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${i}" value="${r.point || 0.25}" style="width:90px;">
+                <div class="qe-rb-item" style="margin-bottom:8px;">
+                  <div style="display:flex;gap:8px;">
+                    <input type="text" class="form-control qe-rb-step" data-idx="${i}" value="${esc(r.step || '')}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)...">
+                    <input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${i}" value="${r.point || 0.25}" style="width:90px;">
+                  </div>
+                  <div class="qe-rb-preview" style="font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px;margin-top:3px;line-height:1.45;">${r.step ? ExamApp.MathRenderer.renderRichContent(r.step) : '<em style="color:#94a3b8;">(Chưa nhập ý chấm)</em>'}</div>
                 </div>
               `).join('')}
             </div>
@@ -1137,16 +1149,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const list = box.querySelector('#qeRubricList');
             const idx = list.children.length;
             const div = document.createElement('div');
-            div.style.cssText = 'display:flex;gap:8px;margin-bottom:6px;';
-            div.innerHTML = `<input type="text" class="form-control qe-rb-step" data-idx="${idx}" placeholder="Nội dung bước giải..."><input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${idx}" value="0.25" style="width:90px;">`;
+            div.className = 'qe-rb-item';
+            div.style.cssText = 'margin-bottom:8px;';
+            div.innerHTML = `<div style="display:flex;gap:8px;"><input type="text" class="form-control qe-rb-step" data-idx="${idx}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)..."><input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${idx}" value="0.25" style="width:90px;"></div><div class="qe-rb-preview" style="font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px;margin-top:3px;line-height:1.45;"><em style="color:#94a3b8;">(Chưa nhập ý chấm)</em></div>`;
             list.appendChild(div);
           });
         }
       };
 
       populateUnitsAndComps();
-      renderLivePreview();
       renderTypeSpecific();
+      renderLivePreview();
 
       modal.querySelector('#qeSubject').addEventListener('change', populateUnitsAndComps);
       modal.querySelector('#qeGrade').addEventListener('change', populateUnitsAndComps);
@@ -1306,7 +1319,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           setIfChanged(modal.querySelector('#qeShortAns'), String(fx.answer));
         } else if (draftType === 'essay' && Array.isArray(fx.rubric) && fx.rubric.length > 0) {
           let stEls = modal.querySelectorAll('.qe-rb-step');
-          const addStepBtn = modal.querySelector('#btnAddRubricRow');
+          const addStepBtn = modal.querySelector('#btnAddRubricStep');
           while (stEls.length < fx.rubric.length && addStepBtn) {
             addStepBtn.click();
             stEls = modal.querySelectorAll('.qe-rb-step');
