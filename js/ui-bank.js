@@ -2579,32 +2579,134 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return;
       }
       ExamApp.App.ensureAiKeyOrPrompt(async () => {
-        if (targetQs.length > 25) {
-          const ok = await ExamApp.App.confirmDialog(
-            `Sẽ gửi ${targetQs.length} câu hỏi qua AI theo từng lô 15 câu để phân loại Môn, Lớp, Dạng, Bài học và Mức độ. Thầy tiếp tục?`,
-            { title: 'Xác nhận AI phân loại lô lớn', okText: 'Tiếp tục phân loại' }
-          );
-          if (!ok) return;
-        }
+        const list = targetQs.slice();
+        const BATCH_SIZE = 15;
+        const totalBatches = Math.ceil(list.length / BATCH_SIZE);
+        let stopped = false;
+        let processedCount = 0;
+        let totalUpdated = 0;
+        let failedBatches = 0;
+
         const oldTxt = triggerBtn ? triggerBtn.textContent : '';
         if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
           triggerBtn.disabled = true;
-          triggerBtn.textContent = `AI đang phân loại ${targetQs.length} câu...`;
+          triggerBtn.textContent = `🤖 Đang phân loại 0/${list.length}...`;
         }
-        try {
-          const classified = await ExamApp.GeminiAI.classifyQuestionLevels(targetQs, filters.subject, filters.grade);
-          const updated = applyAiClassificationResults(targetQs, classified);
-          persistAndAutoSyncQuestions(targetQs, [], 'AI phân loại');
-          renderBankList();
-          ExamApp.App.showToast(`AI đã tự động phân loại (Môn, Lớp, Dạng, Bài học, Mức độ) cho ${updated} câu hỏi và tự động lưu!`, 'success');
-        } catch (err) {
-          ExamApp.App.showToast(err.message, 'error');
-        } finally {
-          if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
-            triggerBtn.disabled = false;
-            triggerBtn.textContent = oldTxt;
+
+        const bodyHtml = `
+          <div style="font-size:13px;color:#0f172a;line-height:1.5;">
+            <p style="margin:0 0 10px;">Hệ thống đang <strong>tự động phân loại lần lượt từng đợt ${BATCH_SIZE} câu</strong> (Môn, Lớp, Dạng, Chương/Bài học, Mức độ, Mã năng lực) và <strong>tự lưu ngay sau mỗi đợt</strong> cho đến khi hoàn tất toàn bộ <strong>${list.length} câu</strong>.</p>
+            <div style="background:#e2e8f0;border-radius:999px;height:12px;overflow:hidden;margin-bottom:8px;">
+              <div id="aiClsProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#16a34a);transition:width 0.25s;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:#1e3a8a;margin-bottom:8px;">
+              <span id="aiClsProgLabel">Chuẩn bị đợt 1/${totalBatches}...</span>
+              <span id="aiClsProgPct">0%</span>
+            </div>
+            <div id="aiClsProgStats" style="padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;color:#334155;">
+              Đã xử lý: <strong>0 / ${list.length}</strong> câu · Đã cập nhật &amp; lưu: <strong>0</strong> câu
+            </div>
+          </div>
+        `;
+        const footerHtml = `
+          <button type="button" class="btn btn-outline btn-sm" id="btnAiClsStop">⏹ Dừng lại (giữ nguyên kết quả đã lưu)</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAiClsDone" style="display:none;">Đóng</button>
+        `;
+
+        ExamApp.App.openModal(`🤖 AI tự động phân loại lần lượt (${list.length} câu)`, bodyHtml, footerHtml, async (modal) => {
+          const barEl = modal.querySelector('#aiClsProgBar');
+          const lblEl = modal.querySelector('#aiClsProgLabel');
+          const pctEl = modal.querySelector('#aiClsProgPct');
+          const statsEl = modal.querySelector('#aiClsProgStats');
+          const stopBtn = modal.querySelector('#btnAiClsStop');
+          const doneBtn = modal.querySelector('#btnAiClsDone');
+
+          const updateUi = (statusText) => {
+            const pct = Math.min(100, Math.round((processedCount / list.length) * 100));
+            if (barEl) barEl.style.width = `${pct}%`;
+            if (pctEl) pctEl.textContent = `${pct}%`;
+            if (lblEl && statusText) lblEl.textContent = statusText;
+            if (statsEl) {
+              statsEl.innerHTML = `Đã xử lý: <strong>${processedCount} / ${list.length}</strong> câu · Đã cập nhật &amp; tự lưu: <strong style="color:#15803d;">${totalUpdated}</strong> câu${failedBatches > 0 ? ` · <span style="color:#b45309;">Bỏ qua ${failedBatches} đợt lỗi mạng</span>` : ''}`;
+            }
+            if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
+              triggerBtn.textContent = `🤖 Đang phân loại ${processedCount}/${list.length}...`;
+            }
+          };
+
+          if (stopBtn) {
+            stopBtn.addEventListener('click', () => {
+              stopped = true;
+              stopBtn.disabled = true;
+              stopBtn.textContent = '⏳ Đang dừng sau đợt hiện tại...';
+            });
           }
-        }
+          if (doneBtn) {
+            doneBtn.addEventListener('click', () => ExamApp.App.closeModal());
+          }
+
+          try {
+            for (let bIdx = 0; bIdx < totalBatches; bIdx++) {
+              if (stopped) break;
+              const start = bIdx * BATCH_SIZE;
+              const slice = list.slice(start, start + BATCH_SIZE);
+              updateUi(`Đang phân loại đợt ${bIdx + 1}/${totalBatches} (câu ${start + 1}–${start + slice.length})...`);
+
+              let classified = null;
+              let lastErr = null;
+              for (let attempt = 1; attempt <= 3; attempt++) {
+                if (stopped) break;
+                try {
+                  classified = await ExamApp.GeminiAI.classifyQuestionLevels(slice, filters.subject, filters.grade);
+                  lastErr = null;
+                  break;
+                } catch (err) {
+                  lastErr = err;
+                  if (attempt < 3) {
+                    const waitMs = attempt * 2500;
+                    updateUi(`Đợt ${bIdx + 1}/${totalBatches} gặp giới hạn tạm thời — tự thử lại lần ${attempt + 1}/3 sau ${Math.round(waitMs / 1000)}s...`);
+                    await new Promise(r => setTimeout(r, waitMs));
+                  }
+                }
+              }
+
+              if (classified && Array.isArray(classified) && classified.length > 0) {
+                const updated = applyAiClassificationResults(slice, classified);
+                totalUpdated += updated;
+                persistAndAutoSyncQuestions(slice, [], 'AI phân loại');
+              } else if (lastErr) {
+                failedBatches++;
+              }
+
+              processedCount += slice.length;
+              updateUi(bIdx + 1 < totalBatches && !stopped
+                ? `Xong đợt ${bIdx + 1}/${totalBatches} — tự động chuyển tiếp đợt ${bIdx + 2}...`
+                : (stopped ? `Đã dừng theo yêu cầu tại câu ${processedCount}/${list.length}.` : `✅ Đã hoàn tất phân loại toàn bộ ${list.length}/${list.length} câu!`));
+
+              if (bIdx + 1 < totalBatches && !stopped) {
+                await new Promise(r => setTimeout(r, 350));
+              }
+            }
+
+            renderBankList();
+            if (stopBtn) stopBtn.style.display = 'none';
+            if (doneBtn) doneBtn.style.display = 'inline-flex';
+            const doneMsg = stopped
+              ? `⏹ Đã dừng tại ${processedCount}/${list.length} câu — đã lưu & đồng bộ ${totalUpdated} câu vừa phân loại!`
+              : `✅ Đã tự động phân loại lần lượt đến hết (${processedCount}/${list.length} câu), cập nhật & lưu ${totalUpdated} câu!`;
+            ExamApp.App.showToast(doneMsg, failedBatches > 0 ? 'warn' : 'success');
+          } catch (err) {
+            renderBankList();
+            if (stopBtn) stopBtn.style.display = 'none';
+            if (doneBtn) doneBtn.style.display = 'inline-flex';
+            ExamApp.App.showToast('Lỗi AI phân loại: ' + err.message, 'error');
+          } finally {
+            if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
+              triggerBtn.disabled = false;
+              triggerBtn.textContent = oldTxt;
+            }
+          }
+        });
       });
     };
 
