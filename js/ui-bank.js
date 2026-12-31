@@ -5495,6 +5495,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
           <div class="btn-group" style="gap:5px;">
             ${s.duplicate > 0 ? `<button type="button" class="btn btn-xs btn-danger" id="btnPreSyncDeleteAllDups">🗑️ Xóa tất cả ${s.duplicate} câu trùng</button>` : ''}
+            <button type="button" class="btn btn-xs btn-success" id="btnPreSyncAiReviewFix">🛡️ AI rà soát khoa học &amp; tự sửa sai</button>
             <button type="button" class="btn btn-xs btn-warning" id="btnPreSyncAiClassify">🤖 AI phân loại lại Bài học &amp; Mức độ</button>
           </div>
         </div>
@@ -5670,6 +5671,47 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       }
 
+      const aiReviewFixBtn = modal.querySelector('#btnPreSyncAiReviewFix');
+      if (aiReviewFixBtn) {
+        aiReviewFixBtn.addEventListener('click', () => {
+          const targets = report.items.filter(it => it.status === 'ready' && it.prepared);
+          if (targets.length === 0) {
+            ExamApp.App.showToast('Không có câu hỏi sẵn sàng nào để rà soát khoa học & công thức.', 'warn');
+            return;
+          }
+          ExamApp.App.ensureAiKeyOrPrompt(async () => {
+            aiReviewFixBtn.disabled = true;
+            aiReviewFixBtn.textContent = `🛡️ Đang rà soát & tự sửa ${targets.length} câu...`;
+            try {
+              let offFixed = 0;
+              targets.forEach(it => {
+                if (ExamApp.CloudBank && typeof ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline === 'function') {
+                  if (ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline(it.prepared)) offFixed++;
+                  if (it.original) ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline(it.original);
+                }
+              });
+              const aiFixed = (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoReviewAndFixBatchWithAI === 'function')
+                ? await ExamApp.CloudBank.autoReviewAndFixBatchWithAI(targets)
+                : 0;
+              if ((offFixed + aiFixed) > 0 && ExamApp.Store && typeof ExamApp.Store.save === 'function') {
+                ExamApp.Store.save();
+              }
+              ExamApp.App.showToast(
+                (offFixed + aiFixed) > 0
+                  ? `🛡️ Đã rà soát khoa học & tự động chỉnh sửa/chuẩn hóa ${offFixed + aiFixed} câu hỏi!`
+                  : `✅ Đã rà soát ${targets.length} câu — toàn bộ kiến thức, đáp án và công thức đều chính xác!`,
+                'success'
+              );
+              refreshModal();
+            } catch (err) {
+              ExamApp.App.showToast('Lỗi AI rà soát: ' + err.message, 'error');
+              aiReviewFixBtn.disabled = false;
+              aiReviewFixBtn.textContent = '🛡️ AI rà soát khoa học & tự sửa sai';
+            }
+          });
+        });
+      }
+
       const openDriveFolderBtn = modal.querySelector('#btnOpenSharedDriveFolder');
       if (openDriveFolderBtn) {
         openDriveFolderBtn.addEventListener('click', () => {
@@ -5685,23 +5727,58 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (confirmBtn) {
         confirmBtn.addEventListener('click', async () => {
           const chosenItems = report.items.filter(it => it.selected && it.prepared);
-          if (chosenItems.length === 0) {
+          const dupTargets = report.items.filter(it => it.status === 'duplicate' && !it.selected);
+          if (chosenItems.length === 0 && dupTargets.length === 0) {
             ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để cập nhật lên Ngân hàng dùng chung.', 'warn');
             return;
           }
-          // Áp dụng các phân loại Bài học / Mức độ vừa kiểm tra ngược về bản cục bộ trước khi đẩy
+
+          // 1. Tự động xóa luôn các câu cục bộ bị trùng với Ngân hàng dùng chung
+          let autoDeletedDups = 0;
+          if (dupTargets.length > 0) {
+            autoDeletedDups = deleteLocalDuplicateItems(dupTargets);
+          }
+
+          if (chosenItems.length === 0) {
+            ExamApp.App.closeModal();
+            ExamApp.App.showToast(`🗑️ Đã tự động xóa sạch ${autoDeletedDups} câu hỏi bị trùng với Ngân hàng dùng chung!`, 'success');
+            return;
+          }
+
+          // 2. Áp dụng phân loại Bài học / Mức độ + tự chuẩn hóa công thức SGK offline
+          let autoFixedCnt = 0;
           chosenItems.forEach(it => {
+            if (ExamApp.CloudBank && typeof ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline === 'function') {
+              if (ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline(it.prepared)) autoFixedCnt++;
+            }
             if (it.original && typeof it.original === 'object') {
               it.original.chapterId = it.prepared.chapterId || '';
               it.original.unitId = it.prepared.unitId || '';
               it.original.level = it.prepared.level || 'hieu';
               it.original.competency = it.prepared.competency || it.original.competency || '';
               it.original.approvalStatus = 'approved';
+              if (ExamApp.CloudBank && typeof ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline === 'function') {
+                ExamApp.CloudBank.sanitizeAndNormalizeQuestionOffline(it.original);
+              }
             }
           });
           if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
 
           confirmBtn.disabled = true;
+
+          // 3. Nếu đã cấu hình AI -> tự động rà soát khoa học, đáp án & công thức toán trước khi đẩy lên Drive + Web
+          if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoReviewAndFixBatchWithAI === 'function'
+            && ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey()) {
+            confirmBtn.textContent = `🛡️ Đang rà soát khoa học & chuẩn hóa ${chosenItems.length} câu...`;
+            try {
+              const aiFixed = await ExamApp.CloudBank.autoReviewAndFixBatchWithAI(chosenItems);
+              if (aiFixed > 0) {
+                autoFixedCnt += aiFixed;
+                if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+              }
+            } catch (e) {}
+          }
+
           confirmBtn.textContent = `⏳ Đang cập nhật ${chosenItems.length} câu lên Google Drive dùng chung...`;
           const payloadList = chosenItems.map(it => it.status === 'duplicate'
             ? Object.assign({}, it.prepared, { _allowDuplicate: true })
@@ -5712,7 +5789,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           let cloudRes = null;
           let cloudErr = null;
 
-          // 1. Ưu tiên cập nhật trực tiếp lên thư mục Google Drive của web (Ngân hàng câu hỏi dùng chung)
+          // 4. Ưu tiên cập nhật trực tiếp lên thư mục Google Drive của web (Ngân hàng câu hỏi dùng chung)
           const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
           if (dst && dst.hasClientId && typeof ExamApp.DriveBank.uploadQuestionsToDrive === 'function') {
             try {
@@ -5722,41 +5799,47 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           }
 
-          // 2. Đồng bộ song song lên kho đám mây web (Firestore) để giáo viên khác thấy ngay trên trình duyệt
+          // 5. Đồng bộ song song lên kho đám mây web (Firestore) để giáo viên khác thấy ngay trên trình duyệt
           if (ExamApp.CloudBank && typeof ExamApp.CloudBank.uploadQuestions === 'function') {
             try {
               confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu lên web...`;
               cloudRes = await ExamApp.CloudBank.uploadQuestions(payloadList, {
                 fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
                 fileType: o.fileType || 'sync',
-                grade: 0
+                grade: 0,
+                skipAiReview: true
               });
+              if (cloudRes && cloudRes.duplicatesDeleted) autoDeletedDups += cloudRes.duplicatesDeleted;
             } catch (err) {
               cloudErr = err;
             }
           }
 
+          const extraNotes = [];
+          if (autoFixedCnt > 0) extraNotes.push(`tự sửa/chuẩn hóa ${autoFixedCnt} câu`);
+          if (autoDeletedDups > 0) extraNotes.push(`🗑️ đã xóa ${autoDeletedDups} câu trùng`);
+          const extraTxt = extraNotes.length > 0 ? ` · ${extraNotes.join(' · ')}` : '';
+
           if (driveRes) {
             const webNote = cloudRes ? ' & đồng bộ trực tiếp lên web' : '';
             ExamApp.App.closeModal();
             ExamApp.App.showToast(
-              `✅ Đã cập nhật +${driveRes.uploaded} câu lên Ngân hàng dùng chung trên Google Drive ("${driveRes.fileName}", tổng ${driveRes.totalInFile} câu)${webNote}!`,
+              `✅ Đã cập nhật +${driveRes.uploaded} câu lên Ngân hàng dùng chung trên Google Drive ("${driveRes.fileName}", tổng ${driveRes.totalInFile} câu)${webNote}${extraTxt}!`,
               'success'
             );
             if (typeof o.onSynced === 'function') {
-              o.onSynced(Object.assign({}, cloudRes || {}, { uploaded: driveRes.uploaded, viaDrive: true }));
+              o.onSynced(Object.assign({}, cloudRes || {}, { uploaded: driveRes.uploaded, viaDrive: true, deletedDuplicates: autoDeletedDups }));
             }
             return;
           }
 
           if (cloudRes) {
-            const totalDupSkipped = report.summary.duplicate + (cloudRes.duplicatesSkipped || 0);
             const driveNote = driveErr
               ? ` (chưa ghi được lên Drive: ${String(driveErr.message || driveErr).slice(0, 80)})`
               : '';
             ExamApp.App.closeModal();
             ExamApp.App.showToast(
-              `☁️ Đã đồng bộ +${cloudRes.uploaded} câu lên Ngân hàng dùng chung trên web${totalDupSkipped > 0 ? ` (lọc bỏ ${totalDupSkipped} câu trùng)` : ''}${driveNote}!`,
+              `☁️ Đã đồng bộ +${cloudRes.uploaded} câu lên Ngân hàng dùng chung trên web${extraTxt}${driveNote}!`,
               driveErr ? 'warn' : 'success'
             );
             if (typeof o.onSynced === 'function') o.onSynced(cloudRes);
@@ -5772,7 +5855,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
           const reason = driveErr ? String(driveErr.message || driveErr).slice(0, 100)
             : (cloudErr ? String(cloudErr.message || cloudErr).slice(0, 100) : 'Chưa kết nối Google Drive');
-          ExamApp.App.showToast(`📁 Chưa đẩy tự động được (${reason}) — đã tải "${fname}" (${chosenItems.length} câu) và mở thư mục Drive dùng chung để thầy/cô kéo thả vào!`, 'warn');
+          ExamApp.App.showToast(`📁 Chưa đẩy tự động được (${reason}) — đã tải "${fname}" (${chosenItems.length} câu)${extraTxt} và mở thư mục Drive dùng chung!`, 'warn');
           confirmBtn.disabled = false;
           confirmBtn.textContent = `☁️ Cập nhật ${chosenItems.length} câu lên Ngân hàng dùng chung (Google Drive)`;
         });
