@@ -158,17 +158,20 @@ window.ExamApp = window.ExamApp || {};
     return state.settings;
   }
 
-  function recordDeletedQuestion(q) {
+  function recordDeletedQuestion(q, opts) {
     if (!q || typeof q !== 'object') return;
+    const o = opts || {};
     const s = ensureDeletedTrackers();
     if (q.id && !s.deletedQuestionIds.includes(q.id)) {
       s.deletedQuestionIds.push(q.id);
       if (s.deletedQuestionIds.length > 2500) s.deletedQuestionIds = s.deletedQuestionIds.slice(-2000);
     }
-    const sig = computeQuestionSig(q);
-    if (sig && !s.deletedQuestionSigs.includes(sig)) {
-      s.deletedQuestionSigs.push(sig);
-      if (s.deletedQuestionSigs.length > 2500) s.deletedQuestionSigs = s.deletedQuestionSigs.slice(-2000);
+    if (!o.skipSig) {
+      const sig = computeQuestionSig(q);
+      if (sig && !s.deletedQuestionSigs.includes(sig)) {
+        s.deletedQuestionSigs.push(sig);
+        if (s.deletedQuestionSigs.length > 2500) s.deletedQuestionSigs = s.deletedQuestionSigs.slice(-2000);
+      }
     }
     if (q._source === 'cloud' && q.id && !s.pendingCloudDeletes.includes(q.id)) {
       s.pendingCloudDeletes.push(q.id);
@@ -3488,7 +3491,7 @@ window.ExamApp = window.ExamApp || {};
     const o = opts || {};
     const target = state.questionBank.find(q => q.id === id);
     if (target && !o.skipTombstone) {
-      recordDeletedQuestion(target);
+      recordDeletedQuestion(target, { skipSig: Boolean(o.replaceWithId) });
     }
     if (target && !o.skipTrash && !o.replaceWithId) {
       state.settings = state.settings || {};
@@ -3501,6 +3504,12 @@ window.ExamApp = window.ExamApp || {};
     }
     if (o.replaceWithId && o.replaceWithId !== id) {
       replaceQuestionIdInProfiles(id, o.replaceWithId);
+      const keptQ = state.questionBank.find(q => q.id === o.replaceWithId);
+      if (keptQ) {
+        const s = ensureDeletedTrackers();
+        const keptSig = computeQuestionSig(keptQ);
+        if (keptSig) s.deletedQuestionSigs = s.deletedQuestionSigs.filter(x => x !== keptSig);
+      }
     }
     if (target) syncProfilesAfterQuestionChange(target, 'delete');
     state.questionBank = state.questionBank.filter(q => q.id !== id);
@@ -4439,6 +4448,7 @@ window.ExamApp = window.ExamApp || {};
     upsertCloudProfileLocally,
     computeBankCoverage,
     onBankChange,
+    emitBankChange,
     loadStaticSeedBank,
     syncCloudQuestions,
     importBankItemsDetailed,

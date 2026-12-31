@@ -5334,7 +5334,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     );
   }
 
-  function persistAndAutoSyncQuestions(modifiedList, deletedList, label) {
+  function persistAndAutoSyncQuestions(modifiedList, deletedList, label, onSynced) {
     const mods = Array.isArray(modifiedList) ? modifiedList.filter(Boolean) : [];
     const dels = Array.isArray(deletedList) ? deletedList.filter(Boolean) : [];
     mods.forEach(q => {
@@ -5343,13 +5343,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
     });
     ExamApp.Store.save();
+    if (ExamApp.Store && typeof ExamApp.Store.emitBankChange === 'function') {
+      ExamApp.Store.emitBankChange(dels.length > 0 ? 'delete' : 'upsert');
+    }
+    let cloudPromise = Promise.resolve({ updated: 0, uploaded: 0, deleted: 0, errors: 0 });
     if (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function' && ExamApp.CloudBank.getStatus().signedIn && typeof ExamApp.CloudBank.syncModifiedQuestions === 'function') {
-      ExamApp.CloudBank.syncModifiedQuestions(mods, dels).then(res => {
+      cloudPromise = ExamApp.CloudBank.syncModifiedQuestions(mods, dels).then(res => {
         const total = (res && ((res.updated || 0) + (res.uploaded || 0) + (res.deleted || 0))) || 0;
         if (total > 0 && label) {
           ExamApp.App.showToast(`☁️ Đã tự động đồng bộ ${total} cập nhật (${label}) vào Ngân hàng câu hỏi dùng chung!`, 'success');
         }
-      }).catch(() => {});
+        if (typeof onSynced === 'function') onSynced(res);
+        return res;
+      }).catch(() => ({ updated: 0, uploaded: 0, deleted: 0, errors: 1 }));
     }
     if (mods.length > 0 && ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
       ExamApp.DriveBank.autoSyncIfAuthorized(mods, { interactive: false }).then(dRes => {
@@ -5358,6 +5364,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
       }).catch(() => {});
     }
+    return cloudPromise;
   }
 
   function openDuplicateReviewBankModal(onChanged, opts) {
@@ -5601,11 +5608,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         if (delExactBtn) {
           delExactBtn.style.display = exactIds.length > 0 ? '' : 'none';
           delExactBtn.disabled = exactIds.length === 0 || isAiBusy;
-          delExactBtn.textContent = `🧹 Xóa ${exactIds.length} câu trùng 100%`;
+          delExactBtn.textContent = `🧹 Xóa ${exactIds.length} bản dư 100% (giữ 1 câu/cụm)`;
         }
         if (delBtn) {
           delBtn.disabled = cnt === 0 || isAiBusy;
-          delBtn.textContent = cnt > 0 ? `🗑️ Xóa ${cnt} câu trùng đã chọn` : '🗑️ Xóa các câu trùng đã chọn';
+          delBtn.textContent = cnt > 0 ? `🗑️ Xóa ${cnt} bản dư đã chọn (giữ 1 câu/cụm)` : '🗑️ Xóa bản trùng đã chọn';
         }
         if (aiBtn) {
           aiBtn.disabled = cnt === 0 || isAiBusy;
@@ -5776,16 +5783,51 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       }
 
-      const executeDeleteIds = async (toDel, title, promptMsg, toastLabel) => {
+      const executeDeleteIds = async (toDel, title, toastLabel, exactOnly) => {
         if (!toDel || toDel.length === 0) return;
+        // Bảo vệ tuyệt đối: luôn chừa lại ít nhất 1 câu gốc chuẩn nhất trong mỗi cụm trùng
+        const protectedKeepIds = new Set();
+        const clusters = (scanResult && Array.isArray(scanResult.clusters)) ? scanResult.clusters : [];
+        clusters.forEach(cl => {
+          if (!cl || !Array.isArray(cl.items) || cl.items.length === 0) return;
+          const keepId = keepChoiceByCluster.get(cl.id) || cl.recommendedKeepId || cl.items[0].question.id;
+          if (keepId) protectedKeepIds.add(keepId);
+        });
+        const delSet = new Set(toDel.filter(qid => qid && !protectedKeepIds.has(qid)));
+        let affectedClusters = 0;
+        clusters.forEach(cl => {
+          if (!cl || !Array.isArray(cl.items) || cl.items.length === 0) return;
+          const itemIds = cl.items.map(it => it.question.id);
+          const delInCluster = itemIds.filter(id => delSet.has(id));
+          if (delInCluster.length === 0) return;
+          if (delInCluster.length >= itemIds.length) {
+            // Nếu vì bất kỳ lý do nào toàn bộ cụm bị chọn xóa -> ép giữ lại 1 câu chuẩn nhất
+            const forceKeep = keepChoiceByCluster.get(cl.id) || cl.recommendedKeepId || itemIds[0];
+            delSet.delete(forceKeep);
+            protectedKeepIds.add(forceKeep);
+          }
+          affectedClusters++;
+        });
+        const finalToDel = Array.from(delSet);
+        if (finalToDel.length === 0) {
+          ExamApp.App.showToast('Mỗi cụm đã được bảo vệ giữ lại 1 câu gốc, không còn bản trùng dư nào để xóa.', 'info');
+          return;
+        }
+        const promptMsg = exactOnly
+          ? `Xóa ${finalToDel.length} bản trùng lặp 100% và CHỪA LẠI ĐÚNG 1 CÂU chuẩn nhất cho mỗi cụm (${affectedClusters} cụm → giữ lại ${affectedClusters} câu gốc, xóa ${finalToDel.length} bản dư; giữ nguyên các cụm gần giống)?`
+          : `Xóa ${finalToDel.length} bản trùng dư đang chọn và CHỪA LẠI ĐÚNG 1 CÂU cho mỗi cụm (${affectedClusters} cụm → giữ lại ${affectedClusters} câu gốc; các đề đang dùng câu bị xóa sẽ tự động trỏ sang câu giữ lại)?`;
+
         const ok = await ExamApp.App.confirmDialog(promptMsg, {
           title,
-          okText: `Xóa ${toDel.length} câu`,
+          okText: `Xóa ${finalToDel.length} bản dư (giữ ${affectedClusters} câu gốc)`,
           danger: true
         });
         if (!ok) return;
+        isAiBusy = true;
+        statusBanner = `⏳ Đang xóa ${finalToDel.length} bản ${toastLabel}, chừa lại ${affectedClusters} câu gốc và cập nhật Ngân hàng câu hỏi...`;
+        refresh(modal);
         const deletedObjs = [];
-        toDel.forEach(qid => {
+        finalToDel.forEach(qid => {
           const targetQ = ExamApp.Store.getQuestionById(qid);
           if (!targetQ || !canDeleteQ(targetQ)) return;
           const keepId = getKeepIdForQuestion(qid);
@@ -5797,35 +5839,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (removed) deletedObjs.push(removed);
           selectedIds.delete(qid);
         });
-        persistAndAutoSyncQuestions([], deletedObjs, toastLabel);
-        statusBanner = `✓ Đã xóa gọn ${deletedObjs.length} câu hỏi ${toastLabel} (tự động lưu & đồng bộ cho các lần sử dụng tiếp theo).`;
-        ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} câu hỏi ${toastLabel} khỏi Ngân hàng!`, 'success');
-        if (typeof onChanged === 'function') onChanged();
-        runScan();
-        refresh(modal);
+        try {
+          if (typeof onChanged === 'function') onChanged();
+          await persistAndAutoSyncQuestions([], deletedObjs, toastLabel);
+          if (ExamApp.App && typeof ExamApp.App.refreshHeader === 'function') ExamApp.App.refreshHeader();
+          if (typeof onChanged === 'function') onChanged();
+          const remainingTotal = (ExamApp.Store.getState().questionBank || []).length;
+          statusBanner = `✓ Đã xóa gọn ${deletedObjs.length} bản ${toastLabel}, chừa lại ${affectedClusters} câu gốc chuẩn nhất và cập nhật lại Ngân hàng câu hỏi (hiện còn ${remainingTotal} câu).`;
+          ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} bản ${toastLabel}, chừa lại ${affectedClusters} câu gốc và cập nhật Ngân hàng (còn ${remainingTotal} câu)!`, 'success');
+        } finally {
+          isAiBusy = false;
+          runScan();
+          refresh(modal);
+        }
       };
 
       if (delExactBtn) {
         delExactBtn.addEventListener('click', () => {
           const exactIds = getExactDuplicateIds();
-          executeDeleteIds(
-            exactIds,
-            'Xóa tất cả câu trùng 100%',
-            `Xóa nhanh ${exactIds.length} câu hỏi trùng nội dung 100% (chỉ giữ lại 1 bản chuẩn nhất cho mỗi cụm, giữ nguyên các cụm gần giống để thầy/cô xem sau)?`,
-            'trùng 100%'
-          );
+          executeDeleteIds(exactIds, 'Xóa bản dư trùng 100% (chừa lại 1 câu/cụm)', 'trùng 100%', true);
         });
       }
 
       if (delBtn) {
         delBtn.addEventListener('click', () => {
           const toDel = Array.from(checkedActionIds);
-          executeDeleteIds(
-            toDel,
-            'Xóa câu hỏi trùng',
-            `Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`,
-            'trùng nội dung'
-          );
+          executeDeleteIds(toDel, 'Xóa bản trùng đã chọn (chừa lại 1 câu/cụm)', 'trùng nội dung', false);
         });
       }
     };

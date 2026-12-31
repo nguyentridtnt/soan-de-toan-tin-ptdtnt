@@ -2408,6 +2408,7 @@ window.ExamApp = window.ExamApp || {};
     const { db, fsMod } = sdk;
     try {
       await fsMod.deleteDoc(fsMod.doc(db, 'shared_questions', q.id));
+      cloudDocsById.delete(q.id);
       if (ExamApp.Store && typeof ExamApp.Store.clearPendingCloudDelete === 'function') {
         ExamApp.Store.clearPendingCloudDelete(q.id);
       }
@@ -2473,6 +2474,9 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
+    if (out.deleted > 0 || out.updated > 0 || out.uploaded > 0) {
+      emit();
+    }
     return out;
   }
 
