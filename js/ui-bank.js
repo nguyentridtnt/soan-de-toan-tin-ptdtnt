@@ -337,13 +337,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         changed = true;
       }
       if (hit.type && ['mcq', 'tf', 'short', 'essay'].includes(hit.type) && q.type !== hit.type) {
-        normalizeQuestionTypeChange(q, hit.type);
-        changed = true;
+        // Không bao giờ đổi sang mcq/tf nếu câu hiện tại không có sẵn 4 phương án / 4 mệnh đề hợp lệ (tránh làm hỏng dữ liệu & bị Firestore từ chối cập nhật)
+        const canSwitchToMcq = hit.type === 'mcq' && Array.isArray(q.options) && q.options.length === 4 && q.options.every(o => String(o || '').trim());
+        const canSwitchToTf = hit.type === 'tf' && Array.isArray(q.tfItems) && q.tfItems.length === 4 && q.tfItems.every(it => it && String(it.text || '').trim());
+        if ((hit.type !== 'mcq' && hit.type !== 'tf') || canSwitchToMcq || canSwitchToTf) {
+          normalizeQuestionTypeChange(q, hit.type);
+          changed = true;
+        }
       }
       if (hit.chapterId && q.chapterId !== hit.chapterId) { q.chapterId = hit.chapterId; changed = true; }
       if (hit.unitId && q.unitId !== hit.unitId) { q.unitId = hit.unitId; changed = true; }
       if (subjChanged && !hit.unitId) {
-        // Nếu vừa chuyển môn mà AI chưa trả unitId mới, xóa unitId cũ của môn trước để tránh gắn nhầm bài
         q.chapterId = '';
         q.unitId = '';
       }
@@ -358,6 +362,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (changed) updated++;
     });
     return updated;
+  }
+
+  function repairMismatchedSubjectsOffline(questions) {
+    if (!Array.isArray(questions) || questions.length === 0) return [];
+    if (!ExamApp.GeminiAI || typeof ExamApp.GeminiAI.detectStrongSubjectSignal !== 'function') return [];
+    const repaired = [];
+    questions.forEach(q => {
+      if (!q || !q.content) return;
+      const sig = ExamApp.GeminiAI.detectStrongSubjectSignal(q);
+      if (!sig || !sig.confident || !ExamApp.Presets.isValidSubject(sig.subject)) return;
+      if (q.subject === sig.subject) return;
+      q.subject = sig.subject;
+      q.chapterId = '';
+      q.unitId = '';
+      const comps = ExamApp.Presets.getCompetenciesBySubject(sig.subject);
+      q.competency = comps.length > 0 ? comps[0].code : '';
+      if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
+        const auto = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(q);
+        if (auto && auto.prepared) {
+          if (auto.prepared.chapterId) q.chapterId = auto.prepared.chapterId;
+          if (auto.prepared.unitId) q.unitId = auto.prepared.unitId;
+        }
+      }
+      repaired.push(q);
+    });
+    return repaired;
   }
 
   function openQuestionViewerModal(q, onEditSaved) {
@@ -2754,6 +2784,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
 
           try {
+            // Bước 0 (tức thì < 0.1s): tự động sửa ngay mọi câu đang bị gán nhầm môn rõ rệt (VD: câu Toán Oxy/tam giác đang mang nhãn Địa 12/KTPL 11/CN 9) và đồng bộ ngay lên kho dùng chung
+            const instantFixed = repairMismatchedSubjectsOffline(list);
+            if (instantFixed.length > 0) {
+              totalUpdated += instantFixed.length;
+              persistAndAutoSyncQuestions(instantFixed, [], 'Sửa câu gán nhầm môn');
+              renderBankList();
+              updateUi(`✓ Đã sửa tức thì ${instantFixed.length} câu gán nhầm môn — bắt đầu kiểm dò SGK & Internet đợt 1/${totalBatches}...`);
+            }
+
             for (let bIdx = 0; bIdx < totalBatches; bIdx++) {
               if (stopped) break;
               const start = bIdx * BATCH_SIZE;
