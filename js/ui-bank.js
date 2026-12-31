@@ -6459,10 +6459,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
           confirmBtn.disabled = true;
 
-          // 3. Nếu đã cấu hình AI -> tự động rà soát khoa học, đáp án & công thức toán trước khi đẩy lên Drive + Web
+          // 3. Nếu đã cấu hình AI -> tự động phân loại câu chưa rõ bài + kiểm tra tính đúng/sai SGK & công thức toán trước khi đẩy lên Drive + Web
           if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoReviewAndFixBatchWithAI === 'function'
             && ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey()) {
-            confirmBtn.textContent = `🛡️ Đang rà soát khoa học & chuẩn hóa ${chosenItems.length} câu...`;
+            confirmBtn.textContent = `🛡️ Đang phân loại & kiểm tra tính đúng/sai ${chosenItems.length} câu...`;
             try {
               const aiFixed = await ExamApp.CloudBank.autoReviewAndFixBatchWithAI(chosenItems);
               if (aiFixed > 0) {
@@ -6472,8 +6472,40 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             } catch (e) {}
           }
 
-          confirmBtn.textContent = `⏳ Đang cập nhật ${chosenItems.length} câu lên Google Drive dùng chung...`;
-          const payloadList = chosenItems.map(it => it.status === 'duplicate'
+          // 3b. Kiểm duyệt chặt cuối cùng: câu nào KHÔNG THỎA MÃN tính đúng/sai, thiếu đáp án hoặc lỗi cấu trúc -> XÓA LUÔN
+          let autoDeletedInvalid = 0;
+          const validChosenItems = [];
+          chosenItems.forEach(it => {
+            const verdict = (ExamApp.CloudBank && typeof ExamApp.CloudBank.validateQuestionStrictForSharedBank === 'function')
+              ? ExamApp.CloudBank.validateQuestionStrictForSharedBank(it.prepared, it._aiInvalidReason)
+              : { ok: true };
+            if (!verdict.ok) {
+              const orig = it.original;
+              if (orig && orig._source !== 'cloud' && orig.id && ExamApp.Store && typeof ExamApp.Store.deleteQuestion === 'function') {
+                const removed = ExamApp.Store.deleteQuestion(orig.id, { skipSave: true, skipEmit: true });
+                if (removed) autoDeletedInvalid++;
+              }
+            } else {
+              validChosenItems.push(it);
+            }
+          });
+          if (autoDeletedInvalid > 0) {
+            if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+            if (ExamApp.Store && typeof ExamApp.Store.emitBankChange === 'function') ExamApp.Store.emitBankChange('delete');
+          }
+
+          if (validChosenItems.length === 0) {
+            ExamApp.App.closeModal();
+            const parts = [];
+            if (autoDeletedDups > 0) parts.push(`${autoDeletedDups} câu trùng`);
+            if (autoDeletedInvalid > 0) parts.push(`${autoDeletedInvalid} câu không đạt chuẩn`);
+            ExamApp.App.showToast(`🗑️ Đã tự động xóa ${parts.join(' và ')} — đã cập nhật lại Ngân hàng câu hỏi!`, 'warn');
+            if (typeof o.onSynced === 'function') o.onSynced({ uploaded: 0, deletedDuplicates: autoDeletedDups, invalidDeleted: autoDeletedInvalid });
+            return;
+          }
+
+          confirmBtn.textContent = `⏳ Đang cập nhật ${validChosenItems.length} câu đạt chuẩn lên Google Drive dùng chung...`;
+          const payloadList = validChosenItems.map(it => it.status === 'duplicate'
             ? Object.assign({}, it.prepared, { _allowDuplicate: true })
             : it.prepared);
 
@@ -6495,7 +6527,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           // 5. Đồng bộ song song lên kho đám mây web (Firestore) để giáo viên khác thấy ngay trên trình duyệt
           if (ExamApp.CloudBank && typeof ExamApp.CloudBank.uploadQuestions === 'function') {
             try {
-              confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu lên web...`;
+              confirmBtn.textContent = `⏳ Đang đồng bộ ${validChosenItems.length} câu đạt chuẩn lên web...`;
               cloudRes = await ExamApp.CloudBank.uploadQuestions(payloadList, {
                 fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
                 fileType: o.fileType || 'sync',
@@ -6503,6 +6535,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 skipAiReview: true
               });
               if (cloudRes && cloudRes.duplicatesDeleted) autoDeletedDups += cloudRes.duplicatesDeleted;
+              if (cloudRes && cloudRes.invalidDeleted) autoDeletedInvalid += cloudRes.invalidDeleted;
             } catch (err) {
               cloudErr = err;
             }
@@ -6511,6 +6544,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const extraNotes = [];
           if (autoFixedCnt > 0) extraNotes.push(`tự sửa/chuẩn hóa ${autoFixedCnt} câu`);
           if (autoDeletedDups > 0) extraNotes.push(`🗑️ đã xóa ${autoDeletedDups} câu trùng`);
+          if (autoDeletedInvalid > 0) extraNotes.push(`🧹 đã xóa ${autoDeletedInvalid} câu không đạt chuẩn`);
           const extraTxt = extraNotes.length > 0 ? ` · ${extraNotes.join(' · ')}` : '';
 
           if (driveRes) {
@@ -6521,7 +6555,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               'success'
             );
             if (typeof o.onSynced === 'function') {
-              o.onSynced(Object.assign({}, cloudRes || {}, { uploaded: driveRes.uploaded, viaDrive: true, deletedDuplicates: autoDeletedDups }));
+              o.onSynced(Object.assign({}, cloudRes || {}, { uploaded: driveRes.uploaded, viaDrive: true, deletedDuplicates: autoDeletedDups, invalidDeleted: autoDeletedInvalid }));
             }
             return;
           }
@@ -6535,7 +6569,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               `☁️ Đã đồng bộ +${cloudRes.uploaded} câu lên Ngân hàng dùng chung trên web${extraTxt}${driveNote}!`,
               driveErr ? 'warn' : 'success'
             );
-            if (typeof o.onSynced === 'function') o.onSynced(cloudRes);
+            if (typeof o.onSynced === 'function') o.onSynced(Object.assign({}, cloudRes, { deletedDuplicates: autoDeletedDups, invalidDeleted: autoDeletedInvalid }));
             return;
           }
 

@@ -1814,93 +1814,178 @@ window.ExamApp = window.ExamApp || {};
     return changed;
   }
 
+  function validateQuestionStrictForSharedBank(q, aiInvalidReason) {
+    if (!q || typeof q !== 'object') return { ok: false, reason: 'Dữ liệu câu hỏi rỗng' };
+    if (aiInvalidReason) return { ok: false, reason: String(aiInvalidReason) };
+    const content = String(q.content || '').trim();
+    if (content.length < 8) return { ok: false, reason: 'Nội dung câu hỏi quá ngắn hoặc bị trống' };
+    if (!VALID_SUBJECTS.has(q.subject || 'math')) return { ok: false, reason: 'Môn học không hợp lệ' };
+    const gr = parseInt(q.grade, 10);
+    if (isNaN(gr) || gr < 6 || gr > 12) return { ok: false, reason: 'Khối lớp không hợp lệ' };
+    const t = String(q.type || 'mcq');
+    if (!['mcq', 'tf', 'short', 'essay'].includes(t)) return { ok: false, reason: 'Dạng câu hỏi không hợp lệ' };
+
+    // Kiểm tra dấu $ công thức toán học chưa đóng mở cặp sau khi đã chuẩn hóa
+    const dollarStripped = content.replace(/\\\$/g, '').replace(/\$\$/g, '');
+    const dollarCount = (dollarStripped.match(/\$/g) || []).length;
+    if (dollarCount % 2 !== 0) {
+      return { ok: false, reason: 'Công thức toán học bị lỗi cú pháp (thiếu dấu $ đóng/mở)' };
+    }
+
+    if (t === 'mcq') {
+      if (!Array.isArray(q.options) || q.options.length !== 4) {
+        return { ok: false, reason: 'Câu trắc nghiệm không đủ 4 phương án A, B, C, D' };
+      }
+      const cleanOpts = q.options.map(o => String(o || '').trim());
+      if (cleanOpts.some(o => !o)) {
+        return { ok: false, reason: 'Câu trắc nghiệm có phương án bị trống' };
+      }
+      const uniqOpts = new Set(cleanOpts.map(o => o.toLowerCase().replace(/\s+/g, ' ')));
+      if (uniqOpts.size < 3) {
+        return { ok: false, reason: 'Các phương án trắc nghiệm bị trùng lặp nhau' };
+      }
+      const ans = String(q.answer || '').trim().toUpperCase();
+      if (!['A', 'B', 'C', 'D'].includes(ans)) {
+        return { ok: false, reason: 'Câu trắc nghiệm thiếu hoặc sai định dạng đáp án (A/B/C/D)' };
+      }
+    } else if (t === 'tf') {
+      if (!Array.isArray(q.tfItems) || q.tfItems.length !== 4) {
+        return { ok: false, reason: 'Câu Đúng – Sai không đủ 4 mệnh đề a, b, c, d' };
+      }
+      if (q.tfItems.some(it => !it || !String(it.text || '').trim())) {
+        return { ok: false, reason: 'Câu Đúng – Sai có mệnh đề bị trống' };
+      }
+    } else if (t === 'short') {
+      const ans = String(q.answer || '').trim();
+      if (!ans) return { ok: false, reason: 'Câu Trả lời ngắn thiếu đáp số' };
+      if (ans.length > 120) return { ok: false, reason: 'Đáp số câu Trả lời ngắn không hợp lệ (quá dài)' };
+    } else if (t === 'essay') {
+      const hasSol = String(q.solution || '').trim().length >= 5;
+      const hasRubric = Array.isArray(q.rubric) && q.rubric.some(r => r && String(r.step || '').trim());
+      if (!hasSol && !hasRubric) {
+        return { ok: false, reason: 'Câu Tự luận thiếu cả lời giải lẫn hướng dẫn chấm' };
+      }
+    }
+
+    return { ok: true, reason: '' };
+  }
+
+  // Bước 4 trước khi đẩy lên kho dùng chung: AI phân loại câu chưa rõ bài + kiểm tra tính đúng/sai SGK & tự sửa nếu sửa được
   async function autoReviewAndFixBatchWithAI(entries) {
     if (!Array.isArray(entries) || entries.length === 0) return 0;
-    if (!ExamApp.GeminiAI
-      || typeof ExamApp.GeminiAI.hasValidSharedKey !== 'function'
-      || !ExamApp.GeminiAI.hasValidSharedKey()
-      || typeof ExamApp.GeminiAI.fixFormulasAndAnswersWithAI !== 'function') {
+    if (!ExamApp.GeminiAI || typeof ExamApp.GeminiAI.hasValidSharedKey !== 'function' || !ExamApp.GeminiAI.hasValidSharedKey()) {
       return 0;
     }
-    const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
-      ? ExamApp.MathRenderer.detectQuestionLatexErrors
-      : () => [];
-    const auditSgk = (typeof ExamApp.GeminiAI.auditSgkComplianceOffline === 'function')
-      ? ExamApp.GeminiAI.auditSgkComplianceOffline
-      : () => [];
-
-    // Nếu lô <= 24 câu: AI rà soát khoa học & công thức toàn bộ; nếu lớn hơn: ưu tiên tất cả câu có lỗi KaTeX/SGK hoặc thiếu đáp án/lời giải
-    const needsAi = entries.length <= 24
-      ? entries
-      : entries.filter(e => {
-          const p = e.prepared;
-          if (!p) return false;
-          if (detectErrs(p).length > 0) return true;
-          if (auditSgk(p).length > 0) return true;
-          if (p.type === 'short' && !String(p.answer || '').trim()) return true;
-          if (!String(p.solution || '').trim()) return true;
-          return false;
-        }).slice(0, 24);
-
-    if (needsAi.length === 0) return 0;
-
-    // Nhóm theo (subject, grade) để neo đúng bộ SGK KNTT
-    const groups = new Map();
-    needsAi.forEach((entry, idx) => {
-      const p = entry.prepared;
-      const tmpId = p.id || `sync_ai_${idx}`;
-      entry._aiTmpId = tmpId;
-      const gKey = `${p.subject || 'math'}|${p.grade || 12}`;
-      if (!groups.has(gKey)) groups.set(gKey, { subject: p.subject || 'math', grade: p.grade || 12, items: [] });
-      groups.get(gKey).items.push(entry);
-    });
 
     let fixedTotal = 0;
-    for (const grp of groups.values()) {
+
+    // 4a. Phân loại bằng AI cho các câu vẫn chưa xác định được Chương / Bài học
+    if (typeof ExamApp.GeminiAI.classifyQuestionLevels === 'function') {
+      const unclassified = entries.filter(e => e && e.prepared && (!e.prepared.unitId || !e.prepared.chapterId || e.prepared._needsClassify));
+      for (let i = 0; i < unclassified.length && i < 30; i += 15) {
+        const chunk = unclassified.slice(i, i + 15);
+        try {
+          const clsInput = chunk.map((e, idx) => Object.assign({}, e.prepared, { id: e.prepared.id || `cls_${i}_${idx}` }));
+          const firstQ = clsInput[0] || {};
+          const clsRes = await ExamApp.GeminiAI.classifyQuestionLevels(clsInput, firstQ.subject || 'math', Number(firstQ.grade) || 12);
+          if (Array.isArray(clsRes)) {
+            const byId = new Map(clsRes.filter(r => r && r.id).map(r => [String(r.id), r]));
+            chunk.forEach((entry, idx) => {
+              const idKey = String(entry.prepared.id || `cls_${i}_${idx}`);
+              const hit = byId.get(idKey);
+              if (!hit) return;
+              const p = entry.prepared;
+              const orig = entry.original;
+              if (hit.subject && VALID_SUBJECTS.has(hit.subject)) {
+                p.subject = hit.subject;
+                if (orig && typeof orig === 'object') orig.subject = hit.subject;
+              }
+              if (hit.grade >= 6 && hit.grade <= 12) {
+                p.grade = Number(hit.grade);
+                if (orig && typeof orig === 'object') orig.grade = Number(hit.grade);
+              }
+              if (hit.chapterId) {
+                p.chapterId = hit.chapterId;
+                if (orig && typeof orig === 'object') orig.chapterId = hit.chapterId;
+              }
+              if (hit.unitId) {
+                p.unitId = hit.unitId;
+                if (orig && typeof orig === 'object') orig.unitId = hit.unitId;
+              }
+              if (hit.level && VALID_LEVELS.has(hit.level)) {
+                p.level = hit.level;
+                if (orig && typeof orig === 'object') orig.level = hit.level;
+              }
+              delete p._needsClassify;
+              if (orig && typeof orig === 'object') delete orig._needsClassify;
+            });
+          }
+        } catch (clsErr) {
+          console.warn('Pre-upload AI classification skipped:', clsErr && clsErr.message ? clsErr.message : clsErr);
+        }
+      }
+    }
+
+    // 4b. Kiểm tra tính đúng/sai chuyên môn SGK KNTT & tự sửa lỗi (nếu sai nghiêm trọng không thể sửa -> gắn cờ _aiInvalidReason để xóa luôn)
+    const auditPool = entries.slice(0, 24);
+    if (typeof ExamApp.GeminiAI.auditAndFixBankQuestions === 'function') {
+      const payload = auditPool.map((e, idx) => {
+        const tmpId = (e.prepared && e.prepared.id) || `sync_audit_${idx}`;
+        e._aiTmpId = tmpId;
+        return Object.assign({}, e.prepared, { id: tmpId });
+      });
       try {
-        const aiPayload = grp.items.map(e => Object.assign({}, e.prepared, { id: e._aiTmpId }));
-        const aiResults = await ExamApp.GeminiAI.fixFormulasAndAnswersWithAI(aiPayload, grp.subject, grp.grade);
-        if (!Array.isArray(aiResults)) continue;
-        const byId = new Map();
-        aiResults.forEach(r => { if (r && r.id) byId.set(String(r.id), r); });
-        grp.items.forEach(entry => {
-          const fix = byId.get(String(entry._aiTmpId));
-          if (!fix) return;
-          const p = entry.prepared;
-          const orig = entry.original;
-          let entryChanged = false;
-          const applyField = (k, val) => {
-            if (val === undefined || val === null) return;
-            if (JSON.stringify(p[k]) !== JSON.stringify(val)) {
-              p[k] = val;
-              if (orig && typeof orig === 'object') orig[k] = val;
-              entryChanged = true;
+        const auditResults = await ExamApp.GeminiAI.auditAndFixBankQuestions(payload, null, { batchSize: 8 });
+        if (Array.isArray(auditResults)) {
+          const byId = new Map(auditResults.filter(r => r && r.id).map(r => [String(r.id), r]));
+          auditPool.forEach(entry => {
+            const r = byId.get(String(entry._aiTmpId));
+            if (!r) return;
+            const p = entry.prepared;
+            const orig = entry.original;
+            if (r.status === 'needs_fix' && r.fixed && typeof r.fixed === 'object') {
+              const fix = r.fixed;
+              let entryChanged = false;
+              const applyField = (k, val) => {
+                if (val === undefined || val === null) return;
+                if (JSON.stringify(p[k]) !== JSON.stringify(val)) {
+                  p[k] = val;
+                  if (orig && typeof orig === 'object') orig[k] = val;
+                  entryChanged = true;
+                }
+              };
+              if (typeof fix.content === 'string' && fix.content.trim()) applyField('content', fix.content.trim());
+              if (typeof fix.solution === 'string' && fix.solution.trim()) applyField('solution', fix.solution.trim());
+              if (p.type === 'mcq') {
+                if (Array.isArray(fix.options) && fix.options.length === 4) applyField('options', fix.options.map(x => String(x || '').trim()));
+                if (typeof fix.answer === 'string' && /^[A-D]$/i.test(fix.answer.trim())) applyField('answer', fix.answer.trim().toUpperCase());
+              } else if (p.type === 'tf' && Array.isArray(fix.tfItems) && fix.tfItems.length === 4) {
+                applyField('tfItems', fix.tfItems.map((it, ii) => Object.assign({}, (p.tfItems && p.tfItems[ii]) || {}, {
+                  text: String((it && it.text) || '').trim(),
+                  correct: Boolean(it && it.correct)
+                })));
+              } else if (p.type === 'short' && fix.answer !== undefined && String(fix.answer).trim()) {
+                applyField('answer', String(fix.answer).trim());
+              } else if (p.type === 'essay' && Array.isArray(fix.rubric) && fix.rubric.length > 0) {
+                applyField('rubric', fix.rubric);
+              }
+              if (fix.svg) {
+                applyField('svg', fix.svg);
+                applyField('imageDataUrl', '');
+              }
+              if (entryChanged) {
+                sanitizeAndNormalizeQuestionOffline(p);
+                if (orig && typeof orig === 'object') sanitizeAndNormalizeQuestionOffline(orig);
+                entry.aiFixed = true;
+                fixedTotal++;
+              }
+            } else if (r.knowledgeScope === 'unverified' || r.sgkAligned === false || (r.status === 'needs_fix' && r.severity === 'major' && !r.fixed)) {
+              entry._aiInvalidReason = (Array.isArray(r.issues) && r.issues[0]) || 'AI kiểm tra phát hiện câu hỏi sai kiến thức/đáp án và không thể tự chỉnh sửa';
             }
-          };
-          if (typeof fix.content === 'string' && fix.content.trim()) applyField('content', fix.content.trim());
-          if (typeof fix.solution === 'string' && fix.solution.trim()) applyField('solution', fix.solution.trim());
-          if (p.type === 'mcq') {
-            if (Array.isArray(fix.options) && fix.options.length === 4) applyField('options', fix.options.map(x => String(x || '').trim()));
-            if (typeof fix.answer === 'string' && /^[A-D]$/i.test(fix.answer.trim())) applyField('answer', fix.answer.trim().toUpperCase());
-          } else if (p.type === 'tf' && Array.isArray(fix.tfItems) && fix.tfItems.length === 4) {
-            applyField('tfItems', fix.tfItems.map((it, ii) => Object.assign({}, (p.tfItems && p.tfItems[ii]) || {}, {
-              text: String((it && it.text) || '').trim(),
-              correct: Boolean(it && it.correct)
-            })));
-          } else if (p.type === 'short' && fix.answer !== undefined && String(fix.answer).trim()) {
-            applyField('answer', String(fix.answer).trim());
-          } else if (p.type === 'essay' && Array.isArray(fix.rubric) && fix.rubric.length > 0) {
-            applyField('rubric', fix.rubric);
-          }
-          if (entryChanged) {
-            sanitizeAndNormalizeQuestionOffline(p);
-            if (orig && typeof orig === 'object') sanitizeAndNormalizeQuestionOffline(orig);
-            entry.aiFixed = true;
-            fixedTotal++;
-          }
-        });
+          });
+        }
       } catch (aiErr) {
-        console.warn('Pre-upload AI scientific check skipped:', aiErr && aiErr.message ? aiErr.message : aiErr);
+        console.warn('Pre-upload AI scientific audit skipped:', aiErr && aiErr.message ? aiErr.message : aiErr);
       }
     }
     return fixedTotal;
@@ -1908,7 +1993,7 @@ window.ExamApp = window.ExamApp || {};
 
   async function uploadQuestions(questions, batchMeta) {
     if (!Array.isArray(questions) || questions.length === 0) {
-      return { uploaded: 0, skipped: 0, duplicatesSkipped: 0, duplicatesDeleted: 0, autoClassified: 0, autoFixed: 0, total: 0, batchId: '' };
+      return { uploaded: 0, skipped: 0, duplicatesSkipped: 0, duplicatesDeleted: 0, invalidDeleted: 0, autoClassified: 0, autoFixed: 0, total: 0, batchId: '' };
     }
     await init();
     if (!sdk) throw new Error('Không thể kết nối Ngân hàng câu hỏi dùng chung (Firebase Firestore).');
@@ -1945,6 +2030,7 @@ window.ExamApp = window.ExamApp || {};
       let totalSkipped = blockedCount;
       let totalDupSkipped = 0;
       let totalDupDeleted = 0;
+      let totalInvalidDeleted = 0;
       let totalAutoCls = 0;
       let totalAutoFixed = 0;
       let lastBatchId = '';
@@ -1955,6 +2041,7 @@ window.ExamApp = window.ExamApp || {};
         totalSkipped += (subRes && subRes.skipped) || 0;
         totalDupSkipped += (subRes && subRes.duplicatesSkipped) || 0;
         totalDupDeleted += (subRes && subRes.duplicatesDeleted) || 0;
+        totalInvalidDeleted += (subRes && subRes.invalidDeleted) || 0;
         totalAutoCls += (subRes && subRes.autoClassified) || 0;
         totalAutoFixed += (subRes && subRes.autoFixed) || 0;
         if (subRes && subRes.batchId) lastBatchId = subRes.batchId;
@@ -1964,6 +2051,7 @@ window.ExamApp = window.ExamApp || {};
         skipped: totalSkipped,
         duplicatesSkipped: totalDupSkipped,
         duplicatesDeleted: totalDupDeleted,
+        invalidDeleted: totalInvalidDeleted,
         autoClassified: totalAutoCls,
         autoFixed: totalAutoFixed,
         total: questions.length,
@@ -1978,6 +2066,7 @@ window.ExamApp = window.ExamApp || {};
     let skipped = blockedCount;
     let duplicatesSkipped = 0;
     let duplicatesDeleted = 0;
+    let invalidDeleted = 0;
     let autoClassifiedCount = 0;
     let autoFixedCount = 0;
     let localMutated = false;
@@ -1993,6 +2082,20 @@ window.ExamApp = window.ExamApp || {};
           skipEmit: true
         });
         duplicatesDeleted++;
+        localMutated = true;
+      }
+    };
+
+    const autoDeleteInvalidLocal = (origQ) => {
+      if (!origQ || origQ._source === 'cloud' || !origQ.id) return;
+      if (!ExamApp.Store || typeof ExamApp.Store.deleteQuestion !== 'function') return;
+      const exists = ExamApp.Store.getQuestionById ? ExamApp.Store.getQuestionById(origQ.id) : null;
+      if (exists && exists._source !== 'cloud') {
+        ExamApp.Store.deleteQuestion(origQ.id, {
+          skipSave: true,
+          skipEmit: true
+        });
+        invalidDeleted++;
         localMutated = true;
       }
     };
@@ -2021,7 +2124,7 @@ window.ExamApp = window.ExamApp || {};
         }
       }
 
-      // 3. Kiểm tra trùng sâu (khớp chính xác 100% hoặc độ tương đồng >= 80%) — CÂU TRÙNG XÓA LUÔN BẢN CỤC BỘ
+      // 3. Kiểm tra trùng sâu (khớp chính xác 100% hoặc độ tương đồng >= 80%) — CÂU TRÙNG XÓA LUÔN BẢN CỤC BỘ (CHỪA LẠI BẢN GỐC)
       if (!q._allowDuplicate) {
         const dupHit = findSharedBankDuplicate(prepared, acceptedPrepared, 0.80);
         if (dupHit) {
@@ -2044,7 +2147,7 @@ window.ExamApp = window.ExamApp || {};
       acceptedEntries.push({ original: q, prepared });
     }
 
-    // 4. AI rà soát tính chính xác khoa học, đáp án & công thức toán (tự động điều chỉnh câu sai nếu đã cấu hình AI)
+    // 4. AI phân loại câu chưa rõ bài + kiểm tra tính đúng/sai khoa học, đáp án & công thức toán (tự sửa nếu sửa được)
     if (acceptedEntries.length > 0 && meta.skipAiReview !== true) {
       const aiFixed = await autoReviewAndFixBatchWithAI(acceptedEntries);
       if (aiFixed > 0) {
@@ -2053,15 +2156,23 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
+    // 5. Kiểm duyệt chặt cuối cùng: câu nào KHÔNG THỎA MÃN tính đúng/sai, thiếu đáp án hoặc lỗi cấu trúc -> XÓA LUÔN
     const toWrite = [];
     const finalSigs = new Set();
     for (const entry of acceptedEntries) {
+      const verdict = validateQuestionStrictForSharedBank(entry.prepared, entry._aiInvalidReason);
+      if (!verdict.ok) {
+        skipped++;
+        autoDeleteInvalidLocal(entry.original);
+        continue;
+      }
       const built = await buildCreateQuestionPayload(entry.prepared, currentUser, {
         batchId,
         sourceFile
       });
       if (!built) {
         skipped++;
+        autoDeleteInvalidLocal(entry.original);
         continue;
       }
       if (!entry.original._allowDuplicate && (cloudSigSet.has(built.sig) || finalSigs.has(built.sig))) {
@@ -2077,8 +2188,8 @@ window.ExamApp = window.ExamApp || {};
 
     if (localMutated && ExamApp.Store && typeof ExamApp.Store.save === 'function') {
       try { ExamApp.Store.save(); } catch (e) {}
-      if (duplicatesDeleted > 0 && typeof ExamApp.Store.emit === 'function') {
-        try { ExamApp.Store.emit('bank'); } catch (e) {}
+      if ((duplicatesDeleted > 0 || invalidDeleted > 0) && typeof ExamApp.Store.emitBankChange === 'function') {
+        try { ExamApp.Store.emitBankChange('delete'); } catch (e) {}
       }
     }
 
@@ -2270,6 +2381,7 @@ window.ExamApp = window.ExamApp || {};
         skipped: skipped + failedItems.length,
         duplicatesSkipped,
         duplicatesDeleted,
+        invalidDeleted,
         failedCount: failedItems.length,
         failedItems,
         autoClassified: autoClassifiedCount,
@@ -2284,6 +2396,7 @@ window.ExamApp = window.ExamApp || {};
       skipped,
       duplicatesSkipped,
       duplicatesDeleted,
+      invalidDeleted,
       failedCount: 0,
       failedItems: [],
       autoClassified: autoClassifiedCount,
@@ -3138,6 +3251,7 @@ window.ExamApp = window.ExamApp || {};
     isSafeImageDataUrl,
     autoClassifyQuestionForSharedBank,
     sanitizeAndNormalizeQuestionOffline,
+    validateQuestionStrictForSharedBank,
     autoReviewAndFixBatchWithAI,
     findSharedBankDuplicate,
     getUnsyncedLocalQuestions,
