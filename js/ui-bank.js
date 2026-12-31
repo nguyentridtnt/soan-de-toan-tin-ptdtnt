@@ -2738,11 +2738,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }
           };
 
+          let resolveStop = null;
+          const stopPromise = new Promise((res) => { resolveStop = res; });
+
           if (stopBtn) {
             stopBtn.addEventListener('click', () => {
               stopped = true;
               stopBtn.disabled = true;
-              stopBtn.textContent = '⏳ Đang dừng sau đợt hiện tại...';
+              stopBtn.textContent = '⏳ Đang dừng ngay...';
+              if (resolveStop) resolveStop('__STOPPED__');
             });
           }
           if (doneBtn) {
@@ -2760,19 +2764,32 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               let lastErr = null;
               for (let attempt = 1; attempt <= 3; attempt++) {
                 if (stopped) break;
+                let batchTimer = null;
                 try {
-                  classified = await ExamApp.GeminiAI.classifyQuestionLevels(slice, filters.subject, filters.grade);
+                  const timeoutPromise = new Promise((_, rej) => {
+                    batchTimer = setTimeout(() => rej(new Error('Quá thời gian chờ 40s cho đợt này.')), 40000);
+                  });
+                  const raceRes = await Promise.race([
+                    ExamApp.GeminiAI.classifyQuestionLevels(slice, filters.subject, filters.grade),
+                    timeoutPromise,
+                    stopPromise
+                  ]);
+                  if (batchTimer) clearTimeout(batchTimer);
+                  if (raceRes === '__STOPPED__' || stopped) break;
+                  classified = raceRes;
                   lastErr = null;
                   break;
                 } catch (err) {
+                  if (batchTimer) clearTimeout(batchTimer);
                   lastErr = err;
-                  if (attempt < 3) {
+                  if (attempt < 3 && !stopped) {
                     const waitMs = attempt * 2500;
-                    updateUi(`Đợt ${bIdx + 1}/${totalBatches} gặp giới hạn tạm thời — tự thử lại lần ${attempt + 1}/3 sau ${Math.round(waitMs / 1000)}s...`);
-                    await new Promise(r => setTimeout(r, waitMs));
+                    updateUi(`Đợt ${bIdx + 1}/${totalBatches} chậm phản hồi — tự thử lại lần ${attempt + 1}/3 sau ${Math.round(waitMs / 1000)}s...`);
+                    await Promise.race([new Promise(r => setTimeout(r, waitMs)), stopPromise]);
                   }
                 }
               }
+              if (stopped) break;
 
               if (classified && Array.isArray(classified) && classified.length > 0) {
                 const updated = applyAiClassificationResults(slice, classified);
@@ -4487,77 +4504,118 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
   function openAiReviewBankModal(initialTargetQs, onApplied, reviewCtx) {
     const esc = ExamApp.MathRenderer.escapeHtml;
-    const allTargets = (Array.isArray(initialTargetQs) && initialTargetQs.length > 0)
+    const fullBank = (ExamApp.Store.getState().questionBank || []).slice();
+    const initialTargets = (Array.isArray(initialTargetQs) && initialTargetQs.length > 0)
       ? initialTargetQs
-      : (ExamApp.Store.getState().questionBank || []);
+      : fullBank;
 
-    if (allTargets.length === 0) {
+    if (initialTargets.length === 0) {
       ExamApp.App.showToast('Không có câu hỏi nào trong phạm vi hiện tại để rà soát.', 'warn');
       return;
     }
 
     const ctx = reviewCtx || {};
+    const isSingleMode = initialTargets.length === 1;
+    const hasFilteredSubset = !isSingleMode && initialTargets.length < fullBank.length;
     const CHUNK_SIZE = 25;
-    const totalChunks = Math.max(1, Math.ceil(allTargets.length / CHUNK_SIZE));
-    let chunkIndex = Math.max(0, Math.min(totalChunks - 1, Number(ctx.initialChunkIndex) || 0));
+    const MAX_RENDER_CARDS = 40;
+
+    // Mặc định: rà soát TOÀN BỘ NGÂN HÀNG (hoặc toàn bộ danh sách chọn), trừ khi mở cho 1 câu đơn lẻ
+    let scopeMode = isSingleMode ? 'chunk' : 'full_bank'; // 'full_bank' | 'filtered' | 'chunk'
+    let chunkIndex = Math.max(0, Number(ctx.initialChunkIndex) || 0);
+    let startFromNo = 1;
+    let autoApplyEachBatch = !isSingleMode;
     let onlyShowNeedsFix = true;
     let isRunning = false;
     let stopRequested = false;
+    let stopResolver = null;
     let progressDone = 0;
     let progressTotal = 0;
     let progressText = '';
     let auditMode = '';
     let reviewResults = [];
+    let autoAppliedCount = 0;
+    let failedBatchesCount = 0;
+    let renderLimit = MAX_RENDER_CARDS;
     const checkedFixIds = new Set();
 
-    const getCurrentChunk = () => {
-      const startIdx = chunkIndex * CHUNK_SIZE;
-      const items = allTargets.slice(startIdx, startIdx + CHUNK_SIZE);
+    const getScopeBaseList = () => {
+      if (scopeMode === 'full_bank' && fullBank.length > 0) return fullBank;
+      return initialTargets;
+    };
+
+    const getActiveScope = () => {
+      const baseList = getScopeBaseList();
+      const totalChunks = Math.max(1, Math.ceil(baseList.length / CHUNK_SIZE));
+      if (chunkIndex >= totalChunks) chunkIndex = totalChunks - 1;
+      if (scopeMode === 'chunk') {
+        const startIdx = chunkIndex * CHUNK_SIZE;
+        const items = baseList.slice(startIdx, startIdx + CHUNK_SIZE);
+        return {
+          baseList,
+          items,
+          startIdx,
+          startNo: startIdx + 1,
+          endNo: startIdx + items.length,
+          chunkIdx: chunkIndex,
+          totalChunks
+        };
+      }
+      const safeStartNo = Math.max(1, Math.min(baseList.length, Number(startFromNo) || 1));
+      const startIdx = safeStartNo - 1;
+      const items = baseList.slice(startIdx);
       return {
+        baseList,
         items,
         startIdx,
-        startNo: startIdx + 1,
-        endNo: startIdx + items.length,
+        startNo: safeStartNo,
+        endNo: baseList.length,
         chunkIdx: chunkIndex,
         totalChunks
       };
     };
 
     const buildBodyHtml = () => {
-      const chunk = getCurrentChunk();
-      const scoped = chunk.items;
-      const byId = new Map(scoped.map((q, idx) => [q.id, { q, dispNo: chunk.startNo + idx }]));
+      const sc = getActiveScope();
+      const scoped = sc.items;
+      const byId = new Map(sc.baseList.map((q, idx) => [q.id, { q, dispNo: idx + 1 }]));
       const needsFixList = reviewResults.filter(r => r.status === 'needs_fix' && r.fixed);
       const majorCnt = reviewResults.filter(r => r.severity === 'major').length;
       const minorCnt = reviewResults.filter(r => r.severity === 'minor').length;
       const okCnt = reviewResults.filter(r => r.status === 'ok').length;
       const shownResults = onlyShowNeedsFix ? needsFixList : reviewResults;
+      const visibleResults = shownResults.slice(0, renderLimit);
       const pct = progressTotal > 0 ? Math.min(100, Math.round((progressDone / progressTotal) * 100)) : 0;
 
       const resultsHtml = reviewResults.length === 0
         ? `<div style="padding:18px;text-align:center;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
-            Hệ thống sẽ rà soát lần lượt đúng <strong>${scoped.length} câu đang hiển thị (Câu ${chunk.startNo}–${chunk.endNo})</strong> (mỗi lượt tối đa 25 câu, xử lí tuần tự từng lô 5 câu).<br>
-            Bấm <strong>⚡ Quét &amp; chuẩn hóa công thức nhanh</strong> hoặc <strong>🛡️ AI rà soát lần lượt 25 câu này</strong> để bắt đầu.
+            ${scopeMode === 'chunk'
+              ? `Hệ thống sẽ rà soát lần lượt <strong>${scoped.length} câu đang chọn (Câu ${sc.startNo}–${sc.endNo})</strong>.`
+              : `Hệ thống sẽ rà soát tuần tự từng lô cho <strong>toàn bộ ${scoped.length} câu</strong> (Câu ${sc.startNo}–${sc.endNo}), ${autoApplyEachBatch ? '<strong>tự động áp dụng, lưu &amp; đồng bộ ngay sau mỗi lô</strong>' : 'giữ lại bản đề xuất để thầy/cô duyệt trước khi áp dụng'}.`
+            }<br>
+            Bấm <strong>⚡ Quét &amp; chuẩn hóa Offline</strong> hoặc <strong>🛡️ AI rà soát &amp; chỉnh chuẩn SGK</strong> để bắt đầu.
           </div>`
         : `
           <div class="bank-review-summary">
             <div>
-              <strong>Kết quả (${auditMode === 'ai' ? 'AI chuẩn SGK' : 'Quét nhanh Offline'} · Câu ${chunk.startNo}–${chunk.endNo}):</strong>
+              <strong>Kết quả (${auditMode === 'ai' ? 'AI chuẩn SGK' : 'Quét nhanh Offline'} · ${reviewResults.length}/${scoped.length} câu):</strong>
               <span class="badge badge-biet" style="margin-left:6px;">Đạt chuẩn: ${okCnt}</span>
+              ${autoAppliedCount > 0 ? `<span class="badge badge-biet" style="margin-left:4px;background:#dcfce7;color:#166534;">✅ Đã tự sửa &amp; lưu: ${autoAppliedCount}</span>` : ''}
               <span class="badge badge-vd" style="margin-left:4px;">Lỗi nặng / Đáp án: ${majorCnt}</span>
               <span class="badge badge-hieu" style="margin-left:4px;">Chuẩn hóa công thức/hình: ${minorCnt}</span>
+              ${failedBatchesCount > 0 ? `<span class="badge badge-vd" style="margin-left:4px;">Bỏ qua ${failedBatchesCount} lô nghẽn mạng</span>` : ''}
             </div>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
               <input type="checkbox" id="chkReviewOnlyFix" ${onlyShowNeedsFix ? 'checked' : ''}>
-              Chỉ hiện câu cần điều chỉnh (${needsFixList.length})
+              Chỉ hiện câu cần duyệt (${needsFixList.length})
             </label>
           </div>
           ${shownResults.length === 0
             ? (isRunning
-                ? '<div style="padding:14px;text-align:center;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;">Các câu vừa quét đều đạt chuẩn — đang tiếp tục kiểm tra các câu kế tiếp...</div>'
-                : '<div style="padding:18px;text-align:center;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:600;">✓ Toàn bộ các câu đã kiểm tra trong lượt 25 câu này đều đạt chuẩn công thức, hình vẽ và đáp án!</div>')
+                ? '<div style="padding:14px;text-align:center;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:13px;">Đang rà soát tuần tự các lô tiếp theo... (các câu đã sửa được tự động lưu ngay sau mỗi lô).</div>'
+                : `<div style="padding:18px;text-align:center;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;font-weight:600;">✓ Đã rà soát xong ${reviewResults.length} câu${autoAppliedCount > 0 ? ` — đã tự động chỉnh chuẩn &amp; lưu ${autoAppliedCount} câu vào ngân hàng` : ' — toàn bộ đều đạt chuẩn SGK'}!</div>`)
             : `<div style="max-height:370px;overflow-y:auto;padding-right:4px;">
-                ${shownResults.map((res) => {
+                ${visibleResults.map((res) => {
                   const entry = byId.get(res.id);
                   if (!entry) return '';
                   const orig = entry.q;
@@ -4572,7 +4630,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${needsFix ? `<input type="checkbox" class="chk-rv-apply" data-id="${esc(orig.id)}" ${checkedFixIds.has(orig.id) ? 'checked' : ''}>` : '✅'}
                         <strong>Câu ${dispNo} (${esc(ExamApp.Presets.getSubjectShortName(orig.subject))} ${orig.grade} · ${esc(unitInfo.short)})</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
-                          ${res.severity === 'major' ? 'Cần sửa đáp án / chưa khớp nguồn' : (needsFix ? 'Chuẩn hóa SGK' : (res.knowledgeScope === 'advanced_verified' ? 'Đạt chuẩn · Nâng cao' : 'Đạt chuẩn SGK'))}
+                          ${res.autoApplied ? 'Đã tự chỉnh chuẩn & lưu' : (res.severity === 'major' ? 'Cần sửa đáp án / chưa khớp nguồn' : (needsFix ? 'Chuẩn hóa SGK' : (res.knowledgeScope === 'advanced_verified' ? 'Đạt chuẩn · Nâng cao' : 'Đạt chuẩn SGK')))}
                         </span>
                         ${res.knowledgeScope === 'advanced_verified' ? '<span class="badge badge-info">🎓 Nâng cao ngoài SGK (Đã kiểm chứng)</span>' : ''}
                         ${(res.sgkAligned === false || res.knowledgeScope === 'unverified') ? '<span class="badge badge-vd">⚠️ Chưa khớp SGK / Nguồn chính thống</span>' : ''}
@@ -4596,43 +4654,66 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     ` : ''}
                   </div>`;
                 }).join('')}
+                ${shownResults.length > visibleResults.length ? `
+                  <div style="text-align:center;margin-top:8px;">
+                    <button type="button" class="btn btn-xs btn-outline" id="btnRvShowMore">Hiển thị thêm (${shownResults.length - visibleResults.length} câu còn lại)</button>
+                  </div>
+                ` : ''}
               </div>`
           }
         `;
 
       return `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">
-          <div style="font-size:13px;">
-            <strong>Lượt rà soát lần lượt (25 câu/lượt):</strong>
-            <span style="color:#0f294a;font-weight:700;">Câu ${chunk.startNo}–${chunk.endNo}</span> / ${allTargets.length} câu
-            <span style="color:#64748b;">(${scoped.length} câu hiển thị · Lượt ${chunk.chunkIdx + 1}/${chunk.totalChunks})</span>
-            <div style="font-size:12px;color:#1e3a8a;margin-top:3px;">📚 <strong>Đối chiếu 2 tầng:</strong> Bộ SGK thống nhất <strong>KNTT (GDPT 2018)</strong>; với kiến thức nâng cao ngoài SGK tự động tra cứu &amp; kiểm chứng từ <strong>các nguồn chính thống trên Internet</strong>.</div>
-          </div>
-          <div class="btn-group">
-            <button type="button" class="btn btn-xs btn-outline" id="btnRvPrevChunk" ${(isRunning || chunk.chunkIdx <= 0) ? 'disabled' : ''}>◀ 25 câu trước</button>
-            <button type="button" class="btn btn-xs btn-outline" id="btnRvNextChunk" ${(isRunning || chunk.chunkIdx >= chunk.totalChunks - 1) ? 'disabled' : ''}>25 câu tiếp ▶</button>
+        <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;">
+          ${!isSingleMode ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;">
+                <label style="font-weight:700;color:#0f294a;">Phạm vi rà soát:</label>
+                <select class="form-control" id="selRvScopeMode" style="width:auto;min-width:230px;padding:4px 8px;font-size:12.5px;" ${isRunning ? 'disabled' : ''}>
+                  <option value="full_bank" ${scopeMode === 'full_bank' ? 'selected' : ''}>Toàn bộ Ngân hàng (${fullBank.length} câu — tự chạy đến hết)</option>
+                  ${hasFilteredSubset ? `<option value="filtered" ${scopeMode === 'filtered' ? 'selected' : ''}>Theo bộ lọc / đang chọn (${initialTargets.length} câu)</option>` : ''}
+                  <option value="chunk" ${scopeMode === 'chunk' ? 'selected' : ''}>Chỉ 25 câu hiển thị (Câu ${sc.startNo}–${Math.min(sc.baseList.length, sc.chunkIdx * CHUNK_SIZE + CHUNK_SIZE)})</option>
+                </select>
+                ${scopeMode !== 'chunk' ? `
+                  <label style="font-size:12px;color:#475569;display:inline-flex;align-items:center;gap:4px;">
+                    Từ câu:
+                    <input type="number" id="inpRvStartFrom" class="form-control" min="1" max="${sc.baseList.length}" value="${sc.startNo}" style="width:74px;padding:3px 6px;font-size:12.5px;" ${isRunning ? 'disabled' : ''}>
+                  </label>
+                ` : `
+                  <div class="btn-group">
+                    <button type="button" class="btn btn-xs btn-outline" id="btnRvPrevChunk" ${(isRunning || sc.chunkIdx <= 0) ? 'disabled' : ''}>◀ 25 câu trước</button>
+                    <button type="button" class="btn btn-xs btn-outline" id="btnRvNextChunk" ${(isRunning || sc.chunkIdx >= sc.totalChunks - 1) ? 'disabled' : ''}>25 câu tiếp ▶</button>
+                  </div>
+                `}
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:600;color:#166534;">
+                <input type="checkbox" id="chkRvAutoApply" ${autoApplyEachBatch ? 'checked' : ''} ${isRunning ? 'disabled' : ''}>
+                Tự áp dụng &amp; lưu ngay sau mỗi lô
+              </label>
+            </div>
+          ` : ''}
+          <div style="font-size:12px;color:#1e3a8a;">
+            📚 <strong>Đối chiếu 2 tầng:</strong> Bộ SGK thống nhất <strong>KNTT (GDPT 2018)</strong>; với kiến thức nâng cao ngoài SGK tự động tra cứu &amp; kiểm chứng từ <strong>các nguồn chính thống trên Internet</strong>.
           </div>
         </div>
 
         ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('bankReviewAiBar') : ''}
 
-        <div class="btn-group" style="margin-bottom:10px;">
-          <button type="button" class="btn btn-soft btn-sm" id="btnRvRunOffline" ${isRunning ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật &amp; SGK nhanh (${scoped.length} câu – Offline)</button>
+        <div class="btn-group" style="margin-bottom:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-soft btn-sm" id="btnRvRunOffline" ${isRunning ? 'disabled' : ''}>⚡ Quét lỗi kỹ thuật &amp; chuẩn hóa SGK (${scoped.length} câu – Offline)</button>
           <button type="button" class="btn btn-success btn-sm" id="btnRvRunAi" ${isRunning ? 'disabled' : ''}>🛡️ AI tự giải &amp; đối chiếu SGK KNTT (${scoped.length} câu)</button>
           ${isRunning ? '<button type="button" class="btn btn-danger btn-sm" id="btnRvStop">⏹️ Dừng rà soát</button>' : ''}
         </div>
 
-        ${progressText ? `
-          <div style="margin-bottom:8px;padding:8px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <span>${esc(progressText)}</span>
-              <strong>${pct}%</strong>
-            </div>
-            <div style="height:6px;background:#fde68a;border-radius:4px;overflow:hidden;">
-              <div style="height:100%;width:${pct}%;background:#d97706;transition:width 0.25s ease;"></div>
-            </div>
+        <div id="rvProgressBox" style="margin-bottom:8px;padding:8px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;${progressText ? '' : 'display:none;'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:8px;">
+            <span id="rvProgressText">${esc(progressText)}</span>
+            <strong id="rvProgressPct">${pct}%</strong>
           </div>
-        ` : ''}
+          <div style="height:6px;background:#fde68a;border-radius:4px;overflow:hidden;">
+            <div id="rvProgressBar" style="height:100%;width:${pct}%;background:#d97706;transition:width 0.25s ease;"></div>
+          </div>
+        </div>
         ${resultsHtml}
       `;
     };
@@ -4643,12 +4724,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <button type="button" class="btn btn-success btn-sm" id="btnRvApplyAndNext" style="display:none;" disabled>✅ Áp dụng &amp; Sang 25 câu tiếp ▶</button>
     `;
 
+    const updateProgressDomOnly = (modal) => {
+      const box = modal.querySelector('#rvProgressBox');
+      if (!box) return;
+      if (!progressText) {
+        box.style.display = 'none';
+        return;
+      }
+      const pct = progressTotal > 0 ? Math.min(100, Math.round((progressDone / progressTotal) * 100)) : 0;
+      box.style.display = '';
+      const txtEl = box.querySelector('#rvProgressText');
+      const pctEl = box.querySelector('#rvProgressPct');
+      const barEl = box.querySelector('#rvProgressBar');
+      if (txtEl) txtEl.textContent = progressText;
+      if (pctEl) pctEl.textContent = pct + '%';
+      if (barEl) barEl.style.width = pct + '%';
+    };
+
     const bindEvents = (modal) => {
       if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
         ExamApp.GeminiAI.bindInlineKeyBar(modal, 'bankReviewAiBar');
       }
 
-      const chunk = getCurrentChunk();
+      const sc = getActiveScope();
       const applyBtn = modal.querySelector('#btnRvApplySelected');
       const applyNextBtn = modal.querySelector('#btnRvApplyAndNext');
       const syncApplyBtn = () => {
@@ -4659,21 +4757,58 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           applyBtn.textContent = cnt > 0 ? `✅ Áp dụng ${cnt} chỉnh sửa đã chọn` : '✅ Áp dụng các chỉnh sửa đã chọn';
         }
         if (applyNextBtn) {
-          const hasNext = chunk.chunkIdx < chunk.totalChunks - 1;
+          const hasNext = scopeMode === 'chunk' && sc.chunkIdx < sc.totalChunks - 1;
           applyNextBtn.style.display = hasNext ? '' : 'none';
           applyNextBtn.disabled = cnt === 0 || isRunning;
         }
       };
       syncApplyBtn();
 
-      const switchChunk = (nextIdx) => {
-        if (isRunning) return;
-        chunkIndex = Math.max(0, Math.min(totalChunks - 1, nextIdx));
+      const resetResults = () => {
         reviewResults = [];
         checkedFixIds.clear();
+        autoAppliedCount = 0;
+        failedBatchesCount = 0;
+        renderLimit = MAX_RENDER_CARDS;
         progressText = '';
         progressDone = 0;
         progressTotal = 0;
+      };
+
+      const selScope = modal.querySelector('#selRvScopeMode');
+      if (selScope) {
+        selScope.addEventListener('change', (e) => {
+          if (isRunning) return;
+          scopeMode = e.target.value;
+          autoApplyEachBatch = (scopeMode !== 'chunk');
+          startFromNo = 1;
+          resetResults();
+          refresh(modal);
+        });
+      }
+
+      const inpStart = modal.querySelector('#inpRvStartFrom');
+      if (inpStart) {
+        inpStart.addEventListener('change', (e) => {
+          if (isRunning) return;
+          startFromNo = Math.max(1, Math.min(sc.baseList.length, parseInt(e.target.value, 10) || 1));
+          resetResults();
+          refresh(modal);
+        });
+      }
+
+      const chkAuto = modal.querySelector('#chkRvAutoApply');
+      if (chkAuto) {
+        chkAuto.addEventListener('change', (e) => {
+          autoApplyEachBatch = e.target.checked;
+          refresh(modal);
+        });
+      }
+
+      const switchChunk = (nextIdx) => {
+        if (isRunning) return;
+        chunkIndex = Math.max(0, Math.min(sc.totalChunks - 1, nextIdx));
+        resetResults();
         if (typeof ctx.syncPageCb === 'function') {
           ctx.syncPageCb(chunkIndex);
         }
@@ -4689,6 +4824,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (chkOnly) {
         chkOnly.addEventListener('change', (e) => {
           onlyShowNeedsFix = e.target.checked;
+          renderLimit = MAX_RENDER_CARDS;
+          refresh(modal);
+        });
+      }
+
+      const btnMore = modal.querySelector('#btnRvShowMore');
+      if (btnMore) {
+        btnMore.addEventListener('click', () => {
+          renderLimit += MAX_RENDER_CARDS;
           refresh(modal);
         });
       }
@@ -4723,14 +4867,36 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       modal.querySelector('#btnRvRunOffline').addEventListener('click', () => {
-        const scoped = getCurrentChunk().items;
+        const curSc = getActiveScope();
+        const scoped = curSc.items;
         auditMode = 'offline';
+        resetResults();
         reviewResults = ExamApp.GeminiAI.quickAuditBankQuestionsOffline(scoped);
-        checkedFixIds.clear();
-        reviewResults.forEach(r => { if (r.status === 'needs_fix' && r.fixed) checkedFixIds.add(r.id); });
-        progressText = '';
-        progressDone = 0;
-        progressTotal = 0;
+        if (autoApplyEachBatch) {
+          const modifiedList = [];
+          reviewResults.forEach(r => {
+            if (r.status === 'needs_fix' && r.fixed) {
+              const orig = ExamApp.Store.getQuestionById(r.id);
+              if (orig && applyAuditFixToQuestion(orig, r.fixed)) {
+                modifiedList.push(orig);
+                r.status = 'ok';
+                r.severity = 'none';
+                r.fixed = null;
+                r.autoApplied = true;
+              }
+            }
+          });
+          autoAppliedCount = modifiedList.length;
+          if (modifiedList.length > 0) {
+            persistAndAutoSyncQuestions(modifiedList, [], 'Quét chuẩn hóa SGK Offline');
+            ExamApp.App.showToast(`⚡ Đã quét toàn bộ ${scoped.length} câu và tự động chuẩn hóa & lưu ${modifiedList.length} câu!`, 'success');
+            if (typeof onApplied === 'function') onApplied();
+          } else {
+            ExamApp.App.showToast(`⚡ Đã quét ${scoped.length} câu — toàn bộ công thức & kỹ thuật đều đạt chuẩn!`, 'success');
+          }
+        } else {
+          reviewResults.forEach(r => { if (r.status === 'needs_fix' && r.fixed) checkedFixIds.add(r.id); });
+        }
         refresh(modal);
       });
 
@@ -4738,6 +4904,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (stopBtn) {
         stopBtn.addEventListener('click', () => {
           stopRequested = true;
+          if (typeof stopResolver === 'function') {
+            stopResolver();
+            stopResolver = null;
+          }
           stopBtn.disabled = true;
           stopBtn.textContent = 'Đang dừng...';
         });
@@ -4745,50 +4915,129 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       modal.querySelector('#btnRvRunAi').addEventListener('click', () => {
         ExamApp.App.ensureAiKeyOrPrompt(async () => {
-          const curChunk = getCurrentChunk();
-          const scoped = curChunk.items;
+          const curSc = getActiveScope();
+          const scoped = curSc.items;
+          const BATCH_SIZE = scopeMode === 'chunk' ? 5 : 8;
+          const BATCH_TIMEOUT_MS = 45000;
+          const totalBatches = Math.max(1, Math.ceil(scoped.length / BATCH_SIZE));
+
           isRunning = true;
           stopRequested = false;
           auditMode = 'ai';
-          reviewResults = [];
-          checkedFixIds.clear();
-          progressDone = 0;
+          resetResults();
           progressTotal = scoped.length;
-          progressText = `Đang rà soát lần lượt Câu ${curChunk.startNo}–${curChunk.endNo} (0/${scoped.length} câu)...`;
+          progressText = `Đang khởi chạy AI rà soát tuần tự ${scoped.length} câu (${totalBatches} lô)...`;
           refresh(modal);
+
+          const stopPromise = new Promise(resolve => { stopResolver = resolve; });
+
           try {
-            const res = await ExamApp.GeminiAI.auditAndFixBankQuestions(
-              scoped,
-              (pg) => {
-                progressDone = pg.done;
-                progressTotal = pg.total;
-                progressText = stopRequested
-                  ? `Đã tạm dừng rà soát tại ${pg.done}/${pg.total} câu (giữ nguyên kết quả đã kiểm tra).`
-                  : `AI đang rà soát lần lượt lô ${pg.batchIdx}/${pg.totalBatches} (${pg.done}/${pg.total} câu)...`;
-                refresh(modal);
-              },
-              {
-                batchSize: 5,
-                shouldStop: () => stopRequested,
-                onBatchResult: (batchOut) => {
-                  (batchOut || []).forEach(r => {
-                    reviewResults.push(r);
-                    if (r && r.status === 'needs_fix' && r.fixed) checkedFixIds.add(r.id);
+            for (let b = 0; b < totalBatches; b++) {
+              if (stopRequested) break;
+              const startIdx = b * BATCH_SIZE;
+              const slice = scoped.slice(startIdx, startIdx + BATCH_SIZE);
+              const rangeStart = curSc.startNo + startIdx;
+              const rangeEnd = curSc.startNo + startIdx + slice.length - 1;
+              progressDone = startIdx;
+              progressText = `AI đang rà soát lô ${b + 1}/${totalBatches} (Câu ${rangeStart}–${rangeEnd} / ${curSc.endNo}) · Đã tự sửa & lưu: ${autoAppliedCount} câu...`;
+              updateProgressDomOnly(modal);
+
+              let batchOut = null;
+              let lastErr = null;
+              for (let attempt = 0; attempt < 3; attempt++) {
+                if (stopRequested) break;
+                try {
+                  let timeoutId = null;
+                  const timeoutPromise = new Promise((_, reject) => {
+                    timeoutId = setTimeout(() => reject(new Error('BATCH_TIMEOUT')), BATCH_TIMEOUT_MS);
                   });
+                  const aiPromise = ExamApp.GeminiAI.auditAndFixBankQuestions(slice, null, {
+                    batchSize: slice.length,
+                    shouldStop: () => stopRequested
+                  });
+                  const res = await Promise.race([
+                    aiPromise.finally(() => { if (timeoutId) clearTimeout(timeoutId); }),
+                    timeoutPromise,
+                    stopPromise.then(() => '__STOPPED__')
+                  ]);
+                  if (timeoutId) clearTimeout(timeoutId);
+                  if (res === '__STOPPED__' || stopRequested) {
+                    stopRequested = true;
+                    break;
+                  }
+                  batchOut = Array.isArray(res) ? res : [];
+                  lastErr = null;
+                  break;
+                } catch (err) {
+                  lastErr = err;
+                  const msg = String((err && err.message) || '');
+                  const isFatal = /API key|chưa nhập|401|403|invalid.*key/i.test(msg);
+                  if (isFatal) throw err;
+                  if (attempt < 2 && !stopRequested) {
+                    const waitMs = (attempt + 1) * 1800;
+                    progressText = `Lô ${b + 1}/${totalBatches} ${msg === 'BATCH_TIMEOUT' ? 'phản hồi chậm (>45s)' : 'gặp lỗi tạm thời'} — tự thử lại (${attempt + 2}/3)...`;
+                    updateProgressDomOnly(modal);
+                    await Promise.race([new Promise(r => setTimeout(r, waitMs)), stopPromise]);
+                  }
                 }
               }
-            );
-            if (reviewResults.length === 0 && Array.isArray(res) && res.length > 0) {
-              reviewResults = res;
-              res.forEach(r => { if (r && r.status === 'needs_fix' && r.fixed) checkedFixIds.add(r.id); });
+
+              if (stopRequested) break;
+
+              if (batchOut && batchOut.length > 0) {
+                const batchModified = [];
+                batchOut.forEach(r => {
+                  if (!r) return;
+                  if (autoApplyEachBatch && r.status === 'needs_fix' && r.fixed) {
+                    const orig = ExamApp.Store.getQuestionById(r.id);
+                    if (orig && applyAuditFixToQuestion(orig, r.fixed)) {
+                      batchModified.push(orig);
+                      r.status = 'ok';
+                      r.severity = 'none';
+                      r.fixed = null;
+                      r.autoApplied = true;
+                    }
+                  } else if (r.status === 'needs_fix' && r.fixed) {
+                    checkedFixIds.add(r.id);
+                  }
+                  reviewResults.push(r);
+                });
+                if (batchModified.length > 0) {
+                  autoAppliedCount += batchModified.length;
+                  persistAndAutoSyncQuestions(batchModified, [], '');
+                }
+              } else if (lastErr) {
+                failedBatchesCount++;
+              }
+
+              progressDone = Math.min(scoped.length, startIdx + slice.length);
+              progressText = `Đã xong lô ${b + 1}/${totalBatches} (${progressDone}/${scoped.length} câu) · Đã tự sửa & lưu: ${autoAppliedCount} câu${failedBatchesCount > 0 ? ` · Bỏ qua ${failedBatchesCount} lô lỗi` : ''}`;
+              updateProgressDomOnly(modal);
+
+              if (!stopRequested && b < totalBatches - 1) {
+                await Promise.race([new Promise(r => setTimeout(r, 250)), stopPromise]);
+              }
             }
-            progressText = stopRequested ? `Đã dừng sau khi rà soát ${reviewResults.length}/${scoped.length} câu.` : '';
+
+            if (stopRequested) {
+              const nextNo = Math.min(curSc.baseList.length, curSc.startNo + progressDone);
+              startFromNo = nextNo;
+              progressText = `Đã dừng tại ${progressDone}/${scoped.length} câu (đã tự lưu ${autoAppliedCount} câu). Lần sau có thể tiếp tục từ Câu ${nextNo}.`;
+            } else {
+              progressDone = scoped.length;
+              progressText = `✓ Hoàn tất rà soát ${scoped.length} câu! Đã tự chỉnh chuẩn & lưu ${autoAppliedCount} câu${failedBatchesCount > 0 ? ` (${failedBatchesCount} lô bỏ qua do nghẽn mạng)` : ''}.`;
+              ExamApp.App.showToast(`🛡️ Hoàn tất AI rà soát ${scoped.length} câu (đã tự chỉnh chuẩn & lưu ${autoAppliedCount} câu)!`, 'success');
+            }
+            if (autoAppliedCount > 0 && typeof onApplied === 'function') {
+              onApplied();
+            }
           } catch (err) {
             progressText = '';
-            ExamApp.App.showToast(err.message, 'error');
+            ExamApp.App.showToast(err.message || 'Lỗi khi chạy AI rà soát SGK.', 'error');
           } finally {
             isRunning = false;
             stopRequested = false;
+            stopResolver = null;
             refresh(modal);
           }
         });
@@ -4826,7 +5075,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ExamApp.App.showToast(`Đã áp dụng ${applied} chỉnh sửa và chuyển sang 25 câu tiếp theo!`, 'success');
             if (typeof onApplied === 'function') onApplied();
           }
-          if (chunkIndex < totalChunks - 1) {
+          if (chunkIndex < sc.totalChunks - 1) {
             switchChunk(chunkIndex + 1);
           }
         });
@@ -4839,7 +5088,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     };
 
     ExamApp.App.openModal(
-      '🛡️ AI Rà soát & Chỉnh chuẩn SGK (lần lượt 25 câu hiển thị)',
+      isSingleMode ? '🛡️ AI Rà soát & Chỉnh chuẩn SGK' : '🛡️ AI Rà soát & Chỉnh chuẩn SGK — Toàn bộ ngân hàng',
       buildBodyHtml(),
       footerHtml,
       bindEvents
@@ -5319,8 +5568,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const footerHtml = `
       <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
       <button type="button" class="btn btn-warning btn-sm" id="btnDupAiReplaceSelected" disabled>🤖 AI tạo câu mới thay các câu đã chọn</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnDupDeleteExact100" style="background:#b91c1c;border-color:#991b1b;" disabled>🧹 Xóa câu trùng 100%</button>
       <button type="button" class="btn btn-danger btn-sm" id="btnDupDeleteSelected" disabled>🗑️ Xóa các câu trùng đã chọn</button>
     `;
+
+    const getExactDuplicateIds = () => {
+      if (!scanResult || !Array.isArray(scanResult.clusters)) return [];
+      const ids = [];
+      scanResult.clusters.forEach(cl => {
+        if (!cl.isExact) return;
+        const keepId = keepChoiceByCluster.get(cl.id) || cl.recommendedKeepId;
+        cl.items.forEach(it => {
+          if (it.question.id !== keepId && canDeleteQ(it.question)) {
+            ids.push(it.question.id);
+          }
+        });
+      });
+      return ids;
+    };
 
     const bindEvents = (modal) => {
       if (ExamApp.GeminiAI && ExamApp.GeminiAI.bindInlineKeyBar) {
@@ -5328,9 +5593,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
 
       const delBtn = modal.querySelector('#btnDupDeleteSelected');
+      const delExactBtn = modal.querySelector('#btnDupDeleteExact100');
       const aiBtn = modal.querySelector('#btnDupAiReplaceSelected');
       const syncFooter = () => {
         const cnt = checkedActionIds.size;
+        const exactIds = getExactDuplicateIds();
+        if (delExactBtn) {
+          delExactBtn.style.display = exactIds.length > 0 ? '' : 'none';
+          delExactBtn.disabled = exactIds.length === 0 || isAiBusy;
+          delExactBtn.textContent = `🧹 Xóa ${exactIds.length} câu trùng 100%`;
+        }
         if (delBtn) {
           delBtn.disabled = cnt === 0 || isAiBusy;
           delBtn.textContent = cnt > 0 ? `🗑️ Xóa ${cnt} câu trùng đã chọn` : '🗑️ Xóa các câu trùng đã chọn';
@@ -5504,34 +5776,56 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       }
 
-      if (delBtn) {
-        delBtn.addEventListener('click', async () => {
-          const toDel = Array.from(checkedActionIds);
-          if (toDel.length === 0) return;
-          const ok = await ExamApp.App.confirmDialog(
-            `Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`,
-            { title: 'Xóa câu hỏi trùng', okText: `Xóa ${toDel.length} câu`, danger: true }
-          );
-          if (!ok) return;
-          const deletedObjs = [];
-          toDel.forEach(qid => {
-            const targetQ = ExamApp.Store.getQuestionById(qid);
-            if (!targetQ || !canDeleteQ(targetQ)) return;
-            const keepId = getKeepIdForQuestion(qid);
-            const removed = ExamApp.Store.deleteQuestion(qid, {
-              replaceWithId: (keepId && keepId !== qid) ? keepId : '',
-              skipSave: true,
-              skipEmit: true
-            });
-            if (removed) deletedObjs.push(removed);
-            selectedIds.delete(qid);
+      const executeDeleteIds = async (toDel, title, promptMsg, toastLabel) => {
+        if (!toDel || toDel.length === 0) return;
+        const ok = await ExamApp.App.confirmDialog(promptMsg, {
+          title,
+          okText: `Xóa ${toDel.length} câu`,
+          danger: true
+        });
+        if (!ok) return;
+        const deletedObjs = [];
+        toDel.forEach(qid => {
+          const targetQ = ExamApp.Store.getQuestionById(qid);
+          if (!targetQ || !canDeleteQ(targetQ)) return;
+          const keepId = getKeepIdForQuestion(qid);
+          const removed = ExamApp.Store.deleteQuestion(qid, {
+            replaceWithId: (keepId && keepId !== qid) ? keepId : '',
+            skipSave: true,
+            skipEmit: true
           });
-          persistAndAutoSyncQuestions([], deletedObjs, 'xóa câu trùng');
-          statusBanner = `✓ Đã xóa gọn ${deletedObjs.length} câu hỏi trùng nội dung (tự động lưu & đồng bộ cho các lần sử dụng tiếp theo).`;
-          ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} câu hỏi trùng nội dung khỏi Ngân hàng!`, 'success');
-          if (typeof onChanged === 'function') onChanged();
-          runScan();
-          refresh(modal);
+          if (removed) deletedObjs.push(removed);
+          selectedIds.delete(qid);
+        });
+        persistAndAutoSyncQuestions([], deletedObjs, toastLabel);
+        statusBanner = `✓ Đã xóa gọn ${deletedObjs.length} câu hỏi ${toastLabel} (tự động lưu & đồng bộ cho các lần sử dụng tiếp theo).`;
+        ExamApp.App.showToast(`Đã xóa ${deletedObjs.length} câu hỏi ${toastLabel} khỏi Ngân hàng!`, 'success');
+        if (typeof onChanged === 'function') onChanged();
+        runScan();
+        refresh(modal);
+      };
+
+      if (delExactBtn) {
+        delExactBtn.addEventListener('click', () => {
+          const exactIds = getExactDuplicateIds();
+          executeDeleteIds(
+            exactIds,
+            'Xóa tất cả câu trùng 100%',
+            `Xóa nhanh ${exactIds.length} câu hỏi trùng nội dung 100% (chỉ giữ lại 1 bản chuẩn nhất cho mỗi cụm, giữ nguyên các cụm gần giống để thầy/cô xem sau)?`,
+            'trùng 100%'
+          );
+        });
+      }
+
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          const toDel = Array.from(checkedActionIds);
+          executeDeleteIds(
+            toDel,
+            'Xóa câu hỏi trùng',
+            `Xóa ${toDel.length} câu hỏi trùng đang chọn khỏi Ngân hàng (các đề đang dùng câu bị xóa sẽ tự động chuyển sang câu được giữ lại)?`,
+            'trùng nội dung'
+          );
         });
       }
     };

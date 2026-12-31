@@ -602,6 +602,26 @@ window.ExamApp = window.ExamApp || {};
       ? Math.max(0, Math.min(1, o.temperature))
       : 0.3;
 
+    const rawPartsCheck = Array.isArray(promptOrParts) ? promptOrParts : [];
+    const hasInlineMedia = rawPartsCheck.some(p => p && p.inlineData);
+    const reqTimeoutMs = Number(o.timeoutMs) || (hasInlineMedia ? 75000 : 45000);
+
+    const fetchWithTimeout = async (url, init) => {
+      if (typeof AbortController !== 'function') return fetch(url, init);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, reqTimeoutMs);
+      try {
+        return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+      } catch (err) {
+        if (err && (err.name === 'AbortError' || /abort/i.test(String(err.message || '')))) {
+          throw new Error(`Hết thời gian chờ phản hồi AI (${Math.round(reqTimeoutMs / 1000)}s) — mạng yếu hoặc máy chủ đang bận.`);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
     const sendClaude = async (mdl, claudeKey) => {
       const rawParts = Array.isArray(promptOrParts) ? promptOrParts : [{ text: String(promptOrParts || '') }];
       const hasInlinePdf = rawParts.some(p => p.inlineData);
@@ -609,7 +629,7 @@ window.ExamApp = window.ExamApp || {};
       if (hasInlinePdf && textPrompt.length < 300) {
         throw new Error('Mô hình Claude trong trình duyệt cần tệp Word/PDF có lớp văn bản trích xuất được. Với PDF scan dạng ảnh, hệ thống khuyến nghị dùng API Key Google Gemini.');
       }
-      return fetch('https://api.anthropic.com/v1/messages', {
+      return fetchWithTimeout('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -643,7 +663,7 @@ window.ExamApp = window.ExamApp || {};
       if (pv === 'openrouter') {
         headers['X-Title'] = 'PTDTNT Tay Ninh - Toan Tin';
       }
-      return fetch(endpoint, {
+      return fetchWithTimeout(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify(body)
@@ -660,7 +680,7 @@ window.ExamApp = window.ExamApp || {};
         const body = { contents: [{ role: 'user', parts }], generationConfig: genCfg };
         if (useSearch) body.tools = [{ google_search: {} }];
         else if (expectJson) body.generationConfig.responseMimeType = 'application/json';
-        return fetch(url, {
+        return fetchWithTimeout(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
