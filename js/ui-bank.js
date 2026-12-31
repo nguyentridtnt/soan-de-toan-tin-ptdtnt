@@ -2755,13 +2755,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const stopBtn = modal.querySelector('#btnAiClsStop');
           const doneBtn = modal.querySelector('#btnAiClsDone');
 
+          let cloudSyncedCount = 0;
           const updateUi = (statusText) => {
             const pct = Math.min(100, Math.round((processedCount / list.length) * 100));
             if (barEl) barEl.style.width = `${pct}%`;
             if (pctEl) pctEl.textContent = `${pct}%`;
             if (lblEl && statusText) lblEl.textContent = statusText;
             if (statsEl) {
-              statsEl.innerHTML = `Đã xử lý: <strong>${processedCount} / ${list.length}</strong> câu · Đã cập nhật &amp; tự lưu: <strong style="color:#15803d;">${totalUpdated}</strong> câu${failedBatches > 0 ? ` · <span style="color:#b45309;">Bỏ qua ${failedBatches} đợt lỗi mạng</span>` : ''}`;
+              statsEl.innerHTML = `Đã xử lý: <strong>${processedCount} / ${list.length}</strong> câu · Đã phân loại &amp; lưu: <strong style="color:#15803d;">${totalUpdated}</strong> câu · ☁️ Đã cập nhật kho dùng chung: <strong style="color:#1d4ed8;">${cloudSyncedCount}</strong> câu${failedBatches > 0 ? ` · <span style="color:#b45309;">Bỏ qua ${failedBatches} đợt lỗi mạng</span>` : ''}`;
             }
             if (triggerBtn && !triggerBtn.classList.contains('bank-dd-item')) {
               triggerBtn.textContent = `🤖 Đang phân loại ${processedCount}/${list.length}...`;
@@ -2784,13 +2785,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
 
           try {
-            // Bước 0 (tức thì < 0.1s): tự động sửa ngay mọi câu đang bị gán nhầm môn rõ rệt (VD: câu Toán Oxy/tam giác đang mang nhãn Địa 12/KTPL 11/CN 9) và đồng bộ ngay lên kho dùng chung
+            // Bước 0 (tức thì < 0.1s): tự động sửa ngay mọi câu đang bị gán nhầm môn rõ rệt (VD: câu Toán Oxy/tam giác đang mang nhãn Địa 12/KTPL 11/CN 9) và cập nhật thẳng vào ngân hàng dùng chung
             const instantFixed = repairMismatchedSubjectsOffline(list);
             if (instantFixed.length > 0) {
               totalUpdated += instantFixed.length;
-              persistAndAutoSyncQuestions(instantFixed, [], 'Sửa câu gán nhầm môn');
+              updateUi(`✓ Đã sửa tức thì ${instantFixed.length} câu gán nhầm môn — đang cập nhật vào Ngân hàng dùng chung...`);
+              const sRes0 = await persistAndAutoSyncQuestions(instantFixed, [], '');
+              cloudSyncedCount += (sRes0 && ((sRes0.updated || 0) + (sRes0.uploaded || 0))) || 0;
               renderBankList();
-              updateUi(`✓ Đã sửa tức thì ${instantFixed.length} câu gán nhầm môn — bắt đầu kiểm dò SGK & Internet đợt 1/${totalBatches}...`);
+              updateUi(`✓ Đã cập nhật ${instantFixed.length} câu sửa nhầm môn vào Ngân hàng — bắt đầu kiểm dò SGK & Internet đợt 1/${totalBatches}...`);
             }
 
             for (let bIdx = 0; bIdx < totalBatches; bIdx++) {
@@ -2833,27 +2836,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               if (classified && Array.isArray(classified) && classified.length > 0) {
                 const updated = applyAiClassificationResults(slice, classified);
                 totalUpdated += updated;
-                persistAndAutoSyncQuestions(slice, [], 'AI phân loại');
+                if (updated > 0) {
+                  updateUi(`Đang cập nhật ${updated} câu vừa phân loại ở đợt ${bIdx + 1}/${totalBatches} vào Ngân hàng...`);
+                  const sRes = await persistAndAutoSyncQuestions(slice, [], '');
+                  cloudSyncedCount += (sRes && ((sRes.updated || 0) + (sRes.uploaded || 0))) || 0;
+                  renderBankList();
+                }
               } else if (lastErr) {
                 failedBatches++;
               }
 
               processedCount += slice.length;
               updateUi(bIdx + 1 < totalBatches && !stopped
-                ? `Xong đợt ${bIdx + 1}/${totalBatches} — tự động chuyển tiếp đợt ${bIdx + 2}...`
-                : (stopped ? `Đã dừng theo yêu cầu tại câu ${processedCount}/${list.length}.` : `✅ Đã hoàn tất phân loại toàn bộ ${list.length}/${list.length} câu!`));
+                ? `Xong đợt ${bIdx + 1}/${totalBatches} (đã cập nhật Ngân hàng) — chuyển tiếp đợt ${bIdx + 2}...`
+                : (stopped ? `Đã dừng theo yêu cầu tại câu ${processedCount}/${list.length}.` : `✅ Đã hoàn tất phân loại & cập nhật toàn bộ ${list.length}/${list.length} câu vào Ngân hàng!`));
 
               if (bIdx + 1 < totalBatches && !stopped) {
-                await new Promise(r => setTimeout(r, 350));
+                await new Promise(r => setTimeout(r, 300));
               }
             }
 
+            if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+            if (ExamApp.Store && typeof ExamApp.Store.emitBankChange === 'function') ExamApp.Store.emitBankChange('upsert');
+            if (ExamApp.App && typeof ExamApp.App.refreshHeader === 'function') ExamApp.App.refreshHeader();
             renderBankList();
             if (stopBtn) stopBtn.style.display = 'none';
             if (doneBtn) doneBtn.style.display = 'inline-flex';
             const doneMsg = stopped
-              ? `⏹ Đã dừng tại ${processedCount}/${list.length} câu — đã lưu & đồng bộ ${totalUpdated} câu vừa phân loại!`
-              : `✅ Đã tự động phân loại lần lượt đến hết (${processedCount}/${list.length} câu), cập nhật & lưu ${totalUpdated} câu!`;
+              ? `⏹ Đã dừng tại ${processedCount}/${list.length} câu — đã tự cập nhật ${totalUpdated} câu (${cloudSyncedCount} câu lên Ngân hàng dùng chung)!`
+              : `✅ Đã phân loại & tự cập nhật hoàn tất (${processedCount}/${list.length} câu · ${totalUpdated} câu thay đổi · ☁️ ${cloudSyncedCount} câu đã đồng bộ vào Ngân hàng dùng chung)!`;
             ExamApp.App.showToast(doneMsg, failedBatches > 0 ? 'warn' : 'success');
           } catch (err) {
             renderBankList();
