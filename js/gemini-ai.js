@@ -1684,9 +1684,10 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       ]
     },
     {
-      subject: 'phys',
+      subject: 'phy',
       strong: [
-        /dao động điều hòa|con lắc lò xo|con lắc đơn|sóng cơ|giao thoa sóng|sóng dừng|sóng điện từ/i,
+        /sgk\s*vật\s*l[íý]|vật\s*l[íý]\s*(10|11|12)/i,
+        /dao động điều hòa|con lắc lò xo|con lắc đơn|sóng cơ|giao thoa sóng|hai nguồn kết hợp|hiệu số pha|sóng dừng|sóng điện từ/i,
         /cảm ứng điện từ|suất điện động|từ thông|định luật (ohm|ôm|newton|niu-tơn|faraday|lenz|coulomb|cu-lông|boyle|charles|bảo toàn cơ năng)/i,
         /điện trở tương đương|cường độ dòng điện|hiệu điện thế|mạch điện xoay chiều|điện dung của tụ|độ tự cảm/i,
         /hạt nhân nguyên tử|phóng xạ|chu kì bán rã|phản ứng phân hạch|nhiệt hạch|quang phổ|hiện tượng quang điện|thấu kính hội tụ|thấu kính phân kì/i,
@@ -1699,6 +1700,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'chem',
       strong: [
+        /sgk\s*hóa\s*học|hóa\s*học\s*(10|11|12)/i,
         /phản ứng hóa học|phương trình hóa học|cân bằng hóa học|tốc độ phản ứng|enthalpy|biến thiên enthalpy/i,
         /số mol|nồng độ mol|khối lượng mol|dung dịch\s*ph|chuẩn độ acid|chất oxi hóa|chất khử|số oxi hóa/i,
         /ester|este\b|lipid|carbohydrate|glucose|fructose|saccharose|tinh bột|cellulose|amine|amino acid|peptide|protein|polymer/i,
@@ -1712,6 +1714,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'bio',
       strong: [
+        /sgk\s*sinh\s*học|sinh\s*học\s*(10|11|12)/i,
         /tế bào nhân thực|tế bào nhân sơ|nhiễm sắc thể|nguyên phân|giảm phân|quang hợp|hô hấp tế bào|thylakoid|chu trình calvin/i,
         /phiên mã|dịch mã|nhân đôi dna|mã di truyền|đột biến gen|đột biến nhiễm sắc thể|quy luật mendel|di truyền liên kết|hoán vị gen/i,
         /hệ tuần hoàn|hệ tiêu hóa|hệ hô hấp|hệ thần kinh|hệ bài tiết|miễn dịch ở người|cân bằng nội môi/i,
@@ -1724,6 +1727,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'it',
       strong: [
+        /sgk\s*tin\s*học|tin\s*học\s*(6|7|8|9|10|11|12)/i,
         /ngôn ngữ lập trình\s*(python|c\+\+|pascal|java)|câu lệnh\s*(select|insert|update|delete)\b|cơ sở dữ liệu|csdl|khóa chính|khóa ngoại/i,
         /thẻ html|thuộc tính css|giao thức\s*(tcp|ip|http|https|dns)|địa chỉ ip|mạng máy tính|router|switch|access point|mạng lan/i,
         /vòng lặp\s*(for|while)|cấu trúc rẽ nhánh|mảng một chiều|xâu kí tự|hàm đệ quy|thuật toán sắp xếp|thuật toán tìm kiếm|độ phức tạp thuật toán/i,
@@ -1736,6 +1740,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'lit',
       strong: [
+        /sgk\s*ngữ\s*văn|ngữ\s*văn\s*(6|7|8|9|10|11|12)/i,
         /tác phẩm văn học|nhân vật trữ tình|chủ thể trữ tình|biện pháp tu từ|ẩn dụ|hoán dụ|nhân hóa|điệp ngữ|nghị luận xã hội|nghị luận văn học/i,
         /truyện kiều|nguyễn du|tuyên ngôn độc lập|tây tiến|việt bắc|vợ nhặt|chí phèo|số đỏ|người lái đò sông đà|chiếc thuyền ngoài xa/i,
         /thể thơ\s*(lục bát|thất ngôn|tự do|song thất lục bát)|phương thức biểu đạt|phong cách ngôn ngữ|đoạn trích sau đây/i
@@ -1747,6 +1752,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'hist',
       strong: [
+        /sgk\s*lịch\s*sử|lịch\s*sử\s*(10|11|12)/i,
         /cách mạng tháng tám|chiến dịch điện biên phủ|chiến dịch hồ chí minh|chiến tranh thế giới thứ|hiệp định giơ-ne-vơ|hiệp định pa-ri/i,
         /kháng chiến chống thực dân pháp|kháng chiến chống mỹ|đảng cộng sản việt nam|công cuộc đổi mới năm 1986/i,
         /nhà lý|nhà trần|nhà lê sơ|nhà nguyễn|khởi nghĩa lam sơn|phong trào tây sơn|chiến thắng bạch đằng/i,
@@ -1759,6 +1765,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'geo',
       strong: [
+        /sgk\s*địa\s*l[íý]|địa\s*l[íý]\s*(10|11|12)/i,
         /đồng bằng sông hồng|đồng bằng sông cửu long|trung du và miền núi bắc bộ|bắc trung bộ|duyên hải nam trung bộ|tây nguyên|đông nam bộ/i,
         /vùng kinh tế trọng điểm|gió mùa đông bắc|gió mùa tây nam|khí hậu nhiệt đới ẩm gió mùa|địa hình đồi núi|cơ cấu dân số|đô thị hóa ở nước ta/i,
         /quần đảo hoàng sa|quần đảo trường sa|biển đông|atlat địa lí|chuyển dịch cơ cấu kinh tế|ngành nông nghiệp|ngành công nghiệp khai thác/i
@@ -1778,8 +1785,9 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       ]
     },
     {
-      subject: 'gdktpl',
+      subject: 'ktpl',
       strong: [
+        /sgk\s*(gd\s*)?ktpl|giáo dục kinh tế và pháp luật/i,
         /kinh tế thị trường|cung\s*[-–]\s*cầu|cạnh tranh trong kinh tế|lạm phát|thất nghiệp|ngân sách nhà nước|thuế giá trị gia tăng|thuế thu nhập/i,
         /mô hình sản xuất kinh doanh|đạo đức kinh doanh|văn hóa tiêu dùng|hiến pháp nước cộng hòa|quyền và nghĩa vụ công dân|bình đẳng trước pháp luật/i,
         /quyền bầu cử|quyền khiếu nại|tố cáo|hợp đồng lao động|bảo hiểm xã hội|hội nhập kinh tế quốc tế|tổ chức thương mại thế giới/i
@@ -1791,6 +1799,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'tech',
       strong: [
+        /sgk\s*công\s*nghệ|công\s*nghệ\s*(6|7|8|9|10|11|12)/i,
         /mạch điện xoay chiều ba pha|máy biến áp ba pha|động cơ không đồng bộ|linh kiện điện tử|điốt|diode|transistor|vi điều khiển/i,
         /bản vẽ kỹ thuật|hình chiếu vuông góc|hình chiếu trục đo|hình cắt|mặt cắt|gia công cơ khí|phương pháp đúc|hàn điện/i,
         /lắp đặt mạng điện trong nhà|aptomat|cầu dao|thiết bị đóng cắt|trồng trọt công nghệ cao|chăn nuôi|lâm nghiệp|thủy sản/i
@@ -1802,11 +1811,36 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     {
       subject: 'gdcd',
       strong: [
+        /sgk\s*gdcd|giáo dục công dân\s*(6|7|8|9)/i,
         /tự hào về truyền thống|phòng, chống bạo lực học đường|phòng, chống tệ nạn xã hội|bảo vệ lẽ phải|tự lập|siêng năng, kiên trì|tôn trọng sự thật|lí tưởng sống/i
+      ],
+      weak: []
+    },
+    {
+      subject: 'khtn',
+      strong: [
+        /sgk\s*khtn|khoa học tự nhiên\s*(6|7|8|9)/i
+      ],
+      weak: []
+    },
+    {
+      subject: 'lsdl',
+      strong: [
+        /sgk\s*ls\s*&?\s*đl|lịch sử và địa lí\s*(6|7|8|9)/i
       ],
       weak: []
     }
   ];
+
+  function normalizeSubjectForGradeCT2018(subject, grade) {
+    const gr = Number(grade);
+    if (gr >= 6 && gr <= 9) {
+      if (subject === 'phy' || subject === 'chem' || subject === 'bio') return 'khtn';
+      if (subject === 'hist' || subject === 'geo') return 'lsdl';
+      if (subject === 'ktpl') return 'gdcd';
+    }
+    return subject;
+  }
 
   function detectStrongSubjectSignal(q) {
     if (!q) return null;
@@ -1835,7 +1869,9 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     const top = scores[0];
     const second = scores[1] || { score: 0 };
     const confident = top.strongHits >= 1 && top.score >= second.score + 3;
-    return { subject: top.subject, score: top.score, confident, secondScore: second.score };
+    // Chuẩn hóa đúng tên môn cấp THCS (KHTN 6-9 / LS&ĐL 6-9 / GDCD 6-9) nếu câu thuộc lớp 6–9
+    const resolvedSubj = normalizeSubjectForGradeCT2018(top.subject, q.grade);
+    return { subject: resolvedSubj, score: top.score, confident, secondScore: second.score };
   }
 
   async function classifyQuestionLevels(questions, subjectHint, gradeHint) {
@@ -1906,7 +1942,8 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
 NHIỆM VỤ BẮT BUỘC — RÀ SOÁT TỪNG CÂU HỎI & ĐỐI CHIẾU THẬT KĨ VỚI SGK KNTT VÀ CÁC NGUỒN CHÍNH THỐNG TRÊN INTERNET:
 Với MỖI câu hỏi trong danh sách dưới đây, bạn PHẢI đọc kĩ nội dung câu hỏi, các phương án và lời giải (nếu có), sau đó:
 1. Xác định CHÍNH XÁC TUYỆT ĐỐI câu hỏi thuộc MÔN HỌC nào trong danh sách: ${subjCodesList}.
-   - Ví dụ: câu có tọa độ Oxy/Oxyz, đường thẳng, khoảng cách, véctơ, tam giác ABC, định lí côsin/sin, công thức Heron, hàm số, đạo hàm, nguyên hàm, tích phân -> CHẮC CHẮN là "math" (Toán học), TUYỆT ĐỐI KHÔNG BAO GIỜ gán nhầm sang Địa lí ("geo"), KTPL ("gdktpl") hay Công nghệ ("tech")!
+   - Ví dụ: câu có tọa độ Oxy/Oxyz, đường thẳng, khoảng cách, véctơ, tam giác ABC, định lí côsin/sin, công thức Heron, hàm số, đạo hàm, nguyên hàm, tích phân -> CHẮC CHẮN là "math" (Toán học), TUYỆT ĐỐI KHÔNG BAO GIỜ gán nhầm sang Địa lí ("geo"), KTPL ("ktpl") hay Công nghệ ("tech")!
+   - Lưu ý cấp học GDPT 2018: Lớp 6–9 dùng "khtn" (Khoa học tự nhiên), "lsdl" (LS&ĐL), "gdcd" (GDCD); Lớp 10–12 dùng "phy" (Vật lí), "chem" (Hóa học), "bio" (Sinh học), "hist" (Lịch sử), "geo" (Địa lí), "ktpl" (GDKT&PL).
    - Đối chiếu kĩ kiến thức với Mục lục SGK thống nhất KNTT (và tìm kiếm xác minh trên các nguồn giáo dục chính thống nếu cần) để xác định đúng KHỐI LỚP (6–12), đúng CHƯƠNG và đúng BÀI HỌC.
 2. Chọn "unitId" và "chapterId" KHỚP CHÍNH XÁC 100% một dòng trong Danh mục chương trình bên dưới và PHẢI thuộc đúng CÙNG MÔN "subject" & CÙNG LỚP "grade".
 3. Xác định đúng "type" ("mcq" Nhiều lựa chọn | "tf" Đúng–Sai | "short" Trả lời ngắn | "essay" Tự luận).
