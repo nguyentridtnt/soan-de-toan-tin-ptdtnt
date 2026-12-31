@@ -522,7 +522,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                       <td style="text-align:center;">${fmt(st.latestScore)}</td>
                       <td style="text-align:center;font-weight:700;color:#15803d;">${fmt(st.bestScore)}</td>
                       <td style="text-align:center;">${fmt(st.avgScore)}</td>
-                      <td style="font-size:11.5px;color:#475569;">${esc(st.attempts.map((a, i) => `L${i + 1}: ${fmt(a.score)}`).join(' · '))}</td>
+                      <td style="font-size:11.5px;color:#475569;">${esc(st.attempts.map((a, i) => {
+                        const mDur = String(a.examCode || '').match(/_(\d+m\d+s|\d+s)$/);
+                        const durLbl = mDur ? ` · ⏱${mDur[1].replace('m', 'p')}` : '';
+                        return `L${i + 1}: ${fmt(a.score)}${durLbl}`;
+                      }).join(' | '))}</td>
                     </tr>
                   `).join('')}
                 </tbody>

@@ -278,9 +278,15 @@ window.ExamApp = window.ExamApp || {};
       return groupPassageBlocks(picked);
     };
 
+    const shuffleTfStatements = (q) => {
+      if (!q || !Array.isArray(q.tfItems) || q.tfItems.length !== 4) return q;
+      const mixedItems = shuffleArr(q.tfItems.map(it => Object.assign({}, it)));
+      return Object.assign({}, q, { tfItems: mixedItems });
+    };
+
     return {
       mcq: pickByMatrix('mcq', pool.mcq, counts.mcq).map(shuffleMcqOptions),
-      tf: pickByMatrix('tf', pool.tf, counts.tf),
+      tf: pickByMatrix('tf', pool.tf, counts.tf).map(shuffleTfStatements),
       short: pickByMatrix('short', pool.short, counts.short),
       essay: pickByMatrix('essay', pool.essay, counts.essay)
     };
@@ -1315,7 +1321,7 @@ window.ExamApp = window.ExamApp || {};
         ${syncBadge}
       </div>
       <div style="font-size:13px;opacity:0.95;">
-        <strong>${esc(rec.name)}</strong> · Lớp <strong>${esc(rec.className)}</strong> · Đã làm <strong>${myAttempts.length} lần</strong> · Cao nhất: <strong>${best.toFixed(2).replace('.', ',')}</strong>
+        <strong>${esc(rec.name)}</strong> · Lớp <strong>${esc(rec.className)}</strong> · Đã làm <strong>${myAttempts.length} lần</strong> · Cao nhất: <strong>${best.toFixed(2).replace('.', ',')}</strong>${rec.durationText ? ` · ⏱️ Thời gian: <strong>${esc(rec.durationText)}</strong>` : ''}
         ${essayTotalPts > 0 ? `<div style="margin-top:4px;font-size:12px;color:#fef08a;">ℹ️ Thang chấm tự động: ${rec.maxScore.toFixed(2).replace('.', ',')}đ phần Trắc nghiệm (chưa gồm ${fmtPt(essayTotalPts)}đ Tự luận tự đối chiếu).</div>` : ''}
       </div>
       ${partChipsHtml ? `<div class="sp-part-scores">${partChipsHtml}</div>` : ''}
@@ -1425,6 +1431,15 @@ window.ExamApp = window.ExamApp || {};
       else if (q && q.id) wrongQIds.push(String(q.id));
     });
 
+    const totalAllowedSec = Math.max(5, Number(roomData && roomData.durationMin) || 45) * 60;
+    const elapsedSec = Math.max(1, Math.min(totalAllowedSec, totalAllowedSec - Math.max(0, Number(secLeft) || 0)));
+    const elMin = Math.floor(elapsedSec / 60);
+    const elSec = elapsedSec % 60;
+    const durationText = elMin > 0 ? `${elMin}p ${String(elSec).padStart(2, '0')}s` : `${elSec}s`;
+    const durTag = elMin > 0 ? `${Math.min(99, elMin)}m${String(elSec).padStart(2, '0')}s` : `${elSec}s`;
+    const baseCode = String(currentExamCode || '101').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4) || '101';
+    const encodedExamCode = `${baseCode}_${durTag}`.slice(0, 12);
+
     const rec = {
       name: currentStudent.name,
       className: currentStudent.className,
@@ -1437,7 +1452,8 @@ window.ExamApp = window.ExamApp || {};
       totalTf: currentAttempt.tf.length,
       rightShort,
       totalShort: currentAttempt.short.length,
-      examCode: currentExamCode,
+      examCode: encodedExamCode,
+      durationText,
       wrongQIds,
       seenQIds
     };

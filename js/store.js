@@ -3490,6 +3490,15 @@ window.ExamApp = window.ExamApp || {};
     if (target && !o.skipTombstone) {
       recordDeletedQuestion(target);
     }
+    if (target && !o.skipTrash && !o.replaceWithId) {
+      state.settings = state.settings || {};
+      const trash = Array.isArray(state.settings.deletedBankTrash) ? state.settings.deletedBankTrash : [];
+      const archived = clone(target);
+      archived._deletedAt = Date.now();
+      const filtered = trash.filter(item => item && item.id !== archived.id);
+      filtered.unshift(archived);
+      state.settings.deletedBankTrash = filtered.slice(0, 150);
+    }
     if (o.replaceWithId && o.replaceWithId !== id) {
       replaceQuestionIdInProfiles(id, o.replaceWithId);
     }
@@ -3508,6 +3517,55 @@ window.ExamApp = window.ExamApp || {};
     if (!o.skipSave) save();
     if (!o.skipEmit) emitBankChange('delete');
     return target || null;
+  }
+
+  function getDeletedBankTrash() {
+    return (state.settings && Array.isArray(state.settings.deletedBankTrash))
+      ? state.settings.deletedBankTrash.slice()
+      : [];
+  }
+
+  function restoreFromBankTrash(ids) {
+    state.settings = state.settings || {};
+    const trash = Array.isArray(state.settings.deletedBankTrash) ? state.settings.deletedBankTrash : [];
+    if (trash.length === 0) return [];
+    const idSet = Array.isArray(ids) && ids.length > 0 ? new Set(ids) : null;
+    const existingSigs = new Set((state.questionBank || []).map(computeQuestionSig));
+    const restored = [];
+    const remaining = [];
+    trash.forEach(item => {
+      if (!item) return;
+      const shouldRestore = !idSet || idSet.has(item.id);
+      if (!shouldRestore) {
+        remaining.push(item);
+        return;
+      }
+      const clean = clone(item);
+      delete clean._deletedAt;
+      delete clean._source;
+      clean._localModified = true;
+      clean._localUpdatedAt = Date.now();
+      if (!clean.id || state.questionBank.some(q => q.id === clean.id)) {
+        clean.id = uid('q');
+      }
+      const sig = computeQuestionSig(clean);
+      if (!existingSigs.has(sig)) {
+        existingSigs.add(sig);
+        state.questionBank.unshift(clean);
+        restored.push(clean);
+      }
+    });
+    state.settings.deletedBankTrash = remaining;
+    save();
+    emitBankChange('restore');
+    return restored;
+  }
+
+  function clearBankTrash() {
+    state.settings = state.settings || {};
+    state.settings.deletedBankTrash = [];
+    save();
+    emitBankChange('trash_clear');
   }
 
   // Tự động đồng bộ & điều chỉnh Ma trận (Tab 2) và Bảng đặc tả (Tab 3) khớp 100% với Đề gốc sau khi thay câu hỏi
@@ -4366,6 +4424,9 @@ window.ExamApp = window.ExamApp || {};
     markQuestionModified,
     upsertQuestion,
     deleteQuestion,
+    getDeletedBankTrash,
+    restoreFromBankTrash,
+    clearBankTrash,
     clearPendingCloudDelete,
     replaceQuestionIdInProfiles,
     computeQuestionSig,

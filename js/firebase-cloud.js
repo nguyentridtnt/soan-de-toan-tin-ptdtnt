@@ -673,10 +673,29 @@ window.ExamApp = window.ExamApp || {};
     };
 
     const myGen = listenerGeneration;
+    const scopeKey = `${(allowed || ['all']).join(',')}_${(allowedLvls || ['all']).join(',')}`;
+    const fullSyncKey = `examapp_cloud_full_sync_v1_${scopeKey}`;
+    let lastFullSyncAt = 0;
+    try { lastFullSyncAt = Number(localStorage.getItem(fullSyncKey) || 0); } catch (e) {}
+
+    // Nạp trước bản đệm kho dùng chung từ IndexedDB/Store để hiển thị tức thì & tiết kiệm 90-95% lượt đọc Firestore (Delta Sync)
     olderCloudDocsById = new Map();
+    let cachedMaxUpdatedMs = 0;
+    if (ExamApp.Store && typeof ExamApp.Store.getState === 'function') {
+      const cachedBank = ExamApp.Store.getState().questionBank || [];
+      cachedBank.forEach((cq) => {
+        if (!cq || cq._source !== 'cloud' || !cq.id) return;
+        const s = VALID_SUBJECTS.has(cq.subject) ? cq.subject : 'math';
+        if (!isSubjectAllowed(s) || !isGradeAllowed(cq.grade)) return;
+        olderCloudDocsById.set(cq.id, cq);
+        const ms = tsToMillis(cq.updatedAt);
+        if (ms > cachedMaxUpdatedMs) cachedMaxUpdatedMs = ms;
+      });
+    }
+    const isFreshFullCache = olderCloudDocsById.size >= 200 && lastFullSyncAt > 0 && (Date.now() - lastFullSyncAt) < (24 * 60 * 60 * 1000);
     didFetchOlderPagesThisSession = false;
 
-    // Đọc realtime 200 câu mới nhất + tự động phân trang đọc tiếp toàn bộ kho dùng chung (tối đa 50.000 câu = 250 đợt × 200, giữ nguyên giới hạn limit <= 200 của firestore.rules)
+    // Đọc realtime 200 câu mới nhất + phân trang thông minh (Delta Sync tới 50.000 câu = 250 đợt × 200, giữ nguyên limit <= 200 của firestore.rules)
     const MAX_EXTRA_PAGES = 249;
     const questionsQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt');
 
@@ -685,9 +704,14 @@ window.ExamApp = window.ExamApp || {};
       (snap) => {
         if (myGen !== listenerGeneration) return;
         const nextMap = new Map();
+        let oldestSnapMs = Infinity;
         snap.forEach((docSnap) => {
           const safeData = normalizeCloudDoc(docSnap);
-          if (safeData) nextMap.set(safeData.id, safeData);
+          if (safeData) {
+            nextMap.set(safeData.id, safeData);
+            const ms = tsToMillis(safeData.updatedAt);
+            if (ms > 0 && ms < oldestSnapMs) oldestSnapMs = ms;
+          }
         });
         publishMergedCloudDocs(nextMap);
 
@@ -695,25 +719,37 @@ window.ExamApp = window.ExamApp || {};
           didFetchOlderPagesThisSession = true;
           (async () => {
             try {
-              if (snap.docs && snap.docs.length >= 200 && typeof fsMod.startAfter === 'function' && typeof fsMod.getDocs === 'function') {
+              const deltaAlreadyCovered = isFreshFullCache && cachedMaxUpdatedMs > 0 && oldestSnapMs <= cachedMaxUpdatedMs;
+              if (!deltaAlreadyCovered && snap.docs && snap.docs.length >= 200 && typeof fsMod.startAfter === 'function' && typeof fsMod.getDocs === 'function') {
                 let cursorDoc = snap.docs[snap.docs.length - 1];
-                const extraMap = new Map();
+                const extraMap = new Map(olderCloudDocsById);
+                let reachedFullEnd = false;
                 for (let pageIdx = 0; pageIdx < MAX_EXTRA_PAGES && cursorDoc; pageIdx++) {
                   if (myGen !== listenerGeneration) return;
                   const nextPageQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt', cursorDoc);
                   const pageSnap = await fsMod.getDocs(nextPageQuery);
                   if (myGen !== listenerGeneration) return;
-                  if (!pageSnap || pageSnap.empty) break;
+                  if (!pageSnap || pageSnap.empty) { reachedFullEnd = true; break; }
+                  let pageOldestMs = Infinity;
                   pageSnap.forEach((dSnap) => {
                     const sd = normalizeCloudDoc(dSnap);
-                    if (sd) extraMap.set(sd.id, sd);
+                    if (sd) {
+                      extraMap.set(sd.id, sd);
+                      const ms = tsToMillis(sd.updatedAt);
+                      if (ms > 0 && ms < pageOldestMs) pageOldestMs = ms;
+                    }
                   });
                   // Cập nhật tiến trình mỗi 5 trang (1.000 câu) và nhường luồng UI tránh đứng máy trên điện thoại
                   if ((pageIdx + 1) % 5 === 0 && extraMap.size > 0) {
                     olderCloudDocsById = new Map(extraMap);
                     publishMergedCloudDocs(latestRealtimeMap);
                   }
-                  if (pageSnap.docs.length < 200) break;
+                  if (pageSnap.docs.length < 200) { reachedFullEnd = true; break; }
+                  // Dừng sớm khi đã nối khớp mốc thời gian của bản đệm IndexedDB trong vòng 24 giờ
+                  if (isFreshFullCache && cachedMaxUpdatedMs > 0 && pageOldestMs <= cachedMaxUpdatedMs) {
+                    reachedFullEnd = true;
+                    break;
+                  }
                   cursorDoc = pageSnap.docs[pageSnap.docs.length - 1];
                   await new Promise(r => setTimeout(r, 0));
                 }
@@ -722,6 +758,11 @@ window.ExamApp = window.ExamApp || {};
                   olderCloudDocsById = extraMap;
                   publishMergedCloudDocs(latestRealtimeMap);
                 }
+                if (reachedFullEnd) {
+                  try { localStorage.setItem(fullSyncKey, String(Date.now())); } catch (e) {}
+                }
+              } else if (snap.docs && snap.docs.length < 200) {
+                try { localStorage.setItem(fullSyncKey, String(Date.now())); } catch (e) {}
               }
             } catch (pageErr) {
               console.warn('Cloud pagination skipped:', pageErr && pageErr.message ? pageErr.message : pageErr);

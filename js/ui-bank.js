@@ -1003,6 +1003,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const stem = modal.querySelector('#qeContent') ? modal.querySelector('#qeContent').value : '';
         const sol = modal.querySelector('#qeSolution') ? modal.querySelector('#qeSolution').value.trim() : '';
 
+        const syncMathFieldPreviews = () => {
+          modal.querySelectorAll('.qe-math-field').forEach(wrap => {
+            const inp = wrap.querySelector('input');
+            const prev = wrap.querySelector('.qe-math-preview');
+            if (!inp || !prev) return;
+            const v = inp.value.trim();
+            prev.innerHTML = v ? renderRich(v) : '';
+            if (document.activeElement !== inp) {
+              prev.style.display = v ? 'block' : 'none';
+              inp.style.display = v ? 'none' : 'block';
+            }
+          });
+        };
+        syncMathFieldPreviews();
+
         let extraHtml = '';
         if (t === 'mcq') {
           const letters = ['A', 'B', 'C', 'D'];
@@ -1094,16 +1109,41 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const renderTypeSpecific = () => {
         const t = modal.querySelector('#qeType').value;
         const box = modal.querySelector('#qeTypeSpecific');
+        const bindMathFieldToggles = (root) => {
+          (root || box).querySelectorAll('.qe-math-field').forEach(wrap => {
+            const prevEl = wrap.querySelector('.qe-math-preview');
+            const inpEl = wrap.querySelector('input');
+            if (!prevEl || !inpEl) return;
+            prevEl.addEventListener('click', () => {
+              prevEl.style.display = 'none';
+              inpEl.style.display = 'block';
+              inpEl.focus();
+            });
+            inpEl.addEventListener('blur', () => {
+              const v = inpEl.value.trim();
+              if (v) {
+                prevEl.innerHTML = ExamApp.MathRenderer.renderRichContent(v);
+                inpEl.style.display = 'none';
+                prevEl.style.display = 'block';
+              }
+            });
+          });
+        };
+
         if (t === 'mcq') {
           const opts = q.options || ['', '', '', ''];
           box.innerHTML = `
             <div class="grid-2">
-              ${['A', 'B', 'C', 'D'].map((ltr, i) => `
-                <div class="form-group">
+              ${['A', 'B', 'C', 'D'].map((ltr, i) => {
+                const rawVal = opts[i] || '';
+                const hasTxt = Boolean(String(rawVal).trim());
+                return `
+                <div class="form-group qe-math-field">
                   <label>Phương án ${ltr}</label>
-                  <input type="text" class="form-control qe-opt" data-idx="${i}" value="${esc(opts[i] || '')}">
-                </div>
-              `).join('')}
+                  <div class="qe-math-preview form-control" title="Bấm để sửa phương án ${ltr}" style="min-height:36px;height:auto;cursor:text;background:#ffffff;line-height:1.5;display:${hasTxt ? 'block' : 'none'};">${hasTxt ? ExamApp.MathRenderer.renderRichContent(rawVal) : ''}</div>
+                  <input type="text" class="form-control qe-opt" data-idx="${i}" value="${esc(rawVal)}" style="display:${hasTxt ? 'none' : 'block'};">
+                </div>`;
+              }).join('')}
             </div>
             <div class="form-group" style="margin-top:8px;max-width:200px;">
               <label>Đáp án đúng</label>
@@ -1112,6 +1152,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </select>
             </div>
           `;
+          bindMathFieldToggles(box);
         } else if (t === 'tf') {
           const items = q.tfItems || [
             { text: '', correct: true, level: 'biet' },
@@ -1121,27 +1162,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ];
           box.innerHTML = items.map((it, i) => {
             const ch = String.fromCharCode(97 + i);
-            return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+            const rawVal = it.text || '';
+            const hasTxt = Boolean(String(rawVal).trim());
+            return `<div class="qe-math-field" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
               <strong style="width:24px;">${ch})</strong>
-              <input type="text" class="form-control qe-tf-text" data-idx="${i}" value="${esc(it.text || '')}" placeholder="Nội dung mệnh đề ${ch})">
-              <select class="form-control qe-tf-ans" data-idx="${i}" style="width:105px;">
+              <div class="qe-math-preview form-control" title="Bấm để sửa mệnh đề ${ch})" style="flex:1;min-width:180px;min-height:36px;height:auto;cursor:text;background:#ffffff;line-height:1.5;display:${hasTxt ? 'block' : 'none'};">${hasTxt ? ExamApp.MathRenderer.renderRichContent(rawVal) : ''}</div>
+              <input type="text" class="form-control qe-tf-text" data-idx="${i}" value="${esc(rawVal)}" placeholder="Nội dung mệnh đề ${ch})" style="flex:1;min-width:180px;display:${hasTxt ? 'none' : 'block'};">
+              <select class="form-control qe-tf-ans" data-idx="${i}" style="width:96px;">
                 <option value="true" ${it.correct ? 'selected' : ''}>Đúng</option>
                 <option value="false" ${!it.correct ? 'selected' : ''}>Sai</option>
               </select>
-              <select class="form-control qe-tf-lv" data-idx="${i}" style="width:110px;">
+              <select class="form-control qe-tf-lv" data-idx="${i}" style="width:105px;">
                 <option value="biet" ${it.level === 'biet' ? 'selected' : ''}>Biết</option>
                 <option value="hieu" ${it.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
                 <option value="vd" ${it.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
               </select>
             </div>`;
           }).join('');
+          bindMathFieldToggles(box);
         } else if (t === 'short') {
+          const rawAns = q.answer || '';
+          const hasAns = Boolean(String(rawAns).trim());
           box.innerHTML = `
-            <div class="form-group" style="max-width:300px;">
+            <div class="form-group qe-math-field" style="max-width:320px;">
               <label>Đáp số đúng (Trả lời ngắn)</label>
-              <input type="text" class="form-control" id="qeShortAns" value="${esc(q.answer || '')}" placeholder="Ví dụ: 18 hoặc 2,5">
+              <div class="qe-math-preview form-control" title="Bấm để sửa đáp số" style="min-height:36px;height:auto;cursor:text;background:#ffffff;line-height:1.5;display:${hasAns ? 'block' : 'none'};">${hasAns ? ExamApp.MathRenderer.renderRichContent(rawAns) : ''}</div>
+              <input type="text" class="form-control" id="qeShortAns" value="${esc(rawAns)}" placeholder="Ví dụ: 18 hoặc 2,5" style="display:${hasAns ? 'none' : 'block'};">
             </div>
           `;
+          bindMathFieldToggles(box);
         } else {
           const rb = q.rubric || [{ step: '', point: 0.5 }, { step: '', point: 0.5 }];
           box.innerHTML = `
@@ -2165,6 +2214,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button type="button" class="btn btn-primary btn-sm" id="btnNewQuestion">+ Soạn câu hỏi</button>
             <button type="button" class="btn btn-soft btn-sm" id="btnImportBankFile">📥 Nhập đề</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnOpenDriveBankModal" title="Mở kho Ngân hàng câu hỏi dùng chung trên Google Drive">📁 Kho Drive</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnOpenBankTrash" title="Xem &amp; khôi phục các câu hỏi vừa xóa gần đây">🗑️ Thùng rác${(ExamApp.Store.getDeletedBankTrash && ExamApp.Store.getDeletedBankTrash().length > 0) ? ` (${ExamApp.Store.getDeletedBankTrash().length})` : ''}</button>
 
             <div class="bank-dropdown" id="ddBankAi">
               <button type="button" class="btn btn-outline btn-sm bank-dd-trigger" id="btnToggleAiMenu" aria-expanded="false">✨ Công cụ AI &amp; Kiểm tra ▾</button>
@@ -3071,6 +3121,100 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       driveBtn.addEventListener('click', () => {
         closeAllDropdowns();
         openDriveBankModal(() => render(container));
+      });
+    }
+
+    const trashBtn = container.querySelector('#btnOpenBankTrash');
+    if (trashBtn) {
+      const openBankTrashModal = () => {
+        const renderTrashBody = () => {
+          const items = (ExamApp.Store && typeof ExamApp.Store.getDeletedBankTrash === 'function')
+            ? ExamApp.Store.getDeletedBankTrash()
+            : [];
+          if (items.length === 0) {
+            return '<div style="padding:24px;text-align:center;color:#64748b;font-size:13px;">🗑️ Thùng rác hiện đang trống — mọi câu hỏi thầy/cô vừa xóa khỏi Ngân hàng sẽ được lưu tạm tại đây để khôi phục nhanh.</div>';
+          }
+          const typeLbl = { mcq: 'NLC', tf: 'Đ/S', short: 'TL ngắn', essay: 'TL' };
+          return `
+            <div style="font-size:12.5px;color:#334155;margin-bottom:10px;padding:8px 10px;background:#fefce8;border:1px solid #fde047;border-radius:6px;">
+              Lưu tạm tối đa <strong>150 câu hỏi</strong> vừa xóa gần nhất trên thiết bị này. Bấm <strong>♻️ Khôi phục</strong> để đưa câu hỏi trở lại Ngân hàng dùng chung.
+            </div>
+            <div style="max-height:400px;overflow-y:auto;padding-right:4px;">
+              ${items.map(it => {
+                const when = it._deletedAt ? new Date(it._deletedAt).toLocaleString('vi-VN') : '';
+                const rendered = (ExamApp.MathRenderer && ExamApp.MathRenderer.renderRichContent)
+                  ? ExamApp.MathRenderer.renderRichContent(String(it.content || ''))
+                  : esc(it.content || '');
+                return `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#ffffff;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                      <span class="badge badge-type">${esc(ExamApp.Presets.getSubjectShortName(it.subject))} ${it.grade || ''}</span>
+                      <span class="badge badge-type">${typeLbl[it.type] || it.type}</span>
+                      ${when ? `<span style="font-size:11px;color:#64748b;">Đã xóa: ${esc(when)}</span>` : ''}
+                    </div>
+                    <button type="button" class="btn btn-xs btn-success btn-restore-trash-one" data-id="${esc(it.id)}">♻️ Khôi phục</button>
+                  </div>
+                  <div style="font-size:12.5px;color:#0f172a;line-height:1.5;max-height:90px;overflow-y:auto;">${rendered}</div>
+                </div>`;
+              }).join('')}
+            </div>
+          `;
+        };
+        const renderTrashFooter = () => {
+          const cnt = (ExamApp.Store && ExamApp.Store.getDeletedBankTrash) ? ExamApp.Store.getDeletedBankTrash().length : 0;
+          return `
+            <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
+            ${cnt > 0 ? `<button type="button" class="btn btn-danger btn-sm" id="btnEmptyBankTrash">🗑️ Dọn sạch thùng rác</button>` : ''}
+            ${cnt > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="btnRestoreAllTrash">♻️ Khôi phục tất cả (${cnt})</button>` : ''}
+          `;
+        };
+        const bindTrash = (modal) => {
+          const refreshTrash = () => {
+            modal.querySelector('#modalBody').innerHTML = renderTrashBody();
+            modal.querySelector('#modalFooter').innerHTML = renderTrashFooter();
+            bindTrash(modal);
+          };
+          modal.querySelectorAll('.btn-restore-trash-one').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const qid = btn.getAttribute('data-id');
+              const restored = ExamApp.Store.restoreFromBankTrash([qid]);
+              if (restored.length > 0) {
+                persistAndAutoSyncQuestions(restored, [], 'khôi phục từ thùng rác');
+                ExamApp.App.showToast('✅ Đã khôi phục 1 câu hỏi về Ngân hàng & tự động đồng bộ!', 'success');
+              }
+              render(container);
+              refreshTrash();
+            });
+          });
+          const btnAll = modal.querySelector('#btnRestoreAllTrash');
+          if (btnAll) {
+            btnAll.addEventListener('click', () => {
+              const restored = ExamApp.Store.restoreFromBankTrash();
+              if (restored.length > 0) {
+                persistAndAutoSyncQuestions(restored, [], 'khôi phục toàn bộ thùng rác');
+                ExamApp.App.showToast(`✅ Đã khôi phục ${restored.length} câu hỏi về Ngân hàng & tự động đồng bộ!`, 'success');
+              }
+              ExamApp.App.closeModal();
+              render(container);
+            });
+          }
+          const btnEmpty = modal.querySelector('#btnEmptyBankTrash');
+          if (btnEmpty) {
+            btnEmpty.addEventListener('click', async () => {
+              const ok = await ExamApp.App.confirmDialog('Xóa vĩnh viễn toàn bộ câu hỏi trong Thùng rác tạm?', { title: 'Dọn sạch thùng rác', okText: 'Xóa vĩnh viễn', danger: true });
+              if (!ok) return;
+              ExamApp.Store.clearBankTrash();
+              ExamApp.App.showToast('🗑️ Đã dọn sạch thùng rác.', 'success');
+              ExamApp.App.closeModal();
+              render(container);
+            });
+          }
+        };
+        ExamApp.App.openModal('🗑️ Thùng rác tạm – Khôi phục câu hỏi vừa xóa', renderTrashBody(), renderTrashFooter(), bindTrash);
+      };
+      trashBtn.addEventListener('click', () => {
+        closeAllDropdowns();
+        openBankTrashModal();
       });
     }
 
@@ -6183,6 +6327,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   <button type="button" class="btn btn-primary btn-sm" id="btnDriveDirectUploadLocal" ${unsyncedLocal.length === 0 ? 'disabled' : ''}>
                     ☁️ Tự động đẩy ${unsyncedLocal.length} câu mới lên Google Drive
                   </button>
+                  <button type="button" class="btn btn-success btn-sm" id="btnDriveDirectPullMerge" title="Tự động đọc các tệp đóng góp mới trên thư mục Google Drive dùng chung và gộp vào ngân hàng (bỏ qua câu trùng)">
+                    📥 Kéo &amp; gộp câu mới từ Google Drive
+                  </button>
                   <button type="button" class="btn btn-soft btn-sm" id="btnDriveDirectUploadAll" ${allAllowed.length === 0 ? 'disabled' : ''}>
                     ☁️ Gộp toàn bộ ${allAllowed.length} câu của môn lên Drive
                   </button>
@@ -6313,6 +6460,58 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (chkAuto && ExamApp.DriveBank) {
         chkAuto.addEventListener('change', () => {
           ExamApp.DriveBank.setAutoSyncEnabled(chkAuto.checked);
+        });
+      }
+
+      const btnPullDrive = modal.querySelector('#btnDriveDirectPullMerge');
+      if (btnPullDrive && ExamApp.DriveBank && typeof ExamApp.DriveBank.listMyAppDriveFiles === 'function') {
+        btnPullDrive.addEventListener('click', async () => {
+          const oldTxt = btnPullDrive.textContent;
+          btnPullDrive.disabled = true;
+          btnPullDrive.textContent = '⏳ Đang quét tệp mới trên Google Drive...';
+          try {
+            const files = await ExamApp.DriveBank.listMyAppDriveFiles(true);
+            if (!files || files.length === 0) {
+              ExamApp.App.showToast('Chưa có tệp đóng góp .json nào trong thư mục Google Drive dùng chung.', 'info');
+              btnPullDrive.disabled = false;
+              btnPullDrive.textContent = oldTxt;
+              return;
+            }
+            let totalAdded = 0;
+            let totalSkipped = 0;
+            const newlyImported = [];
+            for (let fi = 0; fi < files.length; fi++) {
+              const f = files[fi];
+              btnPullDrive.textContent = `⏳ Đang đọc tệp ${fi + 1}/${files.length}: ${f.name}...`;
+              try {
+                const pkg = await ExamApp.DriveBank.readDriveJsonFile(f.id, true);
+                const rawList = Array.isArray(pkg) ? pkg : (Array.isArray(pkg && pkg.questions) ? pkg.questions : []);
+                if (rawList.length > 0 && ExamApp.Store && typeof ExamApp.Store.importBankItemsDetailed === 'function') {
+                  const impRes = ExamApp.Store.importBankItemsDetailed(rawList);
+                  totalAdded += (impRes && impRes.added) || 0;
+                  totalSkipped += (impRes && impRes.skipped) || 0;
+                  if (impRes && Array.isArray(impRes.addedItems)) newlyImported.push(...impRes.addedItems);
+                }
+              } catch (readErr) {
+                console.warn('Skip unreadable Drive JSON file:', f.name, readErr);
+              }
+            }
+            if (totalAdded > 0 && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
+              ExamApp.CloudBank.uploadQuestions(newlyImported, { fileName: 'Keo_tu_Google_Drive', fileType: 'json', grade: 0 }).catch(() => {});
+            }
+            ExamApp.App.showToast(
+              totalAdded > 0
+                ? `📥 Đã kéo & gộp +${totalAdded} câu hỏi mới từ ${files.length} tệp trên Google Drive (bỏ qua ${totalSkipped} câu trùng)!`
+                : `✅ Đã kiểm tra ${files.length} tệp trên Google Drive — kho của thầy/cô đã đầy đủ, không có câu mới nào!`,
+              'success'
+            );
+            refresh();
+            if (typeof onImported === 'function') onImported();
+          } catch (err) {
+            ExamApp.App.showToast('Lỗi kéo dữ liệu từ Google Drive: ' + (err && err.message ? err.message : err), 'error');
+            btnPullDrive.disabled = false;
+            btnPullDrive.textContent = oldTxt;
+          }
         });
       }
 
