@@ -172,6 +172,11 @@ window.ExamApp = window.ExamApp || {};
           continue;
         }
 
+        // Nếu trên cùng 1 dòng có lỗi mở $$ nhưng đóng bằng 1 dấu $ (VD: "Tính $$\int_0^1 x\,dx$ và $$f(x)$") -> chuẩn hóa thành $...$
+        if (ln.includes('$$')) {
+          ln = ln.replace(/\$\$([^$\n]+?)\$(?!\$)(?=\s|$|[.,;:!?)\]])/g, (_, inner) => `$${inner.trim()}$`);
+        }
+
         // Dòng chứa $$...$$ xen kẽ với chữ trên cùng 1 dòng: gỡ mọi $ đơn lồng bên trong $$...$$
         if (ln.includes('$$')) {
           ln = ln.replace(/\$\$([^$]*(?:\$(?!\$)[^$]*)*)\$\$/g, (_, inner) => `$$${inner.replace(/(^|[^\\])\$/g, '$1').trim()}$$`);

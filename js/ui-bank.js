@@ -1755,6 +1755,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <audio controls preload="none" style="width:100%;height:32px;" src="${esc(q.audioUrl)}"></audio>
         </div>`
       : '';
+    const latexErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+      ? ExamApp.MathRenderer.detectQuestionLatexErrors(q)
+      : [];
+    const latexErrBadge = latexErrs.length > 0
+      ? `<span class="badge" style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-weight:700;" title="${esc(latexErrs.slice(0, 3).map(e => e.field + ': ' + e.message).join(' · '))}">⚠️ ${latexErrs.length} lỗi LaTeX</span>`
+      : '';
 
     return `<div class="q-card ${isChecked ? 'is-selected' : ''} ${isStarred ? 'is-starred' : ''}" data-qid="${esc(q.id)}">
       <div class="q-card-head">
@@ -1766,9 +1772,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ${sharedBadge}
           ${usageBadge}
           ${audioBadge}
+          ${latexErrBadge}
         </div>
         <div class="q-card-actions">
           ${o.showActions !== false ? `
+            ${(latexErrs.length > 0 && canMod) ? `<button type="button" class="btn btn-xs btn-success btn-fix-latex-q" data-id="${esc(q.id)}" title="Tự động sửa lỗi dấu $ / $$ và chuẩn hóa công thức LaTeX SGK">🔧 Sửa LaTeX</button>` : ''}
             <button type="button" class="q-icon-btn btn-star-q ${isStarred ? 'is-active' : ''}" data-id="${esc(q.id)}" aria-label="Đánh dấu câu hay">${isStarred ? '★' : '☆'}</button>
             <button type="button" class="q-icon-btn btn-add-exam-q" data-id="${esc(q.id)}" aria-label="Đưa vào đề đang soạn">🎯</button>
             <button type="button" class="q-icon-btn btn-view-q" data-id="${esc(q.id)}" aria-label="Xem chi tiết">👁️</button>
@@ -2060,9 +2068,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   <span class="dd-ico">🤖</span>
                   <span><strong>AI phân loại tự động</strong><small>Gán Môn · Lớp · Bài học · Mức độ nhận thức</small></span>
                 </button>
+                <button type="button" class="bank-dd-item" id="btnBankBatchFixLatex">
+                  <span class="dd-ico">🔧</span>
+                  <span><strong>Tự sửa lỗi LaTeX hàng loạt (Offline)</strong><small>Quét &amp; sửa nhanh lỗi lệch dấu $ / $$, công thức đỏ chuẩn SGK</small></span>
+                </button>
                 <button type="button" class="bank-dd-item" id="btnAiReviewBank">
                   <span class="dd-ico">🛡️</span>
-                  <span><strong>AI rà soát &amp; chuẩn hóa SGK</strong><small>Kiểm tra đáp án, lời giải &amp; công thức LaTeX</small></span>
+                  <span><strong>AI rà soát &amp; chuẩn hóa SGK</strong><small>Kiểm tra đáp án, lời giải &amp; viết lại công thức LaTeX</small></span>
                 </button>
               </div>
             </div>
@@ -2382,6 +2394,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" class="btn btn-xs btn-outline" id="btnClearSelection">Bỏ chọn</button>
           <span class="bank-bulk-sep">|</span>
           <button type="button" class="btn btn-xs btn-primary" id="btnBulkAddToExam">🎯 Đưa vào Đề đang soạn</button>
+          <button type="button" class="btn btn-xs btn-soft" id="btnBulkFixLatex">🔧 Sửa LaTeX</button>
           <button type="button" class="btn btn-xs btn-warning" id="btnBulkAiClassify">🤖 AI phân loại</button>
           <button type="button" class="btn btn-xs btn-success" id="btnBulkAiReview">🛡️ AI rà soát</button>
           <button type="button" class="btn btn-xs btn-outline" id="btnBulkExportSelected">📤 Xuất</button>
@@ -2430,6 +2443,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
         assignQuestionsToActiveExam(targetQs);
       });
+      const btnBulkFixLatex = bulkEl.querySelector('#btnBulkFixLatex');
+      if (btnBulkFixLatex) {
+        btnBulkFixLatex.addEventListener('click', () => {
+          const targetQs = (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id));
+          runBatchFixLatex(targetQs, `${targetQs.length} câu đã chọn`);
+        });
+      }
       bulkEl.querySelector('#btnBulkApply').addEventListener('click', () => {
         const newSubj = bulkEl.querySelector('#bulkSubj').value;
         const newGrade = bulkEl.querySelector('#bulkGrade').value;
@@ -2599,8 +2619,28 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       const prevBtn = area.querySelector('#btnBankPrevPage');
       const nextBtn = area.querySelector('#btnBankNextPage');
-      if (prevBtn) prevBtn.addEventListener('click', () => { page = Math.max(1, page - 1); renderBankList(); });
-      if (nextBtn) nextBtn.addEventListener('click', () => { page = Math.min(totalPages, page + 1); renderBankList(); });
+      if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+          page = Math.max(1, page - 1);
+          renderBankList();
+          if (ExamApp.App && typeof ExamApp.App.scrollPageToTop === 'function') ExamApp.App.scrollPageToTop();
+        });
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+          page = Math.min(totalPages, page + 1);
+          renderBankList();
+          if (ExamApp.App && typeof ExamApp.App.scrollPageToTop === 'function') ExamApp.App.scrollPageToTop();
+        });
+      }
+
+      area.querySelectorAll('.btn-fix-latex-q').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = ExamApp.Store.getQuestionById(btn.getAttribute('data-id'));
+          if (!q) return;
+          runBatchFixLatex([q], 'câu hỏi này');
+        });
+      });
 
       const selAllPg = area.querySelector('#chkSelectAllPage');
       if (selAllPg) {
@@ -2904,13 +2944,83 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     }
 
+    const repairSingleQuestionLatex = (q) => {
+      if (!q || !ExamApp.MathRenderer || typeof ExamApp.MathRenderer.normalizeSgkMathText !== 'function') return false;
+      const norm = ExamApp.MathRenderer.normalizeSgkMathText;
+      let changed = false;
+      const fixStr = (val) => {
+        const prev = String(val === undefined || val === null ? '' : val);
+        if (!prev.trim()) return prev;
+        const next = norm(prev);
+        if (next !== prev) changed = true;
+        return next;
+      };
+      q.content = fixStr(q.content);
+      if (q.solution) q.solution = fixStr(q.solution);
+      if (q.type === 'mcq' && Array.isArray(q.options)) {
+        q.options = q.options.map(opt => fixStr(opt));
+      } else if (q.type === 'tf' && Array.isArray(q.tfItems)) {
+        q.tfItems = q.tfItems.map(it => Object.assign({}, it, { text: fixStr(it && it.text) }));
+      } else if (q.type === 'short' && q.answer) {
+        q.answer = fixStr(q.answer);
+      } else if (q.type === 'essay' && Array.isArray(q.rubric)) {
+        q.rubric = q.rubric.map(r => Object.assign({}, r, { step: fixStr(r && r.step) }));
+      }
+      return changed;
+    };
+
+    const runBatchFixLatex = (targetQs, scopeLabel) => {
+      const list = (targetQs || []).filter(Boolean);
+      if (list.length === 0) {
+        ExamApp.App.showToast('Không có câu hỏi nào để kiểm tra sửa lỗi LaTeX.', 'warn');
+        return;
+      }
+      const detectErrs = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.detectQuestionLatexErrors === 'function')
+        ? ExamApp.MathRenderer.detectQuestionLatexErrors
+        : () => [];
+      const modified = [];
+      let stillErrCount = 0;
+      list.forEach(q => {
+        if (q._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(q)) return;
+        const hadErrs = detectErrs(q).length > 0;
+        const changed = repairSingleQuestionLatex(q);
+        if (changed) modified.push(q);
+        if (hadErrs && detectErrs(q).length > 0) stillErrCount++;
+      });
+      if (modified.length > 0) {
+        persistAndAutoSyncQuestions(modified, [], 'tự sửa lỗi LaTeX SGK');
+        renderBankList();
+        const extraNote = stillErrCount > 0
+          ? ` (còn ${stillErrCount} câu lỗi nặng nên mở "✏️ Chỉnh sửa" → "✨ AI viết lại LaTeX chuẩn")`
+          : ' — hiển thị sạch 100% chuẩn KaTeX!';
+        ExamApp.App.showToast(`✅ Đã tự động sửa & chuẩn hóa LaTeX cho ${modified.length} câu hỏi (${scopeLabel || 'Ngân hàng'})${extraNote}`, 'success');
+      } else if (stillErrCount > 0) {
+        ExamApp.App.showToast(`Phát hiện ${stillErrCount} câu lỗi LaTeX phức tạp không sửa offline được — bấm "✏️ Chỉnh sửa" rồi chọn "✨ AI viết lại LaTeX chuẩn".`, 'warn');
+      } else {
+        ExamApp.App.showToast(`Tất cả ${list.length} câu hỏi trong phạm vi đang chọn đều hiển thị chuẩn KaTeX!`, 'success');
+      }
+    };
+
     container.querySelector('#btnViewCards').addEventListener('click', () => { viewMode = 'cards'; renderBankList(); });
     container.querySelector('#btnViewTable').addEventListener('click', () => { viewMode = 'table'; renderBankList(); });
     container.querySelector('#selBankPageSize').addEventListener('change', (e) => {
       pageSize = Number(e.target.value) || 25;
       page = 1;
       renderBankList();
+      if (ExamApp.App && typeof ExamApp.App.scrollPageToTop === 'function') ExamApp.App.scrollPageToTop();
     });
+
+    const btnBatchFixLatex = container.querySelector('#btnBankBatchFixLatex');
+    if (btnBatchFixLatex) {
+      btnBatchFixLatex.addEventListener('click', () => {
+        closeAllDropdowns();
+        const hasSelected = selectedIds.size > 0;
+        const targetQs = hasSelected
+          ? (ExamApp.Store.getState().questionBank || []).filter(q => selectedIds.has(q.id))
+          : getFilteredQuestions();
+        runBatchFixLatex(targetQs, hasSelected ? `${targetQs.length} câu đã chọn` : 'bộ lọc hiện tại');
+      });
+    }
 
     container.querySelector('#btnAiClassifyLevels').addEventListener('click', () => {
       closeAllDropdowns();
@@ -2936,6 +3046,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (pageSize === 25) {
             page = cIdx + 1;
             renderBankList();
+            if (ExamApp.App && typeof ExamApp.App.scrollPageToTop === 'function') ExamApp.App.scrollPageToTop();
           }
         }
       });
