@@ -5505,14 +5505,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const buildFooter = () => {
       const selCnt = recomputeSummary().selected;
-      const driveAutoReady = Boolean(ExamApp.DriveBank && ExamApp.DriveBank.getStatus && ExamApp.DriveBank.getStatus().hasClientId);
       return `
         <button type="button" class="btn btn-outline btn-sm" onclick="ExamApp.App.closeModal()">Đóng</button>
-        <button type="button" class="btn btn-success btn-sm" id="btnExportToDriveFromSync" ${selCnt === 0 ? 'disabled' : ''} title="${driveAutoReady ? 'Tự động đẩy & gộp trực tiếp câu hỏi lên thư mục Google Drive dùng chung' : 'Xuất tệp JSON & mở thư mục Google Drive dùng chung (dán OAuth Client ID trong Kho Drive để đẩy tự động)'}">
-          ${driveAutoReady ? `☁️ Tự động cập nhật lên Drive (${selCnt})` : `📁 Cập nhật lên Drive (${selCnt})`}
+        <button type="button" class="btn btn-outline btn-sm" id="btnOpenSharedDriveFolder" title="Mở thư mục Google Drive lưu Ngân hàng câu hỏi dùng chung của web">
+          📁 Mở Kho Drive
         </button>
         <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSharedSync" ${selCnt === 0 ? 'disabled' : ''}>
-          ☁️ Xác nhận đồng bộ ${selCnt} câu lên Ngân hàng câu hỏi dùng chung
+          ☁️ Cập nhật ${selCnt} câu lên Ngân hàng dùng chung (Google Drive)
         </button>
       `;
     };
@@ -5604,15 +5603,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const hit = report.items.find(x => x.index === idx);
           if (hit) hit.selected = chk.checked;
           const confirmBtn = modal.querySelector('#btnConfirmSharedSync');
-          const driveExpBtn = modal.querySelector('#btnExportToDriveFromSync');
           const selCnt = recomputeSummary().selected;
           if (confirmBtn) {
             confirmBtn.disabled = selCnt === 0;
-            confirmBtn.textContent = `☁️ Xác nhận đồng bộ ${selCnt} câu lên Ngân hàng câu hỏi dùng chung`;
-          }
-          if (driveExpBtn) {
-            driveExpBtn.disabled = selCnt === 0;
-            driveExpBtn.textContent = `📁 Xuất JSON lên Drive (${selCnt})`;
+            confirmBtn.textContent = `☁️ Cập nhật ${selCnt} câu lên Ngân hàng dùng chung (Google Drive)`;
           }
         });
       });
@@ -5676,53 +5670,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         });
       }
 
-      const driveExpBtn = modal.querySelector('#btnExportToDriveFromSync');
-      if (driveExpBtn) {
-        driveExpBtn.addEventListener('click', async () => {
-          const chosenItems = report.items.filter(it => it.selected && it.prepared);
-          if (chosenItems.length === 0) {
-            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để cập nhật lên Google Drive.', 'warn');
-            return;
-          }
-          chosenItems.forEach(it => {
-            if (it.original && typeof it.original === 'object') {
-              it.original.chapterId = it.prepared.chapterId || '';
-              it.original.unitId = it.prepared.unitId || '';
-              it.original.level = it.prepared.level || 'hieu';
-              it.original.competency = it.prepared.competency || it.original.competency || '';
-              it.original.approvalStatus = 'approved';
-            }
-          });
-          if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
-
-          const payloadList = chosenItems.map(it => it.prepared);
-          const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
-          if (dst && dst.hasClientId && typeof ExamApp.DriveBank.uploadQuestionsToDrive === 'function') {
-            const oldTxt = driveExpBtn.textContent;
-            driveExpBtn.disabled = true;
-            driveExpBtn.textContent = `⏳ Đang đẩy ${payloadList.length} câu lên Drive...`;
-            try {
-              const dRes = await ExamApp.DriveBank.uploadQuestionsToDrive(payloadList, { interactive: true });
-              ExamApp.App.closeModal();
-              ExamApp.App.showToast(
-                `✅ Đã tự động cập nhật +${dRes.uploaded} câu vào tệp "${dRes.fileName}" trên Google Drive (tổng ${dRes.totalInFile} câu trong tệp)!`,
-                'success'
-              );
-              if (typeof o.onSynced === 'function') o.onSynced({ uploaded: dRes.uploaded, viaDrive: true });
-              return;
-            } catch (dErr) {
-              ExamApp.App.showToast('Chưa đẩy tự động được lên Drive (' + (dErr && dErr.message ? dErr.message : dErr) + ') — hệ thống đã xuất tệp JSON dự phòng.', 'warn');
-              driveExpBtn.disabled = false;
-              driveExpBtn.textContent = oldTxt;
-            }
-          }
-
-          const fname = exportQuestionsAsDriveJson(payloadList, 'DongGop_NganHang');
-          const driveCfg = ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK;
-          if (driveCfg && driveCfg.contributeFolderUrl) {
-            window.open(driveCfg.contributeFolderUrl, '_blank', 'noopener');
-          }
-          ExamApp.App.showToast(`📁 Đã tải xuống "${fname}" (${chosenItems.length} câu) & mở thư mục Google Drive. Để lần sau tự động đẩy không cần tải tay, hãy dán OAuth Client ID trong "📁 Kho Drive"!`, 'success');
+      const openDriveFolderBtn = modal.querySelector('#btnOpenSharedDriveFolder');
+      if (openDriveFolderBtn) {
+        openDriveFolderBtn.addEventListener('click', () => {
+          const driveCfg = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus && ExamApp.DriveBank.getStatus().drive)
+            || (ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK);
+          const url = (driveCfg && (driveCfg.folderUrl || driveCfg.contributeFolderUrl))
+            || 'https://drive.google.com/drive/folders/18S-At7bc00p9usOWWZ8Acz9RZIa3CHAF';
+          window.open(url, '_blank', 'noopener');
         });
       }
 
@@ -5731,7 +5686,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         confirmBtn.addEventListener('click', async () => {
           const chosenItems = report.items.filter(it => it.selected && it.prepared);
           if (chosenItems.length === 0) {
-            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để đồng bộ.', 'warn');
+            ExamApp.App.showToast('Vui lòng tích chọn ít nhất 1 câu hỏi để cập nhật lên Ngân hàng dùng chung.', 'warn');
             return;
           }
           // Áp dụng các phân loại Bài học / Mức độ vừa kiểm tra ngược về bản cục bộ trước khi đẩy
@@ -5747,49 +5702,79 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (ExamApp.Store && typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
 
           confirmBtn.disabled = true;
-          confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu...`;
+          confirmBtn.textContent = `⏳ Đang cập nhật ${chosenItems.length} câu lên Google Drive dùng chung...`;
           const payloadList = chosenItems.map(it => it.status === 'duplicate'
             ? Object.assign({}, it.prepared, { _allowDuplicate: true })
             : it.prepared);
-          try {
-            const res = await ExamApp.CloudBank.uploadQuestions(payloadList, {
-              fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
-              fileType: o.fileType || 'sync',
-              grade: 0
-            });
-            // Đồng bộ song song lên Google Drive nếu đã cấp quyền phiên hiện tại
-            if (ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
-              ExamApp.DriveBank.autoSyncIfAuthorized(payloadList, { interactive: false }).catch(() => {});
+
+          let driveRes = null;
+          let driveErr = null;
+          let cloudRes = null;
+          let cloudErr = null;
+
+          // 1. Ưu tiên cập nhật trực tiếp lên thư mục Google Drive của web (Ngân hàng câu hỏi dùng chung)
+          const dst = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus) ? ExamApp.DriveBank.getStatus() : null;
+          if (dst && dst.hasClientId && typeof ExamApp.DriveBank.uploadQuestionsToDrive === 'function') {
+            try {
+              driveRes = await ExamApp.DriveBank.uploadQuestionsToDrive(payloadList, { interactive: true });
+            } catch (err) {
+              driveErr = err;
             }
-            const totalDupSkipped = report.summary.duplicate + (res.duplicatesSkipped || 0);
-            const failNote = res.failedCount > 0 ? ` · ⚠️ ${res.failedCount} câu lỗi định dạng` : '';
+          }
+
+          // 2. Đồng bộ song song lên kho đám mây web (Firestore) để giáo viên khác thấy ngay trên trình duyệt
+          if (ExamApp.CloudBank && typeof ExamApp.CloudBank.uploadQuestions === 'function') {
+            try {
+              confirmBtn.textContent = `⏳ Đang đồng bộ ${chosenItems.length} câu lên web...`;
+              cloudRes = await ExamApp.CloudBank.uploadQuestions(payloadList, {
+                fileName: o.fileName || 'Dong_bo_ngan_hang_dung_chung',
+                fileType: o.fileType || 'sync',
+                grade: 0
+              });
+            } catch (err) {
+              cloudErr = err;
+            }
+          }
+
+          if (driveRes) {
+            const webNote = cloudRes ? ' & đồng bộ trực tiếp lên web' : '';
             ExamApp.App.closeModal();
             ExamApp.App.showToast(
-              `☁️ Đã đồng bộ +${res.uploaded} câu lên Ngân hàng câu hỏi dùng chung${totalDupSkipped > 0 ? ` (đã lọc bỏ ${totalDupSkipped} câu trùng)` : ''}${failNote}!`,
-              res.failedCount > 0 ? 'warn' : 'success'
+              `✅ Đã cập nhật +${driveRes.uploaded} câu lên Ngân hàng dùng chung trên Google Drive ("${driveRes.fileName}", tổng ${driveRes.totalInFile} câu)${webNote}!`,
+              'success'
             );
-            if (typeof o.onSynced === 'function') o.onSynced(res);
-          } catch (err) {
-            // Nếu đã kết nối Google Drive tự động -> tự động chuyển sang đẩy trực tiếp lên Google Drive
-            if (ExamApp.DriveBank && ExamApp.DriveBank.hasValidAccessToken && ExamApp.DriveBank.hasValidAccessToken()) {
-              try {
-                const dRes = await ExamApp.DriveBank.uploadQuestionsToDrive(payloadList, { interactive: false });
-                ExamApp.App.closeModal();
-                ExamApp.App.showToast(
-                  `📁 Đã tự động cập nhật +${dRes.uploaded} câu trực tiếp lên Google Drive ("${dRes.fileName}")!`,
-                  'success'
-                );
-                if (typeof o.onSynced === 'function') o.onSynced({ uploaded: dRes.uploaded, viaDrive: true });
-                return;
-              } catch (dFallbackErr) {
-                console.warn('Auto Drive fallback failed:', dFallbackErr);
-              }
+            if (typeof o.onSynced === 'function') {
+              o.onSynced(Object.assign({}, cloudRes || {}, { uploaded: driveRes.uploaded, viaDrive: true }));
             }
-            const shortErr = String(err && err.message ? err.message : err).slice(0, 140);
-            ExamApp.App.showToast(`Lỗi đồng bộ Firestore (${shortErr}) — thầy/cô bấm "📁 Xuất JSON lên Drive" ngay bên cạnh để cập nhật thẳng lên Google Drive!`, 'error');
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = `☁️ Xác nhận đồng bộ ${chosenItems.length} câu lên Ngân hàng câu hỏi dùng chung`;
+            return;
           }
+
+          if (cloudRes) {
+            const totalDupSkipped = report.summary.duplicate + (cloudRes.duplicatesSkipped || 0);
+            const driveNote = driveErr
+              ? ` (chưa ghi được lên Drive: ${String(driveErr.message || driveErr).slice(0, 80)})`
+              : '';
+            ExamApp.App.closeModal();
+            ExamApp.App.showToast(
+              `☁️ Đã đồng bộ +${cloudRes.uploaded} câu lên Ngân hàng dùng chung trên web${totalDupSkipped > 0 ? ` (lọc bỏ ${totalDupSkipped} câu trùng)` : ''}${driveNote}!`,
+              driveErr ? 'warn' : 'success'
+            );
+            if (typeof o.onSynced === 'function') o.onSynced(cloudRes);
+            return;
+          }
+
+          // Dự phòng cuối cùng nếu cả Drive OAuth lẫn Firestore đều chưa kết nối: tải JSON & mở thư mục Drive của web
+          const fname = exportQuestionsAsDriveJson(payloadList, 'DongGop_NganHang');
+          const driveCfg = (ExamApp.DriveBank && ExamApp.DriveBank.getStatus && ExamApp.DriveBank.getStatus().drive)
+            || (ExamApp.CloudBank && ExamApp.CloudBank.DRIVE_BANK);
+          if (driveCfg && (driveCfg.contributeFolderUrl || driveCfg.folderUrl)) {
+            window.open(driveCfg.contributeFolderUrl || driveCfg.folderUrl, '_blank', 'noopener');
+          }
+          const reason = driveErr ? String(driveErr.message || driveErr).slice(0, 100)
+            : (cloudErr ? String(cloudErr.message || cloudErr).slice(0, 100) : 'Chưa kết nối Google Drive');
+          ExamApp.App.showToast(`📁 Chưa đẩy tự động được (${reason}) — đã tải "${fname}" (${chosenItems.length} câu) và mở thư mục Drive dùng chung để thầy/cô kéo thả vào!`, 'warn');
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = `☁️ Cập nhật ${chosenItems.length} câu lên Ngân hàng dùng chung (Google Drive)`;
         });
       }
     };
