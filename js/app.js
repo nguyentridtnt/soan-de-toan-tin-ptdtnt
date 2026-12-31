@@ -297,7 +297,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20261230_drivesync1';
+  const LAZY_VERSION = '20261231_autoreload1';
   const LAZY_GROUPS = {
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
@@ -1213,8 +1213,27 @@ window.ExamApp = window.ExamApp || {};
     // Đăng ký PWA Service Worker (chỉ trên http/https, tuyệt đối không chạy trên file://)
     if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')
       && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      let swReloading = false;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || swReloading) return;
+        try {
+          const lastAt = Number(sessionStorage.getItem('examapp_sw_reloaded_at') || 0);
+          if (Date.now() - lastAt < 8000) return;
+          sessionStorage.setItem('examapp_sw_reloaded_at', String(Date.now()));
+        } catch (e) {}
+        swReloading = true;
+        window.location.reload();
+      });
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+          if (reg && typeof reg.update === 'function') {
+            reg.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') reg.update().catch(() => {});
+            });
+          }
+        }).catch(() => {});
       });
     }
 

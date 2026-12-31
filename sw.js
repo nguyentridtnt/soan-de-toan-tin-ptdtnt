@@ -2,7 +2,7 @@
  * Chiến lược: Network-First kèm dự phòng Offline Cache cho tài nguyên cục bộ.
  * Không bao giờ chặn hay lưu đệm API Firebase, Google, Gemini, OpenAI, Anthropic.
  */
-const CACHE_NAME = 'soande-ptdtnt-v20261230-drivesync1';
+const CACHE_NAME = 'soande-ptdtnt-v20261231-autoreload1';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -57,8 +57,12 @@ self.addEventListener('fetch', (event) => {
   const isCdnAsset = url.hostname === 'cdn.jsdelivr.net' && /katex|mhchem|pdfjs|html2canvas/i.test(url.pathname);
   if (!isSameOrigin && !isCdnAsset) return;
 
+  const fetchReq = isSameOrigin
+    ? new Request(req, { cache: 'no-cache' })
+    : req;
+
   event.respondWith(
-    fetch(req)
+    fetch(fetchReq)
       .then((res) => {
         if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
           const clone = res.clone();
