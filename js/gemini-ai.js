@@ -233,15 +233,93 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function escapeBareLatexBackslashesInJson(jsonStr) {
-    // Khôi phục escape '\f', '\b', '\t', '\r' khi AI quên gõ '\\' trước lệnh LaTeX (\frac, \begin, \text, \times, \right...)
-    let s = String(jsonStr || '');
-    s = s.replace(/(^|[^\\])\\f([a-zA-Z])/g, '$1\\\\f$2');
-    s = s.replace(/(^|[^\\])\\b([a-zA-Z])/g, '$1\\\\b$2');
-    s = s.replace(/(^|[^\\])\\t(extbf|extit|extrm|ext|imes|heta|riangle|abular|oprule|ilde|an|au|op|iny|o\b)/g, '$1\\\\t$2');
-    s = s.replace(/(^|[^\\])\\r(ightarrow|ight|angle|ceil|floor|ho|ule|ef)/g, '$1\\\\r$2');
-    // Thoát mọi dấu '\' đơn không phải JSON escape hợp lệ
-    s = s.replace(/\\(?!["\\/bfnrtu])/g, '\\\\');
-    return s;
+    // Bộ quét từng ký tự chuẩn JSON: bảo toàn cặp '\\' hợp lệ (tránh biến '\\int' thành '\\\int'),
+    // thoát mọi dấu '\' đơn của lệnh LaTeX (\int, \frac, \sqrt, \underline, \left, \right, \text, \begin...)
+    // và xử lý ký tự xuống dòng/tab thô bên trong chuỗi JSON + dấu phẩy thừa trước '}' hoặc ']'.
+    const s = String(jsonStr || '');
+    const len = s.length;
+    let out = '';
+    let inStr = false;
+    let i = 0;
+
+    while (i < len) {
+      const ch = s[i];
+      if (!inStr) {
+        if (ch === '"') {
+          inStr = true;
+          out += ch;
+          i++;
+        } else if (ch === ',') {
+          // Loại bỏ dấu phẩy thừa trước '}' hoặc ']'
+          let j = i + 1;
+          while (j < len && (s[j] === ' ' || s[j] === '\t' || s[j] === '\n' || s[j] === '\r')) j++;
+          if (j < len && (s[j] === '}' || s[j] === ']')) {
+            i++;
+          } else {
+            out += ch;
+            i++;
+          }
+        } else {
+          out += ch;
+          i++;
+        }
+        continue;
+      }
+
+      // Đang ở trong chuỗi JSON
+      if (ch === '"') {
+        inStr = false;
+        out += ch;
+        i++;
+      } else if (ch === '\n') {
+        out += '\\n';
+        i++;
+      } else if (ch === '\r') {
+        out += '\\r';
+        i++;
+      } else if (ch === '\t') {
+        out += '\\t';
+        i++;
+      } else if (ch === '\\') {
+        if (i + 1 >= len) {
+          out += '\\\\';
+          i++;
+          continue;
+        }
+        const nxt = s[i + 1];
+        if (nxt === '\\' || nxt === '"' || nxt === '/') {
+          out += '\\' + nxt;
+          i += 2;
+        } else if (nxt === 'u') {
+          const hex = s.slice(i + 2, i + 6);
+          if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+            out += '\\u' + hex;
+            i += 6;
+          } else {
+            // Ví dụ: \underline, \underbrace, \uparrow
+            out += '\\\\u';
+            i += 2;
+          }
+        } else if (nxt === 'f' || nxt === 'b' || nxt === 't' || nxt === 'r' || nxt === 'n') {
+          const rest = s.slice(i + 1);
+          const isLatexCmd = (nxt === 'f' && /^f[a-zA-Z]/.test(rest))
+            || (nxt === 'b' && /^b[a-zA-Z]/.test(rest))
+            || (nxt === 't' && /^t(?:extbf|extit|extrm|ext|imes|heta|riangle|abular|oprule|ilde|an|au|op|iny|frac|o\b)/.test(rest))
+            || (nxt === 'r' && /^r(?:ightarrow|ight|angle|ceil|floor|ho|ule|ef)/.test(rest))
+            || (nxt === 'n' && /^n(?:eq\b|e\b|abla\b|otin\b|u\b|atural\b|ot\b|ewline\b|oindent\b|Leftarrow|Rightarrow|Leftrightarrow)/.test(rest));
+          out += isLatexCmd ? ('\\\\' + nxt) : ('\\' + nxt);
+          i += 2;
+        } else {
+          // Mọi escape không hợp lệ trong JSON (VD: \int, \sqrt, \pi, \sin, \cos, \left, \cdot, \{, \}, \,...)
+          out += '\\\\' + nxt;
+          i += 2;
+        }
+      } else {
+        out += ch;
+        i++;
+      }
+    }
+    return out;
   }
 
   function parseJsonSafe(text) {
