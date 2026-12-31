@@ -1668,148 +1668,370 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
   async function classifyQuestionLevels(questions, subjectHint, gradeHint) {
     const allSubjIds = ExamApp.Presets.SUBJECTS.map(s => s.id);
     const hasSubjHint = ExamApp.Presets.isValidSubject(subjectHint);
-    const hasGradeHint = gradeHint && gradeHint !== 'all' && Number(gradeHint) >= 6 && Number(gradeHint) <= 12;
 
     const unitLookup = new Map();
     const catalogBySubject = new Map();
+    const allCatalogLines = [];
     allSubjIds.forEach(s => {
       const sLines = [];
       [6, 7, 8, 9, 10, 11, 12].forEach(g => {
         (ExamApp.Store.getCurriculumBySubjectGrade(s, g) || []).forEach(ch => {
           (ch.units || []).forEach(u => {
-            unitLookup.set(u.id, { subject: s, grade: g, chapterId: ch.id, unitId: u.id, unitName: u.name });
-            sLines.push(`${s}|${g}|${ch.id}|${u.id}|${ch.name} -> ${u.name}`);
+            const info = { subject: s, grade: g, chapterId: ch.id, unitId: u.id, unitName: u.name, chapterName: ch.name };
+            unitLookup.set(u.id, info);
+            const ln = `${s}|${g}|${ch.id}|${u.id}|${ch.name} -> ${u.name}`;
+            sLines.push(ln);
+            allCatalogLines.push(ln);
           });
         });
       });
       catalogBySubject.set(s, sLines);
     });
 
-    // Nhận diện nhanh môn học thực tế từ mã năng lực & từ khóa chuyên ngành để KHÔNG BAO GIỜ bỏ sót danh mục bài học của môn đó
-    const detectLikelySubjects = (q) => {
-      const out = new Set();
-      const comp = String((q && q.competency) || '').trim().toUpperCase();
-      if (/^SH_/.test(comp)) out.add('bio');
-      else if (/^VL_/.test(comp)) out.add('phys');
-      else if (/^HH_/.test(comp)) out.add('chem');
-      else if (/^NL[A-E]?$/.test(comp)) out.add('it');
-      else if (/^NV_/.test(comp)) out.add('lit');
-      else if (/^LS_/.test(comp)) out.add('hist');
-      else if (/^DL_/.test(comp)) out.add('geo');
-      else if (/^TA_/.test(comp)) out.add('eng');
-      else if (/^CN_/.test(comp)) out.add('tech');
-      else if (/^KTPL_/.test(comp)) out.add('gdktpl');
-      else if (/^GDCD_/.test(comp)) out.add('gdcd');
-      else if (/^KHTN_/.test(comp)) out.add('khtn');
-      else if (/^LSDL_/.test(comp)) out.add('lsdl');
+    // Bộ kiểm dò dấu hiệu đặc thù cho TỪNG MÔN HỌC (đủ 14 môn GDPT 2018) để phát hiện & chặn tuyệt đối lỗi gán nhầm môn
+    const SUBJECT_SIGNAL_RULES = [
+      {
+        subject: 'math',
+        strong: [
+          /mặt phẳng tọa độ\s*oxy|hệ trục tọa độ\s*oxyz?|trong không gian\s*oxyz/i,
+          /v[eé]ct[ơo]\s*(pháp tuyến|chỉ phương|đơn vị|không)|tích vô hướng|tích có hướng/i,
+          /định l[íý]\s*(côsin|cosin|sin|pythagore|pitago|vi-?et|tal[eé]t)|công thức\s*heron/i,
+          /nguyên hàm|tích phân|đạo hàm|tiệm cận (ngang|đứng|xiên)|cực đại|cực tiểu|đồng biến|nghịch biến/i,
+          /phương trình đường thẳng|phương trình đường tròn|phương trình mặt phẳng|phương trình mặt cầu|khoảng cách từ điểm .* đến đường thẳng/i,
+          /cấp số cộng|cấp số nhân|logarit|\\log_|\\int|\\lim_|\\overrightarrow|bất phương trình|hệ phương trình bậc/i,
+          /tam giác\s+[a-z]{3}\s+có|diện tích\s+\$?s\$?\s+của tam giác|hình chóp\s+[a-z]\.[a-z]{3,4}|lăng trụ đứng|khối nón|khối trụ|khối cầu/i,
+          /xác suất có điều kiện|biến cố độc lập|công thức bayes|tổ hợp|chỉnh hợp|hoán vị|nhị thức newton/i
+        ],
+        weak: [
+          /hàm số|đồ thị hàm số|parabol|elip|hypebol|mệnh đề|tập hợp|căn thức|đa thức|phân thức|\\frac\{|\\sqrt\{|\\sin|\\cos|\\tan|\\cot/i
+        ]
+      },
+      {
+        subject: 'phys',
+        strong: [
+          /dao động điều hòa|con lắc lò xo|con lắc đơn|sóng cơ|giao thoa sóng|sóng dừng|sóng điện từ/i,
+          /cảm ứng điện từ|suất điện động|từ thông|định luật (ohm|ôm|newton|niu-tơn|faraday|lenz|coulomb|cu-lông|boyle|charles|bảo toàn cơ năng)/i,
+          /điện trở tương đương|cường độ dòng điện|hiệu điện thế|mạch điện xoay chiều|điện dung của tụ|độ tự cảm/i,
+          /hạt nhân nguyên tử|phóng xạ|chu kì bán rã|phản ứng phân hạch|nhiệt hạch|quang phổ|hiện tượng quang điện|thấu kính hội tụ|thấu kính phân kì/i,
+          /khí lí tưởng|nhiệt nóng chảy riêng|nhiệt dung riêng|nội năng|động năng|thế năng trọng trường|công cơ học/i
+        ],
+        weak: [
+          /vận tốc|gia tốc|lực ma sát|lực hấp dẫn|tần số|bước sóng|từ trường|điện trường|nhiệt lượng/i
+        ]
+      },
+      {
+        subject: 'chem',
+        strong: [
+          /phản ứng hóa học|phương trình hóa học|cân bằng hóa học|tốc độ phản ứng|enthalpy|biến thiên enthalpy/i,
+          /số mol|nồng độ mol|khối lượng mol|dung dịch\s*ph|chuẩn độ acid|chất oxi hóa|chất khử|số oxi hóa/i,
+          /ester|este\b|lipid|carbohydrate|glucose|fructose|saccharose|tinh bột|cellulose|amine|amino acid|peptide|protein|polymer/i,
+          /alkane|alkene|alkyne|arene|alcohol|phenol|aldehyde|ketone|carboxylic acid|hydrocarbon|dẫn xuất halogen/i,
+          /kim loại kiềm|kim loại kiềm thổ|pin điện hóa|điện phân dung dịch|cấu hình electron|bảng tuần hoàn các nguyên tố|liên kết ion|liên kết cộng hóa trị/i
+        ],
+        weak: [
+          /nguyên tử khối|phân tử khối|axit|acid|bazơ|base|muối|kết tủa|khí h2|khí co2|naoh|hcl|h2so4|agno3/i
+        ]
+      },
+      {
+        subject: 'bio',
+        strong: [
+          /tế bào nhân thực|tế bào nhân sơ|nhiễm sắc thể|nguyên phân|giảm phân|quang hợp|hô hấp tế bào|thylakoid|chu trình calvin/i,
+          /phiên mã|dịch mã|nhân đôi dna|mã di truyền|đột biến gen|đột biến nhiễm sắc thể|quy luật mendel|di truyền liên kết|hoán vị gen/i,
+          /hệ tuần hoàn|hệ tiêu hóa|hệ hô hấp|hệ thần kinh|hệ bài tiết|miễn dịch ở người|cân bằng nội môi/i,
+          /ti thể|lục lạp|ribosome|mạng lưới nội chất|bộ máy golgi|quần thể sinh vật|quần xã sinh vật|hệ sinh thái|chuỗi thức ăn|chọn lọc tự nhiên/i
+        ],
+        weak: [
+          /tế bào|sinh trưởng ở thực vật|phát triển ở động vật|cảm ứng ở thực vật|hormone thực vật|dna|arn|mrna|trna/i
+        ]
+      },
+      {
+        subject: 'it',
+        strong: [
+          /ngôn ngữ lập trình\s*(python|c\+\+|pascal|java)|câu lệnh\s*(select|insert|update|delete)\b|cơ sở dữ liệu|csdl|khóa chính|khóa ngoại/i,
+          /thẻ html|thuộc tính css|giao thức\s*(tcp|ip|http|https|dns)|địa chỉ ip|mạng máy tính|router|switch|access point|mạng lan/i,
+          /vòng lặp\s*(for|while)|cấu trúc rẽ nhánh|mảng một chiều|xâu kí tự|hàm đệ quy|thuật toán sắp xếp|thuật toán tìm kiếm|độ phức tạp thuật toán/i,
+          /trí tuệ nhân tạo|học máy|hệ điều hành|bộ nhớ ram|bộ nhớ rom|mã nhị phân|hệ nhị phân|cổng logic/i
+        ],
+        weak: [
+          /python|html|css|sql|phần mềm|tệp tin|thư mục|internet|máy tính|bảng tính/i
+        ]
+      },
+      {
+        subject: 'lit',
+        strong: [
+          /tác phẩm văn học|nhân vật trữ tình|chủ thể trữ tình|biện pháp tu từ|ẩn dụ|hoán dụ|nhân hóa|điệp ngữ|nghị luận xã hội|nghị luận văn học/i,
+          /truyện kiều|nguyễn du|tuyên ngôn độc lập|tây tiến|việt bắc|vợ nhặt|chí phèo|số đỏ|người lái đò sông đà|chiếc thuyền ngoài xa/i,
+          /thể thơ\s*(lục bát|thất ngôn|tự do|song thất lục bát)|phương thức biểu đạt|phong cách ngôn ngữ|đoạn trích sau đây/i
+        ],
+        weak: [
+          /bài thơ|đoạn thơ|truyện ngắn|tiểu thuyết|tác giả|ngữ liệu|văn bản nghị luận/i
+        ]
+      },
+      {
+        subject: 'hist',
+        strong: [
+          /cách mạng tháng tám|chiến dịch điện biên phủ|chiến dịch hồ chí minh|chiến tranh thế giới thứ|hiệp định giơ-ne-vơ|hiệp định pa-ri/i,
+          /kháng chiến chống thực dân pháp|kháng chiến chống mỹ|đảng cộng sản việt nam|công cuộc đổi mới năm 1986/i,
+          /nhà lý|nhà trần|nhà lê sơ|nhà nguyễn|khởi nghĩa lam sơn|phong trào tây sơn|chiến thắng bạch đằng/i,
+          /liên hợp quốc|tổ chức asean|trật tự hai cực ianta|chiến tranh lạnh|cách mạng công nghiệp lần thứ/i
+        ],
+        weak: [
+          /lịch sử|triều đại|khởi nghĩa|cách mạng|đế quốc|thực dân|phong kiến/i
+        ]
+      },
+      {
+        subject: 'geo',
+        strong: [
+          /đồng bằng sông hồng|đồng bằng sông cửu long|trung du và miền núi bắc bộ|bắc trung bộ|duyên hải nam trung bộ|tây nguyên|đông nam bộ/i,
+          /vùng kinh tế trọng điểm|gió mùa đông bắc|gió mùa tây nam|khí hậu nhiệt đới ẩm gió mùa|địa hình đồi núi|cơ cấu dân số|đô thị hóa ở nước ta/i,
+          /quần đảo hoàng sa|quần đảo trường sa|biển đông|atlat địa lí|chuyển dịch cơ cấu kinh tế|ngành nông nghiệp|ngành công nghiệp khai thác/i
+        ],
+        weak: [
+          /vĩ độ|kinh độ|mật độ dân số|tỉ suất sinh|khí hậu|địa hình|khoáng sản|lãnh thổ việt nam/i
+        ]
+      },
+      {
+        subject: 'eng',
+        strong: [
+          /choose the best answer|mark the letter\s*a,\s*b,\s*c,?\s*or\s*d|underlined part|primary stress|closest in meaning|opposite in meaning/i,
+          /read the following passage|fill in the blank|pronunciation|rewrite the sentence|reported speech|passive voice|conditional sentence/i
+        ],
+        weak: [
+          /\b(the|which|whose|although|because|however|therefore)\b.*\b(is|are|was|were|have|has|will|would)\b/i
+        ]
+      },
+      {
+        subject: 'gdktpl',
+        strong: [
+          /kinh tế thị trường|cung\s*[-–]\s*cầu|cạnh tranh trong kinh tế|lạm phát|thất nghiệp|ngân sách nhà nước|thuế giá trị gia tăng|thuế thu nhập/i,
+          /mô hình sản xuất kinh doanh|đạo đức kinh doanh|văn hóa tiêu dùng|hiến pháp nước cộng hòa|quyền và nghĩa vụ công dân|bình đẳng trước pháp luật/i,
+          /quyền bầu cử|quyền khiếu nại|tố cáo|hợp đồng lao động|bảo hiểm xã hội|hội nhập kinh tế quốc tế|tổ chức thương mại thế giới/i
+        ],
+        weak: [
+          /pháp luật|hiến pháp|tín dụng|ngân hàng|doanh nghiệp|kinh tế|người tiêu dùng/i
+        ]
+      },
+      {
+        subject: 'tech',
+        strong: [
+          /mạch điện xoay chiều ba pha|máy biến áp ba pha|động cơ không đồng bộ|linh kiện điện tử|điốt|diode|transistor|vi điều khiển/i,
+          /bản vẽ kỹ thuật|hình chiếu vuông góc|hình chiếu trục đo|hình cắt|mặt cắt|gia công cơ khí|phương pháp đúc|hàn điện/i,
+          /lắp đặt mạng điện trong nhà|aptomat|cầu dao|thiết bị đóng cắt|trồng trọt công nghệ cao|chăn nuôi|lâm nghiệp|thủy sản/i
+        ],
+        weak: [
+          /công nghệ|kỹ thuật điện|kỹ thuật cơ khí|định hướng nghề nghiệp|mạng điện trong nhà/i
+        ]
+      },
+      {
+        subject: 'gdcd',
+        strong: [
+          /tự hào về truyền thống|phòng, chống bạo lực học đường|phòng, chống tệ nạn xã hội|bảo vệ lẽ phải|tự lập|siêng năng, kiên trì|tôn trọng sự thật|lí tưởng sống/i
+        ],
+        weak: []
+      }
+    ];
 
-      const txt = `${(q && q.content) || ''} ${(q && q.solution) || ''} ${Array.isArray(q && q.options) ? q.options.join(' ') : ''}`.toLowerCase();
-      if (/(tế bào|nhiễm sắc thể|nguyên phân|giảm phân|quang hợp|thylakoid|calvin|ti thể|lục lạp|hệ tuần hoàn|hệ tiêu hóa|hệ hô hấp|hệ thần kinh|đột biến gen|phiên mã|dịch mã|nhân đôi dna|hệ sinh thái|quần thể sinh vật|sinh trưởng ở thực vật)/i.test(txt)) out.add('bio');
-      if (/(điện trở|từ trường|cảm ứng điện từ|dao động điều hòa|con lắc lò xo|con lắc đơn|sóng cơ|giao thoa sóng|quang phổ|hạt nhân nguyên tử|định luật ohm|định luật newton|động năng|thế năng|nhiệt lượng|khí lí tưởng)/i.test(txt)) out.add('phys');
-      if (/(phản ứng hóa học|số mol|nồng độ mol|oxi hóa|khử|ester|este\b|amine|amino acid|peptide|protein|polymer|carbohydrate|glucose|saccharose|kim loại kiềm|halogen|axit|acid|bazơ|dung dịch ph|liên kết ion|liên kết cộng hóa trị)/i.test(txt)) out.add('chem');
-      if (/(python|html|css|sql|cơ sở dữ liệu|csdl|thuật toán|mạng máy tính|giao thức tcp|địa chỉ ip|hệ điều hành|biến nhớ|vòng lặp for|vòng lặp while|mảng một chiều|trí tuệ nhân tạo|học máy)/i.test(txt)) out.add('it');
-      if (/(tác phẩm văn học|nhân vật trữ tình|biện pháp tu từ|nghị luận xã hội|nghị luận văn học|thơ thất ngôn|truyện ngắn|tác giả nguyễn du|truyện kiều|tây tiến|việt bắc)/i.test(txt)) out.add('lit');
-      if (/(cách mạng tháng tám|chiến dịch điện biên phủ|chiến tranh thế giới|hiệp định giơ-ne-vơ|hiệp định pa-ri|nhà trần|nhà lý|nhà nguyễn|liên hợp quốc|asean|chiến tranh lạnh)/i.test(txt)) out.add('hist');
-      if (/(vĩ độ|kinh độ|đồng bằng sông hồng|đồng bằng sông cửu long|gió mùa đông bắc|khí hậu nhiệt đới ẩm|địa hình đồi núi|cơ cấu dân số|đô thị hóa|vùng kinh tế trọng điểm)/i.test(txt)) out.add('geo');
-      if (/(choose the best answer|mark the letter|underline|pronunciation|primary stress|read the following passage|fill in the blank)/i.test(txt)) out.add('eng');
-      if (/(kinh tế pháp luật|lạm phát|thất nghiệp|ngân sách nhà nước|thuế giá trị gia tăng|hiến pháp nước|quyền và nghĩa vụ công dân|pháp luật về)/i.test(txt)) out.add('gdktpl');
-      if (/(hàm số|đạo hàm|nguyên hàm|tích phân|vectơ|hệ tọa độ oxyz|parabol|mệnh đề|tập hợp|logarit|cấp số cộng|cấp số nhân|xác suất có điều kiện|hình chóp|hình lăng trụ|tam giác|đường tròn)/i.test(txt)) out.add('math');
-
-      if (q && ExamApp.Presets.isValidSubject(q.subject)) out.add(q.subject);
-      if (out.size === 0 && hasSubjHint) out.add(subjectHint);
-      if (out.size === 0) out.add('math');
-      return Array.from(out);
+    const detectStrongSubjectSignal = (q) => {
+      if (!q) return null;
+      const parts = [
+        q.content || '',
+        q.solution || '',
+        Array.isArray(q.options) ? q.options.join(' ') : '',
+        Array.isArray(q.tfItems) ? q.tfItems.map(x => (x && x.text) || '').join(' ') : ''
+      ];
+      const txt = parts.join(' ').replace(/\s+/g, ' ');
+      const scores = [];
+      for (const rule of SUBJECT_SIGNAL_RULES) {
+        let sc = 0;
+        let strongHits = 0;
+        for (const rx of rule.strong) {
+          if (rx.test(txt)) { sc += 4; strongHits++; }
+        }
+        for (const rx of rule.weak) {
+          if (rx.test(txt)) sc += 1;
+        }
+        if (sc > 0) scores.push({ subject: rule.subject, score: sc, strongHits });
+      }
+      if (scores.length === 0) return null;
+      scores.sort((a, b) => b.score - a.score);
+      const top = scores[0];
+      const second = scores[1] || { score: 0 };
+      const confident = top.strongHits >= 1 && top.score >= second.score + 3;
+      return { subject: top.subject, score: top.score, confident, secondScore: second.score };
     };
 
     const subjCodesList = allSubjIds.map(id => `"${id}" (${ExamApp.Presets.getSubjectName(id)})`).join(', ');
     const results = [];
+    const CHUNK = 6;
 
-    for (let start = 0; start < questions.length; start += 15) {
-      const slice = questions.slice(start, start + 15);
-      const batchSubjects = new Set();
-      slice.forEach(q => {
-        detectLikelySubjects(q).forEach(s => batchSubjects.add(s));
-      });
-      if (batchSubjects.size === 0) batchSubjects.add(hasSubjHint ? subjectHint : 'math');
+    const runGroundedJson = async (prompt) => {
+      if (typeof callGeminiJsonWithSearchFallback === 'function') {
+        const res = await callGeminiJsonWithSearchFallback(prompt, { temperature: 0.05, maxOutputTokens: 16384 });
+        return res && res.data;
+      }
+      return callGemini(prompt, true);
+    };
 
-      // Xây dựng danh mục bài học ĐẦY ĐỦ cho mọi môn xuất hiện trong lô (không cắt cụt các môn ngoài Toán/Tin)
-      const batchCatalogLines = [];
-      batchSubjects.forEach(s => {
-        const lines = catalogBySubject.get(s) || [];
-        lines.forEach(ln => batchCatalogLines.push(ln));
-      });
+    for (let start = 0; start < questions.length; start += CHUNK) {
+      const slice = questions.slice(start, start + CHUNK);
+      const sliceById = new Map(slice.map((q, idx) => [q.id || `tmp_${start + idx}`, q]));
 
+      // KHÔNG truyền currentSubject / currentGrade cũ để tránh AI bị thiên lệch bởi nhãn gán nhầm trước đó!
       const batch = slice.map((q, idx) => ({
         id: q.id || `tmp_${start + idx}`,
-        currentSubject: q.subject || (hasSubjHint ? subjectHint : 'math'),
-        currentGrade: Number(q.grade) || (hasGradeHint ? Number(gradeHint) : 12),
-        currentType: q.type || 'mcq',
-        content: String(q.content || '').slice(0, 380),
-        options: Array.isArray(q.options) ? q.options.slice(0, 4).map(o => String(o || '').slice(0, 110)) : undefined,
-        tfItems: Array.isArray(q.tfItems) ? q.tfItems.slice(0, 4).map(it => String(it.text || '').slice(0, 110)) : undefined,
-        answer: q.answer ? String(q.answer).slice(0, 80) : undefined,
+        typeHint: q.type || 'mcq',
+        content: String(q.content || '').slice(0, 550),
+        options: Array.isArray(q.options) ? q.options.slice(0, 4).map(o => String(o || '').slice(0, 140)) : undefined,
+        tfItems: Array.isArray(q.tfItems) ? q.tfItems.slice(0, 4).map(it => String((it && it.text) || '').slice(0, 140)) : undefined,
+        answer: q.answer ? String(q.answer).slice(0, 100) : undefined,
+        solution: q.solution ? String(q.solution).slice(0, 350) : undefined,
         hasRubric: Array.isArray(q.rubric) && q.rubric.length > 0
       }));
 
-      const prompt = `Bạn là chuyên gia khảo thí Chương trình GDPT 2018 (Bộ sách giáo khoa thống nhất Kết nối tri thức với cuộc sống) theo Công văn 7991/BGDĐT-GDTrH.
-Hãy phân loại TOÀN DIỆN và CHÍNH XÁC TUYỆT ĐỐI theo NỘI DUNG THỰC TẾ của từng câu hỏi (KHÔNG tin mù quáng vào "currentSubject" nếu câu hỏi đang bị gán nhầm môn — ví dụ câu về hệ tuần hoàn/quang hợp/nhiễm sắc thể PHẢI là "bio" Sinh học, tuyệt đối không được gán "math" Toán!):
-1. "subject": chọn ĐÚNG mã môn theo nội dung thực tế trong danh sách: ${subjCodesList}.
-2. "grade": khối lớp từ 6 đến 12 (số nguyên) đúng theo chương trình SGK KNTT của môn học đó.
-3. "type": dạng thức ("mcq" Nhiều lựa chọn có 4 phương án A–D | "tf" Đúng–Sai có 4 ý a–d | "short" Trả lời ngắn | "essay" Tự luận).
-4. "unitId" và "chapterId": khớp ĐÚNG một bài học thuộc CÙNG MÔN "subject" trong Danh mục chương trình bên dưới (TUYỆT ĐỐI KHÔNG lấy unitId của môn khác!).
-5. "level": mức độ nhận thức chuẩn CV 7991:
-   - "biet" (Nhận biết): nhận diện trực tiếp khái niệm, định nghĩa, công thức, tính chất cơ bản, không cần suy luận nhiều bước.
+      const prompt = `Bạn là Hội đồng chuyên môn thẩm định đề thi Chương trình GDPT 2018 (Bộ sách giáo khoa thống nhất Kết nối tri thức với cuộc sống – KNTT) theo Công văn 7991/BGDĐT-GDTrH.
+
+NHIỆM VỤ BẮT BUỘC — RÀ SOÁT TỪNG CÂU HỎI & ĐỐI CHIẾU THẬT KĨ VỚI SGK KNTT VÀ CÁC NGUỒN CHÍNH THỐNG TRÊN INTERNET:
+Với MỖI câu hỏi trong danh sách dưới đây, bạn PHẢI đọc kĩ nội dung câu hỏi, các phương án và lời giải (nếu có), sau đó:
+1. Xác định CHÍNH XÁC TUYỆT ĐỐI câu hỏi thuộc MÔN HỌC nào trong danh sách: ${subjCodesList}.
+   - Ví dụ: câu có tọa độ Oxy/Oxyz, đường thẳng, khoảng cách, véctơ, tam giác ABC, định lí côsin/sin, công thức Heron, hàm số, đạo hàm, nguyên hàm, tích phân -> CHẮC CHẮN là "math" (Toán học), TUYỆT ĐỐI KHÔNG BAO GIỜ gán nhầm sang Địa lí ("geo"), KTPL ("gdktpl") hay Công nghệ ("tech")!
+   - Đối chiếu kĩ kiến thức với Mục lục SGK thống nhất KNTT (và tìm kiếm xác minh trên các nguồn giáo dục chính thống nếu cần) để xác định đúng KHỐI LỚP (6–12), đúng CHƯƠNG và đúng BÀI HỌC.
+2. Chọn "unitId" và "chapterId" KHỚP CHÍNH XÁC 100% một dòng trong Danh mục chương trình bên dưới và PHẢI thuộc đúng CÙNG MÔN "subject" & CÙNG LỚP "grade".
+3. Xác định đúng "type" ("mcq" Nhiều lựa chọn | "tf" Đúng–Sai | "short" Trả lời ngắn | "essay" Tự luận).
+4. Xác định đúng "level" chuẩn CV 7991:
+   - "biet" (Nhận biết): nhận diện trực tiếp khái niệm, định nghĩa, công thức, tính chất cơ bản, đọc trực tiếp từ đề bài/hình vẽ.
    - "hieu" (Thông hiểu): giải thích bản chất, so sánh, suy luận 1–2 bước hoặc áp dụng trực tiếp công thức có biến đổi nhẹ.
    - "vd" (Vận dụng): tính toán nhiều bước, tổng hợp nhiều kiến thức, bài toán có tham số hoặc vận dụng giải quyết vấn đề thực tiễn.
-6. "competency": mã năng lực đặc thù hợp lệ của ĐÚNG môn "subject" đó theo Thông tư 32/2018/TT-BGDĐT.
+5. Chọn "competency": mã năng lực đặc thù hợp lệ của ĐÚNG môn "subject" đó theo Thông tư 32/2018/TT-BGDĐT.
+6. Ghi ngắn gọn "sgkRef": tên Môn, Lớp, Chương/Bài trong SGK KNTT đã đối chiếu để chứng minh độ chính xác.
 
-Danh mục đơn vị kiến thức hợp lệ (subject|grade|chapterId|unitId|Tên bài):
-${batchCatalogLines.slice(0, 600).join('\n')}
+Danh mục đầy đủ đơn vị kiến thức hợp lệ của TẤT CẢ các môn (subject|grade|chapterId|unitId|Tên chương -> Tên bài):
+${allCatalogLines.join('\n')}
 
-Danh sách câu hỏi cần phân loại:
+Danh sách câu hỏi cần kiểm dò & phân loại:
 ${JSON.stringify(batch)}
 
-Trả về DUY NHẤT mảng JSON (không thêm chữ thừa):
-[{"id": "...", "subject": "...", "grade": 12, "type": "mcq|tf|short|essay", "chapterId": "...", "unitId": "...", "level": "biet|hieu|vd", "competency": "..."}]`;
+Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng id, không thêm chữ thừa):
+[{"id": "...", "sgkRef": "Toán 10 - Chương VII - Bài 19: Phương trình đường thẳng", "subject": "...", "grade": 10, "type": "mcq|tf|short|essay", "chapterId": "...", "unitId": "...", "level": "biet|hieu|vd", "competency": "..."}]`;
 
-      const arr = await callGemini(prompt, true);
+      const arr = await runGroundedJson(prompt);
+      const phase1Map = new Map();
+      const recheckBySubject = new Map();
+
       if (Array.isArray(arr)) {
-        const sliceById = new Map(slice.map((q, idx) => [q.id || `tmp_${start + idx}`, q]));
         arr.forEach(item => {
-          if (!item || !item.id) return;
+          if (!item || !item.id || !sliceById.has(item.id)) return;
           const origQ = sliceById.get(item.id);
           const aiSubjValid = ExamApp.Presets.isValidSubject(item.subject) ? item.subject : null;
           const rawUnitInfo = item.unitId ? unitLookup.get(item.unitId) : null;
-          // Chỉ tin unitInfo nếu KHỚP CÙNG MÔN với aiSubjValid (tránh unitId Toán ghi đè môn Sinh/Lý/Hóa!)
-          const unitInfo = (rawUnitInfo && (!aiSubjValid || rawUnitInfo.subject === aiSubjValid)) ? rawUnitInfo : null;
-          const subj = aiSubjValid || (unitInfo ? unitInfo.subject : null);
-          const grNum = Number(item.grade);
-          const grade = unitInfo ? unitInfo.grade : (grNum >= 6 && grNum <= 12 ? grNum : null);
-          let chapterId = unitInfo ? unitInfo.chapterId : null;
-          let unitId = unitInfo ? unitInfo.unitId : null;
+          const unitMatchesSubj = Boolean(rawUnitInfo && (!aiSubjValid || rawUnitInfo.subject === aiSubjValid));
+          const strongSig = detectStrongSubjectSignal(origQ);
 
-          // Nếu AI đã nhận đúng môn nhưng unitId không khớp môn -> tự tìm bài học gần nhất trong đúng (subj, grade)
-          if (!unitId && subj && ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
-            const probeQ = Object.assign({}, origQ || {}, { subject: subj, grade: grade || (origQ && origQ.grade) || 10, chapterId: '', unitId: '' });
-            const auto = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(probeQ);
-            if (auto && auto.prepared && auto.prepared.unitId) {
+          // Kiểm dò chéo theo từng môn: nếu AI trả về môn MÂU THUẪN với dấu hiệu chuyên ngành rõ ràng, hoặc unitId không thuộc môn đó -> đưa vào vòng kiểm dò riêng của đúng môn!
+          const subjContradicted = Boolean(strongSig && strongSig.confident && aiSubjValid && strongSig.subject !== aiSubjValid);
+          if (subjContradicted || !aiSubjValid || !unitMatchesSubj) {
+            const targetSubj = subjContradicted
+              ? strongSig.subject
+              : (aiSubjValid || (strongSig && strongSig.subject) || (hasSubjHint ? subjectHint : 'math'));
+            if (!recheckBySubject.has(targetSubj)) recheckBySubject.set(targetSubj, []);
+            recheckBySubject.get(targetSubj).push({ id: item.id, origQ, phase1: item });
+          } else {
+            phase1Map.set(item.id, item);
+          }
+        });
+      }
+
+      // VÒNG 2 — KIỂM DÒ ĐỘC LẬP THEO TỪNG MÔN HỌC (chỉ nạp duy nhất mục lục SGK KNTT của đúng môn đó để xếp bài & mức độ chính xác 100%)
+      for (const [targetSubj, entries] of recheckBySubject.entries()) {
+        const subjCatalog = catalogBySubject.get(targetSubj) || [];
+        const subjName = ExamApp.Presets.getSubjectName(targetSubj);
+        const recheckBatch = entries.map(e => ({
+          id: e.id,
+          typeHint: e.origQ.type || 'mcq',
+          content: String(e.origQ.content || '').slice(0, 550),
+          options: Array.isArray(e.origQ.options) ? e.origQ.options.slice(0, 4).map(o => String(o || '').slice(0, 140)) : undefined,
+          tfItems: Array.isArray(e.origQ.tfItems) ? e.origQ.tfItems.slice(0, 4).map(it => String((it && it.text) || '').slice(0, 140)) : undefined,
+          answer: e.origQ.answer ? String(e.origQ.answer).slice(0, 100) : undefined,
+          solution: e.origQ.solution ? String(e.origQ.solution).slice(0, 350) : undefined
+        }));
+
+        const recheckPrompt = `Bạn là Tổ trưởng chuyên môn môn ${subjName} (Bộ SGK thống nhất Kết nối tri thức với cuộc sống – GDPT 2018).
+Hãy kiểm dò lại THẬT KĨ từng câu hỏi môn ${subjName} dưới đây bằng cách đối chiếu trực tiếp với SGK KNTT và nguồn chính thống trên Internet, sau đó xếp chính xác tuyệt đối vào đúng Lớp (6–12), đúng Chương/Bài trong danh mục môn ${subjName}, đúng Mức độ (biet|hieu|vd) và đúng Mã năng lực môn ${subjName}.
+BẮT BUỘC: "subject" PHẢI là "${targetSubj}", "unitId" và "chapterId" PHẢI lấy chính xác từ danh mục môn ${subjName} dưới đây!
+
+Danh mục SGK KNTT môn ${subjName} (${targetSubj}|grade|chapterId|unitId|Tên chương -> Tên bài):
+${subjCatalog.join('\n')}
+
+Danh sách câu hỏi cần kiểm dò môn ${subjName}:
+${JSON.stringify(recheckBatch)}
+
+Trả về DUY NHẤT mảng JSON:
+[{"id": "...", "subject": "${targetSubj}", "grade": 10, "type": "mcq|tf|short|essay", "chapterId": "...", "unitId": "...", "level": "biet|hieu|vd", "competency": "..."}]`;
+
+        try {
+          const reArr = await runGroundedJson(recheckPrompt);
+          if (Array.isArray(reArr)) {
+            reArr.forEach(rItem => {
+              if (rItem && rItem.id && sliceById.has(rItem.id)) {
+                rItem.subject = targetSubj;
+                phase1Map.set(rItem.id, rItem);
+              }
+            });
+          }
+        } catch (reErr) {
+          console.warn(`Per-subject recheck failed for ${targetSubj}:`, reErr && reErr.message ? reErr.message : reErr);
+        }
+
+        // Đảm bảo các câu chưa vào phase1Map vẫn được chốt đúng môn targetSubj (không bao giờ giữ nhãn sai)
+        entries.forEach(e => {
+          if (!phase1Map.has(e.id)) {
+            phase1Map.set(e.id, Object.assign({}, e.phase1 || {}, { id: e.id, subject: targetSubj, unitId: '', chapterId: '' }));
+          }
+        });
+      }
+
+      slice.forEach((origQ, idx) => {
+        const qId = origQ.id || `tmp_${start + idx}`;
+        const item = phase1Map.get(qId);
+        if (!item) return;
+
+        const strongSig = detectStrongSubjectSignal(origQ);
+        let aiSubjValid = ExamApp.Presets.isValidSubject(item.subject) ? item.subject : null;
+        // Chốt chặn cuối cùng: tuyệt đối không cho phép gán sai môn khi có dấu hiệu chuyên ngành chắc chắn
+        if (strongSig && strongSig.confident && aiSubjValid && strongSig.subject !== aiSubjValid) {
+          aiSubjValid = strongSig.subject;
+        }
+        const rawUnitInfo = item.unitId ? unitLookup.get(item.unitId) : null;
+        const unitInfo = (rawUnitInfo && (!aiSubjValid || rawUnitInfo.subject === aiSubjValid)) ? rawUnitInfo : null;
+        const subj = aiSubjValid || (unitInfo ? unitInfo.subject : null);
+        const grNum = Number(item.grade);
+        const grade = unitInfo ? unitInfo.grade : (grNum >= 6 && grNum <= 12 ? grNum : null);
+        let chapterId = unitInfo ? unitInfo.chapterId : null;
+        let unitId = unitInfo ? unitInfo.unitId : null;
+
+        // Nếu chưa có unitId khớp cùng môn -> tự tìm bài học gần nhất trong ĐÚNG (subj, grade)
+        if (!unitId && subj && ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
+          const probeQ = Object.assign({}, origQ || {}, { subject: subj, grade: grade || (origQ && origQ.grade) || 10, chapterId: '', unitId: '' });
+          const auto = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(probeQ);
+          if (auto && auto.prepared && auto.prepared.unitId) {
+            const autoUnitInfo = unitLookup.get(auto.prepared.unitId);
+            if (!autoUnitInfo || autoUnitInfo.subject === subj) {
               chapterId = auto.prepared.chapterId;
               unitId = auto.prepared.unitId;
             }
           }
+        }
 
-          const type = ['mcq', 'tf', 'short', 'essay'].includes(item.type) ? item.type : null;
-          const level = ['biet', 'hieu', 'vd'].includes(item.level) ? item.level : null;
-          const compList = ExamApp.Presets.getCompetenciesBySubject(subj || 'math');
-          const compSet = new Set(compList.map(c => c.code));
-          const competency = compSet.has(item.competency)
-            ? item.competency
-            : (subj && compList.length > 0 ? compList[0].code : null);
-          if (level || unitId || subj || grade || type) {
-            results.push({ id: item.id, subject: subj, grade, type, chapterId, unitId, level, competency });
-          }
-        });
-      }
+        const type = ['mcq', 'tf', 'short', 'essay'].includes(item.type) ? item.type : null;
+        const level = ['biet', 'hieu', 'vd'].includes(item.level) ? item.level : null;
+        const compList = ExamApp.Presets.getCompetenciesBySubject(subj || 'math');
+        const compSet = new Set(compList.map(c => c.code));
+        const competency = compSet.has(item.competency)
+          ? item.competency
+          : (subj && compList.length > 0 ? compList[0].code : null);
+        if (level || unitId || subj || grade || type) {
+          results.push({ id: qId, subject: subj, grade, type, chapterId, unitId, level, competency });
+        }
+      });
     }
     return results;
   }

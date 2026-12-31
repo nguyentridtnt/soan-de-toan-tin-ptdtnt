@@ -2684,7 +2684,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       ExamApp.App.ensureAiKeyOrPrompt(async () => {
         const list = targetQs.slice();
-        const BATCH_SIZE = 15;
+        const BATCH_SIZE = 6;
         const totalBatches = Math.ceil(list.length / BATCH_SIZE);
         let stopped = false;
         let processedCount = 0;
@@ -2699,7 +2699,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         const bodyHtml = `
           <div style="font-size:13px;color:#0f172a;line-height:1.5;">
-            <p style="margin:0 0 10px;">Hệ thống đang <strong>tự động phân loại lần lượt từng đợt ${BATCH_SIZE} câu</strong> (Môn, Lớp, Dạng, Chương/Bài học, Mức độ, Mã năng lực) và <strong>tự lưu ngay sau mỗi đợt</strong> cho đến khi hoàn tất toàn bộ <strong>${list.length} câu</strong>.</p>
+            <p style="margin:0 0 10px;">Hệ thống đang <strong>kiểm dò kĩ từng đợt ${BATCH_SIZE} câu</strong> — đối chiếu trực tiếp <strong>SGK KNTT &amp; nguồn chính thống trên Internet theo từng môn học</strong> để phân loại chính xác Môn, Lớp, Dạng, Chương/Bài, Mức độ, Mã năng lực và <strong>tự lưu ngay sau mỗi đợt</strong> cho toàn bộ <strong>${list.length} câu</strong>.</p>
             <div style="background:#e2e8f0;border-radius:999px;height:12px;overflow:hidden;margin-bottom:8px;">
               <div id="aiClsProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#16a34a);transition:width 0.25s;"></div>
             </div>
@@ -2717,7 +2717,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" class="btn btn-primary btn-sm" id="btnAiClsDone" style="display:none;">Đóng</button>
         `;
 
-        ExamApp.App.openModal(`🤖 AI tự động phân loại lần lượt (${list.length} câu)`, bodyHtml, footerHtml, async (modal) => {
+        ExamApp.App.openModal(`🤖 AI kiểm dò & phân loại theo từng môn (${list.length} câu)`, bodyHtml, footerHtml, async (modal) => {
           const barEl = modal.querySelector('#aiClsProgBar');
           const lblEl = modal.querySelector('#aiClsProgLabel');
           const pctEl = modal.querySelector('#aiClsProgPct');
@@ -2758,7 +2758,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               if (stopped) break;
               const start = bIdx * BATCH_SIZE;
               const slice = list.slice(start, start + BATCH_SIZE);
-              updateUi(`Đang phân loại đợt ${bIdx + 1}/${totalBatches} (câu ${start + 1}–${start + slice.length})...`);
+              updateUi(`Đang kiểm dò SGK & Internet đợt ${bIdx + 1}/${totalBatches} (câu ${start + 1}–${start + slice.length})...`);
 
               let classified = null;
               let lastErr = null;
@@ -2767,7 +2767,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 let batchTimer = null;
                 try {
                   const timeoutPromise = new Promise((_, rej) => {
-                    batchTimer = setTimeout(() => rej(new Error('Quá thời gian chờ 40s cho đợt này.')), 40000);
+                    batchTimer = setTimeout(() => rej(new Error('Quá thời gian chờ 60s cho đợt này.')), 60000);
                   });
                   const raceRes = await Promise.race([
                     ExamApp.GeminiAI.classifyQuestionLevels(slice, filters.subject, filters.grade),
