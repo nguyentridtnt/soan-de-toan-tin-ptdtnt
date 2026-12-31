@@ -45,11 +45,13 @@ window.ExamApp = window.ExamApp || {};
   let unsubMyAccess = null;
   let unsubAdminUsers = null;
   let cloudDocsById = new Map();
+  let olderCloudDocsById = new Map();
   let cloudSigSet = new Set();
   let recentBatches = [];
   let cloudProfilesList = [];
   let listeners = [];
   let didFlushPendingThisSession = false;
+  let didFetchOlderPagesThisSession = false;
 
   function emit() {
     const snap = getStatus();
@@ -609,10 +611,13 @@ window.ExamApp = window.ExamApp || {};
           ? [fsMod.where('grade', '>=', 6), fsMod.where('grade', '<=', 9)]
           : [fsMod.where('grade', '>=', 10), fsMod.where('grade', '<=', 12)]);
 
-    const buildScopedListQuery = (colName, maxLimit, orderField) => {
+    const buildScopedListQuery = (colName, maxLimit, orderField, afterDoc) => {
       const colRef = fsMod.collection(db, colName);
       if (allowed === null && gradeConstraints.length === 0) {
-        return fsMod.query(colRef, fsMod.orderBy(orderField, 'desc'), fsMod.limit(maxLimit));
+        const parts = [fsMod.orderBy(orderField, 'desc')];
+        if (afterDoc && typeof fsMod.startAfter === 'function') parts.push(fsMod.startAfter(afterDoc));
+        parts.push(fsMod.limit(maxLimit));
+        return fsMod.query(colRef, ...parts);
       }
       const constraints = [];
       if (allowed !== null) {
@@ -621,47 +626,119 @@ window.ExamApp = window.ExamApp || {};
           : fsMod.where('subject', 'in', allowed));
       }
       gradeConstraints.forEach(c => constraints.push(c));
+      if (afterDoc && typeof fsMod.startAfter === 'function') constraints.push(fsMod.startAfter(afterDoc));
       constraints.push(fsMod.limit(maxLimit));
       return fsMod.query(colRef, ...constraints);
     };
 
-    // Admin và tài khoản ['*'] + đủ 2 cấp đọc toàn bộ 200 câu mới nhất; giáo viên phân môn/cấp truy vấn đúng subject & grade khớp 100% firestore.rules và composite index (subject, grade)
+    const normalizeCloudDoc = (docSnap) => {
+      const data = docSnap.data();
+      if (!data) return null;
+      if (!isGradeAllowed(data.grade)) return null;
+      const id = data.id || docSnap.id;
+      return Object.assign({}, data, {
+        id,
+        approvalStatus: 'approved',
+        svg: sanitizeSvg(data.svg),
+        imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
+        audioUrl: (typeof data.audioUrl === 'string' && /^https?:\/\/\S{4,490}$/i.test(data.audioUrl.trim())) ? data.audioUrl.trim() : '',
+        audioMaxPlays: Math.max(0, Math.min(20, Math.floor(Number(data.audioMaxPlays) || 0))),
+        _source: 'cloud'
+      });
+    };
+
+    let latestRealtimeMap = new Map();
+    const publishMergedCloudDocs = (realtimeMap) => {
+      latestRealtimeMap = realtimeMap;
+      const mergedMap = new Map();
+      olderCloudDocsById.forEach((v, k) => mergedMap.set(k, v));
+      realtimeMap.forEach((v, k) => mergedMap.set(k, v));
+      const nextSigs = new Set();
+      const list = [];
+      mergedMap.forEach((item) => {
+        nextSigs.add(computeLocalSig(item));
+        list.push(item);
+      });
+      list.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
+      cloudDocsById = mergedMap;
+      cloudSigSet = nextSigs;
+      if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
+        ExamApp.Store.syncCloudQuestions(list);
+      }
+      emit();
+    };
+
+    olderCloudDocsById = new Map();
+    didFetchOlderPagesThisSession = false;
+
+    // Đọc realtime 200 câu mới nhất + tự động phân trang đọc tiếp toàn bộ kho dùng chung (luôn tuân thủ limit <= 200 của firestore.rules)
     const questionsQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt');
 
     unsubQuestions = fsMod.onSnapshot(
       questionsQuery,
       (snap) => {
         const nextMap = new Map();
-        const nextSigs = new Set();
-        const list = [];
         snap.forEach((docSnap) => {
-          const data = docSnap.data();
-          if (!data) return;
-          if (!isGradeAllowed(data.grade)) return;
-          const id = data.id || docSnap.id;
-          const safeData = Object.assign({}, data, {
-            id,
-            approvalStatus: 'approved',
-            svg: sanitizeSvg(data.svg),
-            imageDataUrl: isSafeImageDataUrl(data.imageDataUrl) ? data.imageDataUrl : '',
-            audioUrl: (typeof data.audioUrl === 'string' && /^https?:\/\/\S{4,490}$/i.test(data.audioUrl.trim())) ? data.audioUrl.trim() : '',
-            audioMaxPlays: Math.max(0, Math.min(20, Math.floor(Number(data.audioMaxPlays) || 0))),
-            _source: 'cloud'
-          });
-          nextMap.set(id, safeData);
-          nextSigs.add(computeLocalSig(safeData));
-          list.push(safeData);
+          const safeData = normalizeCloudDoc(docSnap);
+          if (safeData) nextMap.set(safeData.id, safeData);
         });
-        list.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
-        cloudDocsById = nextMap;
-        cloudSigSet = nextSigs;
-        if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
-          ExamApp.Store.syncCloudQuestions(list);
-        }
-        emit();
-        if (!didFlushPendingThisSession) {
-          didFlushPendingThisSession = true;
-          setTimeout(() => { flushPendingLocalChanges().catch(() => {}); }, 800);
+        publishMergedCloudDocs(nextMap);
+
+        if (!didFetchOlderPagesThisSession) {
+          didFetchOlderPagesThisSession = true;
+          (async () => {
+            try {
+              if (snap.docs && snap.docs.length >= 200 && typeof fsMod.startAfter === 'function' && typeof fsMod.getDocs === 'function') {
+                let cursorDoc = snap.docs[snap.docs.length - 1];
+                const extraMap = new Map();
+                for (let pageIdx = 0; pageIdx < 10 && cursorDoc; pageIdx++) {
+                  const nextPageQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt', cursorDoc);
+                  const pageSnap = await fsMod.getDocs(nextPageQuery);
+                  if (!pageSnap || pageSnap.empty) break;
+                  pageSnap.forEach((dSnap) => {
+                    const sd = normalizeCloudDoc(dSnap);
+                    if (sd) extraMap.set(sd.id, sd);
+                  });
+                  if (pageSnap.docs.length < 200) break;
+                  cursorDoc = pageSnap.docs[pageSnap.docs.length - 1];
+                }
+                if (extraMap.size > 0) {
+                  olderCloudDocsById = extraMap;
+                  publishMergedCloudDocs(latestRealtimeMap);
+                }
+              }
+            } catch (pageErr) {
+              console.warn('Cloud pagination skipped:', pageErr && pageErr.message ? pageErr.message : pageErr);
+            }
+
+            if (!didFlushPendingThisSession) {
+              didFlushPendingThisSession = true;
+              try {
+                await flushPendingLocalChanges();
+              } catch (e) {}
+              // Tự động đồng bộ luôn các câu hỏi cục bộ chưa có trên Ngân hàng dùng chung
+              try {
+                const unsynced = getUnsyncedLocalQuestions();
+                if (unsynced.length > 0) {
+                  const upRes = await uploadQuestions(unsynced, {
+                    fileName: 'Tu_dong_cap_nhat_ngan_hang_dung_chung',
+                    fileType: 'auto_sync',
+                    grade: 0
+                  });
+                  if (upRes && upRes.uploaded > 0) {
+                    if (ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
+                      ExamApp.DriveBank.autoSyncIfAuthorized(unsynced, { interactive: false }).catch(() => {});
+                    }
+                    if (ExamApp.App && typeof ExamApp.App.showToast === 'function') {
+                      ExamApp.App.showToast(`☁️ Đã tự động cập nhật +${upRes.uploaded} câu hỏi vào Ngân hàng dùng chung!`, 'success');
+                    }
+                  }
+                }
+              } catch (autoErr) {
+                console.warn('Auto sync unsynced local questions skipped:', autoErr && autoErr.message ? autoErr.message : autoErr);
+              }
+            }
+          })();
         }
       },
       (err) => {
@@ -1472,7 +1549,8 @@ window.ExamApp = window.ExamApp || {};
     if (!ExamApp.Store) return [];
     const bank = ExamApp.Store.getState().questionBank || [];
     return bank.filter(q => {
-      if (!q || q._source === 'cloud' || q._driveSyncedAt) return false;
+      if (!q || q._source === 'cloud' || !String(q.content || '').trim()) return false;
+      if (cloudSigSet.size > 0 && cloudSigSet.has(computeLocalSig(q))) return false;
       const s = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
       let gr = parseInt(q.grade, 10);
       if (isNaN(gr) || gr < 6 || gr > 12) gr = 12;
