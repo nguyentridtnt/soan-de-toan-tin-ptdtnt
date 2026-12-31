@@ -104,6 +104,31 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     });
   }
 
+  function getTargetBaseSemester(profile) {
+    const m = (profile && profile.meta) || {};
+    const sem = String(m.semester || '').toLowerCase();
+    if (sem === 'gk1' || sem === 'hk1') return 'hk1';
+    if (sem === 'gk2' || sem === 'hk2') return 'hk2';
+    const ex = String(m.examType || '').toLowerCase();
+    if (/(học\s*kì|hk|kì)\s*(ii|2)\b/.test(ex)) return 'hk2';
+    if (/(học\s*kì|hk|kì)\s*(i|1)\b/.test(ex)) return 'hk1';
+    return 'all';
+  }
+
+  function resolveRowSemester(profile, row) {
+    if (!row) return 'all';
+    const cur = (ExamApp.Store && typeof ExamApp.Store.getCurriculumForProfile === 'function')
+      ? (ExamApp.Store.getCurriculumForProfile(profile) || [])
+      : [];
+    for (let i = 0; i < cur.length; i++) {
+      const ch = cur[i];
+      if (ch.id === row.chapterId || (ch.units || []).some(u => u.id === row.unitId)) {
+        return ch.semester || 'all';
+      }
+    }
+    return 'all';
+  }
+
   function render(container) {
     const profile = ExamApp.Store.getActiveProfile();
     if (!profile) return;
@@ -117,6 +142,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const round2 = ExamApp.Store.round2;
     const esc = ExamApp.MathRenderer.escapeHtml;
     const displayMode = 'count';
+
+    const targetBaseSem = getTargetBaseSemester(profile);
+    const targetSemLabel = targetBaseSem === 'hk1' ? 'Học kì I' : (targetBaseSem === 'hk2' ? 'Học kì II' : 'Cả năm');
+    const offSemesterRows = targetBaseSem === 'all'
+      ? []
+      : (profile.matrixRows || []).filter(r => {
+          const rs = resolveRowSemester(profile, r);
+          return rs !== 'all' && rs !== targetBaseSem;
+        });
 
     const activeTypes = ExamApp.Store.getActiveTypes(profile, stats);
     const tnTypes = activeTypes.filter(t => t !== 'essay');
@@ -149,6 +183,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const rs = stats.rowStats[idx];
       const span = chapSpans[idx];
       if (span > 0) chapNum++;
+      const rowSem = resolveRowSemester(profile, row);
+      const isOffSem = targetBaseSem !== 'all' && rowSem !== 'all' && rowSem !== targetBaseSem;
+      const semTagText = rowSem === 'hk1' ? 'HK I' : (rowSem === 'hk2' ? 'HK II' : '');
+      const semTagHtml = semTagText
+        ? `<div style="margin-top:4px;"><span class="badge" style="${isOffSem ? 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;' : 'background:#eff6ff;color:#1e40af;'}font-size:10.5px;font-weight:700;">${semTagText}${isOffSem ? ' · Khác kì' : ''}</span></div>`
+        : '';
 
       const makeInputCell = (type, level4) => {
         const nc = ExamApp.Store.normalizeCellCounts(row.counts && row.counts[type]);
@@ -169,9 +209,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ? `<div style="margin-top:4px;font-size:11px;color:#0f294a;">Điểm TL: <input type="number" step="0.25" min="0" class="essay-pt-input" data-row="${idx}" value="${rs.rowEssayPts}" style="width:48px;text-align:center;border:1px solid #93c5fd;border-radius:3px;"></div>`
         : '';
 
-      return `<tr>
+      return `<tr${isOffSem ? ' style="background:#fff7ed;"' : ''}>
         ${span > 0 ? `<td class="col-tt" rowspan="${span}">${chapNum}</td>` : ''}
-        ${span > 0 ? `<td class="col-chap" rowspan="${span}">${esc(row.chapterName)}</td>` : ''}
+        ${span > 0 ? `<td class="col-chap" rowspan="${span}">${esc(row.chapterName)}${semTagHtml}</td>` : ''}
         <td class="col-unit">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
             <span contenteditable="true" class="editable-unit" data-row="${idx}" style="flex:1;">${esc(row.unitName)}</span>
@@ -316,6 +356,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ` : ''}
         </div>
 
+        ${offSemesterRows.length > 0 ? `
+        <div id="matrixOffSemBanner" style="margin:10px 0;padding:10px 12px;background:#fef2f2;border:1px solid #fca5a5;border-left:4px solid #dc2626;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#991b1b;">
+          <div style="flex:1;min-width:220px;">
+            <strong>⚠️ Phát hiện ${offSemesterRows.length} bài học ngoài ${targetSemLabel} trong Ma trận:</strong>
+            <span>${esc(offSemesterRows.map(r => r.unitName || r.chapterName).slice(0, 3).join('; '))}${offSemesterRows.length > 3 ? ` và ${offSemesterRows.length - 3} bài khác` : ''}</span>.
+          </div>
+          <button type="button" class="btn btn-xs btn-danger" id="btnMatrixPruneOffSem">🧹 Gỡ ${offSemesterRows.length} bài ngoài ${targetSemLabel}</button>
+        </div>` : ''}
+
         <div class="table-scroll">
           <table class="cv-table">
             <thead>
@@ -363,6 +412,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
       </div>
     `;
+
+    const btnPruneOffSem = container.querySelector('#btnMatrixPruneOffSem');
+    if (btnPruneOffSem && offSemesterRows.length > 0) {
+      btnPruneOffSem.addEventListener('click', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, `Gỡ bài ngoài ${targetSemLabel}`);
+        const offSet = new Set(offSemesterRows.map(r => r.unitId || r.id));
+        profile.matrixRows = (profile.matrixRows || []).filter(r => !offSet.has(r.unitId || r.id));
+        profile.updatedAt = new Date().toISOString();
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+        ExamApp.App.showToast(`Đã gỡ ${offSemesterRows.length} bài học ngoài ${targetSemLabel} khỏi Ma trận!`, 'success');
+        render(container);
+      });
+    }
 
     const btnUndo = container.querySelector('#btnMatrixUndo');
     if (btnUndo) {
@@ -472,8 +535,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   function openAutoDistributeModal(profile, onApplied) {
     const esc = ExamApp.MathRenderer.escapeHtml;
     const fmt = ExamApp.Store.formatVnNum;
-    const rows = (profile && profile.matrixRows) || [];
-    if (rows.length === 0) {
+    if (!profile || !Array.isArray(profile.matrixRows) || profile.matrixRows.length === 0) {
       ExamApp.App.showToast('Chưa có bài học nào trong Ma trận. Hãy chọn bài học ở Tab 1 hoặc bấm "+ Chọn chủ đề/đơn vị".', 'warn');
       return;
     }
@@ -481,7 +543,6 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const m = profile.meta || {};
     const mt = ExamApp.Store.getMetaTargets(profile);
     const guide = ExamApp.Store.computeRatioGuidance(profile);
-    const chapterCount = new Set(rows.map(r => r.chapterId || r.chapterName)).size;
 
     let isRunning = false;
     let statusMsg = '';
@@ -494,6 +555,26 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     };
 
     const buildBodyHtml = () => {
+      const rows = (profile && profile.matrixRows) || [];
+      const chapterCount = new Set(rows.map(r => r.chapterId || r.chapterName)).size;
+      const targetBaseSem = getTargetBaseSemester(profile);
+      const targetSemLabel = targetBaseSem === 'hk1' ? 'Học kì I' : (targetBaseSem === 'hk2' ? 'Học kì II' : 'Cả năm');
+      const offSemRows = targetBaseSem === 'all'
+        ? []
+        : rows.filter(r => {
+            const rs = resolveRowSemester(profile, r);
+            return rs !== 'all' && rs !== targetBaseSem;
+          });
+      const scopeChipsHtml = rows.map(r => {
+        const rs = resolveRowSemester(profile, r);
+        const isOff = targetBaseSem !== 'all' && rs !== 'all' && rs !== targetBaseSem;
+        const semLbl = rs === 'hk1' ? 'HK I' : (rs === 'hk2' ? 'HK II' : '');
+        return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;border:1px solid ${isOff ? '#fca5a5' : '#cbd5e1'};background:${isOff ? '#fee2e2' : '#fff'};color:${isOff ? '#991b1b' : '#1e293b'};font-weight:${isOff ? '700' : '500'};">
+          ${semLbl ? `<strong style="font-size:10.5px;color:${isOff ? '#b91c1c' : '#1d4ed8'};">[${semLbl}]</strong>` : ''}
+          ${esc(r.unitName || r.chapterName)}
+        </span>`;
+      }).join('');
+
       const activeTypes = ExamApp.Store.getActiveTypes(profile, previewRes ? previewRes.stats : null);
       let previewHtml = `<div style="padding:16px;text-align:center;color:#475569;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;">
         Bấm <strong>🌐 AI tra cứu đề các trường trên Internet &amp; gợi ý ma trận</strong> để AI tìm hiểu đề kiểm tra thực tế trên web theo đúng Môn – Lớp – Kì thi rồi phân bổ đều toàn bộ <strong>${rows.length}</strong> bài học đã chọn, hoặc bấm <strong>⚡ Rải đều tự động nhanh (Offline)</strong>.
@@ -571,10 +652,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       return `
         <div style="padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;margin-bottom:10px;font-size:12.5px;">
           <div>
-            <strong>Phạm vi nội dung kiểm tra đã chọn:</strong> ${rows.length} bài học thuộc ${chapterCount} chương ·
+            <strong>Phạm vi nội dung kiểm tra sẽ gửi cho AI:</strong> ${rows.length} bài học thuộc ${chapterCount} chương ·
             Môn <strong>${ExamApp.Presets.getSubjectName(m.subject)}</strong> Lớp <strong>${m.grade}</strong> · ${esc(m.examType || '')}
           </div>
-          <div style="margin-top:4px;color:#475569;">
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px;">
+            ${scopeChipsHtml}
+          </div>
+          ${offSemRows.length > 0 ? `
+          <div id="modalOffSemWarn" style="margin-top:8px;padding:8px 10px;background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:#991b1b;font-size:12px;">
+            <span><strong>⚠️ Cảnh báo lệch học kì:</strong> Có <strong>${offSemRows.length}</strong> bài ngoài <strong>${targetSemLabel}</strong> (tô đỏ ở trên). Hãy gỡ trước khi gọi AI!</span>
+            <button type="button" class="btn btn-xs btn-danger" id="btnModalPruneOffSem">🧹 Gỡ ${offSemRows.length} bài ngoài ${targetSemLabel} ngay</button>
+          </div>` : ''}
+          <div style="margin-top:6px;color:#475569;">
             Cấu trúc Tab 1: NLC <strong>${mt.mcqCount}</strong> câu · Đúng–Sai <strong>${mt.tfCount}</strong> câu (${mt.tfCount * 4} ý) · TL ngắn <strong>${mt.shortCount}</strong> câu · Tự luận <strong>${mt.essayCount}</strong> câu ·
             Mục tiêu: <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong>
           </div>
@@ -583,8 +672,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('matrixAiSuggestBar') : ''}
 
         <div class="btn-group" style="margin-bottom:10px;">
-          <button type="button" class="btn btn-primary btn-sm" id="btnMatrixAiWebSuggest" ${isRunning ? 'disabled' : ''}>🌐 AI tra cứu đề các trường trên Internet &amp; gợi ý ma trận</button>
-          <button type="button" class="btn btn-soft btn-sm" id="btnMatrixOfflineEven" ${isRunning ? 'disabled' : ''}>⚡ Rải đều tự động nhanh (Offline)</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMatrixAiWebSuggest" ${isRunning || rows.length === 0 ? 'disabled' : ''}>🌐 AI tra cứu đề các trường trên Internet &amp; gợi ý ma trận</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btnMatrixOfflineEven" ${isRunning || rows.length === 0 ? 'disabled' : ''}>⚡ Rải đều tự động nhanh (Offline)</button>
         </div>
 
         ${statusMsg ? `<div style="margin-bottom:8px;padding:7px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;">${esc(statusMsg)}</div>` : ''}
@@ -606,6 +695,27 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         applyBtn.disabled = !previewRes || !previewRes.ok || isRunning;
       }
 
+      const btnModalPrune = modal.querySelector('#btnModalPruneOffSem');
+      if (btnModalPrune) {
+        btnModalPrune.addEventListener('click', () => {
+          const targetBaseSem = getTargetBaseSemester(profile);
+          const targetSemLabel = targetBaseSem === 'hk1' ? 'Học kì I' : (targetBaseSem === 'hk2' ? 'Học kì II' : 'Cả năm');
+          const beforeCnt = (profile.matrixRows || []).length;
+          profile.matrixRows = (profile.matrixRows || []).filter(r => {
+            const rs = resolveRowSemester(profile, r);
+            return targetBaseSem === 'all' || rs === 'all' || rs === targetBaseSem;
+          });
+          const removed = beforeCnt - profile.matrixRows.length;
+          previewRes = null;
+          webRefInfo = null;
+          profile.updatedAt = new Date().toISOString();
+          ExamApp.Store.save();
+          if (typeof onApplied === 'function') onApplied();
+          ExamApp.App.showToast(`Đã gỡ ${removed} bài ngoài ${targetSemLabel}!`, 'success');
+          refresh(modal);
+        });
+      }
+
       modal.querySelector('#btnMatrixOfflineEven').addEventListener('click', () => {
         webRefInfo = null;
         statusMsg = '';
@@ -619,7 +729,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       modal.querySelector('#btnMatrixAiWebSuggest').addEventListener('click', () => {
         ExamApp.App.ensureAiKeyOrPrompt(async () => {
           isRunning = true;
-          statusMsg = `AI đang tìm kiếm tham khảo đề kiểm tra ${ExamApp.Presets.getSubjectName(m.subject)} lớp ${m.grade} (bộ SGK Kết nối tri thức) của các trường trên Internet và phân bổ đều ${rows.length} bài học...`;
+          const curLen = (profile.matrixRows || []).length;
+          statusMsg = `AI đang tìm kiếm tham khảo đề kiểm tra ${ExamApp.Presets.getSubjectName(m.subject)} lớp ${m.grade} (bộ SGK Kết nối tri thức) của các trường trên Internet và phân bổ đều ${curLen} bài học...`;
           refresh(modal);
           try {
             const { suggestion, grounding } = await ExamApp.GeminiAI.suggestMatrixFromWebWithAI(profile);

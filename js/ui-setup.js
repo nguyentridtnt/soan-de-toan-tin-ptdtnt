@@ -361,6 +361,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ExamApp.App.refreshHeader();
     };
 
+    const resolveRowSemester = (row, curriculum) => {
+      if (!row || !Array.isArray(curriculum)) return 'all';
+      for (let i = 0; i < curriculum.length; i++) {
+        const ch = curriculum[i];
+        if (ch.id === row.chapterId || (ch.units || []).some(u => u.id === row.unitId)) {
+          return ch.semester || 'all';
+        }
+      }
+      return 'all';
+    };
+
     const renderTopicSelector = () => {
       const body = container.querySelector('#topicSelectorBody');
       if (!body) return;
@@ -371,8 +382,31 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       const visibleChapters = curriculum.filter(chap => topicFilter === 'all' || chap.semester === topicFilter);
-      const selectedTotal = (profile.matrixRows || []).length;
-      const totalSelectedQ = (profile.matrixRows || []).reduce((s, r) => s + getRowQuestionCount(r), 0);
+      const allRows = profile.matrixRows || [];
+      const selectedTotal = allRows.length;
+      const totalSelectedQ = allRows.reduce((s, r) => s + getRowQuestionCount(r), 0);
+      const hk1SelectedCnt = allRows.filter(r => resolveRowSemester(r, curriculum) === 'hk1').length;
+      const hk2SelectedCnt = allRows.filter(r => resolveRowSemester(r, curriculum) === 'hk2').length;
+      const hiddenOffFilterRows = topicFilter === 'all'
+        ? []
+        : allRows.filter(r => {
+            const rs = resolveRowSemester(r, curriculum);
+            return rs !== 'all' && rs !== topicFilter;
+          });
+      const activeSemName = topicFilter === 'hk1' ? 'Học kì I' : (topicFilter === 'hk2' ? 'Học kì II' : 'Cả năm');
+      const hiddenSemWarnHtml = hiddenOffFilterRows.length > 0 ? `
+        <div id="hiddenOffSemWarn" style="margin-bottom:10px;padding:9px 12px;background:#fffbeb;border:1px solid #f59e0b;border-left:4px solid #d97706;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#92400e;">
+          <div style="flex:1;min-width:220px;">
+            <strong>⚠️ Đang có ${hiddenOffFilterRows.length} bài học ngoài ${activeSemName} được chọn ngầm:</strong>
+            <span style="color:#78350f;">${esc(hiddenOffFilterRows.map(r => r.unitName || r.chapterName).slice(0, 3).join('; '))}${hiddenOffFilterRows.length > 3 ? ` và ${hiddenOffFilterRows.length - 3} bài khác` : ''}</span>.
+            <div style="font-size:11.5px;color:#b45309;margin-top:2px;">Nếu không gỡ, AI gợi ý Ma trận &amp; Bảng đặc tả sẽ vẫn tính điểm cho các bài này.</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="btn btn-xs btn-warning" id="btnRemoveHiddenOffSem">🗑️ Gỡ ${hiddenOffFilterRows.length} bài ngoài ${activeSemName}</button>
+            <button type="button" class="btn btn-xs btn-outline" id="btnShowAllForHidden">👁️ Hiện cả năm</button>
+          </div>
+        </div>
+      ` : '';
 
       const chaptersHtml = visibleChapters.map(chap => {
         const units = chap.units || [];
@@ -425,9 +459,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       body.innerHTML = `
         <div class="topic-toolbar">
           <div class="topic-filter-pills">
-            <button type="button" class="topic-pill ${topicFilter === 'all' ? 'active' : ''}" data-filter="all">Tất cả cả năm</button>
-            <button type="button" class="topic-pill ${topicFilter === 'hk1' ? 'active' : ''}" data-filter="hk1">Học kì I</button>
-            <button type="button" class="topic-pill ${topicFilter === 'hk2' ? 'active' : ''}" data-filter="hk2">Học kì II</button>
+            <button type="button" class="topic-pill ${topicFilter === 'all' ? 'active' : ''}" data-filter="all">Tất cả cả năm${selectedTotal > 0 ? ` (${selectedTotal})` : ''}</button>
+            <button type="button" class="topic-pill ${topicFilter === 'hk1' ? 'active' : ''}" data-filter="hk1">Học kì I${hk1SelectedCnt > 0 ? ` (${hk1SelectedCnt})` : ''}</button>
+            <button type="button" class="topic-pill ${topicFilter === 'hk2' ? 'active' : ''}" data-filter="hk2">Học kì II${hk2SelectedCnt > 0 ? ` (${hk2SelectedCnt})` : ''}</button>
           </div>
           <div class="btn-group" style="align-items:center;">
             <span style="font-size:13px; color:var(--text-muted); margin-right:6px;">
@@ -437,6 +471,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button type="button" class="btn btn-sm btn-outline" id="btnClearAllTopics">Bỏ chọn tất cả</button>
           </div>
         </div>
+        ${hiddenSemWarnHtml}
         <div class="topic-groups">
           ${chaptersHtml || '<div class="empty-state">Không có bài học nào trong bộ lọc học kì này.</div>'}
         </div>
@@ -448,6 +483,29 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           renderTopicSelector();
         });
       });
+
+      const btnRemHidden = body.querySelector('#btnRemoveHiddenOffSem');
+      if (btnRemHidden) {
+        btnRemHidden.addEventListener('click', () => {
+          if (ExamApp.Store.pushProfileSnapshot) {
+            ExamApp.Store.pushProfileSnapshot(profile, `Gỡ bài ngoài ${activeSemName}`);
+          }
+          const hiddenIds = new Set(hiddenOffFilterRows.map(r => r.unitId || r.id));
+          profile.matrixRows = (profile.matrixRows || []).filter(r => !hiddenIds.has(r.unitId || r.id));
+          profile.updatedAt = new Date().toISOString();
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast(`Đã gỡ ${hiddenOffFilterRows.length} bài học ngoài ${activeSemName}!`, 'success');
+          renderTopicSelector();
+        });
+      }
+      const btnShowAllHidden = body.querySelector('#btnShowAllForHidden');
+      if (btnShowAllHidden) {
+        btnShowAllHidden.addEventListener('click', () => {
+          topicFilter = 'all';
+          renderTopicSelector();
+        });
+      }
 
       body.querySelector('#btnSelectVisibleTopics').addEventListener('click', () => {
         const existingIds = new Set((profile.matrixRows || []).map(r => r.unitId));
@@ -467,6 +525,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       body.querySelector('#btnClearAllTopics').addEventListener('click', () => {
+        if (ExamApp.Store.pushProfileSnapshot) ExamApp.Store.pushProfileSnapshot(profile, 'Bỏ chọn tất cả bài học');
         profile.matrixRows = [];
         profile.updatedAt = new Date().toISOString();
         ExamApp.Store.save();
@@ -592,11 +651,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     container.querySelectorAll('input, select').forEach(el => {
       if (el.classList.contains('chip-qty-input')) return;
-      el.addEventListener('change', () => {
+      el.addEventListener('change', async () => {
         const prevSubj = m.subject;
         const shouldRerender = ['metaSubject', 'metaGrade', 'metaSemester', 'tfScoringMode', 'cntMcq', 'cntTf', 'cntShort', 'cntEssay', 'wMcq', 'wTf', 'wShort', 'wEssay'].includes(el.id);
         saveFields();
-        if (el.id === 'metaSubject') {
+        if (el.id === 'metaExamType') {
+          ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
+        } else if (el.id === 'metaSubject') {
           const sInfo = ExamApp.Presets.getSubjectInfo(m.subject);
           const validGrs = ExamApp.Presets.getGradesForSubject(m.subject);
           if (!validGrs.includes(Number(m.grade))) {
@@ -633,11 +694,38 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
         } else if (el.id === 'metaSemester') {
           m.examType = getDefaultExamTypeForSemester(m.semester);
+          const nextBaseSem = getBaseSemester(m.semester);
+          topicFilter = nextBaseSem;
+          if (nextBaseSem !== 'all' && Array.isArray(profile.matrixRows) && profile.matrixRows.length > 0) {
+            const curTree = ExamApp.Store.getCurriculumForProfile(profile) || [];
+            const offRows = profile.matrixRows.filter(r => {
+              const rs = resolveRowSemester(r, curTree);
+              return rs !== 'all' && rs !== nextBaseSem;
+            });
+            if (offRows.length > 0) {
+              const nextLbl = nextBaseSem === 'hk1' ? 'Học kì I' : 'Học kì II';
+              const oldLbl = nextBaseSem === 'hk1' ? 'Học kì II' : 'Học kì I';
+              const previewNames = offRows.map(r => r.unitName || r.chapterName).slice(0, 3).join('; ');
+              const shouldClear = (ExamApp.App && typeof ExamApp.App.confirmDialog === 'function')
+                ? await ExamApp.App.confirmDialog(
+                    `Hồ sơ đang có ${offRows.length} bài học thuộc ${oldLbl} (${previewNames}${offRows.length > 3 ? '...' : ''}).\n\nGỡ các bài thuộc ${oldLbl} để chọn mới đúng phạm vi ${nextLbl}?`,
+                    { title: `Chuyển sang ${nextLbl}`, okText: `Gỡ ${offRows.length} bài ${oldLbl}`, cancelText: 'Giữ nguyên' }
+                  )
+                : false;
+              if (shouldClear) {
+                if (ExamApp.Store.pushProfileSnapshot) {
+                  ExamApp.Store.pushProfileSnapshot(profile, `Gỡ bài ${oldLbl} khi đổi sang ${nextLbl}`);
+                }
+                const offSet = new Set(offRows.map(r => r.unitId || r.id));
+                profile.matrixRows = profile.matrixRows.filter(r => !offSet.has(r.unitId || r.id));
+                ExamApp.App.showToast(`Đã gỡ ${offRows.length} bài thuộc ${oldLbl}. Thầy/cô chọn bài mới cho ${nextLbl}!`, 'success');
+              }
+            }
+          }
           profile.updatedAt = new Date().toISOString();
           ExamApp.Store.save();
           ExamApp.App.refreshHeader();
           ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
-          topicFilter = getBaseSemester(m.semester);
         }
         if (shouldRerender) render(container);
       });
