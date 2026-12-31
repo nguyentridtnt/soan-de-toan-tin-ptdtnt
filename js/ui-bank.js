@@ -327,7 +327,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const hit = byId.get(q.id);
       if (!hit) return;
       let changed = false;
-      if (hit.subject && ['math', 'it'].includes(hit.subject) && q.subject !== hit.subject) {
+      const subjChanged = Boolean(hit.subject && ExamApp.Presets.isValidSubject(hit.subject) && q.subject !== hit.subject);
+      if (subjChanged) {
         q.subject = hit.subject;
         changed = true;
       }
@@ -339,10 +340,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         normalizeQuestionTypeChange(q, hit.type);
         changed = true;
       }
-      if (hit.chapterId) { q.chapterId = hit.chapterId; changed = true; }
-      if (hit.unitId) { q.unitId = hit.unitId; changed = true; }
-      if (hit.level && ['biet', 'hieu', 'vd'].includes(hit.level)) { q.level = hit.level; changed = true; }
-      if (hit.competency) { q.competency = hit.competency; changed = true; }
+      if (hit.chapterId && q.chapterId !== hit.chapterId) { q.chapterId = hit.chapterId; changed = true; }
+      if (hit.unitId && q.unitId !== hit.unitId) { q.unitId = hit.unitId; changed = true; }
+      if (subjChanged && !hit.unitId) {
+        // Nếu vừa chuyển môn mà AI chưa trả unitId mới, xóa unitId cũ của môn trước để tránh gắn nhầm bài
+        q.chapterId = '';
+        q.unitId = '';
+      }
+      if (hit.level && ['biet', 'hieu', 'vd'].includes(hit.level) && q.level !== hit.level) { q.level = hit.level; changed = true; }
+      if (hit.competency && q.competency !== hit.competency) {
+        const validComps = new Set(ExamApp.Presets.getCompetenciesBySubject(q.subject || 'math').map(c => c.code));
+        if (validComps.has(hit.competency)) {
+          q.competency = hit.competency;
+          changed = true;
+        }
+      }
       if (changed) updated++;
     });
     return updated;
