@@ -5400,8 +5400,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const isBlocked = it.status === 'blocked' || it.status === 'invalid';
             const rowBg = isDup ? '#fff7ed' : (isBlocked ? '#fef2f2' : (it.issues.length > 0 ? '#fefce8' : '#ffffff'));
             const borderCol = isDup ? '#fdba74' : (isBlocked ? '#fca5a5' : (it.issues.length > 0 ? '#fde047' : '#e2e8f0'));
-            const snip = String(q.content || '').replace(/\s+/g, ' ').trim();
-            const shortSnip = snip.length > 150 ? snip.slice(0, 150) + '…' : snip;
+            const renderSgkMath = (raw) => {
+              const txt = String(raw || '').trim();
+              if (!txt) return '<em>(Trống)</em>';
+              if (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.renderRichContent === 'function') {
+                const norm = (typeof ExamApp.MathRenderer.normalizeSgkMathText === 'function')
+                  ? ExamApp.MathRenderer.normalizeSgkMathText(txt)
+                  : txt;
+                return ExamApp.MathRenderer.renderRichContent(norm);
+              }
+              return esc(txt);
+            };
             const unitSelVal = (q.chapterId && q.unitId) ? `${q.chapterId}|${q.unitId}` : '';
 
             return `<div class="presync-row" data-idx="${it.index}" style="border:1px solid ${borderCol};background:${rowBg};border-radius:8px;padding:8px 10px;margin-bottom:8px;">
@@ -5422,11 +5431,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     </div>
                     ${isDup ? `<button type="button" class="btn btn-xs btn-danger btn-presync-del-one" data-idx="${it.index}" title="Xóa câu cục bộ bị trùng này khỏi máy (giữ nguyên câu đã có trong Ngân hàng dùng chung)">🗑️ Xóa câu trùng</button>` : ''}
                   </div>
-                  <div style="font-size:12.5px;color:#0f172a;line-height:1.4;margin-bottom:6px;">${esc(shortSnip || '(Trống)')}</div>
+                  <div style="font-size:13px;color:#0f172a;line-height:1.55;margin-bottom:6px;max-height:110px;overflow-y:auto;">${renderSgkMath(q.content)}</div>
                   ${isDup && it.duplicateOf ? `
-                    <div style="font-size:11.5px;color:#9a3412;background:#ffedd5;border:1px solid #fed7aa;padding:5px 8px;border-radius:6px;margin-bottom:6px;">
+                    <div style="font-size:12px;color:#9a3412;background:#ffedd5;border:1px solid #fed7aa;padding:6px 8px;border-radius:6px;margin-bottom:6px;line-height:1.5;max-height:95px;overflow-y:auto;">
                       <strong>Khớp câu đã có${it.duplicateOf.authorName ? ` (${esc(it.duplicateOf.authorName)})` : ''}:</strong>
-                      "${esc(String(it.duplicateOf.content || '').slice(0, 160))}${String(it.duplicateOf.content || '').length > 160 ? '…' : ''}"
+                      <div style="margin-top:2px;">${renderSgkMath(it.duplicateOf.content)}</div>
                     </div>
                   ` : ''}
                   ${!isBlocked ? `
