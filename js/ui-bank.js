@@ -1026,7 +1026,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const prevBox = itemWrap ? itemWrap.querySelector('.qe-rb-preview') : null;
             if (prevBox) {
               const v = el.value.trim();
-              prevBox.innerHTML = v ? renderRich(v) : '<em style="color:#94a3b8;">(Chưa nhập ý chấm)</em>';
+              prevBox.innerHTML = v ? renderRich(v) : '';
+              if (document.activeElement !== el) {
+                prevBox.style.display = v ? 'block' : 'none';
+                el.style.display = v ? 'none' : 'block';
+              }
             }
           });
           if (steps.some(Boolean)) {
@@ -1134,25 +1138,50 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <button type="button" class="btn btn-xs btn-soft" id="btnAddRubricStep">+ Thêm ý chấm</button>
             </div>
             <div id="qeRubricList">
-              ${rb.map((r, i) => `
-                <div class="qe-rb-item" style="margin-bottom:8px;">
-                  <div style="display:flex;gap:8px;">
-                    <input type="text" class="form-control qe-rb-step" data-idx="${i}" value="${esc(r.step || '')}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)...">
-                    <input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${i}" value="${r.point || 0.25}" style="width:90px;">
+              ${rb.map((r, i) => {
+                const hasText = Boolean(String(r.step || '').trim());
+                return `
+                <div class="qe-rb-item" style="margin-bottom:6px;">
+                  <div style="display:flex;gap:8px;align-items:stretch;">
+                    <div class="qe-rb-preview form-control" title="Bấm để chỉnh sửa nội dung ý chấm" style="flex:1;min-height:36px;height:auto;cursor:text;background:#ffffff;line-height:1.5;display:${hasText ? 'block' : 'none'};">${hasText ? ExamApp.MathRenderer.renderRichContent(r.step) : ''}</div>
+                    <input type="text" class="form-control qe-rb-step" data-idx="${i}" value="${esc(r.step || '')}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)..." style="flex:1;display:${hasText ? 'none' : 'block'};">
+                    <input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${i}" value="${r.point || 0.25}" style="width:90px;flex-shrink:0;">
                   </div>
-                  <div class="qe-rb-preview" style="font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px;margin-top:3px;line-height:1.45;">${r.step ? ExamApp.MathRenderer.renderRichContent(r.step) : '<em style="color:#94a3b8;">(Chưa nhập ý chấm)</em>'}</div>
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           `;
+          const bindRubricItemToggle = (itemEl) => {
+            if (!itemEl) return;
+            const prevEl = itemEl.querySelector('.qe-rb-preview');
+            const inpEl = itemEl.querySelector('.qe-rb-step');
+            if (!prevEl || !inpEl) return;
+            prevEl.addEventListener('click', () => {
+              prevEl.style.display = 'none';
+              inpEl.style.display = 'block';
+              inpEl.focus();
+            });
+            inpEl.addEventListener('blur', () => {
+              const v = inpEl.value.trim();
+              if (v) {
+                prevEl.innerHTML = ExamApp.MathRenderer.renderRichContent(v);
+                inpEl.style.display = 'none';
+                prevEl.style.display = 'block';
+              }
+            });
+          };
+          box.querySelectorAll('.qe-rb-item').forEach(bindRubricItemToggle);
           box.querySelector('#btnAddRubricStep').addEventListener('click', () => {
             const list = box.querySelector('#qeRubricList');
             const idx = list.children.length;
             const div = document.createElement('div');
             div.className = 'qe-rb-item';
-            div.style.cssText = 'margin-bottom:8px;';
-            div.innerHTML = `<div style="display:flex;gap:8px;"><input type="text" class="form-control qe-rb-step" data-idx="${idx}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)..."><input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${idx}" value="0.25" style="width:90px;"></div><div class="qe-rb-preview" style="font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px;margin-top:3px;line-height:1.45;"><em style="color:#94a3b8;">(Chưa nhập ý chấm)</em></div>`;
+            div.style.cssText = 'margin-bottom:6px;';
+            div.innerHTML = `<div style="display:flex;gap:8px;align-items:stretch;"><div class="qe-rb-preview form-control" title="Bấm để chỉnh sửa nội dung ý chấm" style="flex:1;min-height:36px;height:auto;cursor:text;background:#ffffff;line-height:1.5;display:none;"></div><input type="text" class="form-control qe-rb-step" data-idx="${idx}" placeholder="Nội dung bước giải (hỗ trợ LaTeX $...$)..." style="flex:1;"><input type="number" step="0.25" min="0" class="form-control qe-rb-pt" data-idx="${idx}" value="0.25" style="width:90px;flex-shrink:0;"></div>`;
             list.appendChild(div);
+            bindRubricItemToggle(div);
+            const newInp = div.querySelector('.qe-rb-step');
+            if (newInp) newInp.focus();
           });
         }
       };
