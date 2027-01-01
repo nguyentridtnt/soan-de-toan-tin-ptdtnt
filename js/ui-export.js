@@ -142,7 +142,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       };
 
       const scoreHtml = totalS > 0 ? `
-        <div class="grid-4" style="margin-bottom:10px;">
+        <div class="grid-4 u-mb-10">
           <div style="padding:8px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">
             <div style="font-size:11px;color:#1e40af;">Số bài chấm</div>
             <strong style="font-size:17px;color:#0f294a;">${totalS} HS</strong>
@@ -363,20 +363,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               </div>
             </div>
             <div class="grid-4" style="gap:8px;">
-              <div class="form-group" style="margin:0;">
-                <label for="sgCountMcq" style="font-size:11.5px;">Phần I – NLC (Đề: ${baseCounts.mcq})</label>
+              <div class="form-group u-m-0">
+                <label for="sgCountMcq" class="u-text-xs">Phần I – NLC (Đề: ${baseCounts.mcq})</label>
                 <input type="number" class="form-control sg-count-inp" id="sgCountMcq" min="0" max="150" value="${curCounts.mcq}" style="font-size:13px;font-weight:700;">
               </div>
-              <div class="form-group" style="margin:0;">
-                <label for="sgCountTf" style="font-size:11.5px;">Phần II – Đúng/Sai (Đề: ${baseCounts.tf})</label>
+              <div class="form-group u-m-0">
+                <label for="sgCountTf" class="u-text-xs">Phần II – Đúng/Sai (Đề: ${baseCounts.tf})</label>
                 <input type="number" class="form-control sg-count-inp" id="sgCountTf" min="0" max="50" value="${curCounts.tf}" style="font-size:13px;font-weight:700;">
               </div>
-              <div class="form-group" style="margin:0;">
-                <label for="sgCountShort" style="font-size:11.5px;">Phần III – TL ngắn (Đề: ${baseCounts.short})</label>
+              <div class="form-group u-m-0">
+                <label for="sgCountShort" class="u-text-xs">Phần III – TL ngắn (Đề: ${baseCounts.short})</label>
                 <input type="number" class="form-control sg-count-inp" id="sgCountShort" min="0" max="60" value="${curCounts.short}" style="font-size:13px;font-weight:700;">
               </div>
-              <div class="form-group" style="margin:0;">
-                <label for="sgCountEssay" style="font-size:11.5px;">Phần IV – Tự luận (Đề: ${baseCounts.essay})</label>
+              <div class="form-group u-m-0">
+                <label for="sgCountEssay" class="u-text-xs">Phần IV – Tự luận (Đề: ${baseCounts.essay})</label>
                 <input type="number" class="form-control sg-count-inp" id="sgCountEssay" min="0" max="30" value="${curCounts.essay}" style="font-size:13px;font-weight:700;">
               </div>
             </div>
@@ -385,17 +385,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <details style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;" ${hasRoomCfgActive ? 'open' : ''}>
             <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#0f294a;">⚙️ Cài đặt quản trị phòng tự luyện (Hạn nộp · Giới hạn lượt · Danh sách lớp)</summary>
             <div class="grid-3" style="gap:8px;margin-top:8px;">
-              <div class="form-group" style="margin:0;">
-                <label for="prDeadlineAt" style="font-size:11.5px;">⏳ Hạn chót nộp bài (bỏ trống = mở tự do)</label>
-                <input type="datetime-local" class="form-control pr-cfg-inp" id="prDeadlineAt" value="${esc(roomCfg.deadlineAt || '')}" style="font-size:12px;">
+              <div class="form-group u-m-0">
+                <label for="prDeadlineAt" class="u-text-xs">⏳ Hạn chót nộp bài (bỏ trống = mở tự do)</label>
+                <input type="datetime-local" class="form-control pr-cfg-inp u-text-sm" id="prDeadlineAt" value="${esc(roomCfg.deadlineAt || '')}">
               </div>
-              <div class="form-group" style="margin:0;">
-                <label for="prMaxAttempts" style="font-size:11.5px;">🔁 Giới hạn số lần làm (0 = không giới hạn)</label>
+              <div class="form-group u-m-0">
+                <label for="prMaxAttempts" class="u-text-xs">🔁 Giới hạn số lần làm (0 = không giới hạn)</label>
                 <input type="number" class="form-control pr-cfg-inp" id="prMaxAttempts" min="0" max="50" value="${Number(roomCfg.maxAttempts) || 0}" style="font-size:12.5px;font-weight:700;">
               </div>
-              <div class="form-group" style="margin:0;">
-                <label for="prClassList" style="font-size:11.5px;">🏫 Danh sách lớp chọn sẵn (ngăn bằng dấu phẩy)</label>
-                <input type="text" class="form-control pr-cfg-inp" id="prClassList" value="${esc(roomCfgClassText)}" placeholder="VD: 12A1, 12A2, 12A3" style="font-size:12px;">
+              <div class="form-group u-m-0">
+                <label for="prClassList" class="u-text-xs">🏫 Danh sách lớp chọn sẵn (ngăn bằng dấu phẩy)</label>
+                <input type="text" class="form-control pr-cfg-inp u-text-sm" id="prClassList" value="${esc(roomCfgClassText)}" placeholder="VD: 12A1, 12A2, 12A3">
               </div>
             </div>
           </details>
@@ -447,7 +447,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <!-- BẢNG THỐNG KÊ TỰ ĐỘNG HỌC SINH TỰ LUYỆN (LỚP · ĐIỂM · SỐ LẦN LÀM BÀI) -->
         <div style="margin-top:14px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="u-flex-wrap">
               <strong style="color:#0f294a;font-size:13.5px;">📊 Thống kê tự luyện (Lớp · Điểm · Số lần làm bài)</strong>
               ${roomId && cloudReady ? `<span class="badge" style="background:#dcfce7;color:#15803d;font-weight:700;">🟢 Tự động cập nhật</span>` : ''}
               ${baseCounts.essay > 0 ? `<span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:600;">ℹ️ Điểm chấm tự động phần Trắc nghiệm (chưa gồm ${baseCounts.essay} câu Tự luận)</span>` : ''}
@@ -472,7 +472,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 ${pracSum.allClasses.map(c => `<option value="${esc(c)}" ${pracLogFilterClass === c ? 'selected' : ''}>Lớp ${esc(c)}</option>`).join('')}
               </select>
             </div>
-            <div class="table-scroll" style="margin-bottom:10px;">
+            <div class="table-scroll u-mb-10">
               <table class="cv-table" style="min-width:560px;font-size:12px;">
                 <thead>
                   <tr>
@@ -488,10 +488,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   ${pracSum.byClass.map(c => `
                     <tr>
                       <td style="font-weight:700;text-align:center;">${esc(c.className)}</td>
-                      <td style="text-align:center;">${c.studentCount} HS</td>
+                      <td class="u-center">${c.studentCount} HS</td>
                       <td style="text-align:center;font-weight:700;color:#1d4ed8;">${c.totalAttempts} lượt</td>
-                      <td style="text-align:center;font-weight:700;">${fmt(c.avgBest)}</td>
-                      <td style="text-align:center;">${fmt(c.maxScore)} / ${fmt(c.minScore)}</td>
+                      <td class="u-center-bold">${fmt(c.avgBest)}</td>
+                      <td class="u-center">${fmt(c.maxScore)} / ${fmt(c.minScore)}</td>
                       <td style="text-align:center;font-weight:700;color:${c.passedPct >= 80 ? '#15803d' : '#b45309'};">${c.passedPct}%</td>
                     </tr>
                   `).join('')}
@@ -515,13 +515,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 <tbody>
                   ${pracSum.students.map((st, idx) => `
                     <tr>
-                      <td style="text-align:center;">${idx + 1}</td>
+                      <td class="u-center">${idx + 1}</td>
                       <td style="font-weight:600;">${esc(st.name)}</td>
-                      <td style="text-align:center;font-weight:700;">${esc(st.className)}</td>
+                      <td class="u-center-bold">${esc(st.className)}</td>
                       <td style="text-align:center;font-weight:700;color:#1d4ed8;">${st.attemptCount} lần</td>
-                      <td style="text-align:center;">${fmt(st.latestScore)}</td>
+                      <td class="u-center">${fmt(st.latestScore)}</td>
                       <td style="text-align:center;font-weight:700;color:#15803d;">${fmt(st.bestScore)}</td>
-                      <td style="text-align:center;">${fmt(st.avgScore)}</td>
+                      <td class="u-center">${fmt(st.avgScore)}</td>
                       <td style="font-size:11.5px;color:#475569;">${esc(st.attempts.map((a, i) => {
                         const mDur = String(a.examCode || '').match(/_(\d+m\d+s|\d+s)$/);
                         const durLbl = mDur ? ` · ⏱${mDur[1].replace('m', 'p')}` : '';
@@ -569,7 +569,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                           </div>
                           <div class="item-analysis-bar"><div class="item-analysis-fill" style="width:${it.wrongPct}%;background:${barColor};"></div></div>
                         </td>
-                        <td style="text-align:center;">
+                        <td class="u-center">
                           <button type="button" class="btn btn-primary btn-xs btn-proj-wrong-q" data-proj-qid="${esc(it.qId)}" data-proj-pct="${it.wrongPct}" data-proj-ratio="${it.wrongCount}/${it.seenCount}">👁️ Chiếu chữa bài</button>
                         </td>
                       </tr>`;
@@ -580,7 +580,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             </div>` : ''}
           `}
 
-          <details style="margin-top:8px;">
+          <details class="u-mt-8">
             <summary style="cursor:pointer;font-size:12px;color:#475569;font-weight:600;">📂 Nhập bổ sung thủ công (từ file Offline .html / Zalo / CSV)</summary>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-top:8px;">
               <textarea class="form-control" id="taPracLogsPaste" rows="2" style="flex:1;min-width:220px;font-size:12px;" placeholder="Dán dòng kết quả KQ|12A1|Họ tên|Lan 1|8.50/10.00|..."></textarea>
@@ -1066,7 +1066,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <span class="badge" style="background:#fee2e2;color:#b91c1c;font-weight:700;font-size:12.5px;">🔥 ${esc(pct)}% học sinh làm sai (${esc(ratio)} lượt)</span>
             <span class="badge" style="background:#dbeafe;color:#1e40af;font-weight:600;">📚 ${esc(resolveUnitName(q))}</span>
           </div>
-          ${q.passageText ? `<div style="padding:10px 12px;background:#f8fafc;border-left:4px solid #0284c7;border-radius:8px;margin-bottom:10px;max-height:180px;overflow-y:auto;font-size:14px;"><strong>📖 ${esc(q.passageTitle || 'Ngữ liệu')}</strong><div style="margin-top:4px;">${renderMathHtml(q.passageText)}</div></div>` : ''}
+          ${q.passageText ? `<div style="padding:10px 12px;background:#f8fafc;border-left:4px solid #0284c7;border-radius:8px;margin-bottom:10px;max-height:180px;overflow-y:auto;font-size:14px;"><strong>📖 ${esc(q.passageTitle || 'Ngữ liệu')}</strong><div class="u-mt-4">${renderMathHtml(q.passageText)}</div></div>` : ''}
           <div style="font-size:16px;line-height:1.65;color:#0f172a;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
             ${renderMathHtml(q.content || '')}
           </div>

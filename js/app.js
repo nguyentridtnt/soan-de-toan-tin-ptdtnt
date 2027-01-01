@@ -11,40 +11,189 @@ window.ExamApp = window.ExamApp || {};
     export: () => ExamApp.UI.Export
   };
 
-  function showToast(msg, type = 'info') {
+  function showToast(msg, type = 'info', opts) {
     const box = document.getElementById('toastContainer');
     if (!box) return;
+    while (box.children.length >= 4) {
+      box.firstElementChild.remove();
+    }
+    const text = String(msg || '');
+    const baseMs = (type === 'error' || type === 'warn') ? 5600 : 3800;
+    const durationMs = (opts && Number(opts.duration)) || (baseMs + (text.length > 95 ? 1400 : 0));
+
     const div = document.createElement('div');
     div.className = `toast ${type}`;
-    div.textContent = msg;
+    div.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const msgSpan = document.createElement('span');
+    msgSpan.className = 'toast-msg';
+    msgSpan.textContent = text;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'toast-close';
+    closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+    closeBtn.textContent = '×';
+
+    div.appendChild(msgSpan);
+    div.appendChild(closeBtn);
     box.appendChild(div);
-    setTimeout(() => {
+
+    let remaining = durationMs;
+    let startedAt = Date.now();
+    let timer = null;
+    const dismiss = () => {
+      if (timer) clearTimeout(timer);
       div.remove();
-    }, 3400);
+    };
+    const startTimer = () => {
+      startedAt = Date.now();
+      timer = setTimeout(dismiss, Math.max(800, remaining));
+    };
+    div.addEventListener('mouseenter', () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+        remaining = Math.max(1200, remaining - (Date.now() - startedAt));
+      }
+    });
+    div.addEventListener('mouseleave', () => {
+      if (!timer && div.isConnected) startTimer();
+    });
+    closeBtn.addEventListener('click', dismiss);
+    startTimer();
   }
 
-  function openModal(title, bodyHtml, footerHtml, onMount) {
+  // Ngăn xếp Modal (Modal Stack): giữ trọn trạng thái DOM & dữ liệu nhập dở của modal cha khi mở modal con
+  const modalStack = [];
+  let activeModalMeta = null;
+
+  function isAuthoringModalTitle(title) {
+    return /(soạn|chỉnh sửa|sửa câu|tạo hồ sơ|cấu hình|thêm mới|biên tập)/i.test(String(title || ''));
+  }
+
+  function markModalDirty(isDirty) {
+    if (activeModalMeta) activeModalMeta.dirty = Boolean(isDirty);
+  }
+
+  function getFocusableIn(el) {
+    if (!el) return [];
+    return Array.from(el.querySelectorAll('button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(node => node.offsetParent !== null);
+  }
+
+  function openModal(title, bodyHtml, footerHtml, onMount, opts) {
     const backdrop = document.getElementById('modalBackdrop');
+    const box = backdrop ? backdrop.querySelector('.modal-box') : null;
     const titleEl = document.getElementById('modalTitle');
     const bodyEl = document.getElementById('modalBody');
     const footerEl = document.getElementById('modalFooter');
+    if (!backdrop || !titleEl || !bodyEl || !footerEl) return;
+
+    const o = opts || {};
+    const prevFocused = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
+
+    if (backdrop.classList.contains('open') && activeModalMeta && !o.replace) {
+      // Bảo lưu nguyên vẹn DOM con (giá trị input, listener, cuộn) của modal hiện tại vào ngăn xếp
+      const bodyFrag = document.createDocumentFragment();
+      while (bodyEl.firstChild) bodyFrag.appendChild(bodyEl.firstChild);
+      const footerFrag = document.createDocumentFragment();
+      while (footerEl.firstChild) footerFrag.appendChild(footerEl.firstChild);
+      modalStack.push({
+        title: titleEl.textContent,
+        bodyFrag,
+        footerFrag,
+        scrollTop: bodyEl.scrollTop || 0,
+        wideClass: Boolean(box && box.classList.contains('modal-wide')),
+        maxWidth: box ? box.style.maxWidth : '',
+        meta: activeModalMeta
+      });
+    } else if (o.replace) {
+      modalStack.length = 0;
+    }
+
+    if (box) {
+      box.classList.remove('modal-wide');
+      box.style.maxWidth = '';
+    }
     titleEl.textContent = title;
     bodyEl.innerHTML = bodyHtml;
+    bodyEl.scrollTop = 0;
     footerEl.innerHTML = footerHtml || '';
     backdrop.classList.add('open');
+
+    activeModalMeta = {
+      title: String(title || ''),
+      trackDirty: o.trackDirty !== undefined ? Boolean(o.trackDirty) : isAuthoringModalTitle(title),
+      dirty: false,
+      prevFocus: prevFocused
+    };
+
     if (typeof onMount === 'function') onMount(backdrop);
+
+    // Đưa tiêu điểm vào phần tử đầu tiên trong hộp thoại để hỗ trợ điều hướng bàn phím chuẩn A11y
+    setTimeout(() => {
+      const focusables = getFocusableIn(box || backdrop);
+      if (focusables.length > 0 && !backdrop.contains(document.activeElement)) {
+        try { focusables[0].focus(); } catch (_) {}
+      }
+    }, 20);
   }
 
-  function closeModal() {
+  function performCloseModalNow() {
     const backdrop = document.getElementById('modalBackdrop');
+    const box = backdrop ? backdrop.querySelector('.modal-box') : null;
+    const titleEl = document.getElementById('modalTitle');
+    const bodyEl = document.getElementById('modalBody');
+    const footerEl = document.getElementById('modalFooter');
+    const closingMeta = activeModalMeta;
+
+    if (modalStack.length > 0 && backdrop && titleEl && bodyEl && footerEl) {
+      const prev = modalStack.pop();
+      titleEl.textContent = prev.title;
+      bodyEl.innerHTML = '';
+      bodyEl.appendChild(prev.bodyFrag);
+      footerEl.innerHTML = '';
+      footerEl.appendChild(prev.footerFrag);
+      if (box) {
+        box.classList.toggle('modal-wide', Boolean(prev.wideClass));
+        box.style.maxWidth = prev.maxWidth || '';
+      }
+      bodyEl.scrollTop = prev.scrollTop || 0;
+      activeModalMeta = prev.meta || null;
+      return;
+    }
+
+    activeModalMeta = null;
     if (backdrop) {
       backdrop.classList.remove('open');
-      const box = backdrop.querySelector('.modal-box');
       if (box) {
         box.classList.remove('modal-wide');
         box.style.maxWidth = '';
       }
     }
+    if (closingMeta && closingMeta.prevFocus && typeof closingMeta.prevFocus.focus === 'function' && closingMeta.prevFocus.isConnected) {
+      try { closingMeta.prevFocus.focus(); } catch (_) {}
+    }
+  }
+
+  function closeModal() {
+    performCloseModalNow();
+  }
+
+  function requestCloseModal() {
+    if (activeModalMeta && activeModalMeta.trackDirty && activeModalMeta.dirty && typeof confirmDialog === 'function') {
+      confirmDialog('Thầy/cô đang có nội dung chỉnh sửa chưa lưu. Bạn có chắc muốn đóng hộp thoại này không?', {
+        title: 'Chưa lưu thay đổi',
+        okLabel: 'Đóng không lưu',
+        cancelLabel: 'Quay lại sửa',
+        danger: true
+      }).then((ok) => {
+        if (ok) performCloseModalNow();
+      });
+      return;
+    }
+    performCloseModalNow();
   }
 
   // Hộp thoại xác nhận / nhập liệu dùng giao diện đồng bộ (lớp phủ riêng z-index cao hơn #modalBackdrop để không đè mất modal đang mở)
@@ -248,6 +397,128 @@ window.ExamApp = window.ExamApp || {};
         navBadge.innerHTML = '';
       }
     }
+
+    updateSidebarStepBadges(profile, stats);
+    updateAutosavePill();
+  }
+
+  function updateSidebarStepBadges(profile, stats) {
+    if (!profile || !stats) return;
+    const setDot = (tabId, status, title) => {
+      const el = document.getElementById('navStatus-' + tabId);
+      if (!el) return;
+      el.className = 'nav-status-dot' + (status ? ' is-' + status : '');
+      el.textContent = status === 'ok' ? '✓' : (status === 'warn' ? '!' : '');
+      if (title) el.title = title;
+      else el.removeAttribute('title');
+    };
+
+    // Bước 1: Thiết lập
+    const hasMeta = Boolean(profile.meta && profile.meta.subject && profile.meta.grade);
+    setDot('setup', hasMeta ? 'ok' : 'warn', hasMeta ? 'Thiết lập & thang điểm đã sẵn sàng' : 'Chưa chọn môn hoặc khối lớp');
+
+    // Bước 2: Ma trận
+    const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+      ? ExamApp.Mixer.getMatrixRequirements(profile)
+      : { mcq: [], tf: [], short: [], essay: [] };
+    const needTotal = (reqs.mcq || []).length + (reqs.tf || []).length + (reqs.short || []).length + (reqs.essay || []).length;
+    const ptsOk = Math.abs((stats.totalPoints || 0) - 10) <= 0.01 && needTotal > 0;
+    const fmt = ExamApp.Store.formatVnNum;
+    setDot('matrix', ptsOk ? 'ok' : 'warn', ptsOk
+      ? `Ma trận chuẩn 10,0đ (${needTotal} câu)`
+      : `Tổng điểm Ma trận đang là ${fmt(stats.totalPoints || 0)} / 10,0đ`);
+
+    // Bước 3: Bảng đặc tả (kiểm tra các dòng có câu hỏi đã đủ YCCĐ theo đúng mức độ chưa)
+    const activeRows = (profile.matrixRows || []).filter(r => {
+      const c = r && r.counts;
+      if (!c) return false;
+      return ['mcq', 'tf', 'short', 'essay'].some(t => ((c[t] && ((c[t].biet || 0) + (c[t].hieu || 0) + (c[t].vd || 0))) || 0) > 0);
+    });
+    const missingYccd = activeRows.filter(r => {
+      const y = (r && r.yccd) || {};
+      const c = r.counts || {};
+      const sumLv = (lv) => ['mcq', 'tf', 'short', 'essay'].reduce((s, t) => s + ((c[t] && c[t][lv]) || 0), 0);
+      return (sumLv('biet') > 0 && !String(y.biet || '').trim())
+        || (sumLv('hieu') > 0 && !String(y.hieu || '').trim())
+        || (sumLv('vd') > 0 && !String(y.vd || '').trim());
+    }).length;
+    const specOk = activeRows.length > 0 && missingYccd === 0;
+    setDot('spec', specOk ? 'ok' : (activeRows.length > 0 ? 'warn' : ''), specOk
+      ? 'Bảng đặc tả đã đủ YCCĐ cho toàn bộ đơn vị kiến thức'
+      : (missingYccd > 0 ? `Còn ${missingYccd} bài chưa điền YCCĐ` : 'Chưa có đơn vị kiến thức trong Ma trận'));
+
+    // Bước 4: Đề gốc
+    const assigned = (ExamApp.Mixer && typeof ExamApp.Mixer.getAssignedObj === 'function')
+      ? ExamApp.Mixer.getAssignedObj(profile, 'official')
+      : { mcq: [], tf: [], short: [], essay: [] };
+    const haveTotal = (assigned.mcq || []).filter(Boolean).length
+      + (assigned.tf || []).filter(Boolean).length
+      + (assigned.short || []).filter(Boolean).length
+      + (assigned.essay || []).filter(Boolean).length;
+    const examOk = needTotal > 0 && haveTotal === needTotal
+      && (reqs.mcq || []).length === (assigned.mcq || []).filter(Boolean).length
+      && (reqs.tf || []).length === (assigned.tf || []).filter(Boolean).length
+      && (reqs.short || []).length === (assigned.short || []).filter(Boolean).length
+      && (reqs.essay || []).length === (assigned.essay || []).filter(Boolean).length;
+    setDot('exam', examOk ? 'ok' : (needTotal > 0 ? 'warn' : ''), examOk
+      ? `Đề gốc đã gắn đủ ${haveTotal}/${needTotal} câu hỏi`
+      : `Đề gốc hiện có ${haveTotal}/${needTotal} câu khớp Ma trận`);
+
+    // Bước 5: Xuất Word / Excel & Ôn tập
+    setDot('export', (ptsOk && examOk) ? 'ok' : '', (ptsOk && examOk)
+      ? 'Sẵn sàng xuất trọn bộ Word / Excel / Đề ôn tập'
+      : 'Hoàn thiện Ma trận 10đ và Đề gốc để xuất bản');
+  }
+
+  function updateAutosavePill(detail) {
+    const pill = document.getElementById('autosaveStatusPill');
+    if (!pill) return;
+    const st = (ExamApp.Store && typeof ExamApp.Store.getState === 'function') ? ExamApp.Store.getState() : null;
+    const iso = (detail && detail.ts) || (st && st.settings && st.settings.lastSavedAt) || '';
+    let hm = '';
+    if (iso) {
+      try {
+        const d = new Date(iso);
+        if (!isNaN(d.getTime())) {
+          hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+      } catch (_) {}
+    }
+    pill.textContent = hm ? `✓ Đã lưu ${hm}` : '✓ Đã lưu';
+    pill.classList.add('is-pulse');
+    clearTimeout(pill._pulseTimer);
+    pill._pulseTimer = setTimeout(() => pill.classList.remove('is-pulse'), 900);
+  }
+
+  function getTheme() {
+    try {
+      return localStorage.getItem('examapp_theme') === 'dark' ? 'dark' : 'light';
+    } catch (_) {
+      return 'light';
+    }
+  }
+
+  function applyTheme(theme) {
+    const mode = theme === 'dark' ? 'dark' : 'light';
+    try { localStorage.setItem('examapp_theme', mode); } catch (_) {}
+    if (typeof document !== 'undefined' && document.documentElement) {
+      if (mode === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+      const mc = document.getElementById('metaThemeColor');
+      if (mc) mc.setAttribute('content', mode === 'dark' ? '#091526' : '#0b2239');
+    }
+    const btn = document.getElementById('btnToggleTheme');
+    if (btn) {
+      btn.textContent = mode === 'dark' ? '☀️ Sáng' : '🌙 Tối';
+      btn.title = mode === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang chế độ Nền tối bảo vệ mắt khi soạn đề buổi tối';
+      btn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    }
+  }
+
+  function toggleTheme() {
+    const next = getTheme() === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    showToast(next === 'dark' ? '🌙 Đã bật chế độ Nền tối bảo vệ mắt.' : '☀️ Đã chuyển về giao diện Sáng.', 'info', { duration: 2200 });
   }
 
   function closeSidebarDrawer() {
@@ -300,7 +571,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270101_fullabc1';
+  const LAZY_VERSION = '20270101_ux3pkg1';
   const LAZY_GROUPS = {
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
@@ -788,16 +1059,65 @@ window.ExamApp = window.ExamApp || {};
       sidebarBackdrop.addEventListener('click', closeSidebarDrawer);
     }
 
-    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
-    document.getElementById('modalBackdrop').addEventListener('click', (e) => {
-      if (e.target.id === 'modalBackdrop') closeModal();
+    applyTheme(getTheme());
+    const themeToggleBtn = document.getElementById('btnToggleTheme');
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', toggleTheme);
+    }
+    window.addEventListener('examapp:saved', (e) => {
+      updateAutosavePill(e && e.detail);
     });
 
+    const modalBackdropEl = document.getElementById('modalBackdrop');
+    const modalBodyEl = document.getElementById('modalBody');
+    const modalFooterEl = document.getElementById('modalFooter');
+    if (modalBodyEl) {
+      modalBodyEl.addEventListener('input', (e) => {
+        if (!activeModalMeta || !activeModalMeta.trackDirty) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'TEXTAREA' || (tag === 'INPUT' && !['checkbox', 'radio', 'file', 'search'].includes(e.target.type))) {
+          activeModalMeta.dirty = true;
+        }
+      });
+    }
+    if (modalFooterEl) {
+      modalFooterEl.addEventListener('click', (e) => {
+        if (activeModalMeta && e.target && e.target.closest('.btn-primary, .btn-success')) {
+          activeModalMeta.dirty = false;
+        }
+      }, true);
+    }
+
+    document.getElementById('modalCloseBtn').addEventListener('click', requestCloseModal);
+    if (modalBackdropEl) {
+      modalBackdropEl.addEventListener('click', (e) => {
+        if (e.target.id === 'modalBackdrop') requestCloseModal();
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
       const backdrop = document.getElementById('modalBackdrop');
-      if (backdrop && backdrop.classList.contains('open')) {
-        closeModal();
+      const modalOpen = Boolean(backdrop && backdrop.classList.contains('open'));
+      if (e.key === 'Tab' && modalOpen && !document.getElementById('appConfirmOverlay')) {
+        const box = backdrop.querySelector('.modal-box') || backdrop;
+        const focusables = getFocusableIn(box);
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !box.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (document.activeElement === last || !box.contains(document.activeElement))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('appConfirmOverlay')) return;
+      if (modalOpen) {
+        requestCloseModal();
         return;
       }
       closeSidebarDrawer();
@@ -1267,7 +1587,13 @@ window.ExamApp = window.ExamApp || {};
       } catch (e) {}
     };
     window.addEventListener('pagehide', flushStateOnExit);
-    window.addEventListener('beforeunload', flushStateOnExit);
+    window.addEventListener('beforeunload', (e) => {
+      flushStateOnExit();
+      if (activeModalMeta && activeModalMeta.trackDirty && activeModalMeta.dirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushStateOnExit();
     });
@@ -1284,6 +1610,10 @@ window.ExamApp = window.ExamApp || {};
     showToast,
     openModal,
     closeModal,
+    requestCloseModal,
+    markModalDirty,
+    getTheme,
+    toggleTheme,
     confirmDialog,
     promptDialog,
     openSharedAiKeyModal,

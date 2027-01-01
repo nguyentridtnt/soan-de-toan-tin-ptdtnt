@@ -379,12 +379,16 @@ window.ExamApp = window.ExamApp || {};
       .sp-btn-outline { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
 
       .sp-bar { position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,0.97); backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0; }
-      .sp-bar-inner { max-width: 1080px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .sp-bar-inner { max-width: 1080px; margin: 0 auto; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
       .sp-prog-track { height: 3px; background: #e2e8f0; width: 100%; }
       .sp-prog-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); width: 0%; transition: width 0.2s ease; }
       .sp-timer { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-weight: 800; font-size: 13.5px; font-variant-numeric: tabular-nums; border: 1px solid #bfdbfe; }
       .sp-timer.warn { background: #fef2f2; color: #dc2626; border-color: #fca5a5; }
-      .sp-bar-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; font-weight: 700; font-size: 13px; cursor: pointer; }
+      .sp-bar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 6px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; font-weight: 700; font-size: 13px; cursor: pointer; }
+      .sp-font-grp { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 9px; overflow: hidden; background: #fff; }
+      .sp-font-btn { min-width: 34px; min-height: 34px; border: none; background: transparent; color: #0f172a; font-weight: 800; font-size: 12.5px; cursor: pointer; padding: 0 8px; }
+      .sp-font-btn:hover { background: #eff6ff; color: #1d4ed8; }
+      .sp-font-btn + .sp-font-btn { border-left: 1px solid #e2e8f0; }
       .sp-bar-submit { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
       .sp-bar-new { background: #15803d; color: #fff; border-color: #15803d; }
 
@@ -399,14 +403,14 @@ window.ExamApp = window.ExamApp || {};
       .sp-q-score.part { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
       .sp-q-score.bad { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
       .sp-q-score.essay { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
-      .sp-q-stem { font-size: 16px; line-height: 1.65; color: #0f172a; margin-bottom: 14px; overflow-x: auto; }
+      .sp-q-stem { font-size: calc(16px * var(--sp-font-scale, 1)); line-height: 1.68; color: #0f172a; margin-bottom: 14px; overflow-x: auto; }
       .sp-q-stem .katex-display { margin: 8px 0; overflow-x: auto; }
       .sp-opts { display: grid; grid-template-columns: 1fr; gap: 10px; }
       @media (min-width: 680px) { .sp-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .sp-opt { display: flex; align-items: center; gap: 11px; padding: 12px 13px; border: 1.5px solid #cbd5e1; border-radius: 12px; cursor: pointer; background: #f8fafc; min-height: 52px; transition: all 0.14s ease; }
       .sp-opt input { position: absolute; opacity: 0; pointer-events: none; }
       .sp-opt-key { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #94a3b8; background: #fff; color: #334155; font-weight: 800; font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; }
-      .sp-opt-body { flex: 1; min-width: 0; font-size: 15.5px; line-height: 1.5; overflow-x: auto; }
+      .sp-opt-body { flex: 1; min-width: 0; font-size: calc(15.5px * var(--sp-font-scale, 1)); line-height: 1.55; overflow-x: auto; }
       .sp-opt.selected { border-color: #2563eb; background: #eff6ff; }
       .sp-opt.selected .sp-opt-key { background: #2563eb; border-color: #2563eb; color: #fff; }
       .sp-opt.correct-ans { border-color: #16a34a !important; background: #dcfce7 !important; }
@@ -416,9 +420,9 @@ window.ExamApp = window.ExamApp || {};
 
       .sp-tf-row { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 9px; background: #f8fafc; }
       @media (min-width: 640px) { .sp-tf-row { flex-direction: row; align-items: center; justify-content: space-between; } }
-      .sp-tf-text { flex: 1; font-size: 15px; line-height: 1.55; overflow-x: auto; }
+      .sp-tf-text { flex: 1; font-size: calc(15px * var(--sp-font-scale, 1)); line-height: 1.58; overflow-x: auto; }
       .sp-tf-btns { display: inline-flex; gap: 8px; flex-shrink: 0; align-items: center; flex-wrap: wrap; }
-      .sp-tf-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; padding: 7px 14px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff; font-weight: 700; font-size: 13.5px; cursor: pointer; color: #334155; }
+      .sp-tf-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 40px; padding: 7px 14px; border: 1.5px solid #cbd5e1; border-radius: 9px; background: #fff; font-weight: 700; font-size: 13.5px; cursor: pointer; color: #334155; }
       .sp-tf-pill input { position: absolute; opacity: 0; pointer-events: none; }
       .sp-tf-pill.sel-true { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
       .sp-tf-pill.sel-false { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
@@ -1317,6 +1321,38 @@ window.ExamApp = window.ExamApp || {};
     });
   }
 
+  function getPendingSubmitKey() {
+    return `examapp_sp_pending_submit_${activeRoomId || 'default'}`;
+  }
+
+  function savePendingSubmit(rec) {
+    if (!rec) return;
+    try {
+      localStorage.setItem(getPendingSubmitKey(), JSON.stringify({
+        roomId: activeRoomId,
+        savedAt: Date.now(),
+        rec
+      }));
+    } catch (_) {}
+  }
+
+  function loadPendingSubmit() {
+    try {
+      const raw = localStorage.getItem(getPendingSubmitKey());
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || d.roomId !== activeRoomId || !d.rec) return null;
+      if (Date.now() - (d.savedAt || 0) > 48 * 3600 * 1000) return null;
+      return d.rec;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function clearPendingSubmit() {
+    try { localStorage.removeItem(getPendingSubmitKey()); } catch (_) {}
+  }
+
   function renderResultBanner(rec, syncState) {
     const banner = rootEl.querySelector('#spResultBanner');
     if (!banner || !rec) return;
@@ -1327,7 +1363,12 @@ window.ExamApp = window.ExamApp || {};
       ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.2);font-size:12px;font-weight:700;">⏳ Đang gửi điểm về web thầy/cô...</span>'
       : (syncState === 'saved'
         ? '<span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#bbf7d0;color:#14532d;font-size:12px;font-weight:700;">☁️ Đã tự động thống kê gửi về giáo viên giao bài ✓</span>'
-        : '<button type="button" id="spBtnRetrySync" style="padding:4px 10px;border-radius:999px;border:none;background:#fde047;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">⚠️ Chưa đồng bộ — Bấm gửi lại</button>');
+        : '<button type="button" id="spBtnRetrySync" style="padding:5px 12px;border-radius:999px;border:none;background:#fde047;color:#0f172a;font-size:12.5px;font-weight:800;cursor:pointer;">🔄 Gửi lại kết quả ngay</button>');
+    const offlineAlertHtml = syncState === 'error'
+      ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(254,242,242,0.96);color:#991b1b;font-size:12.5px;line-height:1.5;">
+          <strong>⚠️ Mất kết nối tạm thời:</strong> Kết quả &amp; điểm của em đã được <strong>lưu giữ an toàn trên máy</strong>. Hệ thống sẽ tự gửi lại ngay khi có 4G/Wi-Fi, hoặc em bấm nút <strong>🔄 Gửi lại kết quả ngay</strong>.
+        </div>`
+      : '';
 
     const rom = getPartRomans();
     const partDefs = [
@@ -1367,6 +1408,7 @@ window.ExamApp = window.ExamApp || {};
         <strong>${esc(rec.name)}</strong> · Lớp <strong>${esc(rec.className)}</strong> · Đã làm <strong>${myAttempts.length} lần</strong> · Cao nhất: <strong>${best.toFixed(2).replace('.', ',')}</strong>${rec.durationText ? ` · ⏱️ Thời gian: <strong>${esc(rec.durationText)}</strong>` : ''}
         ${essayTotalPts > 0 ? `<div style="margin-top:4px;font-size:12px;color:#fef08a;">ℹ️ Thang chấm tự động: ${rec.maxScore.toFixed(2).replace('.', ',')}đ phần Trắc nghiệm (chưa gồm ${fmtPt(essayTotalPts)}đ Tự luận tự đối chiếu).</div>` : ''}
       </div>
+      ${offlineAlertHtml}
       ${partChipsHtml ? `<div class="sp-part-scores">${partChipsHtml}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="sp-btn" id="spBtnJumpDetail" style="background:#fff;color:#0b2239;padding:8px 13px;font-size:13px;">📖 Xem đáp án chi tiết từng câu</button>
@@ -1391,12 +1433,16 @@ window.ExamApp = window.ExamApp || {};
     if (btnRetry) btnRetry.addEventListener('click', () => syncAttemptToCloud(lastSubmitRec));
   }
 
+  let syncInFlight = false;
   async function syncAttemptToCloud(rec) {
-    if (!rec || lastSubmitSaved) return;
+    if (!rec || lastSubmitSaved || syncInFlight) return;
+    syncInFlight = true;
+    savePendingSubmit(rec);
     renderResultBanner(rec, 'saving');
     try {
       const saved = await ExamApp.CloudBank.submitPracticeAttempt(activeRoomId, rec);
       lastSubmitSaved = true;
+      clearPendingSubmit();
       if (!myAttempts.some(a => a.id === saved.id)) {
         myAttempts.push(Object.assign({ id: saved.id }, rec));
       }
@@ -1405,7 +1451,9 @@ window.ExamApp = window.ExamApp || {};
     } catch (err) {
       lastSubmitSaved = false;
       renderResultBanner(rec, 'error');
-      showToast('Chưa gửi được kết quả lên máy chủ: ' + (err && err.message ? err.message : String(err)), 'error');
+      showToast('Chưa gửi được kết quả (đã giữ an toàn trên máy, sẽ tự gửi lại khi có mạng).', 'error');
+    } finally {
+      syncInFlight = false;
     }
   }
 
@@ -1572,12 +1620,30 @@ window.ExamApp = window.ExamApp || {};
     const initMm = Math.floor(secLeft / 60);
     const initSs = String(secLeft % 60).padStart(2, '0');
 
+    const FONT_SCALES = [0.9, 1.0, 1.12, 1.25];
+    const getFontScale = () => {
+      try {
+        const v = Number(localStorage.getItem('examapp_sp_font_scale'));
+        return FONT_SCALES.includes(v) ? v : 1.0;
+      } catch (_) { return 1.0; }
+    };
+    const applyFontScale = (scale) => {
+      const s = FONT_SCALES.includes(scale) ? scale : 1.0;
+      try { localStorage.setItem('examapp_sp_font_scale', String(s)); } catch (_) {}
+      if (rootEl) rootEl.style.setProperty('--sp-font-scale', String(s));
+    };
+    applyFontScale(getFontScale());
+
     rootEl.innerHTML = `
       <div class="sp-bar">
         <div class="sp-bar-inner">
           <button type="button" class="sp-bar-btn" id="spBtnOpenGrid">☰ <span id="spBarCounter">${currentIdx + 1}/${flatList.length}</span> <span id="spBarDone" style="font-size:11.5px;color:#2563eb;">(Đã làm 0)</span></button>
           <span class="sp-timer" id="spTimer">⏱️ ${initMm}:${initSs}</span>
           <div style="display:flex;gap:6px;align-items:center;">
+            <div class="sp-font-grp" role="group" aria-label="Cỡ chữ bài làm">
+              <button type="button" class="sp-font-btn" id="spBtnFontDec" title="Thu nhỏ cỡ chữ">A-</button>
+              <button type="button" class="sp-font-btn" id="spBtnFontInc" title="Phóng to cỡ chữ (dễ đọc công thức toán)">A+</button>
+            </div>
             <button type="button" class="sp-bar-btn sp-bar-submit" id="spBtnSubmitTop">Nộp bài</button>
             <button type="button" class="sp-bar-btn sp-bar-new" id="spBtnNewTop" style="display:none;">🔄 Đề mới</button>
           </div>
@@ -1630,6 +1696,21 @@ window.ExamApp = window.ExamApp || {};
       </div>
     `;
 
+    const btnFontDec = rootEl.querySelector('#spBtnFontDec');
+    const btnFontInc = rootEl.querySelector('#spBtnFontInc');
+    if (btnFontDec) {
+      btnFontDec.addEventListener('click', () => {
+        const idx = FONT_SCALES.indexOf(getFontScale());
+        applyFontScale(FONT_SCALES[Math.max(0, (idx < 0 ? 1 : idx) - 1)]);
+      });
+    }
+    if (btnFontInc) {
+      btnFontInc.addEventListener('click', () => {
+        const idx = FONT_SCALES.indexOf(getFontScale());
+        applyFontScale(FONT_SCALES[Math.min(FONT_SCALES.length - 1, (idx < 0 ? 1 : idx) + 1)]);
+      });
+    }
+
     rootEl.querySelector('#spBtnOpenGrid').addEventListener('click', openGridModal);
     rootEl.querySelector('#spMidGrid').addEventListener('click', openGridModal);
     rootEl.querySelector('#spBtnCloseGrid').addEventListener('click', () => { rootEl.querySelector('#spGridModal').style.display = 'none'; });
@@ -1671,6 +1752,28 @@ window.ExamApp = window.ExamApp || {};
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function flushPendingSubmitIfAny() {
+    if (lastSubmitRec && !lastSubmitSaved) {
+      await syncAttemptToCloud(lastSubmitRec);
+      return;
+    }
+    const pending = loadPendingSubmit();
+    if (!pending || syncInFlight) return;
+    syncInFlight = true;
+    try {
+      const saved = await ExamApp.CloudBank.submitPracticeAttempt(activeRoomId, pending);
+      clearPendingSubmit();
+      if (!myAttempts.some(a => a.id === saved.id)) {
+        myAttempts.push(Object.assign({ id: saved.id }, pending));
+      }
+      showToast('✅ Đã tự động đồng bộ bài nộp bị gián đoạn trước đó về cho thầy/cô!', 'success');
+    } catch (_) {
+      // Giữ nguyên trong localStorage để thử lại khi có mạng
+    } finally {
+      syncInFlight = false;
+    }
+  }
+
   async function loadRoomAndRender() {
     const st = ExamApp.CloudBank.getStatus ? ExamApp.CloudBank.getStatus() : {};
     if (!st.signedIn || !st.user) {
@@ -1690,6 +1793,7 @@ window.ExamApp = window.ExamApp || {};
       roomData = room;
       myAttempts = Array.isArray(attempts) ? attempts : [];
       roomLoadedForUid = st.user.uid;
+      await flushPendingSubmitIfAny();
       renderStartGate();
     } catch (err) {
       renderErrorScreen(err && err.message ? err.message : String(err));
@@ -1708,6 +1812,10 @@ window.ExamApp = window.ExamApp || {};
       rootEl.id = 'studentPracticeRoot';
       document.body.appendChild(rootEl);
     }
+
+    window.addEventListener('online', () => {
+      flushPendingSubmitIfAny();
+    });
 
     document.addEventListener('keydown', (e) => {
       if (viewAllMode || !currentAttempt) return;

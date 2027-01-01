@@ -176,7 +176,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               || (rs.totalsByLevel.vd > 0 && !String(y.vd || '').trim());
           }).length;
           if (missingYccd === 0) return '';
-          return `<div style="margin:0 0 10px;padding:8px 12px;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;color:#92400e;">
+          return `<div class="u-sync-banner is-warn">
             <span>⚠️ <strong>Liên kết Đặc tả ↔ Đề gốc:</strong> Còn <strong>${missingYccd} dòng bài học</strong> chưa điền đủ Yêu cầu cần đạt (YCCĐ) theo các mức độ trong Ma trận.</span>
             <button type="button" class="btn btn-xs btn-warning" id="btnSpecQuickFillBanner">⚡ Tự nạp YCCĐ chuẩn ngay</button>
           </div>`;

@@ -69,6 +69,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       title: 'Tài khoản & Cài đặt',
       desc: 'Xem nhanh tài khoản Gmail đang đăng nhập và số yêu cầu chờ duyệt (nếu là Tổ trưởng). Bấm để mở Tab Tài khoản & Cài đặt.'
     },
+    btnToggleTheme: {
+      title: 'Chế độ Nền tối / Sáng (Dark Mode)',
+      desc: 'Chuyển nhanh giữa giao diện Sáng và Nền tối dịu mắt khi soạn đề vào buổi tối. Phần xem trước đề in và xuất Word vẫn giữ nền trắng chuẩn in ấn.'
+    },
+    autosaveStatusPill: {
+      title: 'Tự động lưu an toàn',
+      desc: 'Mọi thay đổi của thầy/cô đều được hệ thống tự động lưu tức thì vào bộ nhớ trình duyệt (IndexedDB + LocalStorage) để không bao giờ mất dữ liệu khi đóng nhầm.'
+    },
     btnOpenImporter: {
       title: 'Nhập đề thi sẵn có (.pdf / .docx / .tex)',
       desc: 'Đọc đề kiểm tra đã soạn sẵn từ file PDF, Word hoặc LaTeX để bóc tách câu hỏi, tự dựng Ma trận hoặc nạp nhanh vào Ngân hàng câu hỏi.'

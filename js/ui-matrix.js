@@ -320,7 +320,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             || (reqs.essay || []).length !== (assigned.essay || []).filter(Boolean).length
           );
           if (!ptDiff && !examOutOfSync) return '';
-          return `<div style="margin:0 0 12px;padding:9px 12px;background:${ptDiff ? '#fef2f2' : '#eff6ff'};border:1px solid ${ptDiff ? '#fca5a5' : '#93c5fd'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;color:${ptDiff ? '#991b1b' : '#1e3a8a'};">
+          return `<div class="u-sync-banner ${ptDiff ? 'is-danger' : 'is-info'}">
             <span>${ptDiff
               ? `⚠️ <strong>Liên kết Ma trận – Thang điểm:</strong> Tổng điểm hiện là <strong>${fmt(stats.totalPoints)}đ</strong> (chưa đạt 10,0đ).`
               : `🔔 <strong>Liên kết Ma trận ↔ Đề gốc:</strong> Ma trận hiện cần <strong>${needTotal} câu</strong> nhưng Đề gốc (Tab 4) đang giữ <strong>${haveTotal} câu</strong>.`

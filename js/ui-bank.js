@@ -428,14 +428,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     let detailHtml = '';
     if (q.type === 'mcq') {
       const letters = ['A', 'B', 'C', 'D'];
-      detailHtml = `<div class="q-options-grid" style="margin-top:10px;">
+      detailHtml = `<div class="q-options-grid u-mt-10">
         ${(q.options || []).map((opt, i) => {
           const isC = String(q.answer || '').toUpperCase() === letters[i];
           return `<div class="q-option ${isC ? 'is-correct' : ''}"><strong>${letters[i]}.</strong> ${renderRich(cleanOptText(opt))}</div>`;
         }).join('')}
       </div>`;
     } else if (q.type === 'tf') {
-      detailHtml = `<div class="tf-list" style="margin-top:10px;">
+      detailHtml = `<div class="tf-list u-mt-10">
         ${(q.tfItems || []).map((it, i) => {
           const ch = String.fromCharCode(97 + i);
           return `<div class="tf-item">
@@ -448,9 +448,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }).join('')}
       </div>`;
     } else if (q.type === 'short') {
-      detailHtml = `<div style="margin-top:10px;"><strong>Đáp số:</strong> <span class="badge badge-biet" style="font-size:13px;">${renderRich(q.answer || '')}</span></div>`;
+      detailHtml = `<div class="u-mt-10"><strong>Đáp số:</strong> <span class="badge badge-biet" style="font-size:13px;">${renderRich(q.answer || '')}</span></div>`;
     } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
-      detailHtml = `<div style="margin-top:10px;">
+      detailHtml = `<div class="u-mt-10">
         <strong>Hướng dẫn chấm chi tiết:</strong>
         <ul class="rubric-list">${q.rubric.map(r => `<li>${renderRich(r.step || '')} <strong>(${r.point}đ)</strong></li>`).join('')}</ul>
       </div>`;
@@ -461,7 +461,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const solHtml = q.solution
       ? `<div style="margin-top:12px;padding:10px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-left:3px solid #16a34a;border-radius:6px;font-size:13px;">
           <strong style="color:#166534;">Lời giải chi tiết:</strong>
-          <div style="margin-top:4px;">${renderRich(q.solution)}</div>
+          <div class="u-mt-4">${renderRich(q.solution)}</div>
         </div>`
       : '';
 
@@ -571,21 +571,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <label>Hàm số chính f(x) (VD: x^3 - 3*x + 1, x^2 - 2*x - 3, (2*x-1)/(x-1), sin(x))</label>
             <input type="text" class="form-control" id="gExpr1" value="x^2 - 2*x - 3">
           </div>
-          <div class="form-group" style="margin-top:8px;">
+          <div class="form-group u-mt-8">
             <label>Hàm số phụ g(x) (tùy chọn, VD: x - 1)</label>
             <input type="text" class="form-control" id="gExpr2" value="">
           </div>
-          <div class="grid-4" style="margin-top:8px;">
+          <div class="grid-4 u-mt-8">
             <div class="form-group"><label>x min</label><input type="number" class="form-control" id="gXmin" value="-3"></div>
             <div class="form-group"><label>x max</label><input type="number" class="form-control" id="gXmax" value="5"></div>
             <div class="form-group"><label>y min</label><input type="number" class="form-control" id="gYmin" value="-5"></div>
             <div class="form-group"><label>y max</label><input type="number" class="form-control" id="gYmax" value="6"></div>
           </div>
-          <div class="form-group" style="margin-top:8px;">
+          <div class="form-group u-mt-8">
             <label>Tiêu đề hình vẽ (tùy chọn)</label>
             <input type="text" class="form-control" id="gLabel" value="Đồ thị hàm số">
           </div>
-          <button class="btn btn-soft btn-sm" id="btnPreviewGraph" style="margin-top:10px;">Cập nhật xem trước đồ thị</button>
+          <button class="btn btn-soft btn-sm u-mt-10" id="btnPreviewGraph">Cập nhật xem trước đồ thị</button>
         </div>
         <div>
           <div id="graphPreviewBox" style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;text-align:center;background:#fff;"></div>
@@ -660,7 +660,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <label>Chọn mẫu hình không gian chuẩn SGK</label>
             <select class="form-control" id="sgShape">${shapeOptionsHtml}</select>
           </div>
-          <div class="form-group" style="margin-top:8px;">
+          <div class="form-group u-mt-8">
             <label>Tên các đỉnh / điểm (cách nhau dấu phẩy)</label>
             <input type="text" class="form-control" id="sgVertices" value="${esc(initShape.defaultVertices)}">
           </div>
@@ -675,7 +675,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <input type="checkbox" id="sgShowDiagonals" checked> Đường chéo / đường kính
             </label>
           </div>
-          <div class="grid-3" style="margin-top:8px;">
+          <div class="grid-3 u-mt-8">
             <div class="form-group">
               <label>Nhãn chiều cao (h, c)</label>
               <input type="text" class="form-control" id="sgDimH" value="${esc((initShape.defaultDims && initShape.defaultDims.h) || '')}" placeholder="h">
@@ -689,7 +689,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <input type="text" class="form-control" id="sgDimSlant" value="${esc((initShape.defaultDims && initShape.defaultDims.slant) || '')}" placeholder="l, b">
             </div>
           </div>
-          <div class="form-group" style="margin-top:8px;">
+          <div class="form-group u-mt-8">
             <label>Chú thích dưới hình (tùy chọn)</label>
             <input type="text" class="form-control" id="sgCaption" value="" placeholder="VD: Hình chóp đều S.ABCD">
           </div>
@@ -925,12 +925,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
       </div>
 
-      <div class="form-group" style="margin-top:10px;">
+      <div class="form-group u-mt-10">
         <label>Đơn vị kiến thức</label>
         <select class="form-control" id="qeUnit"></select>
       </div>
 
-      <div style="margin-top:10px;">
+      <div class="u-mt-10">
         <label style="font-size:12.5px;font-weight:600;display:block;margin-bottom:4px;">Nội dung câu hỏi (Hỗ trợ LaTeX $...$, khối code \`\`\`python ... \`\`\`)</label>
         <div class="latex-toolbar">
           <button type="button" data-ins="$\\frac{a}{b}$">Phân số</button>
@@ -946,12 +946,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <button type="button" data-ins="\`\`\`html\n\n\`\`\`">Code HTML</button>
           <button type="button" data-ins="\`\`\`sql\n\n\`\`\`">Code SQL</button>
           <span id="qeChemTools" style="display:${(q.subject === 'chem' || q.subject === 'khtn') ? 'inline-flex' : 'none'};gap:4px;flex-wrap:wrap;align-items:center;">
-            <button type="button" data-ins="$\\ce{H2SO4}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Công thức Hóa học mhchem">⚗️ \\ce{}</button>
+            <button type="button" data-ins="$\\ce{H2SO4}$" class="u-pill-mint" title="Công thức Hóa học mhchem">⚗️ \\ce{}</button>
             <button type="button" data-ins="$\\ce{->}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Mũi tên phản ứng">→</button>
             <button type="button" data-ins="$\\ce{<=>}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Phản ứng thuận nghịch">⇌</button>
             <button type="button" data-ins="$\\ce{->[t^\\circ]}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Đun nóng t°">→[t°]</button>
-            <button type="button" data-ins="$\\ce{v}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Kết tủa">↓</button>
-            <button type="button" data-ins="$\\ce{^}$" style="background:#ecfdf5;color:#065f46;border-color:#6ee7b7;" title="Bay hơi">↑</button>
+            <button type="button" data-ins="$\\ce{v}$" class="u-pill-mint" title="Kết tủa">↓</button>
+            <button type="button" data-ins="$\\ce{^}$" class="u-pill-mint" title="Bay hơi">↑</button>
           </span>
           <button type="button" id="btnOpenGraphFromEditor" style="background:#dbeafe;color:#1e40af;border-color:#93c5fd;">+ Vẽ đồ thị SVG</button>
           <button type="button" id="btnOpenSolidFromEditor" style="background:#ede9fe;color:#5b21b6;border-color:#c4b5fd;">+ Vẽ hình không gian 3D</button>
@@ -966,17 +966,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <details style="margin-top:8px;padding:8px 10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;" ${(q.passageGroup || q.passageText) ? 'open' : ''}>
         <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#0369a1;">📖 Ngữ liệu / Đoạn văn dùng chung (Tiếng Anh · Ngữ văn · Đọc hiểu — giữ liền khối khi trộn đề)</summary>
         <div class="grid-2" style="gap:8px;margin-top:8px;">
-          <div class="form-group" style="margin:0;">
-            <label style="font-size:12px;">Mã nhóm ngữ liệu (cùng mã sẽ đi liền khối)</label>
+          <div class="form-group u-m-0">
+            <label class="u-text-sm">Mã nhóm ngữ liệu (cùng mã sẽ đi liền khối)</label>
             <input type="text" class="form-control" id="qePassageGroup" value="${esc(q.passageGroup || '')}" placeholder="VD: pg_eng11_bai1 hoặc pg_van11_dochieu">
           </div>
-          <div class="form-group" style="margin:0;">
-            <label style="font-size:12px;">Tiêu đề yêu cầu ngữ liệu</label>
+          <div class="form-group u-m-0">
+            <label class="u-text-sm">Tiêu đề yêu cầu ngữ liệu</label>
             <input type="text" class="form-control" id="qePassageTitle" value="${esc(q.passageTitle || '')}" placeholder="VD: Read the passage and answer the questions / Đọc đoạn thơ sau:">
           </div>
         </div>
         <div class="form-group" style="margin:8px 0 0;">
-          <label style="font-size:12px;">Nội dung đoạn văn / thơ / ngữ liệu dùng chung</label>
+          <label class="u-text-sm">Nội dung đoạn văn / thơ / ngữ liệu dùng chung</label>
           <textarea class="form-control" id="qePassageText" rows="3" placeholder="Dán đoạn văn đọc hiểu, bài đục lỗ Tiếng Anh hoặc đoạn trích Ngữ văn...">${esc(q.passageText || '')}</textarea>
         </div>
       </details>
@@ -985,11 +985,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#3730a3;">🎧 File nghe Audio Listening (Tiếng Anh — hỗ trợ MP3/M4A/WAV hoặc link chia sẻ Google Drive)</summary>
         <div class="grid-3" style="gap:8px;margin-top:8px;">
           <div class="form-group" style="margin:0;grid-column:span 2;">
-            <label for="qeAudioUrl" style="font-size:12px;">Đường dẫn file âm thanh (URL https:// hoặc link Google Drive đặt chế độ "Bất kỳ ai có liên kết")</label>
+            <label for="qeAudioUrl" class="u-text-sm">Đường dẫn file âm thanh (URL https:// hoặc link Google Drive đặt chế độ "Bất kỳ ai có liên kết")</label>
             <input type="url" class="form-control" id="qeAudioUrl" value="${esc(q.audioUrl || '')}" placeholder="VD: https://drive.google.com/file/d/.../view hoặc https://.../listening1.mp3">
           </div>
-          <div class="form-group" style="margin:0;">
-            <label for="qeAudioMaxPlays" style="font-size:12px;">Số lần nghe tối đa (0 = tự do)</label>
+          <div class="form-group u-m-0">
+            <label for="qeAudioMaxPlays" class="u-text-sm">Số lần nghe tối đa (0 = tự do)</label>
             <input type="number" class="form-control" id="qeAudioMaxPlays" min="0" max="20" value="${Number(q.audioMaxPlays) || 0}">
           </div>
         </div>
@@ -1004,7 +1004,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           }
           return renderSafeVisualHtml(q, 220);
         })()}
-        <div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>
+        <div><button type="button" class="btn btn-xs btn-danger u-mt-4" id="btnClearVisual">Xóa hình vẽ đính kèm</button></div>
       </div>
 
       <div style="margin-top:8px;padding:8px 10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1026,7 +1026,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       <div id="qeTypeSpecific" style="margin-top:12px;"></div>
 
-      <div class="form-group" style="margin-top:10px;">
+      <div class="form-group u-mt-10">
         <label>Lời giải chi tiết / Ghi chú đáp án</label>
         <textarea class="form-control" id="qeSolution" rows="4">${esc(q.solution || '')}</textarea>
       </div>
@@ -1082,7 +1082,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const curAns = ansEl ? ansEl.value : (q.answer || 'A');
           const optsArr = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
           if (optsArr.some(v => String(v || '').trim())) {
-            extraHtml += `<div class="q-options-grid" style="margin-top:6px;">${letters.map((ltr, i) => {
+            extraHtml += `<div class="q-options-grid u-mt-6">${letters.map((ltr, i) => {
               const isC = curAns === ltr;
               return `<div class="q-option ${isC ? 'is-correct' : ''}"><strong>${ltr}.</strong> ${renderRich(cleanOptText(optsArr[i] || ''))}</div>`;
             }).join('')}</div>`;
@@ -1091,7 +1091,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const tfTexts = Array.from(modal.querySelectorAll('.qe-tf-text')).map(el => el.value);
           const tfAns = Array.from(modal.querySelectorAll('.qe-tf-ans')).map(el => el.value === 'true');
           if (tfTexts.some(v => String(v || '').trim())) {
-            extraHtml += `<div style="margin-top:6px;">${tfTexts.map((txt, i) => {
+            extraHtml += `<div class="u-mt-6">${tfTexts.map((txt, i) => {
               const ch = String.fromCharCode(97 + i);
               const isC = tfAns[i];
               return `<div style="margin:2px 0;"><strong>${ch})</strong> ${renderRich(cleanTfText(txt))} <strong style="color:${isC ? '#15803d' : '#b91c1c'};">[${isC ? 'Đúng' : 'Sai'}]</strong></div>`;
@@ -1100,7 +1100,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         } else if (t === 'short') {
           const shortEl = modal.querySelector('#qeShortAns');
           const sv = shortEl ? shortEl.value.trim() : '';
-          if (sv) extraHtml += `<div style="margin-top:6px;"><strong>Đáp số:</strong> ${renderRich(sv)}</div>`;
+          if (sv) extraHtml += `<div class="u-mt-6"><strong>Đáp số:</strong> ${renderRich(sv)}</div>`;
         } else if (t === 'essay') {
           const stepEls = Array.from(modal.querySelectorAll('.qe-rb-step'));
           const steps = stepEls.map(el => el.value.trim());
@@ -1485,7 +1485,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const visBox = modal.querySelector('#qeVisualPreview');
           if (visBox) {
             visBox.style.display = 'block';
-            visBox.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ đính kèm</button></div>`;
+            visBox.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger u-mt-4" id="btnClearVisual">Xóa hình vẽ đính kèm</button></div>`;
             const newClr = visBox.querySelector('#btnClearVisual');
             if (newClr) {
               newClr.addEventListener('click', () => {
@@ -1758,7 +1758,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           q.svg = '';
           const box = modal.querySelector('#qeVisualPreview');
           box.style.display = 'block';
-          box.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger" id="btnClearVisual" style="margin-top:4px;">Xóa hình vẽ</button></div>`;
+          box.innerHTML = `${renderSafeVisualHtml(q, 220)}<div><button type="button" class="btn btn-xs btn-danger u-mt-4" id="btnClearVisual">Xóa hình vẽ</button></div>`;
           box.querySelector('#btnClearVisual').addEventListener('click', () => {
             q.svg = ''; q.imageDataUrl = ''; box.style.display = 'none';
           });
@@ -1908,7 +1908,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (reveal && q.solution) {
         bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
       } else if (!reveal) {
-        hiddenAnswerInner = `<div><strong>Đáp án đúng:</strong> <span class="badge badge-biet">${esc(q.answer || 'A')}</span></div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
+        hiddenAnswerInner = `<div><strong>Đáp án đúng:</strong> <span class="badge badge-biet">${esc(q.answer || 'A')}</span></div>${q.solution ? `<div class="u-mt-4"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'tf') {
       bodyHtml = `<div class="tf-list">
@@ -1927,21 +1927,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
       } else if (!reveal) {
         const tfKeyTxt = (q.tfItems || []).map((it, i) => `${String.fromCharCode(97 + i)}) ${it.correct ? 'Đúng' : 'Sai'}`).join(' · ');
-        hiddenAnswerInner = `<div><strong>Đáp án:</strong> ${esc(tfKeyTxt)}</div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
+        hiddenAnswerInner = `<div><strong>Đáp án:</strong> ${esc(tfKeyTxt)}</div>${q.solution ? `<div class="u-mt-4"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'short') {
       if (reveal) {
-        bodyHtml = `<div style="margin-top:6px;"><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>`;
+        bodyHtml = `<div class="u-mt-6"><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>`;
         if (q.solution) bodyHtml += `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
       } else {
-        hiddenAnswerInner = `<div><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>${q.solution ? `<div style="margin-top:4px;"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
+        hiddenAnswerInner = `<div><strong>Đáp số:</strong> <span class="badge badge-biet">${renderRich(q.answer)}</span></div>${q.solution ? `<div class="u-mt-4"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>` : ''}`;
       }
     } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
       const rubricMarkup = `<div style="font-size:12.5px;color:#334155;">
         <strong>Hướng dẫn chấm:</strong>
         <ul class="rubric-list">${q.rubric.map(r => `<li>${renderRich(r.step || '')} (<em>${r.point}đ</em>)</li>`).join('')}</ul>
       </div>`;
-      if (reveal) bodyHtml = `<div style="margin-top:6px;">${rubricMarkup}</div>`;
+      if (reveal) bodyHtml = `<div class="u-mt-6">${rubricMarkup}</div>`;
       else hiddenAnswerInner = rubricMarkup;
     } else if (q.type === 'essay' && q.solution) {
       if (reveal) bodyHtml = `<div class="q-card-sol"><strong>Lời giải:</strong> ${renderRich(q.solution)}</div>`;
@@ -2060,10 +2060,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 ? `<span style="color:#15803d;font-weight:700;">ĐA: ${esc(q.answer || 'A')}</span>`
                 : (q.type === 'tf'
                   ? `<span style="color:#1e40af;">${(q.tfItems || []).map((it, ii) => `${String.fromCharCode(97 + ii)})${it.correct ? 'Đ' : 'S'}`).join(' ')}</span>`
-                  : (q.type === 'short' ? `<span style="color:#15803d;">ĐS: ${esc(q.answer || '')}</span>` : '<span style="color:#475569;">Tự luận</span>')));
+                  : (q.type === 'short' ? `<span style="color:#15803d;">ĐS: ${esc(q.answer || '')}</span>` : '<span class="u-muted">Tự luận</span>')));
             return `<tr>
-              <td style="text-align:center;"><input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${selectedIds.has(q.id) ? 'checked' : ''}></td>
-              <td style="text-align:center;font-weight:700;">${(page - 1) * pageSize + idx + 1}</td>
+              <td class="u-center"><input type="checkbox" class="chk-q-sel" data-id="${esc(q.id)}" ${selectedIds.has(q.id) ? 'checked' : ''}></td>
+              <td class="u-center-bold">${(page - 1) * pageSize + idx + 1}</td>
               <td style="font-size:12px;max-width:295px;">
                 <div>${renderRich(previewShort)}</div>
                 <div style="margin-top:3px;font-size:11px;">${ansHint}${srcHint}${q.imageDataUrl ? ' · <span style="color:#0369a1;">🖼️ Ảnh</span>' : ''}${q.svg ? ' · <span style="color:#0369a1;">📈 SVG</span>' : ''}</div>
@@ -2160,17 +2160,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const hasAiKey = Boolean(ExamApp.GeminiAI && ExamApp.GeminiAI.hasValidSharedKey && ExamApp.GeminiAI.hasValidSharedKey());
     const showDrawerOpts = quickImportOpen || Boolean(autoPdfLastSummaryHtml);
     return `
-      <div class="bank-quick-dropbar auto-pdf-dropzone ${showDrawerOpts ? 'is-expanded' : ''}" id="autoPdfDropZone">
+      <div class="bank-quick-dropbar bank-dropbar-compact auto-pdf-dropzone ${showDrawerOpts ? 'is-expanded' : ''}" id="autoPdfDropZone">
         <div class="bank-dropbar-main">
           <div class="bank-dropbar-left">
             <span class="bank-dropbar-ico">📥</span>
             <span class="bank-dropbar-text">
-              <strong>Nhập nhanh từ PDF / Word / TeX:</strong>
-              <span>Kéo thả nhiều file — tự tách câu hỏi &amp; cập nhật ngay vào Ngân hàng dùng chung của môn tương ứng (không cần duyệt)</span>
+              <strong>Kéo thả nhanh PDF / Word / TeX</strong>
+              <span class="bank-dropbar-sub"> — tự tách câu hỏi &amp; đồng bộ kho dùng chung</span>
             </span>
           </div>
           <div class="bank-dropbar-actions">
-            <label class="btn btn-primary btn-xs" style="margin:0;cursor:pointer;white-space:nowrap;">
+            <label class="btn btn-primary btn-xs u-m-0" style="cursor:pointer;white-space:nowrap;">
               📂 Chọn file
               <input type="file" id="inpAutoMultiPdf" accept=".pdf,.docx,.tex,.txt" multiple style="display:none;">
             </label>
@@ -2178,7 +2178,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
         </div>
         <div class="bank-dropbar-opts" id="bankDropbarOpts" style="${showDrawerOpts ? '' : 'display:none;'}">
-          <div class="auto-pdf-options" style="margin-top:8px;">
+          <div class="auto-pdf-options u-mt-8">
             <label class="auto-pdf-opt-item">
               Môn:
               <select class="form-control" id="autoPdfSubject" style="width:auto;padding:3px 6px;font-size:12px;">
@@ -2941,7 +2941,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const cB = filtered.filter(q => q.level === 'biet').length;
         const cH = filtered.filter(q => q.level === 'hieu').length;
         const cV = filtered.filter(q => q.level === 'vd').length;
-        statsEl.innerHTML = `<strong>${filtered.length}</strong>/${curBank.length} câu <span class="bank-stat-sep">·</span> <span style="color:#475569;">NLC ${cMcq} · Đ/S ${cTf} · TLN ${cShort} · TL ${cEssay}</span> <span class="bank-stat-sep">·</span> <span style="color:#0f766e;">B ${cB} · H ${cH} · VD ${cV}</span>`;
+        statsEl.innerHTML = `<strong>${filtered.length}</strong>/${curBank.length} câu <span class="bank-stat-sep">·</span> <span class="u-muted">NLC ${cMcq} · Đ/S ${cTf} · TLN ${cShort} · TL ${cEssay}</span> <span class="bank-stat-sep">·</span> <span style="color:#0f766e;">B ${cB} · H ${cH} · VD ${cV}</span>`;
       }
 
       const btnCards = container.querySelector('#btnViewCards');
@@ -3560,67 +3560,67 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
 
       const bodyHtml = `
-        <div style="font-size:13px;color:#0f172a;line-height:1.5;">
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:12px;">
-            <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;">
+        <div style="font-size:13px;line-height:1.5;">
+          <div class="u-sync-banner">
+            <div class="u-flex-wrap" style="font-size:12.5px;">
               <span>📚 Tổng: <strong>${allScoped.length}</strong> câu</span>
-              <span>♻️ Trùng 100%: <strong style="color:${exactExcess > 0 ? '#dc2626' : '#15803d'};">${exactExcess}</strong> bản dư</span>
-              <span>🚨 Nghi lỗi/sai môn: <strong style="color:${issuesList.length > 0 ? '#dc2626' : '#15803d'};">${issuesList.length}</strong></span>
-              <span>🏷️ Chưa gán bài: <strong style="color:${unassignedList.length > 0 ? '#b45309' : '#15803d'};">${unassignedList.length}</strong></span>
-              <span>☁️ Chờ đồng bộ: <strong style="color:${unsyncedList.length > 0 ? '#1d4ed8' : '#15803d'};">${unsyncedList.length}</strong></span>
+              <span>♻️ Trùng 100%: <strong style="color:${exactExcess > 0 ? 'var(--danger)' : 'var(--success)'};">${exactExcess}</strong> bản dư</span>
+              <span>🚨 Nghi lỗi/sai môn: <strong style="color:${issuesList.length > 0 ? 'var(--danger)' : 'var(--success)'};">${issuesList.length}</strong></span>
+              <span>🏷️ Chưa gán bài: <strong style="color:${unassignedList.length > 0 ? 'var(--warn)' : 'var(--success)'};">${unassignedList.length}</strong></span>
+              <span>☁️ Chờ đồng bộ: <strong style="color:${unsyncedList.length > 0 ? 'var(--primary)' : 'var(--success)'};">${unsyncedList.length}</strong></span>
             </div>
-            ${issuesList.length > 0 ? `<button type="button" class="btn btn-xs btn-outline" id="hubFilterIssuesBtn" style="border-color:#dc2626;color:#b91c1c;font-weight:700;">🚨 Lọc ngay ${issuesList.length} câu nghi lỗi</button>` : ''}
+            ${issuesList.length > 0 ? `<button type="button" class="btn btn-xs btn-outline" id="hubFilterIssuesBtn" style="border-color:var(--danger);color:var(--danger);font-weight:700;">🚨 Lọc ngay ${issuesList.length} câu nghi lỗi</button>` : ''}
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;">
-            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div class="u-card-tile">
               <div>
-                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 1 · Quét &amp; Xóa trùng 100% (chừa 1 câu)</div>
-                <div style="font-size:12px;color:#475569;">
+                <div class="u-card-tile-title">Bước 1 · Quét &amp; Xóa trùng 100% (chừa 1 câu)</div>
+                <div class="u-text-sm u-muted">
                   Phát hiện <strong>${exactClusters.length}</strong> cụm trùng 100% (${exactExcess} bản dư) và <strong>${nearClusters.length}</strong> cụm gần giống (≥78%). Luôn bảo vệ giữ lại 1 câu chất lượng nhất mỗi cụm và tự cập nhật lại kho.
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div class="u-flex-wrap">
                 <button type="button" class="btn btn-sm ${exactExcess > 0 ? 'btn-primary' : 'btn-outline'}" id="hubStep1Dup" ${allScoped.length === 0 ? 'disabled' : ''}>🔍 Mở bộ lọc trùng lặp</button>
               </div>
             </div>
 
-            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div class="u-card-tile">
               <div>
-                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 2 · Kiểm dò &amp; Phân loại từng môn (SGK)</div>
-                <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+                <div class="u-card-tile-title">Bước 2 · Kiểm dò &amp; Phân loại từng môn (SGK)</div>
+                <div class="u-text-sm u-muted u-mb-10">
                   Đối chiếu SGK KNTT + nguồn chính thống để gán đúng Môn, Lớp, Chương/Bài, Mức độ và Mã năng lực TT32, tự lưu ngay sau mỗi đợt 6 câu.
                 </div>
-                <select class="form-control" id="hubClassifySubj" style="font-size:12px;padding:5px 8px;">
+                <select class="form-control u-text-sm" id="hubClassifySubj" style="padding:5px 8px;">
                   ${subjOpts.join('')}
                 </select>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div class="u-flex-wrap">
                 <button type="button" class="btn btn-sm btn-primary" id="hubStep2Classify" ${allScoped.length === 0 ? 'disabled' : ''}>🤖 Chạy AI phân loại từng môn</button>
               </div>
             </div>
 
-            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div class="u-card-tile">
               <div>
-                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 3 · Rà soát tính chính xác &amp; LaTeX SGK</div>
-                <div style="font-size:12px;color:#475569;">
+                <div class="u-card-tile-title">Bước 3 · Rà soát tính chính xác &amp; LaTeX SGK</div>
+                <div class="u-text-sm u-muted">
                   AI kiểm tra tính đúng sai khoa học, đáp án, lời giải và chuẩn hóa công thức LaTeX toàn ngân hàng theo từng đợt 25 câu (có nút tự động chạy tiếp đến hết).
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div class="u-flex-wrap">
                 <button type="button" class="btn btn-sm btn-soft" id="hubStep3ReviewAll" ${allScoped.length === 0 ? 'disabled' : ''}>🛡️ Rà soát toàn kho (${allScoped.length})</button>
-                ${issuesList.length > 0 ? `<button type="button" class="btn btn-sm btn-outline" id="hubStep3ReviewIssues" style="border-color:#d97706;color:#92400e;">⚡ Chỉ rà ${issuesList.length} câu nghi lỗi</button>` : ''}
+                ${issuesList.length > 0 ? `<button type="button" class="btn btn-sm btn-outline" id="hubStep3ReviewIssues" style="border-color:var(--warn);color:var(--warn);">⚡ Chỉ rà ${issuesList.length} câu nghi lỗi</button>` : ''}
               </div>
             </div>
 
-            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div class="u-card-tile">
               <div>
-                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 4 · Đồng bộ Ngân hàng dùng chung &amp; Drive</div>
-                <div style="font-size:12px;color:#475569;">
+                <div class="u-card-tile-title">Bước 4 · Đồng bộ Ngân hàng dùng chung &amp; Drive</div>
+                <div class="u-text-sm u-muted">
                   Kiểm định 4 bước (lọc trùng, phân loại, đúng sai, xóa câu lỗi) trước khi đẩy <strong>${unsyncedList.length}</strong> câu lên kho dùng chung của trường hoặc sao lưu Google Drive.
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div class="u-flex-wrap">
                 <button type="button" class="btn btn-sm ${unsyncedList.length > 0 && cloudStatus.signedIn ? 'btn-success' : 'btn-outline'}" id="hubStep4CloudSync">☁️ Đồng bộ kho chung (${unsyncedList.length})</button>
                 <button type="button" class="btn btn-sm btn-outline" id="hubStep4Drive">📁 Mở Kho Drive</button>
               </div>
@@ -4093,7 +4093,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ${solHtml}
           </div>`;
         }).join('');
-        return `<div style="margin-top:8px;"><div style="font-weight:700;color:#1d4ed8;font-size:12.5px;">${esc(partNames[sIdx] || sec.header)}</div>${qsHtml}</div>`;
+        return `<div class="u-mt-8"><div style="font-weight:700;color:#1d4ed8;font-size:12.5px;">${esc(partNames[sIdx] || sec.header)}</div>${qsHtml}</div>`;
       }).join('');
 
       return `
@@ -4119,7 +4119,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </ul>
         </div>
 
-        <div class="btn-group" style="margin-bottom:10px;">
+        <div class="btn-group u-mb-10">
           <button type="button" class="btn btn-primary btn-sm" id="btnTplDownDocx">⬇️ Tải file Word mẫu (.docx)</button>
           <button type="button" class="btn btn-soft btn-sm" id="btnTplDownPdf">⬇️ Tải file PDF mẫu (.pdf)</button>
           <button type="button" class="btn btn-outline btn-sm" id="btnTplCopyText">📋 Copy văn bản mẫu</button>
@@ -4286,7 +4286,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
         ${(ExamApp.GeminiAI && ExamApp.GeminiAI.renderInlineKeyBarHtml) ? ExamApp.GeminiAI.renderInlineKeyBarHtml('bankImpAiBar') : ''}
 
-        <div class="btn-group" style="margin-top:8px;">
+        <div class="btn-group u-mt-8">
           <button type="button" class="btn btn-primary btn-sm" id="btnBiAnalyzeOffline">Phân tích tệp / văn bản (Offline)</button>
           <button type="button" class="btn btn-warning btn-sm" id="btnBiAnalyzeAi">Phân tích bằng AI (Hỗ trợ PDF scan)</button>
         </div>
@@ -4325,7 +4325,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ? `<div style="color:#15803d;font-size:11px;">Đáp số: <strong>${ExamApp.MathRenderer.renderRichContent(String(q.answer))}</strong></div>`
                         : ''));
                   return `<tr>
-                    <td style="text-align:center;font-weight:700;">${idx + 1}</td>
+                    <td class="u-center-bold">${idx + 1}</td>
                     <td>
                       <select class="form-control bi-row-type" data-idx="${idx}" style="font-size:11.5px;padding:3px;">
                         <option value="mcq" ${q.type === 'mcq' ? 'selected' : ''}>Nhiều lựa chọn</option>
@@ -4334,7 +4334,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         <option value="essay" ${q.type === 'essay' ? 'selected' : ''}>Tự luận</option>
                       </select>
                     </td>
-                    <td style="font-size:12px;">
+                    <td class="u-text-sm">
                       <div>${ExamApp.MathRenderer.renderRichContent(String(q.content || ''))}</div>
                       ${(q.svg || q.imageDataUrl) ? `<div class="svg-holder" style="margin-top:4px;max-width:240px;">${renderSafeVisualHtml(q, 70)}</div>` : ''}
                       ${ansPreview}
@@ -4356,7 +4356,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                         ${comps.map(c => `<option value="${c.code}" ${q.competency === c.code ? 'selected' : ''}>${c.code}</option>`).join('')}
                       </select>
                     </td>
-                    <td style="text-align:center;">
+                    <td class="u-center">
                       <button type="button" class="btn btn-xs btn-danger bi-row-del" data-idx="${idx}">×</button>
                     </td>
                   </tr>`;
@@ -4760,17 +4760,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     let ansHtml = '';
     if (q.type === 'mcq') {
       const letters = ['A', 'B', 'C', 'D'];
-      ansHtml = `<div style="margin-top:4px;">${(q.options || []).map((opt, i) => {
+      ansHtml = `<div class="u-mt-4">${(q.options || []).map((opt, i) => {
         const isC = String(q.answer || '').toUpperCase() === letters[i];
         return `<div style="margin:2px 0;${isC ? 'color:#15803d;font-weight:700;' : ''}">${letters[i]}. ${renderRich(cleanOptText(opt))}${isC ? ' ✓' : ''}</div>`;
       }).join('')}</div>`;
     } else if (q.type === 'tf') {
-      ansHtml = `<div style="margin-top:4px;">${(q.tfItems || []).map((it, i) => {
+      ansHtml = `<div class="u-mt-4">${(q.tfItems || []).map((it, i) => {
         const ch = String.fromCharCode(97 + i);
         return `<div style="margin:2px 0;"><strong>${ch})</strong> ${renderRich(cleanTfText(it.text))} <strong style="color:${it.correct ? '#15803d' : '#b91c1c'};">[${it.correct ? 'Đúng' : 'Sai'}]</strong></div>`;
       }).join('')}</div>`;
     } else if (q.type === 'short') {
-      ansHtml = `<div style="margin-top:4px;"><strong>Đáp số:</strong> ${renderRich(String(q.answer || ''))}</div>`;
+      ansHtml = `<div class="u-mt-4"><strong>Đáp số:</strong> ${renderRich(String(q.answer || ''))}</div>`;
     } else if (q.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
       ansHtml = `<ul style="margin:4px 0 0 16px;padding:0;">${q.rubric.map(r => `<li>${renderRich(r.step || '')} (${esc(String(r.point || 0.25))}đ)</li>`).join('')}</ul>`;
     }
@@ -4900,9 +4900,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <strong>Kết quả (${auditMode === 'ai' ? 'AI chuẩn SGK' : 'Quét nhanh Offline'} · ${reviewResults.length}/${scoped.length} câu):</strong>
               <span class="badge badge-biet" style="margin-left:6px;">Đạt chuẩn: ${okCnt}</span>
               ${autoAppliedCount > 0 ? `<span class="badge badge-biet" style="margin-left:4px;background:#dcfce7;color:#166534;">✅ Đã tự sửa &amp; lưu: ${autoAppliedCount}</span>` : ''}
-              <span class="badge badge-vd" style="margin-left:4px;">Lỗi nặng / Đáp án: ${majorCnt}</span>
-              <span class="badge badge-hieu" style="margin-left:4px;">Chuẩn hóa công thức/hình: ${minorCnt}</span>
-              ${failedBatchesCount > 0 ? `<span class="badge badge-vd" style="margin-left:4px;">Bỏ qua ${failedBatchesCount} lô nghẽn mạng</span>` : ''}
+              <span class="badge badge-vd u-ml-4">Lỗi nặng / Đáp án: ${majorCnt}</span>
+              <span class="badge badge-hieu u-ml-4">Chuẩn hóa công thức/hình: ${minorCnt}</span>
+              ${failedBatchesCount > 0 ? `<span class="badge badge-vd u-ml-4">Bỏ qua ${failedBatchesCount} lô nghẽn mạng</span>` : ''}
             </div>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;">
               <input type="checkbox" id="chkReviewOnlyFix" ${onlyShowNeedsFix ? 'checked' : ''}>
@@ -4925,7 +4925,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   const previewFixed = needsFix ? Object.assign({}, orig, res.fixed, { svg: res.fixed.svg || orig.svg, imageDataUrl: res.fixed.svg ? '' : orig.imageDataUrl }) : null;
                   return `<div class="bank-review-item ${cls}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <div class="u-flex-wrap">
                         ${needsFix ? `<input type="checkbox" class="chk-rv-apply" data-id="${esc(orig.id)}" ${checkedFixIds.has(orig.id) ? 'checked' : ''}>` : '✅'}
                         <strong>Câu ${dispNo} (${esc(ExamApp.Presets.getSubjectShortName(orig.subject))} ${orig.grade} · ${esc(unitInfo.short)})</strong>
                         <span class="badge ${res.severity === 'major' ? 'badge-vd' : (needsFix ? 'badge-hieu' : 'badge-biet')}">
@@ -5790,8 +5790,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div>
               Đã quét <strong>${scanResult.totalQuestionsScanned} câu</strong>:
               <span class="badge ${allClusters.length > 0 ? 'badge-vd' : 'badge-biet'}" style="margin-left:6px;">${allClusters.length} cụm trùng (${scanResult.duplicateExcessCount} câu dư)</span>
-              <span class="badge badge-type" style="margin-left:4px;">Trùng 100%: ${exactClusters.length}</span>
-              <span class="badge badge-hieu" style="margin-left:4px;">Gần giống: ${nearClusters.length}</span>
+              <span class="badge badge-type u-ml-4">Trùng 100%: ${exactClusters.length}</span>
+              <span class="badge badge-hieu u-ml-4">Gần giống: ${nearClusters.length}</span>
             </div>
             ${allClusters.length > 0 ? `
               <div class="btn-group" style="gap:4px;">
@@ -6203,10 +6203,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <select class="form-control" id="covSubj" style="width:auto;min-width:160px;">
             ${ExamApp.Presets.renderSubjectOptionsHtml(curSubj)}
           </select>
-          <select class="form-control" id="covGrade" style="width:auto;">
+          <select class="form-control u-w-auto" id="covGrade">
             ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${g === curGrade ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
-          <select class="form-control" id="covSem" style="width:auto;">
+          <select class="form-control u-w-auto" id="covSem">
             <option value="all" ${curSem === 'all' ? 'selected' : ''}>Cả năm (HK1 + HK2)</option>
             <option value="hk1" ${curSem === 'hk1' ? 'selected' : ''}>Học kì I</option>
             <option value="hk2" ${curSem === 'hk2' ? 'selected' : ''}>Học kì II</option>
@@ -6269,10 +6269,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     ${heatCell(r.counts.biet, 2)}
                     ${heatCell(r.counts.hieu, 2)}
                     ${heatCell(r.counts.vd, 1)}
-                    <td style="text-align:center;">${r.counts.mcq}</td>
-                    <td style="text-align:center;">${r.counts.tf}</td>
-                    <td style="text-align:center;">${r.counts.short}</td>
-                    <td style="text-align:center;">${r.counts.essay}</td>
+                    <td class="u-center">${r.counts.mcq}</td>
+                    <td class="u-center">${r.counts.tf}</td>
+                    <td class="u-center">${r.counts.short}</td>
+                    <td class="u-center">${r.counts.essay}</td>
                     ${heatCell(r.counts.total, 4)}
                   </tr>
                 `).join('')}

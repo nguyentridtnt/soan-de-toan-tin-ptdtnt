@@ -2819,10 +2819,10 @@ window.ExamApp = window.ExamApp || {};
     const rid = String(roomId || '').trim();
     if (!rid) return '';
     if (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol)) {
-      const base = window.location.origin + window.location.pathname;
-      return `${base}?practice=${encodeURIComponent(rid)}`;
+      const dir = window.location.pathname.replace(/[^/]*$/, '');
+      return `${window.location.origin}${dir}practice.html?practice=${encodeURIComponent(rid)}`;
     }
-    return `https://nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt/?practice=${encodeURIComponent(rid)}`;
+    return `https://nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt/practice.html?practice=${encodeURIComponent(rid)}`;
   }
 
   function sanitizePracticeName(str, maxLen) {

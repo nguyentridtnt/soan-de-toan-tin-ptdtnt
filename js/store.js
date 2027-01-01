@@ -691,6 +691,13 @@ window.ExamApp = window.ExamApp || {};
         console.warn('Lỗi lưu localStorage:', e);
       }
     }
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('examapp:saved', {
+          detail: { ts: state.settings.lastSavedAt, localOk: lastLocalMirrorOk, idbReady: idbReadyFlag }
+        }));
+      }
+    } catch (_) {}
   }
 
   async function loadStaticSeedBank() {

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta name="theme-color" content="#0b2239">
+  <meta name="description" content="Phòng tự luyện trực tuyến chuẩn Ma trận GDPT 2018 — Trường PTDTNT tỉnh Tây Ninh (bản tải siêu nhẹ cho học sinh trên 4G).">
+  <title>Tự luyện trực tuyến chuẩn Ma trận | PTDTNT Tây Ninh</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+    .toast-container {
+      position: fixed;
+      bottom: 72px;
+      right: 16px;
+      left: 16px;
+      z-index: 12000;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.45;
+      max-width: min(440px, calc(100vw - 28px));
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+      background: #0b2239;
+      pointer-events: auto;
+    }
+    .toast.success { background: #15803d; }
+    .toast.warn { background: #b45309; }
+    .toast.error { background: #b91c1c; }
+    .toast-close {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .sp-fallback-box {
+      max-width: 480px;
+      margin: 48px auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(15,23,42,0.08);
+    }
+    .sp-fallback-box h2 { margin: 0 0 8px; font-size: 18px; color: #0b2239; }
+    .sp-fallback-box p { margin: 0 0 16px; font-size: 13.5px; color: #475569; line-height: 1.6; }
+    .sp-fallback-row { display: flex; gap: 8px; margin-bottom: 14px; }
+    .sp-fallback-row input { flex: 1; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; }
+    .sp-fallback-btn { padding: 10px 16px; border-radius: 10px; border: none; background: #1d4ed8; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+  </style>
+</head>
+<body class="student-practice-mode">
+  <div id="studentPracticeRoot">
+    <div style="max-width:420px;margin:48px auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;text-align:center;font-size:14px;color:#334155;">
+      ⏳ Đang mở phòng tự luyện (bản tải siêu nhẹ)...
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Chỉ tải đúng 5 mô-đun tối thiểu (~385 KB, giảm >80% dung lượng so với trang giáo viên) -->
+  <script defer src="js/presets.js?v=20270101_ux3pkg1"></script>
+  <script defer src="js/math-svg.js?v=20270101_ux3pkg1"></script>
+  <script defer src="js/mixer.js?v=20270101_ux3pkg1"></script>
+  <script defer src="js/firebase-cloud.js?v=20270101_ux3pkg1"></script>
+  <script defer src="js/student-practice.js?v=20270101_ux3pkg1"></script>
+  <script>
+    window.ExamApp = window.ExamApp || {};
+    window.ExamApp.App = window.ExamApp.App || {};
+    window.ExamApp.App.showToast = function (msg, type) {
+      var box = document.getElementById('toastContainer');
+      if (!box) return;
+      while (box.children.length >= 3) box.firstElementChild.remove();
+      var div = document.createElement('div');
+      div.className = 'toast ' + (type || 'info');
+      var txt = document.createElement('span');
+      txt.textContent = String(msg || '');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toast-close';
+      btn.setAttribute('aria-label', 'Đóng');
+      btn.textContent = '×';
+      div.appendChild(txt);
+      div.appendChild(btn);
+      box.appendChild(div);
+      var ms = (type === 'error' || type === 'warn') ? 5600 : 3800;
+      var t = setTimeout(function () { div.remove(); }, ms);
+      btn.addEventListener('click', function () { clearTimeout(t); div.remove(); });
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+      var roomId = (new URLSearchParams(location.search).get('practice') || '').trim();
+      if (roomId && window.ExamApp && window.ExamApp.StudentPractice && typeof window.ExamApp.StudentPractice.init === 'function') {
+        window.ExamApp.StudentPractice.init(roomId);
+        return;
+      }
+      var root = document.getElementById('studentPracticeRoot');
+      if (!root) return;
+      root.innerHTML =
+        '<div class="sp-fallback-box">' +
+          '<h2>🎓 Phòng Tự luyện Trực tuyến</h2>' +
+          '<p>Vui lòng mở đường link bài tập thầy/cô đã gửi hoặc nhập mã phòng bên dưới để vào làm bài.</p>' +
+          '<div class="sp-fallback-row">' +
+            '<input type="text" id="spManualRoomInp" placeholder="Nhập mã phòng (VD: pr_...)" autocomplete="off">' +
+            '<button type="button" class="sp-fallback-btn" id="spManualRoomGo">Vào phòng</button>' +
+          '</div>' +
+          '<a href="index.html" style="font-size:13px;color:#1d4ed8;font-weight:600;text-decoration:none;">← Về trang dành cho Giáo viên</a>' +
+        '</div>';
+      var goBtn = document.getElementById('spManualRoomGo');
+      var inp = document.getElementById('spManualRoomInp');
+      var enterRoom = function () {
+        var id = (inp && inp.value || '').trim();
+        if (!id) return;
+        location.href = 'practice.html?practice=' + encodeURIComponent(id);
+      };
+      if (goBtn) goBtn.addEventListener('click', enterRoom);
+      if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') enterRoom(); });
+    });
+  </script>
+</body>
+</html>

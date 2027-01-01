@@ -1210,7 +1210,7 @@ pre.code-block {
   bottom: 18px;
   right: 18px;
   left: 18px;
-  z-index: 200;
+  z-index: 12000;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1219,19 +1219,48 @@ pre.code-block {
 }
 
 .toast {
-  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
   border-radius: 10px;
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.45;
-  max-width: min(440px, calc(100vw - 28px));
+  max-width: min(460px, calc(100vw - 28px));
   word-break: break-word;
   overflow-wrap: anywhere;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
   background: #0b2239;
   pointer-events: auto;
   animation: slideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-msg {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-close {
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  color: #ffffff;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.toast-close:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .toast.success { background: #15803d; }
@@ -3460,3 +3489,368 @@ body.auth-gate-locked .app-shell {
     flex-wrap: wrap;
   }
 }
+
+/* =====================================================================
+ * GÓI 1 + 2 + 3: Sidebar Progress, Autosave, Sticky Tables, Touch A11y,
+ * Design System Utility Classes & Chế độ Nền tối (Dark Mode)
+ * ===================================================================== */
+
+/* 1. Chấm trạng thái hoàn thành 5 bước trên Sidebar */
+.nav-status-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.nav-status-dot.is-ok {
+  background: rgba(34, 197, 94, 0.24);
+  color: #86efac;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+.nav-status-dot.is-warn {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+}
+
+.nav-btn.active .nav-status-dot.is-ok {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.nav-btn.active .nav-status-dot.is-warn {
+  background: #fde047;
+  color: #0f172a;
+  border-color: #fde047;
+}
+
+/* 2. Chỉ báo Tự động lưu trên Topbar */
+.autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid rgba(21, 128, 61, 0.22);
+  white-space: nowrap;
+  user-select: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.autosave-pill.is-pulse {
+  transform: scale(1.04);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
+}
+
+/* 3. Thu gọn thanh kéo thả Tab 6 để câu hỏi đầu tiên hiện ngay above-the-fold */
+.bank-dropbar-compact {
+  padding: 7px 12px !important;
+  margin-bottom: 8px !important;
+}
+
+.bank-dropbar-compact .bank-dropbar-main {
+  gap: 8px;
+}
+
+.bank-dropbar-compact .bank-dropbar-text {
+  font-size: 12.5px;
+}
+
+@media (max-width: 960px) {
+  .bank-dropbar-compact .bank-dropbar-sub {
+    display: none;
+  }
+}
+
+/* 4. Cột tên bài học cố định khi cuộn ngang bảng Ma trận / Bảng đặc tả */
+@media (max-width: 1280px) {
+  .table-scroll {
+    position: relative;
+  }
+  .table-scroll .cv-table th.col-unit,
+  .table-scroll .cv-table td.col-unit {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    background: var(--bg-surface);
+    box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.15);
+  }
+  .table-scroll .cv-table thead th.col-unit {
+    z-index: 6;
+    background: var(--bg-subtle);
+  }
+  .table-scroll .cv-table tr.summary-row td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.12);
+  }
+}
+
+/* 5. Vùng chạm cảm ứng chuẩn WCAG >= 40px trên điện thoại & màn hình cảm ứng */
+@media (max-width: 768px), (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .btn-xs,
+  .bank-pill-btn,
+  .modal-close {
+    min-height: 40px;
+  }
+  .modal-close {
+    width: 40px;
+    height: 40px;
+  }
+  .form-control,
+  select.form-control {
+    min-height: 40px;
+  }
+  .autosave-pill {
+    display: none;
+  }
+}
+
+/* 6. Hệ thống lớp tiện ích Design System (thay thế dần các inline style lặp lại) */
+.u-m-0 { margin: 0 !important; }
+.u-mt-4 { margin-top: 4px; }
+.u-mt-6 { margin-top: 6px; }
+.u-mt-8 { margin-top: 8px; }
+.u-mt-10 { margin-top: 10px; }
+.u-mb-10 { margin-bottom: 10px; }
+.u-ml-4 { margin-left: 4px; }
+.u-center { text-align: center; }
+.u-bold { font-weight: 700; }
+.u-center-bold { text-align: center; font-weight: 700; }
+.u-muted { color: var(--text-muted); }
+.u-text-xs { font-size: 11.5px; }
+.u-text-sm { font-size: 12px; }
+.u-w-auto { width: auto; }
+.u-hidden { display: none; }
+.u-flex-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.u-flex-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.u-pill-mint {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.u-card-tile {
+  padding: 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.u-card-tile-title {
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+.u-sync-banner {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+.u-sync-banner.is-info {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e3a8a;
+}
+
+.u-sync-banner.is-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.u-sync-banner.is-danger {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+/* 7. Chế độ Nền tối bảo vệ mắt (Dark Mode) — giữ nguyên nền trắng chuẩn in ấn cho bản xem trước Đề thi */
+[data-theme="dark"] {
+  --bg-app: #0b1220;
+  --bg-surface: #111c2e;
+  --bg-subtle: #162338;
+  --bg-header: #081221;
+  --bg-sidebar: #0d1a2e;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --accent: #38bdf8;
+  --success: #4ade80;
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --warn: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, 0.18);
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --text-main: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-light: #64748b;
+  --border: #2a3a52;
+  --border-light: #1e2d44;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+[data-theme="dark"] .topbar {
+  background: rgba(15, 25, 42, 0.94);
+  border-bottom-color: var(--border-light);
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .modal-box,
+[data-theme="dark"] .bank-dd-menu,
+[data-theme="dark"] .q-card,
+[data-theme="dark"] .bank-item-card,
+[data-theme="dark"] .bank-quick-dropbar,
+[data-theme="dark"] .ratio-guide-panel {
+  background: var(--bg-surface);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .modal-footer,
+[data-theme="dark"] .bank-filter-row,
+[data-theme="dark"] .bank-adv-filters,
+[data-theme="dark"] .cv-table thead th,
+[data-theme="dark"] .cv-table tr.summary-row td {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .form-control,
+[data-theme="dark"] select.form-control,
+[data-theme="dark"] textarea.form-control,
+[data-theme="dark"] .cell-input {
+  background: #0d1727;
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .btn-outline {
+  background: #132035;
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .btn-outline:hover {
+  background: #1b2c47;
+  border-color: #3b82f6;
+}
+
+[data-theme="dark"] .btn-soft {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+[data-theme="dark"] .stat-pill {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .stat-pill.ok {
+  background: var(--success-soft);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+[data-theme="dark"] .stat-pill.error {
+  background: var(--danger-soft);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+[data-theme="dark"] .cv-table th,
+[data-theme="dark"] .cv-table td {
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .u-sync-banner.is-info {
+  background: rgba(30, 58, 138, 0.28);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #bfdbfe;
+}
+
+[data-theme="dark"] .u-sync-banner.is-warn {
+  background: rgba(146, 64, 14, 0.28);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+[data-theme="dark"] .u-sync-banner.is-danger {
+  background: rgba(153, 27, 27, 0.3);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+[data-theme="dark"] .u-pill-mint {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="dark"] .bank-pill-btn {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .bank-pill-btn.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+/* Luôn giữ trang giấy Đề thi & Hướng dẫn chấm nền trắng chữ đen chuẩn in ấn */
+[data-theme="dark"] .paper-sheet,
+[data-theme="dark"] .exam-paper,
+[data-theme="dark"] .answer-key-paper,
+[data-theme="dark"] .print-paper {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+
+[data-theme="dark"] .paper-sheet *,
+[data-theme="dark"] .exam-paper *,
+[data-theme="dark"] .answer-key-paper * {
+  border-color: #cbd5e1;
+}
+
