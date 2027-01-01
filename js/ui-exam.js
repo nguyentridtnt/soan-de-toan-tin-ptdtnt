@@ -577,8 +577,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </table>
       ` : ''}
 
-      ${base.essay.length > 0 ? `
+      ${base.essay.length > 0 ? (() => {
+        const alignedInfo = (ExamApp.Store && typeof ExamApp.Store.getAlignedEssayRubricsForExport === 'function')
+          ? ExamApp.Store.getAlignedEssayRubricsForExport(profile, base.essay)
+          : null;
+        return `
         <div class="exam-section-title">PHẦN ${partRom.essay || 'IV'}. Tự luận (${ptsFmt(stats.typePoints.essay)} điểm)</div>
+        ${alignedInfo && alignedInfo.isMismatch ? `
+          <div class="no-print" style="margin:6px 0 8px;padding:8px 10px;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;font-size:12.5px;color:#92400e;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span>⚠️ Tổng biểu điểm gốc của các câu Tự luận là <strong>${ptsFmt(alignedInfo.rawTotalSum)}đ</strong> (Ma trận là <strong>${ptsFmt(alignedInfo.targetEssayTotal)}đ</strong>) — bản in &amp; Word/PDF đã tự quy đổi khớp Ma trận.</span>
+            <button type="button" class="btn btn-xs btn-warning" id="btnSyncEssayRubricToMatrix">⚖️ Lưu biểu điểm quy đổi vào đề</button>
+          </div>
+        ` : ''}
         <table class="ans-key-tbl">
           <thead>
             <tr>
@@ -589,10 +599,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </thead>
           <tbody>
             ${base.essay.map((q, idx) => {
-              const rubric = Array.isArray(q.rubric) && q.rubric.length > 0
-                ? q.rubric
-                : [{ step: q.solution || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: m.weights.essayDefault || 1.0 }];
-              const qTotal = rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) || (m.weights.essayDefault || 1.0);
+              const alignedEntry = alignedInfo && alignedInfo.items && alignedInfo.items[idx];
+              const rubric = alignedEntry
+                ? alignedEntry.rubric
+                : (Array.isArray(q.rubric) && q.rubric.length > 0
+                  ? q.rubric
+                  : [{ step: q.solution || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: m.weights.essayDefault || 1.0 }]);
+              const qTotal = alignedEntry
+                ? alignedEntry.total
+                : (rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) || (m.weights.essayDefault || 1.0));
               return `
                 <tr>
                   <td style="text-align:center;font-weight:700;">${idx + 1}</td>
@@ -610,7 +625,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             }).join('')}
           </tbody>
         </table>
-      ` : ''}
+      `;
+      })() : ''}
 
       <div style="font-style:italic;font-size:11pt;margin-top:8px;">
         Lưu ý: Nếu thí sinh giải bằng phương pháp khác mà kết quả vẫn đúng so với đáp án thì vẫn chấm điểm tối đa.
@@ -1502,6 +1518,22 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ${previewHtml}
       </div>
     `;
+
+    // Nút 1 chạm lưu biểu điểm Tự luận đã quy đổi khớp Ma trận
+    const btnSyncEssayRubric = container.querySelector('#btnSyncEssayRubricToMatrix');
+    if (btnSyncEssayRubric) {
+      btnSyncEssayRubric.addEventListener('click', () => {
+        const res = ExamApp.Store.repairOriginalExamOffline(profile);
+        ExamApp.Store.save();
+        ExamApp.App.showToast(
+          (res && res.fixedCount > 0)
+            ? `⚖️ Đã lưu đồng bộ biểu điểm Tự luận khớp 100% Ma trận!`
+            : 'Biểu điểm Tự luận đã khớp Ma trận.',
+          'success'
+        );
+        render(container);
+      });
+    }
 
     // Chuyển bộ Đề gốc Chính thức <-> Dự phòng ở Thanh tổng quan
     container.querySelector('#btnSwitchSetOfficial').addEventListener('click', () => {

@@ -184,7 +184,10 @@ window.ExamApp = window.ExamApp || {};
     const bookName = ExamApp.Presets.getSubjectBookName(m.subject);
     const brandEl = document.getElementById('sidebarBrandGroup');
     if (brandEl) {
-      const grp = String(m.group || ExamApp.Presets.getSubjectGroup(m.subject) || 'Soạn đề Đa môn').trim();
+      const subjInfo = (ExamApp.Presets && typeof ExamApp.Presets.getSubjectInfo === 'function')
+        ? ExamApp.Presets.getSubjectInfo(m.subject)
+        : null;
+      const grp = String(m.group || (subjInfo && subjInfo.defaultGroup) || 'Soạn đề Đa môn').trim();
       brandEl.textContent = grp.length <= 26 ? grp : `Môn ${ExamApp.Presets.getSubjectName(m.subject)}`;
     }
     document.getElementById('topbarTitle').textContent = `${m.examType} – Môn ${subjLabel} – Lớp ${m.grade}`;
@@ -297,7 +300,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20261231_clsverify4';
+  const LAZY_VERSION = '20270101_fullabc1';
   const LAZY_GROUPS = {
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),

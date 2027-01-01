@@ -230,6 +230,30 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     return html;
   }
 
+  function hasSuspectedQuestionIssue(q) {
+    if (!q || typeof q !== 'object') return true;
+    const content = String(q.content || '').trim();
+    if (content.length < 8) return true;
+    // 1. Nghi sai môn rõ rệt (chỉ gắn cờ khi câu KHÔNG có dấu hiệu của môn đang mang)
+    if (ExamApp.GeminiAI && typeof ExamApp.GeminiAI.detectStrongSubjectSignal === 'function') {
+      const sig = ExamApp.GeminiAI.detectStrongSubjectSignal(q);
+      if (sig && sig.confident && (sig.currentSubjectScore || 0) === 0 && sig.subject !== q.subject) {
+        return true;
+      }
+    }
+    // 2. Lỗi cấu trúc / thiếu đáp án / cặp dấu $ lệch
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.validateQuestionStrictForSharedBank === 'function') {
+      const v = ExamApp.CloudBank.validateQuestionStrictForSharedBank(q);
+      if (!v.ok) return true;
+    } else {
+      const dollarStripped = content.replace(/\\\$/g, '').replace(/\$\$/g, '');
+      if (((dollarStripped.match(/\$/g) || []).length % 2) !== 0) return true;
+      if (q.type === 'mcq' && (!Array.isArray(q.options) || q.options.length !== 4 || !['A', 'B', 'C', 'D'].includes(String(q.answer || '').trim().toUpperCase()))) return true;
+      if (q.type === 'short' && !String(q.answer || '').trim()) return true;
+    }
+    return false;
+  }
+
   function filterBankQuestions(bank, f) {
     const flt = f || {};
     const qLower = String(flt.search || '').trim().toLowerCase();
@@ -270,6 +294,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         if (flt.quick === 'cloud' && srcType !== 'cloud') return false;
         if (flt.quick === 'unused' && isUsed) return false;
         if (flt.quick === 'unassigned' && q.unitId) return false;
+        if (flt.quick === 'issues' && !hasSuspectedQuestionIssue(q)) return false;
         if (flt.quick === 'starred' && (!starredSet || !starredSet.has(q.id))) return false;
       }
       if (qLower) {
@@ -373,6 +398,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const sig = ExamApp.GeminiAI.detectStrongSubjectSignal(q);
       if (!sig || !sig.confident || !ExamApp.Presets.isValidSubject(sig.subject)) return;
       if (q.subject === sig.subject) return;
+      // Bảo vệ tuyệt đối các câu liên môn: chỉ tự sửa offline khi câu hiện tại KHÔNG có dấu hiệu nào của chính môn đang mang
+      if ((sig.currentSubjectScore || 0) > 0) return;
       q.subject = sig.subject;
       q.chapterId = '';
       q.unitId = '';
@@ -2244,6 +2271,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button type="button" class="btn btn-primary btn-sm" id="btnNewQuestion">+ Soạn câu hỏi</button>
             <button type="button" class="btn btn-soft btn-sm" id="btnImportBankFile">📥 Nhập đề</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnOpenDriveBankModal" title="Mở kho Ngân hàng câu hỏi dùng chung trên Google Drive">📁 Kho Drive</button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnOpenHygieneHub" style="color:#0f294a;font-weight:700;" title="Mở Trung tâm chuẩn hóa Ngân hàng 4 bước (Trùng 100% → Phân loại từng môn → Rà soát SGK → Đồng bộ)">🧰 Chuẩn hóa 4 bước</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnOpenBankTrash" title="Xem &amp; khôi phục các câu hỏi vừa xóa gần đây">🗑️ Thùng rác${(ExamApp.Store.getDeletedBankTrash && ExamApp.Store.getDeletedBankTrash().length > 0) ? ` (${ExamApp.Store.getDeletedBankTrash().length})` : ''}</button>
 
             <div class="bank-dropdown" id="ddBankAi">
@@ -2455,6 +2483,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       const cCloud = baseList.filter(q => q._source === 'cloud').length;
       const cUnused = baseList.filter(q => !((Number(q.usedCount) || 0) > 0 || q.lastUsedLabel)).length;
       const cUnassigned = baseList.filter(q => !q.unitId).length;
+      const cIssues = baseList.filter(hasSuspectedQuestionIssue).length;
       const cStarred = baseList.filter(q => starredSet.has(q.id)).length;
 
       const pills = [
@@ -2462,11 +2491,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         { id: 'cloud', label: '☁️ Ngân hàng dùng chung', count: cCloud },
         { id: 'unused', label: '🆕 Chưa ra đề', count: cUnused },
         { id: 'unassigned', label: '⚠️ Chưa gắn bài', count: cUnassigned },
+        { id: 'issues', label: '🚨 Nghi lỗi / Sai môn', count: cIssues },
         { id: 'starred', label: '⭐ Đánh dấu', count: cStarred }
       ];
 
       box.innerHTML = pills.map(p => `
-        <button type="button" class="bank-qpill ${filters.quick === p.id ? 'active' : ''} ${p.id === 'unassigned' && p.count > 0 ? 'has-warn' : ''}" data-qpill="${p.id}">
+        <button type="button" class="bank-qpill ${filters.quick === p.id ? 'active' : ''} ${(p.id === 'unassigned' || p.id === 'issues') && p.count > 0 ? 'has-warn' : ''}" data-qpill="${p.id}">
           <span>${p.label}</span>
           <span class="bank-qpill-cnt">${p.count}</span>
         </button>
@@ -2486,7 +2516,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (!chipsEl) return;
       const chips = [];
       if (filters.quick !== 'all') {
-        const qNames = { cloud: '☁️ Ngân hàng dùng chung', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', starred: '⭐ Đánh dấu' };
+        const qNames = { cloud: '☁️ Ngân hàng dùng chung', unused: '🆕 Chưa ra đề', unassigned: '⚠️ Chưa gắn bài', issues: '🚨 Nghi lỗi / Sai môn', starred: '⭐ Đánh dấu' };
         chips.push({ key: 'quick', label: qNames[filters.quick] || filters.quick });
       }
       if (filters.subject !== 'all') chips.push({ key: 'subject', label: `Môn: ${ExamApp.Presets.getSubjectName(filters.subject)}` });
@@ -3487,6 +3517,225 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.refreshHeader();
           renderBankList();
         }, { filteredQuestions: getFilteredQuestions() });
+      });
+    }
+
+    const openBankHygieneHubModal = () => {
+      const allScoped = (ExamApp.Store.getState().questionBank || []).filter(isScopeOk);
+      const dupScan = (ExamApp.Store && typeof ExamApp.Store.findDuplicateClustersInBank === 'function')
+        ? ExamApp.Store.findDuplicateClustersInBank(allScoped, { minSimilarity: 0.78, sameSubjectTypeOnly: true })
+        : { clusters: [], duplicateExcessCount: 0 };
+      const exactClusters = (dupScan.clusters || []).filter(c => c.isExact);
+      const exactExcess = exactClusters.reduce((s, c) => s + Math.max(0, (c.items || []).length - 1), 0);
+      const nearClusters = (dupScan.clusters || []).filter(c => !c.isExact);
+      const unassignedList = allScoped.filter(q => !q.unitId || !q.chapterId);
+      const issuesList = allScoped.filter(q => hasSuspectedQuestionIssue(q));
+      const prioritySet = new Map();
+      issuesList.forEach(q => prioritySet.set(q.id, q));
+      unassignedList.forEach(q => prioritySet.set(q.id, q));
+      const priorityList = Array.from(prioritySet.values());
+
+      const unsyncedList = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')
+        ? ExamApp.CloudBank.getUnsyncedLocalQuestions()
+        : allScoped.filter(q => q._source !== 'cloud');
+      const cloudStatus = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
+        ? ExamApp.CloudBank.getStatus()
+        : { isHttp: false, signedIn: false };
+
+      const subjMap = new Map();
+      allScoped.forEach(q => {
+        const sid = q.subject || 'math';
+        subjMap.set(sid, (subjMap.get(sid) || 0) + 1);
+      });
+      const subjOpts = [];
+      if (priorityList.length > 0) {
+        subjOpts.push(`<option value="priority" selected>Ưu tiên câu nghi lỗi &amp; chưa gán bài (${priorityList.length} câu)</option>`);
+      }
+      subjOpts.push(`<option value="all" ${priorityList.length === 0 ? 'selected' : ''}>Toàn bộ ngân hàng đang quản lý (${allScoped.length} câu)</option>`);
+      Array.from(subjMap.entries()).sort((a, b) => b[1] - a[1]).forEach(([sid, cnt]) => {
+        const info = (ExamApp.Presets && typeof ExamApp.Presets.getSubjectInfo === 'function')
+          ? ExamApp.Presets.getSubjectInfo(sid)
+          : { name: sid };
+        subjOpts.push(`<option value="subj:${esc(sid)}">Chỉ môn ${esc(info.name || sid)} (${cnt} câu)</option>`);
+      });
+
+      const bodyHtml = `
+        <div style="font-size:13px;color:#0f172a;line-height:1.5;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;margin-bottom:12px;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;">
+              <span>📚 Tổng: <strong>${allScoped.length}</strong> câu</span>
+              <span>♻️ Trùng 100%: <strong style="color:${exactExcess > 0 ? '#dc2626' : '#15803d'};">${exactExcess}</strong> bản dư</span>
+              <span>🚨 Nghi lỗi/sai môn: <strong style="color:${issuesList.length > 0 ? '#dc2626' : '#15803d'};">${issuesList.length}</strong></span>
+              <span>🏷️ Chưa gán bài: <strong style="color:${unassignedList.length > 0 ? '#b45309' : '#15803d'};">${unassignedList.length}</strong></span>
+              <span>☁️ Chờ đồng bộ: <strong style="color:${unsyncedList.length > 0 ? '#1d4ed8' : '#15803d'};">${unsyncedList.length}</strong></span>
+            </div>
+            ${issuesList.length > 0 ? `<button type="button" class="btn btn-xs btn-outline" id="hubFilterIssuesBtn" style="border-color:#dc2626;color:#b91c1c;font-weight:700;">🚨 Lọc ngay ${issuesList.length} câu nghi lỗi</button>` : ''}
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;">
+            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 1 · Quét &amp; Xóa trùng 100% (chừa 1 câu)</div>
+                <div style="font-size:12px;color:#475569;">
+                  Phát hiện <strong>${exactClusters.length}</strong> cụm trùng 100% (${exactExcess} bản dư) và <strong>${nearClusters.length}</strong> cụm gần giống (≥78%). Luôn bảo vệ giữ lại 1 câu chất lượng nhất mỗi cụm và tự cập nhật lại kho.
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm ${exactExcess > 0 ? 'btn-primary' : 'btn-outline'}" id="hubStep1Dup" ${allScoped.length === 0 ? 'disabled' : ''}>🔍 Mở bộ lọc trùng lặp</button>
+              </div>
+            </div>
+
+            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 2 · Kiểm dò &amp; Phân loại từng môn (SGK)</div>
+                <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+                  Đối chiếu SGK KNTT + nguồn chính thống để gán đúng Môn, Lớp, Chương/Bài, Mức độ và Mã năng lực TT32, tự lưu ngay sau mỗi đợt 6 câu.
+                </div>
+                <select class="form-control" id="hubClassifySubj" style="font-size:12px;padding:5px 8px;">
+                  ${subjOpts.join('')}
+                </select>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="hubStep2Classify" ${allScoped.length === 0 ? 'disabled' : ''}>🤖 Chạy AI phân loại từng môn</button>
+              </div>
+            </div>
+
+            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 3 · Rà soát tính chính xác &amp; LaTeX SGK</div>
+                <div style="font-size:12px;color:#475569;">
+                  AI kiểm tra tính đúng sai khoa học, đáp án, lời giải và chuẩn hóa công thức LaTeX toàn ngân hàng theo từng đợt 25 câu (có nút tự động chạy tiếp đến hết).
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-soft" id="hubStep3ReviewAll" ${allScoped.length === 0 ? 'disabled' : ''}>🛡️ Rà soát toàn kho (${allScoped.length})</button>
+                ${issuesList.length > 0 ? `<button type="button" class="btn btn-sm btn-outline" id="hubStep3ReviewIssues" style="border-color:#d97706;color:#92400e;">⚡ Chỉ rà ${issuesList.length} câu nghi lỗi</button>` : ''}
+              </div>
+            </div>
+
+            <div style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+              <div>
+                <div style="font-weight:700;color:#0f294a;margin-bottom:4px;">Bước 4 · Đồng bộ Ngân hàng dùng chung &amp; Drive</div>
+                <div style="font-size:12px;color:#475569;">
+                  Kiểm định 4 bước (lọc trùng, phân loại, đúng sai, xóa câu lỗi) trước khi đẩy <strong>${unsyncedList.length}</strong> câu lên kho dùng chung của trường hoặc sao lưu Google Drive.
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm ${unsyncedList.length > 0 && cloudStatus.signedIn ? 'btn-success' : 'btn-outline'}" id="hubStep4CloudSync">☁️ Đồng bộ kho chung (${unsyncedList.length})</button>
+                <button type="button" class="btn btn-sm btn-outline" id="hubStep4Drive">📁 Mở Kho Drive</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      ExamApp.App.openModal(
+        '🧰 Trung tâm Chuẩn hóa Ngân hàng 4 bước',
+        bodyHtml,
+        '<button type="button" class="btn btn-outline btn-sm" id="hubCloseBtn">Đóng</button>',
+        (modal) => {
+          const box = modal.querySelector('.modal-box');
+          if (box) {
+            box.classList.add('modal-wide');
+            box.style.maxWidth = '860px';
+          }
+          const closeBtn = modal.querySelector('#hubCloseBtn');
+          if (closeBtn) closeBtn.addEventListener('click', () => ExamApp.App.closeModal());
+
+          const fltIssBtn = modal.querySelector('#hubFilterIssuesBtn');
+          if (fltIssBtn) {
+            fltIssBtn.addEventListener('click', () => {
+              filters.quick = 'issues';
+              page = 1;
+              ExamApp.App.closeModal();
+              renderBankList();
+              ExamApp.App.showToast(`Đang lọc ${issuesList.length} câu hỏi nghi lỗi / sai môn để thầy/cô kiểm tra.`, 'info');
+            });
+          }
+
+          const step1Btn = modal.querySelector('#hubStep1Dup');
+          if (step1Btn) {
+            step1Btn.addEventListener('click', () => {
+              ExamApp.App.closeModal();
+              openDuplicateReviewBankModal(() => {
+                ExamApp.App.refreshHeader();
+                renderBankList();
+              }, { filteredQuestions: allScoped });
+            });
+          }
+
+          const step2Btn = modal.querySelector('#hubStep2Classify');
+          if (step2Btn) {
+            step2Btn.addEventListener('click', () => {
+              const mode = (modal.querySelector('#hubClassifySubj') || {}).value || 'all';
+              let targetList = allScoped;
+              if (mode === 'priority') targetList = priorityList;
+              else if (mode.startsWith('subj:')) {
+                const sid = mode.slice(5);
+                targetList = allScoped.filter(q => q.subject === sid);
+              }
+              ExamApp.App.closeModal();
+              runAiClassifyTarget(targetList, null);
+            });
+          }
+
+          const step3AllBtn = modal.querySelector('#hubStep3ReviewAll');
+          if (step3AllBtn) {
+            step3AllBtn.addEventListener('click', () => {
+              ExamApp.App.closeModal();
+              openAiReviewBankModal(allScoped, renderBankList, {
+                initialChunkIndex: 0,
+                scopeNote: 'toàn bộ ngân hàng trong phạm vi quản lý'
+              });
+            });
+          }
+
+          const step3IssBtn = modal.querySelector('#hubStep3ReviewIssues');
+          if (step3IssBtn) {
+            step3IssBtn.addEventListener('click', () => {
+              ExamApp.App.closeModal();
+              openAiReviewBankModal(issuesList, renderBankList, {
+                initialChunkIndex: 0,
+                scopeNote: 'các câu nghi lỗi / sai môn'
+              });
+            });
+          }
+
+          const step4CloudBtn = modal.querySelector('#hubStep4CloudSync');
+          if (step4CloudBtn) {
+            step4CloudBtn.addEventListener('click', () => {
+              if (!cloudStatus.isHttp || !cloudStatus.signedIn) {
+                ExamApp.App.showToast('Thầy/cô cần đăng nhập Gmail ở Tab Tài khoản để đồng bộ lên kho chung.', 'warn');
+                return;
+              }
+              ExamApp.App.closeModal();
+              openSharedSyncReviewModal(null, {
+                fileName: 'Dong_bo_ngan_hang_dung_chung',
+                fileType: 'sync',
+                onSynced: () => render(container)
+              });
+            });
+          }
+
+          const step4DriveBtn = modal.querySelector('#hubStep4Drive');
+          if (step4DriveBtn) {
+            step4DriveBtn.addEventListener('click', () => {
+              ExamApp.App.closeModal();
+              openDriveBankModal(() => {
+                ExamApp.App.refreshHeader();
+                render(container);
+              });
+            });
+          }
+        }
+      );
+    };
+
+    const hygieneHubBtn = container.querySelector('#btnOpenHygieneHub');
+    if (hygieneHubBtn) {
+      hygieneHubBtn.addEventListener('click', () => {
+        closeAllDropdowns();
+        openBankHygieneHubModal();
       });
     }
 
@@ -6704,8 +6953,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const getScopedLists = () => {
       const allAllowed = (ExamApp.Store.getState().questionBank || []).filter(q => {
         if (!q) return false;
-        const sOk = !ExamApp.Presets || !ExamApp.Presets.isSubjectAllowed || ExamApp.Presets.isSubjectAllowed(q.subject || 'math');
-        const gOk = !ExamApp.Presets || !ExamApp.Presets.isGradeAllowed || ExamApp.Presets.isGradeAllowed(q.grade || 12);
+        const sOk = !ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function' || ExamApp.CloudBank.isSubjectAllowed(q.subject || 'math');
+        const gOk = !ExamApp.CloudBank || typeof ExamApp.CloudBank.isGradeAllowed !== 'function' || ExamApp.CloudBank.isGradeAllowed(q.grade || 12);
         return sOk && gOk;
       });
       const unsyncedLocal = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getUnsyncedLocalQuestions === 'function')

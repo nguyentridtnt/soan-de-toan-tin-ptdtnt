@@ -768,6 +768,32 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  const LEGACY_COMPETENCY_MAP = {
+    VL_NT: 'NTVL', VL_TH: 'THVL', VL_VD: 'VDKT',
+    HH_NT: 'NTHH', HH_TH: 'THHH', HH_VD: 'VDKT',
+    SH_NT: 'NTSH', SH_TH: 'THSH', SH_VD: 'VDKT',
+    TN_NT: 'NTKHTN', TN_TH: 'THKHTN', TN_VD: 'VDKT',
+    LS_TH: 'THLS', LS_NT: 'NTLS', LS_VD: 'VDKT',
+    DL_NT: 'NTĐL', DL_TT: 'THĐL', DL_TH: 'THĐL', DL_VD: 'VDKT',
+    LD_NT: 'NTLS', LD_TT: 'THĐL', LD_VD: 'VDKT',
+    CD_HV: 'ĐCHV', CD_PL: 'THHĐ', CD_VD: 'THHĐ', CD_BT: 'PTBT',
+    KP_NT: 'ĐCHV', KP_PL: 'THHĐ', KP_VD: 'THHĐ', KP_BT: 'PTBT',
+    CN_NT: 'NTCN', CN_GT: 'GTCN', CN_SD: 'SDCN', CN_DG: 'ĐGCN', CN_TK: 'TKCN', CN_VD: 'SDCN',
+    TA_NN: 'KTNN', TA_DH: 'ĐH', TA_V: 'V', TA_GT: 'GT',
+    NV_DH: 'ĐH', NV_VIET: 'V', NV_NN: 'NN', NV_VH: 'VH'
+  };
+
+  function normalizeLegacyCompetencyCode(subject, code) {
+    const raw = String(code || '').trim();
+    if (!raw) return '';
+    const mapped = LEGACY_COMPETENCY_MAP[raw] || raw;
+    if (ExamApp.Presets && typeof ExamApp.Presets.getCompetenciesBySubject === 'function') {
+      const valid = ExamApp.Presets.getCompetenciesBySubject(subject || 'math') || [];
+      if (valid.some(c => c.code === mapped)) return mapped;
+    }
+    return mapped;
+  }
+
   function syncCloudQuestions(cloudList) {
     const list = Array.isArray(cloudList) ? cloudList : [];
     const trackers = ensureDeletedTrackers();
@@ -795,6 +821,7 @@ window.ExamApp = window.ExamApp || {};
       if (!cq || !cq.content) return;
       if (cq.id && pendingDelSet.has(cq.id)) return;
       const clean = sanitizeQuestionLatex(Object.assign({}, cq, { _source: 'cloud' }));
+      if (clean.competency) clean.competency = normalizeLegacyCompetencyCode(clean.subject, clean.competency);
       const sig = computeQuestionSig(clean);
       if (nonCloudBySig.has(sig)) {
         const oldIdx = nonCloudBySig.get(sig);
@@ -3603,15 +3630,16 @@ window.ExamApp = window.ExamApp || {};
       });
     });
 
-    const validComps = (ExamApp.Presets && ExamApp.Presets.getSubjectCompetencies)
-      ? ExamApp.Presets.getSubjectCompetencies(subject)
+    const validComps = (ExamApp.Presets && ExamApp.Presets.getCompetenciesBySubject)
+      ? ExamApp.Presets.getCompetenciesBySubject(subject)
       : [];
     const validCompSet = new Set(validComps.map(c => c.code));
     const defaultComp = (ExamApp.Presets && ExamApp.Presets.getDefaultCompCode)
       ? ExamApp.Presets.getDefaultCompCode(subject)
       : 'TD';
     const pickComp = (qComp, t, lv) => {
-      if (qComp && validCompSet.has(qComp)) return qComp;
+      const normComp = normalizeLegacyCompetencyCode(subject, qComp);
+      if (normComp && validCompSet.has(normComp)) return normComp;
       if (validComps.length >= 3) {
         if (lv === 'vd') return validComps[2].code;
         if (lv === 'hieu' && t !== 'mcq') return validComps[1].code;
@@ -3843,7 +3871,7 @@ window.ExamApp = window.ExamApp || {};
     const subject = item.subject || meta.subject || ctx.subject || 'math';
     const grade = Number(item.grade || meta.grade || ctx.grade || 12);
     const level = item.level || meta.level || '';
-    const competency = item.competency || meta.competency || '';
+    const competency = normalizeLegacyCompetencyCode(subject, item.competency || meta.competency || '');
     const chapterId = item.chapterId || meta.chapterId || '';
     const unitId = item.unitId || meta.unitId || '';
     const solution = item.solution !== undefined
@@ -4392,6 +4420,73 @@ window.ExamApp = window.ExamApp || {};
     return { ok: true, label: entry.label };
   }
 
+  function getAlignedEssayRubricsForExport(profile, essayList) {
+    const list = Array.isArray(essayList) ? essayList : [];
+    const m = (profile && profile.meta) || {};
+    const defPt = Number((m.weights && m.weights.essayDefault) || 1.0);
+    const stats = computeMatrixStats(profile);
+    const targetEssayTotal = round2(Number(stats && stats.typePoints && stats.typePoints.essay) || 0);
+
+    const rawItems = list.map(q => {
+      const rubric = (q && Array.isArray(q.rubric) && q.rubric.length > 0)
+        ? q.rubric.map(r => ({ step: String((r && r.step) || ''), point: Number((r && r.point) || 0) }))
+        : [{ step: (q && q.solution) || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: defPt }];
+      const total = round2(rubric.reduce((s, r) => s + (Number(r.point) || 0), 0) || defPt);
+      return { rubric, total };
+    });
+
+    const rawTotalSum = round2(rawItems.reduce((s, x) => s + x.total, 0));
+    const isMismatch = list.length > 0 && targetEssayTotal > 0 && Math.abs(rawTotalSum - targetEssayTotal) > 0.05;
+    if (!isMismatch) {
+      return { items: rawItems, rawTotalSum, targetEssayTotal, isMismatch: false };
+    }
+
+    const slotReqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+      ? (ExamApp.Mixer.getMatrixRequirements(profile).essay || [])
+      : [];
+    const rows = (profile && profile.matrixRows) || [];
+    const fallbackUnitPt = round2(targetEssayTotal / list.length);
+    const targetPerQ = list.map((q, idx) => {
+      const sr = slotReqs[idx];
+      if (sr) {
+        const rowObj = rows.find(r => r.id === sr.rowId);
+        if (rowObj && Number(rowObj.essayPoints) > 0) {
+          const rStats = stats.rowStats[rows.indexOf(rowObj)];
+          const rCnt = rStats ? (rStats.essayCount || 1) : 1;
+          return round2(Number(rowObj.essayPoints) / rCnt);
+        }
+      }
+      return fallbackUnitPt;
+    });
+    const sumPerQ = round2(targetPerQ.reduce((s, x) => s + x, 0));
+    if (Math.abs(sumPerQ - targetEssayTotal) > 0.01 && targetPerQ.length > 0) {
+      targetPerQ[targetPerQ.length - 1] = round2(Math.max(0.25, targetPerQ[targetPerQ.length - 1] + (targetEssayTotal - sumPerQ)));
+    }
+
+    const alignedItems = rawItems.map((it, idx) => {
+      const tPt = targetPerQ[idx];
+      const totalQuarters = Math.max(1, Math.round(tPt * 4));
+      let steps = it.rubric.filter(r => String(r.step || '').trim());
+      if (steps.length === 0) steps = [{ step: 'Trình bày lập luận và tính toán chính xác theo yêu cầu bài toán.', point: tPt }];
+      if (steps.length > totalQuarters) {
+        const head = steps.slice(0, totalQuarters - 1);
+        const tailText = steps.slice(totalQuarters - 1).map(x => String(x.step || '').trim()).join(' ');
+        steps = [...head, { step: tailText, point: 0.25 }];
+      }
+      const k = steps.length;
+      const baseQ = Math.floor(totalQuarters / k);
+      let rem = totalQuarters - baseQ * k;
+      const scaled = steps.map(st => {
+        const addQ = rem > 0 ? 1 : 0;
+        if (rem > 0) rem--;
+        return { step: st.step, point: round2((baseQ + addQ) * 0.25) };
+      });
+      return { rubric: scaled, total: round2(scaled.reduce((s, r) => s + r.point, 0)) };
+    });
+
+    return { items: alignedItems, rawTotalSum, targetEssayTotal, isMismatch: true };
+  }
+
   ExamApp.Store = {
     TYPES,
     LEVELS,
@@ -4429,6 +4524,7 @@ window.ExamApp = window.ExamApp || {};
     repairOriginalExamOffline,
     applyAiMatrixSuggestion,
     auditProfile,
+    getAlignedEssayRubricsForExport,
     getQuestionById,
     markQuestionModified,
     upsertQuestion,

@@ -303,6 +303,35 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
         </div>
 
+        ${(() => {
+          const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+            ? ExamApp.Mixer.getMatrixRequirements(profile)
+            : { mcq: [], tf: [], short: [], essay: [] };
+          const needTotal = (reqs.mcq || []).length + (reqs.tf || []).length + (reqs.short || []).length + (reqs.essay || []).length;
+          const assigned = (ExamApp.Mixer && typeof ExamApp.Mixer.getAssignedObj === 'function')
+            ? ExamApp.Mixer.getAssignedObj(profile, 'official')
+            : { mcq: [], tf: [], short: [], essay: [] };
+          const haveTotal = (assigned.mcq || []).filter(Boolean).length + (assigned.tf || []).filter(Boolean).length + (assigned.short || []).filter(Boolean).length + (assigned.essay || []).filter(Boolean).length;
+          const ptDiff = Math.abs((stats.totalPoints || 0) - 10) > 0.01;
+          const examOutOfSync = haveTotal > 0 && (
+            (reqs.mcq || []).length !== (assigned.mcq || []).filter(Boolean).length
+            || (reqs.tf || []).length !== (assigned.tf || []).filter(Boolean).length
+            || (reqs.short || []).length !== (assigned.short || []).filter(Boolean).length
+            || (reqs.essay || []).length !== (assigned.essay || []).filter(Boolean).length
+          );
+          if (!ptDiff && !examOutOfSync) return '';
+          return `<div style="margin:0 0 12px;padding:9px 12px;background:${ptDiff ? '#fef2f2' : '#eff6ff'};border:1px solid ${ptDiff ? '#fca5a5' : '#93c5fd'};border-radius:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;color:${ptDiff ? '#991b1b' : '#1e3a8a'};">
+            <span>${ptDiff
+              ? `⚠️ <strong>Liên kết Ma trận – Thang điểm:</strong> Tổng điểm hiện là <strong>${fmt(stats.totalPoints)}đ</strong> (chưa đạt 10,0đ).`
+              : `🔔 <strong>Liên kết Ma trận ↔ Đề gốc:</strong> Ma trận hiện cần <strong>${needTotal} câu</strong> nhưng Đề gốc (Tab 4) đang giữ <strong>${haveTotal} câu</strong>.`
+            }</span>
+            <div class="btn-group" style="gap:6px;">
+              ${examOutOfSync ? '<button type="button" class="btn btn-xs btn-primary" id="btnMatrixSyncToExamNow">🔄 Đồng bộ sang Đề gốc (Tab 4)</button>' : ''}
+              <button type="button" class="btn btn-xs btn-outline" id="btnMatrixJumpSpec">Sang Phụ lục II: Đặc tả →</button>
+            </div>
+          </div>`;
+        })()}
+
         <div class="ratio-guide-panel" id="ratioGuidePanel">
           <div class="ratio-guide-head">
             <div>
@@ -530,6 +559,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         render(container);
       });
     });
+
+    const btnSyncExam = container.querySelector('#btnMatrixSyncToExamNow');
+    if (btnSyncExam) {
+      btnSyncExam.addEventListener('click', () => {
+        if (ExamApp.Mixer && typeof ExamApp.Mixer.syncAssignedWithMatrix === 'function') {
+          const bank = ExamApp.Store.getState().questionBank || [];
+          ExamApp.Mixer.syncAssignedWithMatrix(profile, bank, { examSet: 'official' });
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          ExamApp.App.showToast('🔄 Đã đồng bộ Ma trận sang Đề gốc (Tab 4)!', 'success');
+        }
+        ExamApp.App.switchTab('exam');
+      });
+    }
+    const btnJumpSpec = container.querySelector('#btnMatrixJumpSpec');
+    if (btnJumpSpec) {
+      btnJumpSpec.addEventListener('click', () => ExamApp.App.switchTab('spec'));
+    }
   }
 
   function openAutoDistributeModal(profile, onApplied) {

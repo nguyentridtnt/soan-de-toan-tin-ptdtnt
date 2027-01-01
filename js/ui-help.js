@@ -492,28 +492,40 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       desc: 'Xem ma trận nhiệt (Bài học × Dạng câu × Mức độ) phát hiện ngay chương/bài nào đang thiếu câu hỏi và sao chép danh sách phân công Tổ chuyên môn lên Zalo.'
     },
     btnAiClassifyLevels: {
-      title: 'AI tự phân loại Bài học & Mức độ',
-      desc: 'Dùng AI gán lại đúng Bài học và mức độ nhận thức (Biết / Hiểu / Vận dụng) cho các câu hỏi chưa phân loại chuẩn.'
+      title: 'AI kiểm dò & phân loại theo từng môn (SGK + Internet)',
+      desc: 'Đọc thuần nội dung câu hỏi, đối chiếu SGK KNTT và nguồn chính thống trên Internet theo từng môn học để xếp chính xác Môn, Lớp, Chương/Bài, Mức độ và tự cập nhật vào Ngân hàng dùng chung.'
     },
     btnAiReviewBank: {
-      title: 'AI rà soát chất lượng Ngân hàng',
-      desc: 'Nhờ AI kiểm tra chính tả, công thức toán, tính đúng đắn của đáp án và đề xuất chỉnh sửa cho bộ câu hỏi đang lọc.'
+      title: 'AI rà soát & chỉnh chuẩn SGK toàn Ngân hàng',
+      desc: 'Rà soát tuần tự toàn bộ ngân hàng (hoặc phạm vi lọc), đối chiếu 2 tầng SGK KNTT + Internet, tự sửa lỗi công thức/đáp án/hình vẽ và tự lưu ngay sau mỗi lô.'
     },
     btnDuplicateReviewBank: {
       title: 'Rà soát câu hỏi trùng nội dung toàn Ngân hàng',
-      desc: 'Quét tự động mọi cặp câu hỏi trùng lặp hoặc gần giống nhau trong Ngân hàng; hỗ trợ gộp/xóa câu trùng hoặc nhờ AI viết câu thay thế.'
+      desc: 'Quét mọi cụm trùng 100% hoặc gần giống (≥ 75%). Có nút 1 chạm "Xóa bản dư 100% (giữ 1 câu/cụm)" luôn chừa lại 1 câu chuẩn nhất và tự cập nhật kho dùng chung.'
+    },
+    btnOpenBankTrash: {
+      title: 'Thùng rác câu hỏi (Khôi phục an toàn)',
+      desc: 'Lưu giữ tối đa 150 câu hỏi vừa xóa cục bộ để thầy/cô dễ dàng khôi phục lại bất cứ lúc nào nếu lỡ tay xóa nhầm.'
+    },
+    btnOpenHygieneHub: {
+      title: 'Trung tâm chuẩn hóa Ngân hàng 4 bước',
+      desc: 'Mở bảng điều khiển quy trình chuẩn 4 bước: (1) Xóa bản trùng 100% (chừa 1 câu) → (2) Kiểm dò & phân loại từng môn → (3) Rà soát & chỉnh chuẩn SGK → (4) Đồng bộ kho dùng chung (Web + Drive).'
+    },
+    btnQeSolveAi: {
+      title: 'AI tự giải chi tiết & dựng hình chuẩn SGK',
+      desc: 'Nhờ AI tự giải từng bước chuẩn SGK KNTT, tự điền đáp án/biểu điểm và tự vẽ Bảng biến thiên hoặc Đồ thị hàm số SVG.'
     },
     btnOpenExportBankModal: {
-      title: 'Xuất Ngân hàng câu hỏi ra Word / JSON',
-      desc: 'Tải về bộ câu hỏi đang lọc thành file Word (kèm đáp án/lời giải) hoặc file JSON chia sẻ cho đồng nghiệp.'
+      title: 'Xuất Ngân hàng câu hỏi ra Word / PDF / LaTeX / JSON',
+      desc: 'Tải về bộ câu hỏi đang lọc thành file Word, PDF, LaTeX (kèm đáp án/lời giải) hoặc file JSON chia sẻ cho đồng nghiệp.'
     },
     inpImportBankJson: {
       title: 'Nhập Ngân hàng từ file JSON',
       desc: 'Nạp nhanh file ngân hàng .json do đồng nghiệp chia sẻ (tự động lọc bỏ các câu trùng).'
     },
     fltSubject: {
-      title: 'Lọc theo Môn học',
-      desc: 'Hiển thị riêng câu hỏi của môn Toán, Tin học hoặc Tất cả các môn.'
+      title: 'Lọc theo Môn học (14 môn GDPT 2018)',
+      desc: 'Hiển thị riêng câu hỏi của từng môn trong 14 môn học THCS & THPT theo phân quyền tài khoản của thầy/cô.'
     },
     fltGrade: {
       title: 'Lọc theo Khối lớp',
@@ -529,7 +541,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     fltType: {
       title: 'Lọc theo Dạng câu hỏi CV 7991',
-      desc: 'Lọc riêng TN 4 chọn (MC), Đúng/Sai (TF), Trả lời ngắn (SA) hoặc Tự luận (Essay).'
+      desc: 'Lọc riêng TN 4 chọn (NLC), Đúng/Sai (Đ/S), Trả lời ngắn (TLN) hoặc Tự luận (TL).'
     },
     fltLevel: {
       title: 'Lọc theo Mức độ nhận thức',
@@ -537,7 +549,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     fltSource: {
       title: 'Lọc theo nguồn Ngân hàng câu hỏi',
-      desc: 'Phân tách nhanh câu "☁️ Ngân hàng dùng chung" (tự động chia sẻ giữa giáo viên cùng môn), câu "📦 Có sẵn trên web" và câu "💻 Cục bộ trên máy".'
+      desc: 'Phân tách nhanh câu "☁️ Ngân hàng dùng chung" (tự động chia sẻ & phân trang tới 50.000 câu), câu "📦 Có sẵn trên web" và câu "💻 Cục bộ trên máy".'
     },
     fltUsage: {
       title: 'Lọc theo lịch sử đã thi 12 tháng',
@@ -561,11 +573,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     },
     btnSyncLocalToCloud: {
       title: 'Kiểm tra & Đồng bộ lên Ngân hàng câu hỏi dùng chung',
-      desc: 'Mở bảng kiểm tra trước khi đồng bộ: tự động phát hiện câu trùng nội dung (≥ 80%), tự phân loại đúng Bài học & Mức độ nhận thức rồi đẩy lên Ngân hàng câu hỏi dùng chung cho giáo viên cùng môn.'
+      desc: 'Kiểm duyệt chặt 4 bước trước khi đồng bộ: lọc trùng (tự xóa bản dư), phân loại Bài học/Mức độ, kiểm tra tính đúng/sai SGK (tự sửa hoặc xóa câu không đạt chuẩn) rồi cập nhật lên Web & Google Drive.'
     },
     btnOpenDriveBankModal: {
       title: 'Kho Ngân hàng câu hỏi dùng chung trên Google Drive',
-      desc: 'Tải về tệp Ngân hàng (.json) tổng hợp hoặc theo môn từ Google Drive, nạp vào web tự lọc trùng, hoặc xuất câu hỏi mới tải lên thư mục đóng góp Drive cho mọi người cùng dùng.'
+      desc: 'Hỗ trợ 1 chạm "Kéo & Gộp" dữ liệu mới nhất từ Google Drive về web hoặc tự động cập nhật câu hỏi mới lên thư mục dùng chung của trường.'
     },
     chkAutoAiOcr: {
       title: 'Tự động dùng AI OCR & rà soát khi thả PDF',
@@ -1194,24 +1206,24 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       html: `
         <div class="guide-step-grid">
           <div class="guide-step-card">
-            <div class="guide-step-num">Kéo – Thả đa file</div>
-            <h4>Nạp đề PDF / Word tự động</h4>
-            <p>Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, kéo-thả 1 hoặc nhiều file PDF (kể cả file tổng hợp lời giải iExam) vào khung thả file. Bật <strong>AI OCR &amp; rà soát</strong> để AI tự bóc công thức toán, đáp án, lời giải, lọc trùng và lưu vào <strong>Ngân hàng câu hỏi dùng chung</strong>.</p>
+            <div class="guide-step-num">Kéo – Thả &amp; Kho 50.000 câu</div>
+            <h4>Nạp đề PDF / Word &amp; Kéo từ Google Drive</h4>
+            <p>Tại <strong>Tab 6: Ngân hàng câu hỏi</strong>, kéo-thả 1 hoặc nhiều file PDF/Word/TeX để tự tách câu hỏi, chuẩn hóa công thức SGK, hoặc bấm <strong>Kho Drive → Kéo &amp; Gộp 1 chạm</strong>. Kho dùng chung tự động phân trang đọc mượt tới <strong>50.000 câu hỏi</strong> (Delta Sync bằng IndexedDB).</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Chống trùng lặp</div>
-            <h4>Rà soát trùng &amp; AI đề xuất câu mới</h4>
-            <p>Bấm <strong>Rà soát trùng nội dung</strong> (có ở cả Tab 4 Đề gốc và Tab 6 Ngân hàng) để phát hiện câu giống nhau. Thầy/cô có thể xóa câu thừa hoặc bấm <strong>AI đề xuất câu thay thế</strong> — hệ thống tự cập nhật lại Ma trận &amp; Đặc tả cho khớp.</p>
+            <div class="guide-step-num">Chuẩn hóa 4 bước</div>
+            <h4>Trung tâm chuẩn hóa Ngân hàng (Trùng · Phân loại · SGK)</h4>
+            <p>Mở <strong>🧰 Chuẩn hóa 4 bước</strong> trên Tab 6 để lần lượt: (1) <strong>Xóa bản dư trùng 100%</strong> (luôn chừa lại 1 câu gốc chuẩn nhất/cụm), (2) <strong>AI kiểm dò &amp; phân loại theo từng môn</strong> (SGK KNTT + Internet), (3) <strong>AI rà soát &amp; chỉnh chuẩn SGK toàn ngân hàng</strong> tự lưu từng lô, (4) <strong>Đồng bộ Web + Drive</strong>.</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Kiểm tra &amp; Đồng bộ</div>
-            <h4>Đồng bộ vào Ngân hàng câu hỏi dùng chung</h4>
-            <p>Trước khi đồng bộ câu hỏi lên <strong>Ngân hàng câu hỏi dùng chung</strong> (không cần chờ Tổ trưởng duyệt), web tự động <strong>kiểm tra câu trùng nội dung (≥ 80%)</strong> và <strong>phân loại đúng Bài học, Mức độ nhận thức (Biết / Hiểu / Vận dụng)</strong> — cho phép thầy/cô rà soát nhanh hoặc dùng AI phân loại lại trước khi xác nhận.</p>
+            <div class="guide-step-num">Soạn &amp; Tự giải</div>
+            <h4>AI tự giải bài &amp; Thùng rác khôi phục</h4>
+            <p>Khi soạn hoặc sửa câu hỏi, bấm <strong>🧠 AI tự giải bài</strong> để AI tự viết lời giải chi tiết chuẩn SGK, điền đáp án/biểu điểm và vẽ Bảng biến thiên/Đồ thị SVG. Câu hỏi lỡ xóa cục bộ được giữ trong <strong>🗑️ Thùng rác</strong> (150 câu) để khôi phục 1 chạm.</p>
           </div>
           <div class="guide-step-card">
-            <div class="guide-step-num">Lập kế hoạch</div>
-            <h4>Bản đồ độ phủ Ngân hàng</h4>
-            <p>Bấm <strong>🗺️ Bản đồ độ phủ</strong> ở Tab 6 để xem bảng màu trực quan (Đỏ = thiếu nặng, Vàng = cần bổ sung, Xanh = đủ). Bấm <strong>📋 Sao chép phân công Tổ (Zalo)</strong> để gửi danh sách bài thiếu câu hỏi cho nhóm Zalo Tổ chuyên môn.</p>
+            <div class="guide-step-num">Kiểm duyệt &amp; Độ phủ</div>
+            <h4>Cổng kiểm duyệt chặt &amp; Bản đồ độ phủ</h4>
+            <p>Mọi câu hỏi trước khi đẩy lên <strong>Ngân hàng dùng chung</strong> (không cần chờ duyệt) đều tự qua cổng lọc trùng, phân loại và kiểm tra đúng/sai (câu sai cấu trúc hoặc trùng sẽ tự xóa). Bấm <strong>🗺️ Bản đồ độ phủ</strong> để phát hiện bài thiếu câu hỏi và gửi phân công lên Zalo.</p>
           </div>
         </div>
         <div class="guide-quick-actions">

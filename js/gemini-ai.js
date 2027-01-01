@@ -1671,16 +1671,16 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       subject: 'math',
       strong: [
         /mặt phẳng tọa độ\s*oxy|hệ trục tọa độ\s*oxyz?|trong không gian\s*oxyz|tọa độ\s*oxyz?/i,
-        /v[eé]c-?t[ơo]\s*(pháp tuyến|chỉ phương|đơn vị|không)|tích vô hướng|tích có hướng/i,
+        /v[eé]c-?t[ơo]\s*(pháp tuyến của mặt phẳng|chỉ phương của đường thẳng|đơn vị|không)|tích vô hướng|tích có hướng/i,
         /định l[íý]\s*(côsin|cosin|sin|pythagore|pitago|vi-?et|tal[eé]t)|công thức\s*heron/i,
         /nguyên hàm|tích phân|đạo hàm|tiệm cận (ngang|đứng|xiên)|cực đại|cực tiểu|đồng biến|nghịch biến/i,
         /phương trình đường thẳng|phương trình đường tròn|phương trình mặt phẳng|phương trình mặt cầu|khoảng cách từ điểm .* đến đường thẳng|khoảng cách từ điểm .* đến mặt phẳng/i,
-        /cấp số cộng|cấp số nhân|logarit|\\log_|\\int|\\lim_|\\overrightarrow|bất phương trình|hệ phương trình bậc/i,
+        /cấp số cộng|cấp số nhân|logarit|\\log_|\\int|\\lim_|bất phương trình|hệ phương trình bậc/i,
         /tam giác\s+[a-z]{3}\s+có|diện tích\s+s\s+của tam giác|hình chóp\s+[a-z]\.[a-z]{3,4}|lăng trụ đứng|khối nón|khối trụ|khối cầu/i,
         /xác suất có điều kiện|biến cố độc lập|công thức bayes|tổ hợp|chỉnh hợp|hoán vị|nhị thức newton/i
       ],
       weak: [
-        /hàm số|đồ thị hàm số|parabol|elip|hypebol|mệnh đề|tập hợp|căn thức|đa thức|phân thức|\\frac|\\sqrt|\\sin|\\cos|\\tan|\\cot|đường thẳng\s*(d|delta|\\Delta)/i
+        /hàm số|đồ thị hàm số|parabol|elip|hypebol|mệnh đề|tập hợp|căn thức|đa thức|phân thức|\\frac|\\sqrt|\\sin|\\cos|\\tan|\\cot|\\overrightarrow|đường thẳng\s*(d|delta|\\Delta)/i
       ]
     },
     {
@@ -1688,13 +1688,13 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       strong: [
         /sgk\s*vật\s*l[íý]|vật\s*l[íý]\s*(10|11|12)/i,
         /dao động điều hòa|con lắc lò xo|con lắc đơn|sóng cơ|giao thoa sóng|hai nguồn kết hợp|hiệu số pha|sóng dừng|sóng điện từ/i,
-        /cảm ứng điện từ|suất điện động|từ thông|định luật (ohm|ôm|newton|niu-tơn|faraday|lenz|coulomb|cu-lông|boyle|charles|bảo toàn cơ năng)/i,
+        /cảm ứng điện từ|khung dây dẫn|cảm ứng từ|từ trường đều|suất điện động|từ thông|định luật (ohm|ôm|newton|niu-tơn|faraday|lenz|coulomb|cu-lông|boyle|charles|bảo toàn cơ năng)/i,
         /điện trở tương đương|cường độ dòng điện|hiệu điện thế|mạch điện xoay chiều|điện dung của tụ|độ tự cảm/i,
-        /hạt nhân nguyên tử|phóng xạ|chu kì bán rã|phản ứng phân hạch|nhiệt hạch|quang phổ|hiện tượng quang điện|thấu kính hội tụ|thấu kính phân kì/i,
+        /vật lí hạt nhân|độ hụt khối|năng lượng liên kết|phóng xạ|chu kì bán rã|phản ứng phân hạch|nhiệt hạch|quang phổ|hiện tượng quang điện|thấu kính hội tụ|thấu kính phân kì|hạt nhân.*số nuclon/i,
         /khí lí tưởng|nhiệt nóng chảy riêng|nhiệt dung riêng|nội năng|động năng|thế năng trọng trường|công cơ học/i
       ],
       weak: [
-        /vận tốc|gia tốc|lực ma sát|lực hấp dẫn|tần số|bước sóng|từ trường|điện trường|nhiệt lượng/i
+        /vận tốc|gia tốc|lực ma sát|lực hấp dẫn|tần số|bước sóng|từ trường|điện trường|nhiệt lượng|hạt nhân/i
       ]
     },
     {
@@ -1702,13 +1702,13 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       strong: [
         /sgk\s*hóa\s*học|hóa\s*học\s*(10|11|12)/i,
         /phản ứng hóa học|phương trình hóa học|cân bằng hóa học|tốc độ phản ứng|enthalpy|biến thiên enthalpy/i,
-        /số mol|nồng độ mol|khối lượng mol|dung dịch\s*ph|chuẩn độ acid|chất oxi hóa|chất khử|số oxi hóa/i,
+        /số mol|nồng độ mol|khối lượng mol|dung dịch\s*ph|chuẩn độ acid|chất oxi hóa|chất khử|số oxi hóa|số hiệu nguyên tử/i,
         /ester|este\b|lipid|carbohydrate|glucose|fructose|saccharose|tinh bột|cellulose|amine|amino acid|peptide|protein|polymer/i,
         /alkane|alkene|alkyne|arene|alcohol|phenol|aldehyde|ketone|carboxylic acid|hydrocarbon|dẫn xuất halogen/i,
         /kim loại kiềm|kim loại kiềm thổ|pin điện hóa|điện phân dung dịch|cấu hình electron|bảng tuần hoàn các nguyên tố|liên kết ion|liên kết cộng hóa trị/i
       ],
       weak: [
-        /nguyên tử khối|phân tử khối|axit|acid|bazơ|base|muối|kết tủa|khí h2|khí co2|naoh|hcl|h2so4|agno3/i
+        /nguyên tử khối|phân tử khối|axit|acid|bazơ|base|muối|kết tủa|khí h2|khí co2|naoh|hcl|h2so4|agno3|proton.*neutron|neutron.*proton|số khối/i
       ]
     },
     {
@@ -1729,9 +1729,9 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       strong: [
         /sgk\s*tin\s*học|tin\s*học\s*(6|7|8|9|10|11|12)/i,
         /ngôn ngữ lập trình\s*(python|c\+\+|pascal|java)|câu lệnh\s*(select|insert|update|delete)\b|cơ sở dữ liệu|csdl|khóa chính|khóa ngoại/i,
-        /thẻ html|thuộc tính css|giao thức\s*(tcp|ip|http|https|dns)|địa chỉ ip|mạng máy tính|router|switch|access point|mạng lan/i,
+        /thẻ html|đoạn mã html|biểu mẫu html|<form\b|<input\b|<table\b|thuộc tính css|giao thức\s*(tcp|ip|http|https|dns)|địa chỉ ip|mạng máy tính|router|switch|access point|mạng lan/i,
         /vòng lặp\s*(for|while)|cấu trúc rẽ nhánh|mảng một chiều|xâu kí tự|hàm đệ quy|thuật toán sắp xếp|thuật toán tìm kiếm|độ phức tạp thuật toán/i,
-        /trí tuệ nhân tạo|học máy|hệ điều hành|bộ nhớ ram|bộ nhớ rom|mã nhị phân|hệ nhị phân|cổng logic/i
+        /trí tuệ nhân tạo|học máy|hệ điều hành|bộ nhớ ram|bộ nhớ rom|mã nhị phân|hệ nhị phân/i
       ],
       weak: [
         /python|html|css|sql|phần mềm|tệp tin|thư mục|internet|máy tính|bảng tính/i
@@ -1753,25 +1753,27 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       subject: 'hist',
       strong: [
         /sgk\s*lịch\s*sử|lịch\s*sử\s*(10|11|12)/i,
+        /văn minh văn lang|nhà nước âu lạc|nước âu lạc|văn lang\s*[-–]\s*âu lạc|văn hóa đông sơn|văn minh đại việt|văn minh ai cập|văn minh trung hoa|văn minh hy lạp/i,
         /cách mạng tháng tám|chiến dịch điện biên phủ|chiến dịch hồ chí minh|chiến tranh thế giới thứ|hiệp định giơ-ne-vơ|hiệp định pa-ri/i,
         /kháng chiến chống thực dân pháp|kháng chiến chống mỹ|đảng cộng sản việt nam|công cuộc đổi mới năm 1986/i,
         /nhà lý|nhà trần|nhà lê sơ|nhà nguyễn|khởi nghĩa lam sơn|phong trào tây sơn|chiến thắng bạch đằng/i,
-        /liên hợp quốc|tổ chức asean|trật tự hai cực ianta|chiến tranh lạnh|cách mạng công nghiệp lần thứ/i
+        /trật tự hai cực ianta|chiến tranh lạnh|cách mạng công nghiệp lần thứ|tổ chức asean/i
       ],
       weak: [
-        /lịch sử|triều đại|khởi nghĩa|cách mạng|đế quốc|thực dân|phong kiến/i
+        /lịch sử|triều đại|khởi nghĩa|cách mạng|đế quốc|thực dân|phong kiến|liên hợp quốc|bảo vệ chủ quyền.*biển đông/i
       ]
     },
     {
       subject: 'geo',
       strong: [
         /sgk\s*địa\s*l[íý]|địa\s*l[íý]\s*(10|11|12)/i,
-        /đồng bằng sông hồng|đồng bằng sông cửu long|trung du và miền núi bắc bộ|bắc trung bộ|duyên hải nam trung bộ|tây nguyên|đông nam bộ/i,
-        /vùng kinh tế trọng điểm|gió mùa đông bắc|gió mùa tây nam|khí hậu nhiệt đới ẩm gió mùa|địa hình đồi núi|cơ cấu dân số|đô thị hóa ở nước ta/i,
-        /quần đảo hoàng sa|quần đảo trường sa|biển đông|atlat địa lí|chuyển dịch cơ cấu kinh tế|ngành nông nghiệp|ngành công nghiệp khai thác/i
+        /chuyển dịch cơ cấu (ngành )?kinh tế|vùng kinh tế trọng điểm|khu vực i.*khu vực ii/i,
+        /đồng bằng sông hồng|đồng bằng sông cửu long|trung du và miền núi bắc bộ|duyên hải nam trung bộ|tây nguyên|đông nam bộ/i,
+        /gió mùa đông bắc|gió mùa tây nam|khí hậu nhiệt đới ẩm gió mùa|địa hình đồi núi|cơ cấu dân số|đô thị hóa ở nước ta/i,
+        /atlat địa lí|ngành công nghiệp khai thác|tỉ suất sinh|mật độ dân số/i
       ],
       weak: [
-        /vĩ độ|kinh độ|mật độ dân số|tỉ suất sinh|khí hậu|địa hình|khoáng sản|lãnh thổ việt nam/i
+        /vĩ độ|kinh độ|bắc trung bộ|khí hậu|địa hình|khoáng sản|lãnh thổ việt nam|biển đông|quần đảo hoàng sa|quần đảo trường sa/i
       ]
     },
     {
@@ -1790,19 +1792,21 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
         /sgk\s*(gd\s*)?ktpl|giáo dục kinh tế và pháp luật/i,
         /kinh tế thị trường|cung\s*[-–]\s*cầu|cạnh tranh trong kinh tế|lạm phát|thất nghiệp|ngân sách nhà nước|thuế giá trị gia tăng|thuế thu nhập/i,
         /mô hình sản xuất kinh doanh|đạo đức kinh doanh|văn hóa tiêu dùng|hiến pháp nước cộng hòa|quyền và nghĩa vụ công dân|bình đẳng trước pháp luật/i,
-        /quyền bầu cử|quyền khiếu nại|tố cáo|hợp đồng lao động|bảo hiểm xã hội|hội nhập kinh tế quốc tế|tổ chức thương mại thế giới/i
+        /quyền bầu cử|quyền khiếu nại|tố cáo|hợp đồng lao động|bảo hiểm xã hội|hội nhập kinh tế quốc tế|tổ chức thương mại thế giới/i,
+        /pháp luật quốc tế|công pháp quốc tế|hiệp định thương mại tự do/i
       ],
       weak: [
-        /pháp luật|hiến pháp|tín dụng|ngân hàng|doanh nghiệp|kinh tế|người tiêu dùng/i
+        /pháp luật|hiến pháp|tín dụng|ngân hàng|doanh nghiệp|kinh tế|người tiêu dùng|luật biển|unclos|vùng đặc quyền kinh tế|vùng lãnh hải/i
       ]
     },
     {
       subject: 'tech',
       strong: [
         /sgk\s*công\s*nghệ|công\s*nghệ\s*(6|7|8|9|10|11|12)/i,
-        /mạch điện xoay chiều ba pha|máy biến áp ba pha|động cơ không đồng bộ|linh kiện điện tử|điốt|diode|transistor|vi điều khiển/i,
+        /động cơ đốt trong|trục khuỷu|pittông|xi-?lanh|hệ thống truyền lực/i,
+        /mạch điện xoay chiều ba pha|máy biến áp ba pha|động cơ không đồng bộ|linh kiện điện tử|mạch điện tử số|cổng logic|điốt|diode|transistor|vi điều khiển/i,
         /bản vẽ kỹ thuật|hình chiếu vuông góc|hình chiếu trục đo|hình cắt|mặt cắt|gia công cơ khí|phương pháp đúc|hàn điện/i,
-        /lắp đặt mạng điện trong nhà|aptomat|cầu dao|thiết bị đóng cắt|trồng trọt công nghệ cao|chăn nuôi|lâm nghiệp|thủy sản/i
+        /lắp đặt mạng điện trong nhà|aptomat|cầu dao|thiết bị đóng cắt|trồng trọt công nghệ cao|kỹ thuật trồng trọt|kỹ thuật chăn nuôi/i
       ],
       weak: [
         /công nghệ|kỹ thuật điện|kỹ thuật cơ khí|định hướng nghề nghiệp|mạng điện trong nhà/i
@@ -1852,7 +1856,7 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
     ];
     // Loại bỏ dấu $ để các cụm như "mặt phẳng tọa độ $Oxy$", "tam giác $ABC$", "diện tích $S$" khớp 100%
     const txt = parts.join(' ').replace(/\$/g, ' ').replace(/\s+/g, ' ');
-    const scores = [];
+    const mergedMap = new Map();
     for (const rule of SUBJECT_SIGNAL_RULES) {
       let sc = 0;
       let strongHits = 0;
@@ -1862,16 +1866,23 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       for (const rx of rule.weak) {
         if (rx.test(txt)) sc += 1;
       }
-      if (sc > 0) scores.push({ subject: rule.subject, score: sc, strongHits });
+      if (sc > 0) {
+        const resolved = normalizeSubjectForGradeCT2018(rule.subject, q.grade);
+        const prev = mergedMap.get(resolved) || { subject: resolved, score: 0, strongHits: 0 };
+        prev.score += sc;
+        prev.strongHits += strongHits;
+        mergedMap.set(resolved, prev);
+      }
     }
+    const scores = Array.from(mergedMap.values());
     if (scores.length === 0) return null;
     scores.sort((a, b) => b.score - a.score);
     const top = scores[0];
     const second = scores[1] || { score: 0 };
     const confident = top.strongHits >= 1 && top.score >= second.score + 3;
-    // Chuẩn hóa đúng tên môn cấp THCS (KHTN 6-9 / LS&ĐL 6-9 / GDCD 6-9) nếu câu thuộc lớp 6–9
-    const resolvedSubj = normalizeSubjectForGradeCT2018(top.subject, q.grade);
-    return { subject: resolvedSubj, score: top.score, confident, secondScore: second.score };
+    const curNorm = normalizeSubjectForGradeCT2018(q.subject || '', q.grade);
+    const currentSubjectScore = (mergedMap.get(curNorm) && mergedMap.get(curNorm).score) || 0;
+    return { subject: top.subject, score: top.score, confident, secondScore: second.score, currentSubjectScore };
   }
 
   async function classifyQuestionLevels(questions, subjectHint, gradeHint) {
@@ -2864,7 +2875,8 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
 
     const unitLines = rows.map((r, i) => `${i + 1}. unitId="${r.unitId}" | Chương: "${r.chapterName}" | Bài: "${r.unitName}"`).join('\n');
 
-    const groupLabel = m.group || ExamApp.Presets.getSubjectGroup(m.subject) || 'Tổ chuyên môn';
+    const subjInfoForGrp = ExamApp.Presets.getSubjectInfo ? ExamApp.Presets.getSubjectInfo(m.subject) : null;
+    const groupLabel = m.group || (subjInfoForGrp && subjInfoForGrp.defaultGroup) || 'Tổ chuyên môn';
     const prompt = `Bạn là Tổ trưởng chuyên môn (${groupLabel} – Trường PTDTNT tỉnh Tây Ninh).
 TRƯỚC KHI gợi ý ma trận, hãy dùng tìm kiếm web tham khảo các ĐỀ KIỂM TRA và MA TRẬN ĐỀ KIỂM TRA THẬT trên Internet của các trường THPT/THCS và Sở GD&ĐT Việt Nam theo Chương trình GDPT 2018 (SGK Kết nối tri thức với cuộc sống & Công văn 7991/BGDĐT-GDTrH) cho kì kiểm tra sau:
 - Môn: ${subjLabel} – Lớp ${m.grade}
@@ -3294,7 +3306,8 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
     const subjLabel = ExamApp.Presets.getSubjectName(subjId);
     const gr = Number(grade || question.grade || 12);
     const sgkAnchor = buildSgkKnowledgeAnchor(subjId, gr, question.unitId ? [question.unitId] : []);
-    const typeLbl = (ExamApp.Presets.getTypeLabel && ExamApp.Presets.getTypeLabel(question.type)) || question.type || 'mcq';
+    const TYPE_LABELS = { mcq: 'Trắc nghiệm nhiều lựa chọn', tf: 'Trắc nghiệm Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' };
+    const typeLbl = TYPE_LABELS[question.type] || question.type || 'Trắc nghiệm nhiều lựa chọn';
 
     const inputObj = {
       type: question.type || 'mcq',
@@ -3367,9 +3380,9 @@ YÊU CẦU BẮT BUỘC:
         const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(parsed.variationSpec);
         if (bbtSvg) out.svg = bbtSvg;
       } catch (e) {}
-    } else if (parsed.graphSpec && parsed.graphSpec.expr && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildGraphSvg === 'function') {
+    } else if (parsed.graphSpec && parsed.graphSpec.expr && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildFunctionGraphSvg === 'function') {
       try {
-        const gSvg = ExamApp.GraphBuilder.buildGraphSvg(parsed.graphSpec);
+        const gSvg = ExamApp.GraphBuilder.buildFunctionGraphSvg(parsed.graphSpec);
         if (gSvg) out.svg = gSvg;
       } catch (e) {}
     } else if (out.solution && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {

@@ -797,7 +797,7 @@ window.ExamApp = window.ExamApp || {};
                   });
                   if (cleanedStaleLocal > 0) {
                     if (typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
-                    if (typeof ExamApp.Store.emit === 'function') ExamApp.Store.emit('bank');
+                    if (typeof ExamApp.Store.emitBankChange === 'function') ExamApp.Store.emitBankChange('delete');
                   }
                 }
 

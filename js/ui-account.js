@@ -467,9 +467,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       ${(() => {
         const allSubjs = (ExamApp.Presets && ExamApp.Presets.SUBJECTS) || [];
-        const visibleSubjs = (cst && cst.user && cst.user.isAdmin) || !ExamApp.Presets || !ExamApp.Presets.isSubjectAllowed
+        const visibleSubjs = (cst && cst.user && cst.user.isAdmin) || !ExamApp.CloudBank || typeof ExamApp.CloudBank.isSubjectAllowed !== 'function'
           ? allSubjs
-          : allSubjs.filter(s => ExamApp.Presets.isSubjectAllowed(s.id));
+          : allSubjs.filter(s => ExamApp.CloudBank.isSubjectAllowed(s.id));
         const diag = (ExamApp.Store && typeof ExamApp.Store.getStorageDiagnostics === 'function')
           ? ExamApp.Store.getStorageDiagnostics()
           : { approxKb: 0, idbSupported: false, idbReady: false };

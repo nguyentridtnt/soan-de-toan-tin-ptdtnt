@@ -81,28 +81,71 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
+  function stripLatexMathAnswer(s) {
+    let t = String(s || '').trim();
+    // Gỡ cặp $...$, $$...$$, \(...\), \[...\] và lệnh trang trí LaTeX
+    t = t.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '')
+      .replace(/^\\\(|\\\)$/g, '').replace(/^\\\[|\\\]$/g, '')
+      .replace(/\\left|\\right/g, '')
+      .replace(/\\text\{([^}]*)\}/g, '$1')
+      .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+      .replace(/\{\s*,\s*\}/g, '.')
+      .replace(/[−–—]/g, '-')
+      .replace(/\\cdot|\\times/g, '*');
+    // Chuyển \frac{a}{b}, \dfrac{a}{b}, \tfrac{a}{b} -> (a)/(b)
+    for (let i = 0; i < 4; i++) {
+      const next = t.replace(/\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})+)\}\s*\{((?:[^{}]|\{[^{}]*\})+)\}/g, '($1)/($2)');
+      if (next === t) break;
+      t = next;
+    }
+    return t.trim();
+  }
+
   function normNum(s) {
-    return String(s || '').trim().replace(/,/g, '.').replace(/\s+/g, '').toLowerCase();
+    return stripLatexMathAnswer(s).replace(/,/g, '.').replace(/\s+/g, '').replace(/[()]/g, '').toLowerCase();
   }
 
   function parseMathNum(s) {
-    const clean = String(s || '').trim().replace(/,/g, '.').replace(/\s+/g, '').replace(/−/g, '-');
+    let clean = stripLatexMathAnswer(s).replace(/,/g, '.').replace(/\s+/g, '');
     if (!clean) return null;
-    if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(clean)) {
-      const v = Number(clean);
-      return Number.isFinite(v) ? v : null;
-    }
-    const fm = clean.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\/([+-]?(?:\d+(?:\.\d+)?|\.\d+))$/);
+    // Bỏ dấu ngoặc bao ngoài thừa: (-3)/(4) -> -3/4
+    clean = clean.replace(/^\(([^()]+)\)$/, '$1');
+    // Hỗ trợ \sqrt{n} đơn giản (VD: \sqrt{2}, 2\sqrt{3}, -\sqrt{5}/2)
+    const evalSimpleAtom = (expr) => {
+      let e = String(expr || '').trim();
+      let sign = 1;
+      for (let k = 0; k < 4; k++) {
+        if (e.startsWith('+')) { e = e.slice(1); continue; }
+        if (e.startsWith('-')) { sign = -sign; e = e.slice(1); continue; }
+        const mp = e.match(/^\(([^()]+)\)$/);
+        if (mp) { e = mp[1]; continue; }
+        break;
+      }
+      if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(e)) {
+        const v = Number(e);
+        return Number.isFinite(v) ? sign * v : null;
+      }
+      const sq = e.match(/^((?:\d+(?:\.\d+)?)?)\*?\\sqrt\{(\d+(?:\.\d+)?)\}$/);
+      if (sq) {
+        const coef = sq[1] ? Number(sq[1]) : 1;
+        const rad = Number(sq[2]);
+        if (Number.isFinite(coef) && Number.isFinite(rad) && rad >= 0) return sign * coef * Math.sqrt(rad);
+      }
+      return null;
+    };
+    const direct = evalSimpleAtom(clean);
+    if (direct !== null) return direct;
+    const fm = clean.match(/^([^/]+)\/([^/]+)$/);
     if (fm) {
-      const num = Number(fm[1]);
-      const den = Number(fm[2]);
-      if (Number.isFinite(num) && Number.isFinite(den) && den !== 0) return num / den;
+      const num = evalSimpleAtom(fm[1]);
+      const den = evalSimpleAtom(fm[2]);
+      if (num !== null && den !== null && den !== 0) return num / den;
     }
     return null;
   }
 
   function normTextAns(s) {
-    return String(s || '').trim().replace(/\s+/g, ' ').replace(/[.!?]+$/g, '').trim().toLowerCase();
+    return stripLatexMathAnswer(s).replace(/\s+/g, ' ').replace(/[.!?]+$/g, '').trim().toLowerCase();
   }
 
   function isShortAnswerMatch(userRaw, keyRaw) {
@@ -117,7 +160,7 @@ window.ExamApp = window.ExamApp || {};
       if (uTxt && uTxt === normTextAns(k)) return true;
       if (uNum !== null) {
         const kNum = parseMathNum(k);
-        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-6) return true;
+        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-4) return true;
       }
       return false;
     });

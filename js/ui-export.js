@@ -1032,8 +1032,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.showToast('Không tìm thấy chi tiết câu hỏi này trong ngân hàng hiện tại.', 'warn');
           return;
         }
-        const renderMathHtml = (ExamApp.App && typeof ExamApp.App.renderMathText === 'function')
-          ? ExamApp.App.renderMathText
+        const renderMathHtml = (ExamApp.MathRenderer && typeof ExamApp.MathRenderer.renderRichContent === 'function')
+          ? ExamApp.MathRenderer.renderRichContent
           : (s) => esc(s).replace(/\n/g, '<br>');
         const letters = ['A', 'B', 'C', 'D'];
         let optsHtml = '';

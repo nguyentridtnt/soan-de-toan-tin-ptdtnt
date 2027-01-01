@@ -1531,16 +1531,24 @@ window.ExamApp = window.ExamApp || {};
 
     if (baseExam.essay && baseExam.essay.length > 0) {
       doc.p(`PHẦN ${partRom.essay || 'IV'}. Tự luận (${formatExamPts(stats.typePoints.essay)} điểm)`, { bold: true, sizePt: 11.5, before: 100, after: 40 });
+      const alignedInfo = (ExamApp.Store && typeof ExamApp.Store.getAlignedEssayRubricsForExport === 'function')
+        ? ExamApp.Store.getAlignedEssayRubricsForExport(profile, baseExam.essay)
+        : null;
       const eRows = [[
         { text: 'Câu', bold: true, align: 'center', fill: 'E8EEF7' },
         { text: 'HƯỚNG DẪN CHẤM', bold: true, align: 'center', fill: 'E8EEF7' },
         { text: 'THANG ĐIỂM', bold: true, align: 'center', fill: 'E8EEF7' }
       ]];
       baseExam.essay.forEach((q, idx) => {
-        const rubric = Array.isArray(q.rubric) && q.rubric.length > 0
-          ? q.rubric
-          : [{ step: q.solution || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: m.weights.essayDefault || 1.0 }];
-        const qTotalPts = rubric.reduce((sum, rb) => sum + (Number(rb.point) || 0), 0) || (m.weights.essayDefault || 1.0);
+        const alignedEntry = alignedInfo && alignedInfo.items && alignedInfo.items[idx];
+        const rubric = alignedEntry
+          ? alignedEntry.rubric
+          : (Array.isArray(q.rubric) && q.rubric.length > 0
+            ? q.rubric
+            : [{ step: q.solution || 'Học sinh trình bày đúng, đủ bước theo đáp án của giáo viên.', point: m.weights.essayDefault || 1.0 }]);
+        const qTotalPts = alignedEntry
+          ? alignedEntry.total
+          : (rubric.reduce((sum, rb) => sum + (Number(rb.point) || 0), 0) || (m.weights.essayDefault || 1.0));
         eRows.push([
           { text: String(idx + 1), bold: true, align: 'center' },
           { text: String(q.content || ''), bold: true, richCell: true, cellWidthDxa: 7300, sizePt: 10.5 },
