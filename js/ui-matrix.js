@@ -357,7 +357,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               <strong>Theo dõi tỉ lệ NB – TH – VDT – VDC</strong>
               <span style="font-size:12.5px;color:#475569;margin-left:6px;">(Quy đổi chuẩn: Biết ${guide.target.biet}% – Hiểu ${guide.target.hieu}% – VD ${guide.target.vd}%)</span>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAutoDistribute">✨ Gợi ý phân bổ tự động (${guide.target.biet}–${guide.target.hieu}–${guide.target.vd})</button>
+            <div class="btn-group">
+              ${!guide.isBalanced ? `<button type="button" class="btn btn-warning btn-sm" id="btnQuickRebalanceRatio">⚡ Cân chỉnh đúng ${guide.target.biet}–${guide.target.hieu}–${guide.target.vd}% ngay</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" id="btnAutoDistribute">✨ Gợi ý phân bổ tự động (${guide.target.biet}–${guide.target.hieu}–${guide.target.vd})</button>
+            </div>
           </div>
           <div class="ratio-bar-track" title="NB ${fmt(stats.levelPercents4.biet)}% · TH ${fmt(stats.levelPercents4.hieu)}% · VDT ${fmt(stats.levelPercents4.vdt)}% · VDC ${fmt(stats.levelPercents4.vdc)}%">
             <div class="ratio-bar-seg seg-nb" style="width:${stats.levelPercents4.biet}%">${stats.levelPercents4.biet >= 8 ? `NB ${fmt(stats.levelPercents4.biet)}%` : ''}</div>
@@ -546,6 +549,42 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ExamApp.Store.pushProfileSnapshot(profile, 'Chọn chủ đề/đơn vị Ma trận');
       openAddUnitsModal(profile, () => render(container));
     });
+
+    const btnQuickRebal = container.querySelector('#btnQuickRebalanceRatio');
+    if (btnQuickRebal) {
+      btnQuickRebal.addEventListener('click', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, `Cân chỉnh đúng tỉ lệ ${guide.target.biet}–${guide.target.hieu}–${guide.target.vd}%`);
+        if (!profile.matrixRows || profile.matrixRows.length === 0) {
+          if (typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+            ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true, forceDistribute: true });
+          }
+        } else {
+          const curWeights = {};
+          const avgRowPts = Math.max(0.25, (stats.totalPoints || 10) / profile.matrixRows.length);
+          profile.matrixRows.forEach((r, idx) => {
+            const rp = (stats.rowStats[idx] && stats.rowStats[idx].rowPoints) || 0;
+            if (rp > 0 && r.unitId) curWeights[r.unitId] = rp / avgRowPts;
+          });
+          const res = ExamApp.Store.autoDistributeMatrix(profile, { rowWeights: curWeights, dryRun: false });
+          if (!res || !res.ok) {
+            ExamApp.App.showToast((res && res.message) || 'Không thể cân chỉnh tỉ lệ Ma trận.', 'warn');
+            return;
+          }
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+          }
+        }
+        profile.updatedAt = new Date().toISOString();
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+        const stNow = ExamApp.Store.computeMatrixStats(profile);
+        ExamApp.App.showToast(
+          `✨ Đã cân chỉnh Ma trận chuẩn ${fmt(stNow.totalPoints)}đ (${fmt(stNow.levelPercents.biet)}% Biết – ${fmt(stNow.levelPercents.hieu)}% Hiểu – ${fmt(stNow.levelPercents.vd)}% VD)!`,
+          'success'
+        );
+        render(container);
+      });
+    }
 
     container.querySelector('#btnAutoDistribute').addEventListener('click', () => {
       ExamApp.Store.pushProfileSnapshot(profile, 'Phân bổ tự động Ma trận');
@@ -878,6 +917,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         applyBtn.addEventListener('click', () => {
           if (!previewRes || !previewRes.ok) return;
           profile.matrixRows = ExamApp.Store.clone(previewRes.rows);
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+          }
           if (webRefInfo) {
             profile.lastMatrixWebRef = webRefInfo;
           } else {

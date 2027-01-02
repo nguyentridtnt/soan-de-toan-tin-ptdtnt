@@ -2901,14 +2901,14 @@ TRƯỚC KHI gợi ý ma trận, hãy dùng tìm kiếm web tham khảo các Đ�
   + Đúng – Sai: ${mt.tfCount} câu (= ${mt.tfCount * 4} ý, ${w.tf}đ/ý)
   + Trả lời ngắn (TLN): ${mt.shortCount} câu (${w.short}đ/câu)
   + Tự luận: ${mt.essayCount} câu (${w.essayDefault}đ/câu mặc định)
-- Tỉ lệ nhận thức mục tiêu: ${target.biet}% Biết – ${target.hieu}% Hiểu – ${target.vd}% Vận dụng (tổng 10,0 điểm)
+- Tỉ lệ nhận thức mục tiêu BẮT BUỘC CHÍNH XÁC: ${target.biet}% Biết (${((Number(target.biet) || 40) / 10).toFixed(2)}đ) – ${target.hieu}% Hiểu (${((Number(target.hieu) || 30) / 10).toFixed(2)}đ) – ${target.vd}% Vận dụng (${((Number(target.vd) || 30) / 10).toFixed(2)}đ, chia hợp lí giữa VDT và VDC, không để VDC = 0 nếu VD ≥ 1,0đ) trên tổng 10,0 điểm.
 
 Danh sách ${rows.length} nội dung/bài học đã chọn BẮT BUỘC phải có mặt trong Ma trận:
 ${unitLines}
 
 QUY TẮC BẮT BUỘC KHI GỢI Ý:
 1. RẢI ĐỀU toàn bộ ${mt.mcqCount + mt.tfCount + mt.shortCount + mt.essayCount} câu hỏi ra TẤT CẢ ${rows.length} bài học đã chọn trên — tuyệt đối KHÔNG bỏ trống bài nào bằng 0 câu nếu tổng số câu hỏi ≥ số bài học; đồng thời có thể tăng nhẹ trọng số (từ 0.7 đến 1.5 lần) ở các bài trọng tâm thường ra thi trong đề của các trường.
-2. Tổng số câu từng dạng thức trong mảng "rows" phải KHỚP ĐÚNG cấu trúc Tab 1 (${mt.mcqCount} NLC, ${mt.tfCount * 4} ý Đ/S chia thành các cụm 4 ý trên bài học, ${mt.shortCount} TLN, ${mt.essayCount} Tự luận) và đạt tỉ lệ ${target.biet}%–${target.hieu}%–${target.vd}% trên thang 10,0đ.
+2. Tổng số câu từng dạng thức trong mảng "rows" phải KHỚP ĐÚNG cấu trúc Tab 1 (${mt.mcqCount} NLC, ${mt.tfCount * 4} ý Đ/S chia thành các cụm 4 ý phân tầng từ 2 mức độ trở lên trên bài học, ${mt.shortCount} TLN, ${mt.essayCount} Tự luận) và ĐẠT CHÍNH XÁC ĐÚNG tỉ lệ ${target.biet}%–${target.hieu}%–${target.vd}% trên thang 10,0đ (không sai lệch).
 
 Hãy trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm văn bản ngoài JSON):
 {

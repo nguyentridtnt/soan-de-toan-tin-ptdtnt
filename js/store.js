@@ -2689,14 +2689,28 @@ window.ExamApp = window.ExamApp || {};
       const coverageOk = totalQuestionUnits < rows.length || covered === rows.length;
       const evalStats = computeMatrixStats(Object.assign({}, profile, { matrixRows: candidateRows }));
       const ptsOk = Math.abs(evalStats.totalPoints - plannedPts) <= 0.05;
+      const goalBietPct = Number(target.biet || 40);
+      const goalHieuPct = Number(target.hieu || 30);
+      const goalVdPct = Number(target.vd || 30);
+      // Bắt buộc khớp CHÍNH XÁC tỉ lệ mục tiêu (sai số <= 0.5%, tức <= 0.05đ); nếu AI ước lượng lệch (VD: 45-32.5-22.5 thay vì 50-30-20) thì chuyển sang bộ giải chuẩn theo trọng số AI
       const ratioOk =
-        Math.abs(evalStats.levelPercents.biet - Number(target.biet || 40)) <= 6 &&
-        Math.abs(evalStats.levelPercents.hieu - Number(target.hieu || 30)) <= 6 &&
-        Math.abs(evalStats.levelPercents.vd - Number(target.vd || 30)) <= 6;
+        Math.abs(evalStats.levelPercents.biet - goalBietPct) <= 0.5 &&
+        Math.abs(evalStats.levelPercents.hieu - goalHieuPct) <= 0.5 &&
+        Math.abs(evalStats.levelPercents.vd - goalVdPct) <= 0.5;
+      const goalVdPts = round2((plannedPts * goalVdPct) / 100);
+      const vdcOk = goalVdPts < 1.0 || (evalStats.levelPoints4 && evalStats.levelPoints4.vdc >= 0.25);
+      const tfSplitOk = mt.tfCount === 0 || candidateRows.every(r => {
+        const tfSum = (r.counts.tf.biet || 0) + (r.counts.tf.hieu || 0) + (r.counts.tf.vdt || 0) + (r.counts.tf.vdc || 0);
+        if (tfSum === 0) return true;
+        if (tfSum % 4 !== 0) return false;
+        const activeLvs = [r.counts.tf.biet > 0, r.counts.tf.hieu > 0, (r.counts.tf.vdt + r.counts.tf.vdc) > 0].filter(Boolean).length;
+        return activeLvs >= 2;
+      });
 
-      if (countsMatch && coverageOk && ptsOk && ratioOk) {
+      if (countsMatch && coverageOk && ptsOk && ratioOk && vdcOk && tfSplitOk) {
         if (!dryRun) {
           profile.matrixRows = candidateRows;
+          if (typeof syncSpecWithMatrixAndExam === 'function') syncSpecWithMatrixAndExam(profile);
           profile.updatedAt = new Date().toISOString();
           save();
         }
@@ -2712,7 +2726,7 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
-    // Nếu AI chưa đạt đủ ràng buộc cứng (tổng câu/tỉ lệ/độ phủ), trích trọng số chuyên môn từ AI rồi dùng autoDistributeMatrix rải đều chuẩn xác
+    // Nếu AI chưa đạt đủ ràng buộc cứng (tổng câu/đúng tỉ lệ mục tiêu/VDT-VDC/độ phủ), trích trọng số chuyên môn từ AI rồi dùng autoDistributeMatrix rải đều chuẩn xác 100%
     if (Object.keys(weightMap).length === 0 && aiRows.length > 0) {
       const avgPts = Math.max(0.25, plannedPts / rows.length);
       rows.forEach(r => {
@@ -2729,7 +2743,13 @@ window.ExamApp = window.ExamApp || {};
     }
 
     const res = autoDistributeMatrix(profile, { rowWeights: weightMap, dryRun });
-    if (res.ok) res.mode = 'ai-weighted-even';
+    if (res.ok) {
+      res.mode = 'ai-weighted-even';
+      if (!dryRun && typeof syncSpecWithMatrixAndExam === 'function') {
+        syncSpecWithMatrixAndExam(profile);
+        save();
+      }
+    }
     return res;
   }
 
