@@ -571,7 +571,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270102_pkg3flex1';
+  const LAZY_VERSION = '20270102_pwa1';
   const LAZY_GROUPS = {
     ai: {
       check: () => Boolean(ExamApp.GeminiAI),
@@ -1513,10 +1513,11 @@ window.ExamApp = window.ExamApp || {};
         `;
       } else {
         // signed_out
+        const showGateInstall = !(ExamApp.PwaInstall && ExamApp.PwaInstall.isStandalone());
         bodyHtml = `
           <div class="auth-gate-card">
             <div class="auth-gate-crest">🔐</div>
-            <h2>Đăng nhập Hệ thống Soạn đề CV 7991</h2>
+            <h2>Đăng nhập Hệ thống Soạn đề GDPT 2018</h2>
             <p class="auth-gate-sub">Trường PTDTNT tỉnh Tây Ninh · 14 môn GDPT 2018 (THCS &amp; THPT)<br><strong>Đăng nhập Gmail, chọn môn dạy &amp; khối lớp để sử dụng ngay</strong> — không cần chờ duyệt.</p>
             ${justSignedOut ? '<div class="auth-gate-banner">✓ Bạn đã đăng xuất an toàn khỏi hệ thống. Đăng nhập lại bằng Gmail để tiếp tục.</div>' : ''}
             <div class="auth-gate-steps">
@@ -1528,6 +1529,11 @@ window.ExamApp = window.ExamApp || {};
               ${googleLogoSvg}
               <span>Đăng nhập bằng tài khoản Gmail</span>
             </button>
+            ${showGateInstall ? `
+              <button type="button" class="auth-gate-btn-install" id="btnGateInstallApp">
+                <span>📲 Tải ứng dụng về điện thoại (Android / iPhone)</span>
+              </button>
+            ` : ''}
             <div class="auth-gate-note">
               👑 Quản trị viên hệ thống: <code>${esc(adminMail)}</code> (quản lí danh sách người dùng, có quyền <strong>đổi môn dạy</strong>, <strong>đổi khối THCS/THPT</strong>, <strong>tạm khóa</strong> hoặc <strong>xóa tài khoản</strong>).
             </div>
@@ -1646,6 +1652,13 @@ window.ExamApp = window.ExamApp || {};
           await signOutWithGate(true);
         });
       }
+
+      const btnGateInstall = overlay.querySelector('#btnGateInstallApp');
+      if (btnGateInstall && ExamApp.PwaInstall) {
+        btnGateInstall.addEventListener('click', () => {
+          ExamApp.PwaInstall.triggerInstall();
+        });
+      }
     }
 
     let lastAppliedScopeKey = '__init__';
@@ -1739,6 +1752,11 @@ window.ExamApp = window.ExamApp || {};
       });
     }
 
+    // Khởi tạo trình tải & cài đặt ứng dụng về điện thoại (Android, iPhone Safari, Zalo/FB)
+    if (ExamApp.PwaInstall && typeof ExamApp.PwaInstall.init === 'function') {
+      ExamApp.PwaInstall.init();
+    }
+
     // Đảm bảo luôn lưu an toàn toàn bộ cập nhật trước khi thoát/chuyển app (Zalo, di động, trình duyệt)
     const flushStateOnExit = () => {
       try {
@@ -1762,6 +1780,498 @@ window.ExamApp = window.ExamApp || {};
       if (document.visibilityState === 'hidden') flushStateOnExit();
     });
   }
+
+  // ==================== TRÌNH TẢI & CÀI ĐẶT ỨNG DỤNG VỀ ĐIỆN THOẠI (PWA) ====================
+  const PwaInstall = (function () {
+    const DISMISS_KEY = 'examapp_pwa_banner_dismissed_at';
+    const INSTALLED_KEY = 'examapp_pwa_installed_flag';
+    const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+    let deferredPrompt = (typeof window !== 'undefined' && window.__examAppDeferredPrompt) ? window.__examAppDeferredPrompt : null;
+    let installedFlag = false;
+    let inited = false;
+    const listeners = [];
+
+    function getUa() {
+      return (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    }
+
+    function isStandalone() {
+      try {
+        if (typeof window !== 'undefined' && window.matchMedia) {
+          if (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches) {
+            return true;
+          }
+        }
+        if (typeof navigator !== 'undefined' && navigator.standalone === true) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function isIOS() {
+      const ua = getUa();
+      if (/iPad|iPhone|iPod/i.test(ua)) return true;
+      try {
+        if (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function isAndroid() {
+      return /Android/i.test(getUa());
+    }
+
+    function isMobile() {
+      if (isIOS() || isAndroid()) return true;
+      try {
+        if (typeof window !== 'undefined' && window.innerWidth <= 900 && ('ontouchstart' in window || Number(navigator.maxTouchPoints || 0) > 0)) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function getInAppBrowser() {
+      const ua = getUa();
+      if (/Zalo/i.test(ua)) return 'Zalo';
+      if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) return 'Facebook / Messenger';
+      if (/Instagram/i.test(ua)) return 'Instagram';
+      if (/Bytedance|TikTok|musical_ly/i.test(ua)) return 'TikTok';
+      if (/Line\//i.test(ua)) return 'Line';
+      if (/MicroMessenger/i.test(ua)) return 'WeChat';
+      return '';
+    }
+
+    function isHttpEnv() {
+      return typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:');
+    }
+
+    function canNativePrompt() {
+      return Boolean(deferredPrompt && typeof deferredPrompt.prompt === 'function');
+    }
+
+    function getStatus() {
+      const standalone = isStandalone();
+      const inApp = getInAppBrowser();
+      const ios = isIOS();
+      const android = isAndroid();
+      const mobile = isMobile();
+      const nativeReady = canNativePrompt();
+      let wasInstalledBefore = installedFlag;
+      try {
+        if (localStorage.getItem(INSTALLED_KEY) === '1') wasInstalledBefore = true;
+      } catch (e) {}
+      return {
+        isStandalone: standalone,
+        isInstalled: standalone || installedFlag,
+        wasInstalledBefore,
+        isIOS: ios,
+        isAndroid: android,
+        isMobile: mobile,
+        inAppBrowser: inApp,
+        canNativePrompt: nativeReady,
+        isHttp: isHttpEnv(),
+        platformLabel: standalone
+          ? 'Đang mở dạng Ứng dụng đã cài'
+          : (inApp
+            ? `Đang mở trong trình duyệt ${inApp}`
+            : (ios ? 'iPhone / iPad (iOS)' : (android ? 'Điện thoại Android' : 'Máy tính (Chrome / Edge)')))
+      };
+    }
+
+    function notifyChange() {
+      syncInstallButtons();
+      listeners.forEach(fn => {
+        try { fn(getStatus()); } catch (e) {}
+      });
+    }
+
+    function onChange(fn) {
+      if (typeof fn === 'function') listeners.push(fn);
+    }
+
+    function getCleanAppUrl() {
+      try {
+        if (isHttpEnv()) {
+          const u = new URL(location.href);
+          u.search = '';
+          u.hash = '';
+          return u.toString();
+        }
+      } catch (e) {}
+      return 'https://nguyentridtnt.github.io/soan-de-toan-tin-ptdtnt/';
+    }
+
+    function copyUrlFallback(url) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(url).then(() => true).catch(() => fallbackExecCopy(url));
+        }
+      } catch (e) {}
+      return Promise.resolve(fallbackExecCopy(url));
+    }
+
+    function fallbackExecCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        ta.remove();
+        return Boolean(ok);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function shareAppLink() {
+      const url = getCleanAppUrl();
+      const shareData = {
+        title: 'Soạn Đề Đa Môn GDPT 2018 – PTDTNT Tây Ninh',
+        text: 'Mở bằng Chrome (Android) hoặc Safari (iPhone) để tải App Soạn Đề Đa Môn về điện thoại:',
+        url
+      };
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          await navigator.share(shareData);
+          return true;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return false;
+      }
+      const copied = await copyUrlFallback(url);
+      if (copied) {
+        showToast('📋 Đã sao chép đường link tải App! Dán vào Chrome / Safari hoặc gửi cho đồng nghiệp.', 'success');
+      } else {
+        showToast('Đường link App: ' + url, 'info');
+      }
+      return copied;
+    }
+
+    function dismissBanner() {
+      try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+      const banner = document.getElementById('pwaInstallBanner');
+      if (banner) {
+        banner.style.display = 'none';
+        banner.classList.remove('is-visible');
+      }
+    }
+
+    function isBannerDismissed() {
+      try {
+        const ts = Number(localStorage.getItem(DISMISS_KEY) || 0);
+        return ts > 0 && (Date.now() - ts) < DISMISS_TTL_MS;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function renderBanner() {
+      const banner = document.getElementById('pwaInstallBanner');
+      if (!banner) return;
+      const st = getStatus();
+      if (st.isStandalone || st.isInstalled || !st.isHttp || isBannerDismissed()) {
+        banner.style.display = 'none';
+        banner.classList.remove('is-visible');
+        return;
+      }
+      // Tự động hiện thanh tải gọn trên điện thoại (hoặc trên máy tính khi trình duyệt báo sẵn sàng cài native)
+      if (!st.isMobile && !st.canNativePrompt) {
+        banner.style.display = 'none';
+        banner.classList.remove('is-visible');
+        return;
+      }
+      const esc = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml) ? ExamApp.MathRenderer.escapeHtml : (s => String(s || ''));
+      const subText = st.inAppBrowser
+        ? `Mở bằng ${st.isIOS ? 'Safari' : 'Chrome'} để tải về màn hình chính`
+        : (st.canNativePrompt
+          ? 'Cài 1 chạm · Mở toàn màn hình mượt như App gốc'
+          : (st.isIOS
+            ? 'Thêm vào Màn hình chính iPhone · Dùng mượt như App'
+            : 'Tải về màn hình chính · Dùng nhanh & lưu sẵn ngoại tuyến'));
+      const btnText = st.canNativePrompt ? 'Cài ngay' : 'Tải về';
+
+      banner.innerHTML = `
+        <div class="pwa-banner-inner">
+          <img src="icons/icon-192.png" alt="Soạn Đề PTDTNT" class="pwa-banner-icon" width="44" height="44">
+          <div class="pwa-banner-info">
+            <div class="pwa-banner-title">Tải App Soạn Đề về điện thoại</div>
+            <div class="pwa-banner-sub">${esc(subText)}</div>
+          </div>
+          <div class="pwa-banner-actions">
+            <button type="button" class="pwa-banner-btn" id="btnPwaBannerInstall">${esc(btnText)}</button>
+            <button type="button" class="pwa-banner-close" id="btnPwaBannerDismiss" aria-label="Ẩn gợi ý tải ứng dụng" title="Để sau">&times;</button>
+          </div>
+        </div>
+      `;
+      banner.style.display = 'block';
+      requestAnimationFrame(() => banner.classList.add('is-visible'));
+
+      const btnGo = banner.querySelector('#btnPwaBannerInstall');
+      const btnClose = banner.querySelector('#btnPwaBannerDismiss');
+      if (btnGo) btnGo.addEventListener('click', () => triggerInstall());
+      if (btnClose) btnClose.addEventListener('click', () => dismissBanner());
+    }
+
+    function syncInstallButtons() {
+      const st = getStatus();
+      const shouldShow = !st.isStandalone && !st.isInstalled && st.isHttp;
+      const topBtn = document.getElementById('btnInstallAppTop');
+      const sideBtn = document.getElementById('btnInstallAppSidebar');
+      const gateBtn = document.getElementById('btnGateInstallApp');
+
+      if (topBtn) {
+        topBtn.style.display = shouldShow ? '' : 'none';
+        topBtn.textContent = st.canNativePrompt ? '📲 Cài App' : '📲 Tải App';
+      }
+      if (sideBtn) {
+        sideBtn.style.display = shouldShow ? 'flex' : 'none';
+        const span = sideBtn.querySelector('span');
+        if (span) span.textContent = st.canNativePrompt ? '📲 Cài App về máy (1 chạm)' : '📲 Tải App về điện thoại';
+      }
+      if (gateBtn) {
+        gateBtn.style.display = shouldShow ? 'flex' : 'none';
+      }
+    }
+
+    function openInstallGuideModal(forcedMode) {
+      const st = getStatus();
+      const mode = forcedMode || (st.inAppBrowser ? 'inapp' : (st.isIOS ? 'ios' : (st.isAndroid ? 'android' : 'desktop')));
+      const appUrl = getCleanAppUrl();
+      const esc = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml) ? ExamApp.MathRenderer.escapeHtml : (s => String(s || ''));
+
+      const shareSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
+      const plusBoxSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>';
+
+      let guideHtml = '';
+      if (mode === 'inapp') {
+        const targetBrowser = st.isIOS ? 'Safari' : 'Google Chrome';
+        guideHtml = `
+          <div class="pwa-guide-alert is-warn">
+            <strong>⚠️ Bạn đang mở trong ứng dụng ${esc(st.inAppBrowser)}</strong><br>
+            Trình duyệt tích hợp bên trong ${esc(st.inAppBrowser)} không hỗ trợ nút tải App trực tiếp. Chỉ cần mở sang <strong>${targetBrowser}</strong> là cài được ngay trong 5 giây!
+          </div>
+          <ol class="pwa-step-list">
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">1</span>
+              <div>Chạm biểu tượng <strong>ba chấm (<code>⋮</code> hoặc <code>⋯</code>)</strong> ở góc trên bên phải màn hình ${esc(st.inAppBrowser)}.</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">2</span>
+              <div>Chọn <strong>"Mở bằng trình duyệt"</strong> (hoặc bấm nút <strong>Sao chép đường link</strong> bên dưới rồi dán vào <strong>${targetBrowser}</strong>).</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">3</span>
+              <div>Trong <strong>${targetBrowser}</strong>, bấm nút <strong>📲 Tải App</strong> để đưa biểu tượng <strong>Soạn Đề PTDTNT</strong> ra màn hình chính điện thoại!</div>
+            </li>
+          </ol>
+          <div class="pwa-copy-row">
+            <input type="text" class="form-control" id="inpPwaCopyUrl" value="${esc(appUrl)}" readonly style="font-size:12.5px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnPwaCopyUrl">📋 Sao chép link</button>
+          </div>
+        `;
+      } else if (mode === 'ios') {
+        guideHtml = `
+          <div class="pwa-guide-hero">
+            <img src="icons/icon-180.png" alt="Soạn Đề PTDTNT" width="56" height="56" style="border-radius:14px;box-shadow:0 4px 12px rgba(15,41,74,0.22);">
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#0f294a;">Cài về màn hình chính iPhone / iPad</div>
+              <div style="font-size:12.5px;color:#475569;">Mở toàn màn hình không thanh địa chỉ · Nhanh &amp; mượt như App Store</div>
+            </div>
+          </div>
+          <ol class="pwa-step-list">
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">1</span>
+              <div>Mở trang web này bằng trình duyệt <strong>Safari</strong> trên iPhone/iPad (nếu đang mở trong Chrome iPhone cũng có thể dùng nút Chia sẻ ở góc trên phải).</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">2</span>
+              <div>Chạm vào nút <strong>Chia sẻ</strong> ${shareSvg} ở thanh công cụ phía dưới màn hình Safari.</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">3</span>
+              <div>Vuốt xuống và chọn <strong>"Thêm vào MH chính"</strong> ${plusBoxSvg} (Add to Home Screen).</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">4</span>
+              <div>Bấm <strong>"Thêm" (Add)</strong> ở góc trên bên phải → Biểu tượng <strong>Soạn Đề 2018</strong> sẽ xuất hiện ngay trên màn hình chính iPhone!</div>
+            </li>
+          </ol>
+        `;
+      } else {
+        guideHtml = `
+          <div class="pwa-guide-hero">
+            <img src="icons/icon-192.png" alt="Soạn Đề PTDTNT" width="56" height="56" style="border-radius:14px;box-shadow:0 4px 12px rgba(15,41,74,0.22);">
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#0f294a;">Cài ứng dụng về ${mode === 'android' ? 'điện thoại Android' : 'máy tính / điện thoại'}</div>
+              <div style="font-size:12.5px;color:#475569;">Dùng toàn màn hình, tự động cập nhật &amp; không tốn dung lượng bộ nhớ</div>
+            </div>
+          </div>
+          <ol class="pwa-step-list">
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">1</span>
+              <div>${mode === 'android'
+                ? 'Mở trang bằng trình duyệt <strong>Google Chrome</strong> (hoặc Samsung Internet / Edge) trên Android.'
+                : 'Mở trang bằng trình duyệt <strong>Google Chrome</strong> hoặc <strong>Microsoft Edge</strong>.'}</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">2</span>
+              <div>${mode === 'android'
+                ? 'Chạm biểu tượng <strong>ba chấm dọc (<code>⋮</code>)</strong> ở góc trên bên phải màn hình.'
+                : 'Nhấn vào biểu tượng <strong>Cài đặt ứng dụng (màn hình có mũi tên ↓)</strong> ở cuối thanh địa chỉ, hoặc bấm menu <code>⋮</code>.'}</div>
+            </li>
+            <li class="pwa-step-item">
+              <span class="pwa-step-num">3</span>
+              <div>Chọn <strong>"Cài đặt ứng dụng"</strong> (hoặc <strong>"Thêm vào màn hình chính"</strong>) → bấm <strong>"Cài đặt"</strong> để hoàn tất.</div>
+            </li>
+          </ol>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" id="btnPwaSwitchIosGuide">🍎 Xem hướng dẫn cho iPhone / iPad</button>
+          </div>
+        `;
+      }
+
+      const footerHtml = `
+        <button type="button" class="btn btn-outline btn-sm" id="btnPwaModalShare">🔗 Chia sẻ link App</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnPwaModalClose">Đã hiểu</button>
+      `;
+      openModal(
+        '📲 Tải ứng dụng Soạn Đề về điện thoại',
+        guideHtml,
+        footerHtml,
+        (modal) => {
+          const btnClose = modal.querySelector('#btnPwaModalClose');
+          if (btnClose) btnClose.addEventListener('click', closeModal);
+          const btnShare = modal.querySelector('#btnPwaModalShare');
+          if (btnShare) btnShare.addEventListener('click', () => shareAppLink());
+          const btnCopy = modal.querySelector('#btnPwaCopyUrl');
+          if (btnCopy) {
+            btnCopy.addEventListener('click', async () => {
+              const ok = await copyUrlFallback(appUrl);
+              showToast(ok ? '✅ Đã sao chép đường link! Hãy dán vào Chrome hoặc Safari.' : ('Link: ' + appUrl), ok ? 'success' : 'info');
+            });
+          }
+          const btnIos = modal.querySelector('#btnPwaSwitchIosGuide');
+          if (btnIos) {
+            btnIos.addEventListener('click', () => openInstallGuideModal('ios'));
+          }
+        },
+        { replace: true, trackDirty: false }
+      );
+    }
+
+    async function triggerInstall() {
+      const st = getStatus();
+      if (st.isStandalone || st.isInstalled) {
+        showToast('✅ Ứng dụng Soạn Đề đã được cài đặt trên thiết bị của bạn!', 'success');
+        return { outcome: 'already_installed' };
+      }
+      if (canNativePrompt()) {
+        try {
+          const promptEvent = deferredPrompt;
+          deferredPrompt = null;
+          if (typeof window !== 'undefined') window.__examAppDeferredPrompt = null;
+          await promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            installedFlag = true;
+            try { localStorage.setItem(INSTALLED_KEY, '1'); } catch (e) {}
+            dismissBanner();
+            notifyChange();
+            showToast('🎉 Đang cài đặt ứng dụng về điện thoại! Biểu tượng sẽ xuất hiện trên màn hình chính sau vài giây.', 'success');
+            return { outcome: 'accepted' };
+          }
+          notifyChange();
+          showToast('Bạn có thể nhấn lại nút "📲 Tải App" bất cứ lúc nào để cài về điện thoại.', 'info');
+          return { outcome: 'dismissed' };
+        } catch (err) {
+          openInstallGuideModal();
+          return { outcome: 'fallback_guide' };
+        }
+      }
+      openInstallGuideModal();
+      return { outcome: 'guide_opened' };
+    }
+
+    function init() {
+      if (inited) return;
+      inited = true;
+
+      if (typeof window !== 'undefined') {
+        if (window.__examAppDeferredPrompt) {
+          deferredPrompt = window.__examAppDeferredPrompt;
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          window.__examAppDeferredPrompt = e;
+          notifyChange();
+          renderBanner();
+        });
+        window.addEventListener('examapp:pwa-ready', () => {
+          if (window.__examAppDeferredPrompt) {
+            deferredPrompt = window.__examAppDeferredPrompt;
+            notifyChange();
+            renderBanner();
+          }
+        });
+        window.addEventListener('appinstalled', () => {
+          installedFlag = true;
+          deferredPrompt = null;
+          window.__examAppDeferredPrompt = null;
+          try { localStorage.setItem(INSTALLED_KEY, '1'); } catch (e) {}
+          dismissBanner();
+          notifyChange();
+          showToast('🎉 Đã tải và cài đặt App Soạn Đề PTDTNT thành công về điện thoại!', 'success');
+        });
+      }
+
+      const topBtn = document.getElementById('btnInstallAppTop');
+      if (topBtn) topBtn.addEventListener('click', () => triggerInstall());
+      const sideBtn = document.getElementById('btnInstallAppSidebar');
+      if (sideBtn) {
+        sideBtn.addEventListener('click', () => {
+          const sidebar = document.getElementById('appSidebar');
+          if (sidebar && sidebar.classList.contains('is-open')) {
+            sidebar.classList.remove('is-open');
+            const bd = document.getElementById('sidebarBackdrop');
+            if (bd) bd.classList.remove('is-open');
+          }
+          triggerInstall();
+        });
+      }
+
+      syncInstallButtons();
+      // Hiện thanh tải App nhẹ nhàng trên điện thoại sau 1.2 giây để không che thao tác đầu tiên
+      setTimeout(() => renderBanner(), 1200);
+    }
+
+    return {
+      init,
+      isStandalone,
+      isIOS,
+      isAndroid,
+      isMobile,
+      getInAppBrowser,
+      canNativePrompt,
+      getStatus,
+      triggerInstall,
+      openInstallGuideModal,
+      shareAppLink,
+      renderBanner,
+      dismissBanner,
+      syncInstallButtons,
+      onChange
+    };
+  })();
+
+  ExamApp.PwaInstall = PwaInstall;
 
   ExamApp.App = {
     bootstrap,

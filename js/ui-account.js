@@ -440,6 +440,44 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       ${renderAdminUsersCardHtml(cst, esc)}
 
+      <!-- Card 3b: Tải & Cài đặt Ứng dụng về điện thoại (PWA Android & iPhone) -->
+      ${(() => {
+        const pwa = ExamApp.PwaInstall && typeof ExamApp.PwaInstall.getStatus === 'function'
+          ? ExamApp.PwaInstall.getStatus()
+          : { isStandalone: false, isInstalled: false, isIOS: false, isAndroid: false, inAppBrowser: '', canNativePrompt: false, platformLabel: 'Trình duyệt web' };
+        const installedOk = pwa.isStandalone || pwa.isInstalled;
+        const badgeHtml = installedOk
+          ? '<span class="badge badge-ok">✅ Đã cài dạng Ứng dụng</span>'
+          : (pwa.canNativePrompt
+            ? '<span class="badge badge-info">⚡ Sẵn sàng cài 1 chạm</span>'
+            : '<span class="badge badge-warn">📲 Hỗ trợ Android &amp; iPhone</span>');
+        return `
+          <div class="card" id="accPwaInstallCard" style="border-left:4px solid #0f766e;">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src="icons/icon-192.png" alt="Soạn Đề PTDTNT" width="46" height="46" style="border-radius:12px;box-shadow:0 3px 10px rgba(15,41,74,0.2);flex-shrink:0;">
+                <div>
+                  <h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">📲 Tải &amp; Cài đặt App về điện thoại ${badgeHtml}</h3>
+                  <p class="card-subtitle">Thiết bị hiện tại: <strong>${esc(pwa.platformLabel)}</strong> · Mở toàn màn hình không thanh địa chỉ, chạy nhanh và tự cập nhật bản mới.</p>
+                </div>
+              </div>
+              <div class="btn-group">
+                ${installedOk
+                  ? `<button type="button" class="btn btn-soft btn-sm" id="btnAccShareApp">🔗 Chia sẻ link tải App</button>`
+                  : `<button type="button" class="btn btn-primary btn-sm" id="btnAccInstallApp" style="background:#0f766e;border-color:#0f766e;">${pwa.canNativePrompt ? '📲 Cài đặt App ngay (1 chạm)' : '📲 Tải về điện thoại'}</button>
+                     <button type="button" class="btn btn-outline btn-sm" id="btnAccGuideIos">🍎 Hướng dẫn iPhone</button>
+                     <button type="button" class="btn btn-soft btn-sm" id="btnAccShareApp">🔗 Chia sẻ link App</button>`}
+              </div>
+            </div>
+            <div style="font-size:12.5px;color:#475569;line-height:1.55;">
+              ${pwa.inAppBrowser
+                ? `⚠️ Bạn đang mở trong <strong>${esc(pwa.inAppBrowser)}</strong>. Hãy bấm <strong>📲 Tải về điện thoại</strong> để sao chép link và mở bằng <strong>${pwa.isIOS ? 'Safari' : 'Chrome'}</strong>.`
+                : '💡 <strong>Android (Chrome):</strong> Bấm <em>Cài đặt App</em> để tạo biểu tượng trên màn hình chính. <strong>iPhone / iPad (Safari):</strong> Chạm <em>Chia sẻ (□↑) → Thêm vào MH chính (+)</em>.'}
+            </div>
+          </div>
+        `;
+      })()}
+
       <!-- Card 4: Sao lưu, Khôi phục & Tùy chọn hiển thị -->
       <div class="card">
         <div class="card-header">
@@ -1041,6 +1079,26 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       });
     });
 
+    // ===== Bind PWA Mobile App Install card events =====
+    const btnAccInstallApp = container.querySelector('#btnAccInstallApp');
+    if (btnAccInstallApp && ExamApp.PwaInstall) {
+      btnAccInstallApp.addEventListener('click', () => {
+        ExamApp.PwaInstall.triggerInstall();
+      });
+    }
+    const btnAccGuideIos = container.querySelector('#btnAccGuideIos');
+    if (btnAccGuideIos && ExamApp.PwaInstall) {
+      btnAccGuideIos.addEventListener('click', () => {
+        ExamApp.PwaInstall.openInstallGuideModal('ios');
+      });
+    }
+    const btnAccShareApp = container.querySelector('#btnAccShareApp');
+    if (btnAccShareApp && ExamApp.PwaInstall) {
+      btnAccShareApp.addEventListener('click', () => {
+        ExamApp.PwaInstall.shareAppLink();
+      });
+    }
+
     // ===== Bind Backup / Restore events =====
     const btnExportBk = container.querySelector('#btnAccExportBackup');
     if (btnExportBk) {
@@ -1056,7 +1114,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           document.body.appendChild(a);
           a.click();
           a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setTimeout(() => URL.revokeObjectURL(url), 15000);
           ExamApp.App.showToast('Đã tải xuống file sao lưu dữ liệu toàn hệ thống!', 'success');
         } catch (err) {
           ExamApp.App.showToast('Lỗi tạo file sao lưu: ' + err.message, 'error');

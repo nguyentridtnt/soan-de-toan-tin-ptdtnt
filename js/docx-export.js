@@ -915,9 +915,11 @@ window.ExamApp = window.ExamApp || {};
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 500);
+      try { document.body.removeChild(a); } catch (e) {}
+    }, 300);
+    setTimeout(() => {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 15000);
   }
 
   function sanitizeSchoolYearSlug(schoolYear) {

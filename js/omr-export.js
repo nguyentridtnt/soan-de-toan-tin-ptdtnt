@@ -269,7 +269,7 @@ window.ExamApp = window.ExamApp || {};
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
     return fname;
   }
 

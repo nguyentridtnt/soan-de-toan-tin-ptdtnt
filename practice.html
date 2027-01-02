@@ -2,13 +2,27 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta name="theme-color" content="#0b2239">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tự Luyện 2018">
   <meta name="description" content="Phòng tự luyện trực tuyến chuẩn Ma trận GDPT 2018 — Trường PTDTNT tỉnh Tây Ninh (bản tải siêu nhẹ cho học sinh trên 4G).">
   <title>Tự luyện trực tuyến chuẩn Ma trận | PTDTNT Tây Ninh</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    window.__spDeferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__spDeferredPrompt = e;
+      try { window.dispatchEvent(new CustomEvent('sp:pwa-ready')); } catch (err) {}
+    });
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -90,13 +104,52 @@
     .sp-fallback-row { display: flex; gap: 8px; margin-bottom: 14px; }
     .sp-fallback-row input { flex: 1; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; }
     .sp-fallback-btn { padding: 10px 16px; border-radius: 10px; border: none; background: #1d4ed8; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: none; display: inline-block; }
+    .sp-pwa-bar {
+      max-width: 680px;
+      margin: 10px auto 0;
+      padding: 0 12px;
+      display: none;
+    }
+    .sp-pwa-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #0b2239 0%, #153e75 100%);
+      color: #fff;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 6px 18px rgba(11, 34, 57, 0.18);
+    }
+    .sp-pwa-card img { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; }
+    .sp-pwa-txt { flex: 1; min-width: 0; }
+    .sp-pwa-txt strong { display: block; font-size: 13px; color: #fef3c7; }
+    .sp-pwa-txt span { display: block; font-size: 11.5px; color: #dbeafe; margin-top: 1px; }
+    .sp-pwa-go { padding: 7px 12px; border-radius: 8px; border: none; background: #f59e0b; color: #0b2239; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; }
+    .sp-pwa-x { width: 26px; height: 26px; border-radius: 7px; border: none; background: rgba(255,255,255,0.16); color: #e2e8f0; font-size: 17px; cursor: pointer; }
+    .sp-pwa-modal-bg {
+      position: fixed; inset: 0; z-index: 11000; background: rgba(11,34,57,0.62);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .sp-pwa-modal-bg.open { display: flex; }
+    .sp-pwa-modal {
+      width: 100%; max-width: 440px; background: #fff; border-radius: 16px; padding: 18px;
+      box-shadow: 0 18px 40px rgba(11,34,57,0.32); color: #0f172a;
+    }
+    .sp-pwa-modal h3 { margin: 0 0 10px; font-size: 16px; color: #0b2239; }
+    .sp-pwa-modal ol { margin: 0 0 14px; padding-left: 20px; font-size: 13.5px; line-height: 1.65; color: #334155; }
+    .sp-pwa-modal-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 <body class="student-practice-mode">
+  <div id="spPwaBar" class="sp-pwa-bar"></div>
   <div id="studentPracticeRoot">
     <div style="max-width:420px;margin:48px auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;text-align:center;font-size:14px;color:#334155;">
       ⏳ Đang mở phòng tự luyện (bản tải siêu nhẹ)...
     </div>
+  </div>
+  <div id="spPwaModalBg" class="sp-pwa-modal-bg" role="dialog" aria-modal="true">
+    <div class="sp-pwa-modal" id="spPwaModalBox"></div>
   </div>
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
@@ -129,6 +182,121 @@
       var t = setTimeout(function () { div.remove(); }, ms);
       btn.addEventListener('click', function () { clearTimeout(t); div.remove(); });
     };
+
+    (function initStudentPwaInstall() {
+      var isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (isHttp && 'serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {});
+        });
+      }
+      var DISMISS_KEY = 'sp_pwa_bar_dismissed_at';
+      function isStandalone() {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      }
+      function isIOS() {
+        return /iPad|iPhone|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+      function getInApp() {
+        var ua = navigator.userAgent || '';
+        if (/Zalo/i.test(ua)) return 'Zalo';
+        if (/FBAN|FBAV|Messenger/i.test(ua)) return 'Facebook / Messenger';
+        if (/TikTok|Bytedance/i.test(ua)) return 'TikTok';
+        return '';
+      }
+      function isMobile() {
+        return isIOS() || /Android/i.test(navigator.userAgent || '') || window.innerWidth <= 900;
+      }
+      function closeGuide() {
+        var bg = document.getElementById('spPwaModalBg');
+        if (bg) bg.classList.remove('open');
+      }
+      function openGuide() {
+        var bg = document.getElementById('spPwaModalBg');
+        var box = document.getElementById('spPwaModalBox');
+        if (!bg || !box) return;
+        var inApp = getInApp();
+        var ios = isIOS();
+        var html = '';
+        if (inApp) {
+          html = '<h3>📲 Tải App về điện thoại</h3>' +
+            '<p style="font-size:13px;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;padding:9px 11px;border-radius:9px;margin:0 0 10px;">Bạn đang mở trong <strong>' + inApp + '</strong>. Hãy mở sang <strong>' + (ios ? 'Safari' : 'Chrome') + '</strong> để tải App.</p>' +
+            '<ol><li>Chạm nút <strong>⋮</strong> (hoặc <strong>⋯</strong>) ở góc trên phải ' + inApp + '.</li><li>Chọn <strong>"Mở bằng trình duyệt"</strong> (hoặc sao chép link dán vào ' + (ios ? 'Safari' : 'Chrome') + ').</li><li>Bấm <strong>📲 Tải về</strong> để thêm vào màn hình chính.</li></ol>' +
+            '<div class="sp-pwa-modal-foot"><button type="button" class="sp-fallback-btn" id="spPwaCopyBtn" style="background:#0f766e;">📋 Sao chép link</button><button type="button" class="sp-fallback-btn" id="spPwaCloseBtn">Đóng</button></div>';
+        } else if (ios) {
+          html = '<h3>🍎 Thêm vào màn hình chính iPhone</h3>' +
+            '<ol><li>Mở trang bằng trình duyệt <strong>Safari</strong>.</li><li>Chạm nút <strong>Chia sẻ (□↑)</strong> ở thanh dưới cùng.</li><li>Chọn <strong>"Thêm vào MH chính" (+)</strong> rồi bấm <strong>"Thêm"</strong>.</li></ol>' +
+            '<div class="sp-pwa-modal-foot"><button type="button" class="sp-fallback-btn" id="spPwaCloseBtn">Đã hiểu</button></div>';
+        } else {
+          html = '<h3>📲 Cài về điện thoại Android</h3>' +
+            '<ol><li>Mở bằng <strong>Google Chrome</strong>.</li><li>Chạm biểu tượng <strong>ba chấm (⋮)</strong> góc trên bên phải.</li><li>Chọn <strong>"Cài đặt ứng dụng"</strong> hoặc <strong>"Thêm vào màn hình chính"</strong>.</li></ol>' +
+            '<div class="sp-pwa-modal-foot"><button type="button" class="sp-fallback-btn" id="spPwaCloseBtn">Đã hiểu</button></div>';
+        }
+        box.innerHTML = html;
+        bg.classList.add('open');
+        var cBtn = document.getElementById('spPwaCloseBtn');
+        if (cBtn) cBtn.addEventListener('click', closeGuide);
+        var cpBtn = document.getElementById('spPwaCopyBtn');
+        if (cpBtn) {
+          cpBtn.addEventListener('click', function () {
+            if (navigator.clipboard) navigator.clipboard.writeText(location.href).catch(function () {});
+            window.ExamApp.App.showToast('📋 Đã sao chép đường link phòng luyện tập!', 'success');
+          });
+        }
+      }
+      function renderSpBar() {
+        var bar = document.getElementById('spPwaBar');
+        if (!bar || !isHttp || isStandalone()) return;
+        try {
+          var ts = Number(localStorage.getItem(DISMISS_KEY) || 0);
+          if (ts > 0 && Date.now() - ts < 7 * 86400000) return;
+        } catch (e) {}
+        if (!isMobile() && !window.__spDeferredPrompt) return;
+        var hasNative = Boolean(window.__spDeferredPrompt);
+        bar.innerHTML = '<div class="sp-pwa-card">' +
+          '<img src="icons/icon-192.png" alt="App">' +
+          '<div class="sp-pwa-txt"><strong>Tải App Luyện tập về điện thoại</strong><span>' + (hasNative ? 'Cài 1 chạm · Làm bài mượt toàn màn hình' : 'Thêm ra màn hình chính để mở nhanh') + '</span></div>' +
+          '<button type="button" class="sp-pwa-go" id="spPwaGoBtn">' + (hasNative ? 'Cài ngay' : 'Tải về') + '</button>' +
+          '<button type="button" class="sp-pwa-x" id="spPwaHideBtn" aria-label="Ẩn">×</button>' +
+        '</div>';
+        bar.style.display = 'block';
+        var go = document.getElementById('spPwaGoBtn');
+        var hide = document.getElementById('spPwaHideBtn');
+        if (go) {
+          go.addEventListener('click', function () {
+            var p = window.__spDeferredPrompt;
+            if (p && typeof p.prompt === 'function') {
+              window.__spDeferredPrompt = null;
+              p.prompt();
+              p.userChoice.then(function (ch) {
+                if (ch && ch.outcome === 'accepted') {
+                  bar.style.display = 'none';
+                  window.ExamApp.App.showToast('🎉 Đang cài đặt App về điện thoại!', 'success');
+                }
+              }).catch(function () {});
+            } else {
+              openGuide();
+            }
+          });
+        }
+        if (hide) {
+          hide.addEventListener('click', function () {
+            bar.style.display = 'none';
+            try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+          });
+        }
+      }
+      window.addEventListener('sp:pwa-ready', renderSpBar);
+      window.addEventListener('appinstalled', function () {
+        var bar = document.getElementById('spPwaBar');
+        if (bar) bar.style.display = 'none';
+      });
+      document.addEventListener('DOMContentLoaded', function () {
+        var bg = document.getElementById('spPwaModalBg');
+        if (bg) bg.addEventListener('click', function (e) { if (e.target === bg) closeGuide(); });
+        setTimeout(renderSpBar, 900);
+      });
+    })();
 
     document.addEventListener('DOMContentLoaded', function () {
       var roomId = (new URLSearchParams(location.search).get('practice') || '').trim();

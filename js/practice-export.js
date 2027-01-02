@@ -34,7 +34,7 @@ window.ExamApp = window.ExamApp || {};
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
   }
 
   // Trích xuất danh sách Chương -> Bài học & Yêu cầu cần đạt (YCCĐ) đúng theo Ma trận – Đặc tả của đề kiểm tra

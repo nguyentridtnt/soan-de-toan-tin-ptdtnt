@@ -6991,8 +6991,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     a.click();
     setTimeout(() => {
       try { document.body.removeChild(a); } catch (e) {}
+    }, 300);
+    setTimeout(() => {
       try { URL.revokeObjectURL(url); } catch (e) {}
-    }, 200);
+    }, 15000);
     return fileName;
   }
 
