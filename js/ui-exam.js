@@ -853,9 +853,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       }
       modal.querySelectorAll('.btn-pick-one').forEach(btn => {
         btn.addEventListener('click', () => {
+          const pickedId = btn.getAttribute('data-qid');
+          const pickedQ = pickedId ? ExamApp.Store.getQuestionById(pickedId) : null;
           const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
-          targetAssigned[type][slotIdx] = btn.getAttribute('data-qid');
+          targetAssigned[type][slotIdx] = pickedId;
           ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+          if (setKey === 'official' && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile, { prioritizeQuestion: pickedQ });
+          }
           ExamApp.Mixer.setVariantsArr(profile, setKey, []);
           ExamApp.Store.save();
           ExamApp.App.closeModal();
@@ -915,6 +920,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
             targetAssigned[type][slotIdx] = savedQ.id;
             ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+            if (setKey === 'official' && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+              ExamApp.Store.syncSpecWithMatrixAndExam(profile, { prioritizeQuestion: savedQ });
+            }
             ExamApp.Mixer.setVariantsArr(profile, setKey, []);
             ExamApp.Store.save();
             ExamApp.App.closeModal();
@@ -1934,6 +1942,27 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ExamApp.App.showToast(`Đã copy toàn bộ đề (${showSolutionsInSlots ? 'kèm đáp án & lời giải' : 'không kèm đáp án'}) vào bộ nhớ tạm!`, 'success');
     });
 
+    const buildSlotLock = (t, idx) => {
+      const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
+        ? ExamApp.Mixer.getMatrixRequirements(profile)
+        : { mcq: [], tf: [], short: [], essay: [] };
+      const slotReq = (reqs[t] || [])[idx] || {};
+      const typeNames = { mcq: 'Nhiều lựa chọn', tf: 'Đúng – Sai', short: 'Trả lời ngắn', essay: 'Tự luận' };
+      return {
+        slotLabel: `${typeNames[t] || t} · Câu ${idx + 1}`,
+        subject: profile.meta.subject,
+        grade: Number(profile.meta.grade),
+        type: t,
+        chapterId: slotReq.chapterId || (slotReq.chapterIds ? Array.from(slotReq.chapterIds)[0] : '') || '',
+        unitId: slotReq.unitId || (slotReq.unitIds ? Array.from(slotReq.unitIds)[0] : '') || '',
+        unitName: slotReq.unitName || (slotReq.unitNames ? Array.from(slotReq.unitNames).join(' · ') : '') || '',
+        level: slotReq.level || 'hieu',
+        tfLevels: (t === 'tf' && Array.isArray(slotReq.items) && slotReq.items.length === 4)
+          ? slotReq.items.map(it => it.level || 'hieu')
+          : (Array.isArray(slotReq.tfLevels) ? slotReq.tfLevels : undefined)
+      };
+    };
+
     container.querySelectorAll('.btn-slot-edit').forEach(btn => {
       btn.addEventListener('click', () => {
         const t = btn.getAttribute('data-type');
@@ -1942,6 +1971,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const qid = (curAssigned[t] || [])[idx];
         const q = qid ? ExamApp.Store.getQuestionById(qid) : null;
         if (!q || !ExamApp.UI.Bank || typeof ExamApp.UI.Bank.openQuestionEditor !== 'function') return;
+        const slotLock = buildSlotLock(t, idx);
         ExamApp.UI.Bank.openQuestionEditor(q, (savedQ) => {
           if (savedQ && savedQ.id && savedQ.id !== q.id) {
             const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, activeExamSet);
@@ -1949,11 +1979,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             targetAssigned[t][idx] = savedQ.id;
             ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
           }
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile, { prioritizeQuestion: savedQ || q });
+          }
           ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
           ExamApp.Store.save();
           ExamApp.App.refreshHeader();
           render(container);
-        });
+        }, { slotLock });
       });
     });
 
@@ -1962,26 +1995,27 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         const t = btn.getAttribute('data-type');
         const idx = Number(btn.getAttribute('data-idx'));
         if (!ExamApp.UI.Bank || typeof ExamApp.UI.Bank.openQuestionEditor !== 'function') return;
+        const slotLock = buildSlotLock(t, idx);
         const reqs = (ExamApp.Mixer && typeof ExamApp.Mixer.getMatrixRequirements === 'function')
           ? ExamApp.Mixer.getMatrixRequirements(profile)
           : { mcq: [], tf: [], short: [], essay: [] };
         const slotReq = (reqs[t] || [])[idx] || {};
         const draft = {
-          subject: profile.meta.subject,
-          grade: Number(profile.meta.grade),
-          chapterId: slotReq.chapterId || (slotReq.chapterIds ? Array.from(slotReq.chapterIds)[0] : '') || '',
-          unitId: slotReq.unitId || (slotReq.unitIds ? Array.from(slotReq.unitIds)[0] : '') || '',
+          subject: slotLock.subject,
+          grade: slotLock.grade,
+          chapterId: slotLock.chapterId,
+          unitId: slotLock.unitId,
           type: t,
-          level: slotReq.level || 'hieu',
+          level: slotLock.level,
           competency: slotReq.competency || ExamApp.Presets.getDefaultCompCode(profile.meta.subject),
           content: '',
           options: t === 'mcq' ? ['', '', '', ''] : undefined,
           answer: t === 'mcq' ? 'A' : '',
           tfItems: t === 'tf' ? [
-            { text: '', correct: true, level: (slotReq.tfLevels && slotReq.tfLevels[0]) || 'biet' },
-            { text: '', correct: true, level: (slotReq.tfLevels && slotReq.tfLevels[1]) || 'hieu' },
-            { text: '', correct: false, level: (slotReq.tfLevels && slotReq.tfLevels[2]) || 'hieu' },
-            { text: '', correct: false, level: (slotReq.tfLevels && slotReq.tfLevels[3]) || 'vd' }
+            { text: '', correct: true, level: (slotLock.tfLevels && slotLock.tfLevels[0]) || 'biet' },
+            { text: '', correct: true, level: (slotLock.tfLevels && slotLock.tfLevels[1]) || 'hieu' },
+            { text: '', correct: false, level: (slotLock.tfLevels && slotLock.tfLevels[2]) || 'hieu' },
+            { text: '', correct: false, level: (slotLock.tfLevels && slotLock.tfLevels[3]) || 'vd' }
           ] : undefined,
           rubric: t === 'essay' ? [{ step: '', point: 0.5 }, { step: '', point: 0.5 }] : undefined
         };
@@ -1991,12 +2025,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             if (!Array.isArray(targetAssigned[t])) targetAssigned[t] = [];
             targetAssigned[t][idx] = savedQ.id;
             ExamApp.Mixer.setAssignedObj(profile, activeExamSet, targetAssigned);
+            if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+              ExamApp.Store.syncSpecWithMatrixAndExam(profile, { prioritizeQuestion: savedQ });
+            }
             ExamApp.Mixer.setVariantsArr(profile, activeExamSet, []);
             ExamApp.Store.save();
           }
           ExamApp.App.refreshHeader();
           render(container);
-        });
+        }, { slotLock });
       });
     });
 

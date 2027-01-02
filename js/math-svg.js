@@ -51,29 +51,72 @@ window.ExamApp = window.ExamApp || {};
     return esc;
   }
 
+  function expandChemCeHtml(ceExpr) {
+    let c = escapeHtml(String(ceExpr || '').trim());
+    c = c
+      .replace(/&lt;=&gt;\[([^\]]*)\]\[([^\]]*)\]/g, ' <span style="display:inline-flex;flex-direction:column;align-items:center;font-size:0.78em;vertical-align:middle;line-height:1;"><span>$1</span><span>⇌</span><span>$2</span></span> ')
+      .replace(/&lt;=&gt;\[([^\]]*)\]/g, ' <span style="display:inline-flex;flex-direction:column;align-items:center;font-size:0.78em;vertical-align:middle;line-height:1;"><span>$1</span><span>⇌</span></span> ')
+      .replace(/&lt;=&gt;/g, ' ⇌ ')
+      .replace(/&lt;-&gt;/g, ' ↔ ')
+      .replace(/-&gt;\[([^\]]*)\]\[([^\]]*)\]/g, ' <span style="display:inline-flex;flex-direction:column;align-items:center;font-size:0.78em;vertical-align:middle;line-height:1;"><span>$1</span><span>→</span><span>$2</span></span> ')
+      .replace(/-&gt;\[([^\]]*)\]/g, ' <span style="display:inline-flex;flex-direction:column;align-items:center;font-size:0.78em;vertical-align:middle;line-height:1;"><span>$1</span><span>→</span></span> ')
+      .replace(/-&gt;/g, ' → ')
+      .replace(/\s+\^(?=\s|$|,|\.)/g, '↑')
+      .replace(/\s+v(?=\s|$|,|\.)/g, '↓')
+      .replace(/\^\\(?:circ|degree)\b|\^\{\\(?:circ|degree)\}/g, '°')
+      .replace(/\\(?:circ|degree)\b/g, '°')
+      .replace(/\\(?:text|mathrm)\{([^{}]*)\}/g, '$1');
+    // Đồng vị hạt nhân đầu công thức trong \ce{^{14}_{6}C}
+    c = c.replace(/(^|\s)\^\{([^{}]+)\}_\{([^{}]+)\}/g, '$1<span style="display:inline-flex;flex-direction:column;font-size:0.72em;line-height:1;vertical-align:middle;text-align:right;margin-right:1px;"><span>$2</span><span>$3</span></span>');
+    c = c.replace(/(^|\s)_\{([^{}]+)\}\^\{([^{}]+)\}/g, '$1<span style="display:inline-flex;flex-direction:column;font-size:0.72em;line-height:1;vertical-align:middle;text-align:right;margin-right:1px;"><span>$3</span><span>$2</span></span>');
+    c = c.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>').replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
+    c = c.replace(/\^([0-9]*[+-])/g, '<sup>$1</sup>');
+    c = c.replace(/([A-Za-z)\]])(\d+)/g, '$1<sub>$2</sub>');
+    return `<span style="font-style:normal;">${c}</span>`;
+  }
+
   // Fallback chuyển LaTeX cơ bản sang HTML đẹp khi máy hoàn toàn offline (không load được KaTeX CDN)
   function fallbackLatexToHtml(tex) {
-    let s = escapeHtml(String(tex || '')
-      .replace(/\\(?:displaystyle|textstyle|limits|nolimits)\b/g, '')
-      .replace(/\\dfrac\b/g, '\\frac')
-      .replace(/\\tfrac\b/g, '\\frac')
-      .trim());
+    const ceHolders = [];
+    let raw = String(tex || '')
+      .replace(/\\(?:displaystyle|textstyle|limits|nolimits)(?![a-zA-Z])/g, '')
+      .replace(/\\dfrac(?![a-zA-Z])/g, '\\frac')
+      .replace(/\\tfrac(?![a-zA-Z])/g, '\\frac')
+      .replace(/\\ce\s*\{((?:[^{}]|\{[^{}]*\})+)\}/g, (_, inner) => {
+        const idx = ceHolders.length;
+        ceHolders.push(expandChemCeHtml(inner));
+        return `@@CEHOLD${idx}@@`;
+      })
+      .trim();
+    let s = escapeHtml(raw);
+    const NB = '(?![a-zA-Z])';
     const map = {
-      '\\\\le': '≤', '\\\\leq': '≤', '\\\\ge': '≥', '\\\\geq': '≥', '\\\\ne': '≠', '\\\\neq': '≠',
-      '\\\\approx': '≈', '\\\\pm': '±', '\\\\mp': '∓', '\\\\times': '×', '\\\\cdot': '·', '\\\\div': '÷',
-      '\\\\infty': '∞', '\\\\in': '∈', '\\\\notin': '∉', '\\\\subset': '⊂', '\\\\subseteq': '⊆',
-      '\\\\cup': '∪', '\\\\cap': '∩', '\\\\emptyset': '∅', '\\\\forall': '∀', '\\\\exists': '∃',
-      '\\\\Rightarrow': '⇒', '\\\\Leftrightarrow': '⇔', '\\\\rightarrow': '→', '\\\\to': '→',
-      '\\\\alpha': 'α', '\\\\beta': 'β', '\\\\gamma': 'γ', '\\\\delta': 'δ', '\\\\Delta': 'Δ',
-      '\\\\pi': 'π', '\\\\theta': 'θ', '\\\\varphi': 'φ', '\\\\omega': 'ω', '\\\\sigma': 'σ',
+      [`\\\\le${NB}|\\\\leq${NB}|\\\\leqslant${NB}`]: '≤', [`\\\\ge${NB}|\\\\geq${NB}|\\\\geqslant${NB}`]: '≥',
+      [`\\\\ne${NB}|\\\\neq${NB}`]: '≠', [`\\\\approx${NB}`]: '≈', [`\\\\equiv${NB}`]: '≡', [`\\\\pm${NB}`]: '±', [`\\\\mp${NB}`]: '∓',
+      [`\\\\times${NB}`]: '×', [`\\\\cdot${NB}`]: '·', [`\\\\div${NB}`]: '÷', [`\\\\infty${NB}`]: '∞',
+      [`\\\\in${NB}`]: '∈', [`\\\\notin${NB}`]: '∉', [`\\\\subset${NB}`]: '⊂', [`\\\\subseteq${NB}`]: '⊆',
+      [`\\\\cup${NB}`]: '∪', [`\\\\cap${NB}`]: '∩', [`\\\\emptyset${NB}|\\\\varnothing${NB}`]: '∅',
+      [`\\\\forall${NB}`]: '∀', [`\\\\exists${NB}`]: '∃',
+      [`\\\\rightleftharpoons${NB}|\\\\leftrightharpoons${NB}`]: '⇌',
+      [`\\\\Longrightarrow${NB}|\\\\Rightarrow${NB}`]: '⇒', [`\\\\Longleftrightarrow${NB}|\\\\Leftrightarrow${NB}`]: '⇔',
+      [`\\\\longrightarrow${NB}|\\\\rightarrow${NB}|\\\\to${NB}`]: '→', [`\\\\longleftarrow${NB}|\\\\leftarrow${NB}`]: '←',
+      [`\\\\uparrow${NB}`]: '↑', [`\\\\downarrow${NB}`]: '↓', [`\\\\circ${NB}|\\\\degree${NB}`]: '°',
+      [`\\\\alpha${NB}`]: 'α', [`\\\\beta${NB}`]: 'β', [`\\\\gamma${NB}`]: 'γ', [`\\\\delta${NB}`]: 'δ', [`\\\\Delta${NB}`]: 'Δ',
+      [`\\\\varepsilon${NB}|\\\\epsilon${NB}`]: 'ε', [`\\\\lambda${NB}`]: 'λ', [`\\\\mu${NB}`]: 'μ', [`\\\\rho${NB}`]: 'ρ',
+      [`\\\\eta${NB}`]: 'η', [`\\\\tau${NB}`]: 'τ', [`\\\\pi${NB}`]: 'π', [`\\\\theta${NB}`]: 'θ', [`\\\\varphi${NB}|\\\\phi${NB}`]: 'φ',
+      [`\\\\omega${NB}`]: 'ω', [`\\\\Omega${NB}|\\\\ohm${NB}`]: 'Ω', [`\\\\Phi${NB}`]: 'Φ', [`\\\\sigma${NB}`]: 'σ',
       '\\\\mathbb\\{R\\}': 'ℝ', '\\\\mathbb\\{N\\}': 'ℕ', '\\\\mathbb\\{Z\\}': 'ℤ', '\\\\mathbb\\{Q\\}': 'ℚ',
-      '\\\\int': '∫', '\\\\sum': '∑', '\\\\lim': 'lim', '\\\\sin': 'sin', '\\\\cos': 'cos',
-      '\\\\tan': 'tan', '\\\\cot': 'cot', '\\\\log': 'log', '\\\\ln': 'ln', '\\\\perp': '⊥',
-      '\\\\parallel': '∥', '\\\\widehat\\{([^{}]+)\\}': '∠$1', '\\\\angle': '∠',
+      [`\\\\int${NB}`]: '∫', [`\\\\sum${NB}`]: '∑', [`\\\\prod${NB}`]: '∏', [`\\\\lim${NB}`]: 'lim',
+      [`\\\\sin${NB}`]: 'sin', [`\\\\cos${NB}`]: 'cos', [`\\\\tan${NB}`]: 'tan', [`\\\\cot${NB}`]: 'cot',
+      [`\\\\log${NB}`]: 'log', [`\\\\ln${NB}`]: 'ln', [`\\\\perp${NB}`]: '⊥',
+      [`\\\\parallel${NB}`]: '∥', '\\\\widehat\\{([^{}]+)\\}': '∠$1', [`\\\\angle${NB}`]: '∠',
       '\\\\vec\\{([^{}]+)\\}': '<span style="text-decoration:overline;">$1</span>⃗',
       '\\\\overrightarrow\\{([^{}]+)\\}': '<span style="text-decoration:overline;">$1</span>⃗',
       '\\\\overline\\{([^{}]+)\\}': '<span style="text-decoration:overline;">$1</span>',
-      '\\\\sqrt\\{([^{}]+)\\}': '√($1)'
+      '\\\\(?:text|mathrm|textrm|textbf)\\{([^{}]*)\\}': '<span style="font-style:normal;">$1</span>',
+      '\\\\xrightarrow(?:\\[[^\\]]*\\])?\\{([^{}]*)\\}': ' <span style="font-style:normal;font-size:0.85em;">—($1)→</span> ',
+      '\\\\sqrt\\{([^{}]+)\\}': '√($1)',
+      '\\{\\s*,\\s*\\}': ','
     };
     for (const [k, v] of Object.entries(map)) {
       s = s.replace(new RegExp(k, 'g'), v);
@@ -82,10 +125,14 @@ window.ExamApp = window.ExamApp || {};
     for (let i = 0; i < 3; i++) {
       s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '<span style="display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:0.88em;line-height:1.1;margin:0 2px;"><span style="border-bottom:1px solid currentColor;padding:0 2px;">$1</span><span style="padding:0 2px;">$2</span></span>');
     }
-    s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-zA-Z0-9])/g, '<sup>$1</sup>');
+    // Đồng vị hạt nhân {}^{A}_{Z}X hoặc ^{A}_{Z}X
+    s = s.replace(/(?:\{\})?\^\{([^{}]+)\}_\{([^{}]+)\}/g, '<span style="display:inline-flex;flex-direction:column;font-size:0.72em;line-height:1;vertical-align:middle;text-align:right;margin-right:1px;"><span>$1</span><span>$2</span></span>');
+    s = s.replace(/(?:\{\})?_\{([^{}]+)\}\^\{([^{}]+)\}/g, '<span style="display:inline-flex;flex-direction:column;font-size:0.72em;line-height:1;vertical-align:middle;text-align:right;margin-right:1px;"><span>$2</span><span>$1</span></span>');
+    s = s.replace(/\^\{([^{}]+)\}/g, '<sup>$1</sup>').replace(/\^([a-zA-Z0-9°])/g, '<sup>$1</sup>');
     s = s.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>').replace(/_([a-zA-Z0-9])/g, '<sub>$1</sub>');
     s = s.replace(/\\left\(/g, '(').replace(/\\right\)/g, ')').replace(/\\left\[/g, '[').replace(/\\right\]/g, ']');
-    s = s.replace(/\\\{/g, '{').replace(/\\\}/g, '}');
+    s = s.replace(/\\[,;:! ]/g, ' ').replace(/\\\{/g, '{').replace(/\\\}/g, '}');
+    s = s.replace(/@@CEHOLD(\d+)@@/g, (_, i) => ceHolders[Number(i)] || '');
     return `<span class="math-fallback" style="font-family:'Times New Roman',serif;font-style:italic;">${s}</span>`;
   }
 
@@ -363,7 +410,7 @@ window.ExamApp = window.ExamApp || {};
     return s;
   }
 
-  const BARE_LATEX_MATH_RE = /\\(?:sin|cos|tan|cot|log|ln|lim|int|sum|frac|dfrac|tfrac|sqrt|overrightarrow|overleftarrow|vec|widehat|overline|angle|mathbb|mathrm|text|le|leq|ge|geq|ne|neq|pm|mp|infty|in|notin|subset|subseteq|cap|cup|emptyset|varnothing|perp|parallel|approx|equiv|Rightarrow|Leftrightarrow|rightarrow|to|alpha|beta|gamma|delta|Delta|pi|theta|varphi|omega|sigma|circ|times|cdot|left|right)\b/;
+  const BARE_LATEX_MATH_RE = /\\(?:ce|xrightarrow|xleftarrow|rightleftharpoons|leftrightharpoons|uparrow|downarrow|sin|cos|tan|cot|log|ln|lim|int|sum|frac|dfrac|tfrac|sqrt|overrightarrow|overleftarrow|vec|widehat|overline|angle|mathbb|mathrm|text|le|leq|ge|geq|ne|neq|pm|mp|infty|in|notin|subset|subseteq|cap|cup|emptyset|varnothing|perp|parallel|approx|equiv|Rightarrow|Leftrightarrow|rightarrow|to|alpha|beta|gamma|delta|Delta|pi|theta|varphi|omega|Omega|lambda|mu|Phi|rho|eta|tau|varepsilon|sigma|circ|times|cdot|left|right)(?![a-zA-Z])/;
 
   // Chuẩn hóa công thức Toán học hiển thị đúng chuẩn Sách giáo khoa GDPT 2018
   function normalizeSgkMathText(str) {
@@ -382,6 +429,13 @@ window.ExamApp = window.ExamApp || {};
       const normalizeInnerMath = (expr) => {
         let m = String(expr || '').trim();
         if (!m) return m;
+        // Bảo vệ nguyên vẹn các khối hóa học \ce{...} (tránh biến -> thành \to hoặc <=> thành \Leftrightarrow làm hỏng mhchem)
+        const ceSlots = [];
+        m = m.replace(/\\ce\s*\{((?:[^{}]|\{[^{}]*\})+)\}/g, (full) => {
+          const id = ceSlots.length;
+          ceSlots.push(full);
+          return `@@CE_SLOT_${id}@@`;
+        });
         // \vec{AB}, \vec{BB_1}, \vec{A'B'} -> \overrightarrow{...} (giữ \vec{a} cho 1 chữ thường)
         m = m.replace(/\\vec\s*\{([^{}]+)\}/g, (all, inner) => {
           const lettersOnly = inner.replace(/[^A-Za-z]/g, '');
@@ -426,12 +480,16 @@ window.ExamApp = window.ExamApp || {};
           .replace(/φ/g, '\\varphi ')
           .replace(/θ/g, '\\theta ')
           .replace(/ω/g, '\\omega ')
+          .replace(/Ω/g, '\\Omega ')
+          .replace(/λ/g, '\\lambda ')
+          .replace(/μ/g, '\\mu ')
+          .replace(/Φ/g, '\\Phi ')
           .replace(/σ/g, '\\sigma ')
           .replace(/π/g, '\\pi ')
           .replace(/(\d|\)|\})\s*°/g, '$1^\\circ');
 
         // Đảm bảo khoảng trắng sau các lệnh Hy Lạp/hàm lượng giác nếu sát chữ cái (VD: \alpha+ hoặc \cos^2\alpha)
-        m = m.replace(/\\(alpha|beta|gamma|delta|Delta|varphi|theta|omega|sigma|pi|sin|cos|tan|cot|log|ln)(?=[a-zA-Z0-9])/g, '\\$1 ');
+        m = m.replace(/\\(alpha|beta|gamma|delta|Delta|varphi|theta|omega|Omega|lambda|mu|Phi|sigma|pi|sin|cos|tan|cot|log|ln)(?=[a-zA-Z0-9])/g, '\\$1 ');
 
         // Tọa độ Oxyz 3 thành phần (1, 2, 3) -> (1; 2; 3) theo SGK VN
         m = m.replace(/\(\s*([^(),;\n]+?)\s*,\s*([^(),;\n]+?)\s*,\s*([^(),;\n]+?)\s*\)/g, '($1; $2; $3)');
@@ -441,6 +499,7 @@ window.ExamApp = window.ExamApp || {};
         m = m.replace(/([(\[])\s*([^()[\];\n]*\\infty[^()[\];\n]*)\s*,\s*([^()[\];\n]+?)\s*([)\]])/g, '$1$2; $3$4');
         m = m.replace(/([(\[])\s*([^()[\];\n]+?)\s*,\s*([^()[\];\n]*\\infty[^()[\];\n]*)\s*([)\]])/g, '$1$2; $3$4');
 
+        m = m.replace(/@@CE_SLOT_(\d+)@@/g, (_, idx) => ceSlots[Number(idx)] || '');
         return m.replace(/\s{2,}/g, ' ').trim();
       };
 
@@ -1043,6 +1102,9 @@ window.ExamApp = window.ExamApp || {};
       } else {
         let txtHtml = escapeHtml(part).replace(/\n/g, '<br>');
         txtHtml = txtHtml.replace(/\*\*([^*\n<>]{1,120})\*\*/g, '<strong>$1</strong>');
+        // Hỗ trợ gạch chân phần phát âm Tiếng Anh (<u>a</u> hoặc __a__) an toàn (chỉ cho phép văn bản thuần, không đụng Python dunder __init__/__name__)
+        txtHtml = txtHtml.replace(/&lt;u&gt;((?:[^&<>]|&#39;|&quot;){1,60})&lt;\/u&gt;/gi, '<u>$1</u>');
+        txtHtml = txtHtml.replace(/(?<!`)__(?!(?:init|main|name|str|repr|len|new|del|call|iter|next|dict|class|file|doc|all|version|eq|ne|lt|le|gt|ge|add|sub|mul|truediv)__)([^_\n<>`]{1,60})__(?!`)/g, '<u>$1</u>');
         out += txtHtml;
       }
     }

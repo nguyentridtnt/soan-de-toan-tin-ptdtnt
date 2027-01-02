@@ -524,6 +524,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         nc.vd = nc.vdt + nc.vdc;
         profile.matrixRows[r].counts = profile.matrixRows[r].counts || {};
         profile.matrixRows[r].counts[t] = nc;
+        if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+          ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+        }
         ExamApp.Store.save();
         ExamApp.App.refreshHeader();
         render(container);

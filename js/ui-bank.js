@@ -857,8 +857,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     });
   }
 
-  function openQuestionEditor(existingQ, onSaved) {
-    if (existingQ && existingQ._source === 'cloud' && ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function' && !ExamApp.CloudBank.canModifyQuestion(existingQ)) {
+  function openQuestionEditor(existingQ, onSaved, editorOpts) {
+    const eOpts = editorOpts || {};
+    const slotLock = eOpts.slotLock || null;
+    const isForeignCloud = Boolean(
+      existingQ && existingQ._source === 'cloud'
+      && ExamApp.CloudBank && typeof ExamApp.CloudBank.canModifyQuestion === 'function'
+      && !ExamApp.CloudBank.canModifyQuestion(existingQ)
+    );
+    if (isForeignCloud && !slotLock) {
       ExamApp.App.showToast('Chỉ người đăng hoặc quản trị viên mới có thể chỉnh sửa câu hỏi trong Ngân hàng dùng chung này.', 'warn');
       return;
     }
@@ -887,25 +894,52 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       svg: '',
       imageDataUrl: ''
     };
+    if (slotLock) {
+      if (slotLock.subject) q.subject = slotLock.subject;
+      if (slotLock.grade) q.grade = Number(slotLock.grade);
+      if (slotLock.type) q.type = slotLock.type;
+      if (slotLock.chapterId) q.chapterId = slotLock.chapterId;
+      if (slotLock.unitId) q.unitId = slotLock.unitId;
+      if (slotLock.type !== 'tf' && slotLock.level && ['biet', 'hieu', 'vd'].includes(slotLock.level)) {
+        q.level = slotLock.level;
+      }
+      if (slotLock.type === 'tf' && Array.isArray(slotLock.tfLevels) && slotLock.tfLevels.length === 4 && Array.isArray(q.tfItems)) {
+        q.tfItems = q.tfItems.map((it, i) => Object.assign({}, it, {
+          level: ['biet', 'hieu', 'vd'].includes(slotLock.tfLevels[i]) ? slotLock.tfLevels[i] : (it.level || 'hieu')
+        }));
+      }
+    }
     const esc = ExamApp.MathRenderer.escapeHtml;
+    const slotLockBannerHtml = slotLock
+      ? `<div class="u-sync-banner is-info u-mb-10">
+          <div>
+            <strong>📌 Khóa chuẩn Ma trận ban đầu${slotLock.slotLabel ? ` (${esc(slotLock.slotLabel)})` : ''}:</strong>
+            Đã cố định <em>Môn · Lớp · Dạng · Đơn vị kiến thức${slotLock.type !== 'tf' ? ' · Mức độ' : ''}</em> để bảo đảm khớp 100% Ma trận. Khi thầy/cô điều chỉnh <strong>Mã năng lực</strong> hoặc nội dung, <strong>Bảng đặc tả (Tab 3)</strong> sẽ tự động cập nhật theo.
+            ${isForeignCloud ? '<div class="u-mt-4"><em>ℹ️ Câu này do đồng nghiệp đăng lên Kho chung — khi lưu sẽ tạo bản chỉnh sửa riêng gắn trực tiếp vào đề của thầy/cô (không ghi đè câu gốc của đồng nghiệp).</em></div>' : ''}
+          </div>
+        </div>`
+      : '';
+    const lockAttr = slotLock ? 'disabled title="Đã khóa theo Ma trận ban đầu"' : '';
+    const lockLvAttr = (slotLock && slotLock.type !== 'tf') ? 'disabled title="Đã khóa mức độ theo Ma trận ban đầu"' : '';
 
     const html = `
+      ${slotLockBannerHtml}
       <div class="grid-4">
         <div class="form-group">
           <label>Môn học</label>
-          <select class="form-control" id="qeSubject">
+          <select class="form-control" id="qeSubject" ${lockAttr}>
             ${ExamApp.Presets.renderSubjectOptionsHtml(q.subject)}
           </select>
         </div>
         <div class="form-group">
           <label>Khối lớp</label>
-          <select class="form-control" id="qeGrade">
+          <select class="form-control" id="qeGrade" ${lockAttr}>
             ${ExamApp.Presets.getAllowedGrades().map(g => `<option value="${g}" ${Number(q.grade) === g ? 'selected' : ''}>Lớp ${g}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label>Dạng câu hỏi (CV 7991)</label>
-          <select class="form-control" id="qeType">
+          <select class="form-control" id="qeType" ${lockAttr}>
             <option value="mcq" ${q.type === 'mcq' ? 'selected' : ''}>I. Nhiều lựa chọn</option>
             <option value="tf" ${q.type === 'tf' ? 'selected' : ''}>II. Đúng – Sai (4 ý)</option>
             <option value="short" ${q.type === 'short' ? 'selected' : ''}>III. Trả lời ngắn</option>
@@ -915,7 +949,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="form-group">
           <label>Mức độ & Năng lực</label>
           <div style="display:flex;gap:4px;">
-            <select class="form-control" id="qeLevel">
+            <select class="form-control" id="qeLevel" ${lockLvAttr}>
               <option value="biet" ${q.level === 'biet' ? 'selected' : ''}>Biết</option>
               <option value="hieu" ${q.level === 'hieu' ? 'selected' : ''}>Hiểu</option>
               <option value="vd" ${q.level === 'vd' ? 'selected' : ''}>Vận dụng</option>
@@ -927,7 +961,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
       <div class="form-group u-mt-10">
         <label>Đơn vị kiến thức</label>
-        <select class="form-control" id="qeUnit"></select>
+        <select class="form-control" id="qeUnit" ${lockAttr}></select>
       </div>
 
       <div class="u-mt-10">
@@ -1736,7 +1770,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         openGraphModal((svgStr) => {
           curDraft.svg = svgStr;
           curDraft.imageDataUrl = '';
-          openQuestionEditor(curDraft, onSaved);
+          openQuestionEditor(curDraft, onSaved, eOpts);
         });
       });
 
@@ -1745,7 +1779,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         openSolidGeometryModal((svgStr) => {
           curDraft.svg = svgStr;
           curDraft.imageDataUrl = '';
-          openQuestionEditor(curDraft, onSaved);
+          openQuestionEditor(curDraft, onSaved, eOpts);
         });
       });
 
@@ -1781,12 +1815,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           return;
         }
         const unitVal = (modal.querySelector('#qeUnit').value || '|').split('|');
-        q.subject = modal.querySelector('#qeSubject').value;
-        q.grade = Number(modal.querySelector('#qeGrade').value);
-        q.chapterId = unitVal[0] || '';
-        q.unitId = unitVal[1] || '';
-        q.type = modal.querySelector('#qeType').value;
-        q.level = modal.querySelector('#qeLevel').value;
+        q.subject = (slotLock && slotLock.subject) || modal.querySelector('#qeSubject').value;
+        q.grade = Number((slotLock && slotLock.grade) || modal.querySelector('#qeGrade').value);
+        q.chapterId = (slotLock && slotLock.chapterId) || unitVal[0] || '';
+        q.unitId = (slotLock && slotLock.unitId) || unitVal[1] || '';
+        q.type = (slotLock && slotLock.type) || modal.querySelector('#qeType').value;
+        q.level = (slotLock && slotLock.type !== 'tf' && slotLock.level) || modal.querySelector('#qeLevel').value;
         q.competency = modal.querySelector('#qeComp').value;
         q.content = content;
         q.solution = modal.querySelector('#qeSolution').value.trim();
@@ -1813,10 +1847,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           q.options = Array.from(modal.querySelectorAll('.qe-opt')).map(el => el.value);
           q.answer = modal.querySelector('#qeMcqAns').value;
         } else if (q.type === 'tf') {
+          const lockedTfLevels = (slotLock && Array.isArray(slotLock.tfLevels) && slotLock.tfLevels.length === 4) ? slotLock.tfLevels : null;
           q.tfItems = Array.from(modal.querySelectorAll('.qe-tf-text')).map((el, i) => ({
             text: el.value,
             correct: modal.querySelectorAll('.qe-tf-ans')[i].value === 'true',
-            level: modal.querySelectorAll('.qe-tf-lv')[i].value
+            level: (lockedTfLevels && ['biet', 'hieu', 'vd'].includes(lockedTfLevels[i]))
+              ? lockedTfLevels[i]
+              : modal.querySelectorAll('.qe-tf-lv')[i].value
           }));
         } else if (q.type === 'short') {
           q.answer = modal.querySelector('#qeShortAns').value.trim();
@@ -1830,9 +1867,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
 
         let forkedLocalCopy = false;
-        if (isEdit && q._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(q)) {
+        let savePayload = q;
+        if (isEdit && savePayload._source === 'cloud' && ExamApp.CloudBank && !ExamApp.CloudBank.canModifyQuestion(savePayload)) {
           // Tạo bản sao chỉnh sửa riêng để giáo viên luôn sửa được câu ngay trên đề mà không ghi đè bản gốc của đồng nghiệp
-          q = Object.assign({}, q, {
+          savePayload = Object.assign({}, savePayload, {
             id: undefined,
             _source: 'local',
             authorUid: undefined,
@@ -1842,18 +1880,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
         // Tự động phân loại bổ sung Bài học, Chương, Mức độ, Mã năng lực nếu thầy/cô để trống
         if (ExamApp.CloudBank && typeof ExamApp.CloudBank.autoClassifyQuestionForSharedBank === 'function') {
-          const clsInfo = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(q);
+          const clsInfo = ExamApp.CloudBank.autoClassifyQuestionForSharedBank(savePayload);
           if (clsInfo && clsInfo.prepared) {
-            if (!q.chapterId && clsInfo.prepared.chapterId) q.chapterId = clsInfo.prepared.chapterId;
-            if (!q.unitId && clsInfo.prepared.unitId) q.unitId = clsInfo.prepared.unitId;
-            if (!q.level && clsInfo.prepared.level) q.level = clsInfo.prepared.level;
-            if (!q.competency && clsInfo.prepared.competency) q.competency = clsInfo.prepared.competency;
+            if (!savePayload.chapterId && clsInfo.prepared.chapterId) savePayload.chapterId = clsInfo.prepared.chapterId;
+            if (!savePayload.unitId && clsInfo.prepared.unitId) savePayload.unitId = clsInfo.prepared.unitId;
+            if (!savePayload.level && clsInfo.prepared.level) savePayload.level = clsInfo.prepared.level;
+            if (!savePayload.competency && clsInfo.prepared.competency) savePayload.competency = clsInfo.prepared.competency;
           }
         }
         // Kiểm tra trùng lặp với Ngân hàng câu hỏi dùng chung trước khi đồng bộ
         let allowCloudPush = !forkedLocalCopy;
         if (!isEdit && ExamApp.CloudBank && typeof ExamApp.CloudBank.findSharedBankDuplicate === 'function') {
-          const dupHit = ExamApp.CloudBank.findSharedBankDuplicate(q, null, 0.80);
+          const dupHit = ExamApp.CloudBank.findSharedBankDuplicate(savePayload, null, 0.80);
           if (dupHit) {
             const matchSnip = String((dupHit.match && dupHit.match.content) || '').replace(/\s+/g, ' ').slice(0, 140);
             const proceed = await ExamApp.App.confirmDialog(
@@ -1864,7 +1902,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             allowCloudPush = false;
           }
         }
-        const savedQ = ExamApp.Store.upsertQuestion(q);
+        const savedQ = ExamApp.Store.upsertQuestion(savePayload);
         ExamApp.App.closeModal();
         if (allowCloudPush && ExamApp.CloudBank && ExamApp.CloudBank.getStatus && ExamApp.CloudBank.getStatus().signedIn) {
           if (ExamApp.CloudBank.canModifyQuestion(savedQ)) {
@@ -1877,8 +1915,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         }
         ExamApp.App.showToast(
           forkedLocalCopy
-            ? 'Đã lưu bản chỉnh sửa riêng của câu hỏi và cập nhật lên đề!'
-            : (isEdit ? 'Đã cập nhật câu hỏi.' : 'Đã thêm câu hỏi mới vào Ngân hàng.'),
+            ? 'Đã lưu bản chỉnh sửa riêng của câu hỏi, khớp Ma trận & cập nhật Bảng đặc tả!'
+            : (isEdit ? (slotLock ? 'Đã cập nhật câu hỏi khớp Ma trận & đồng bộ Bảng đặc tả!' : 'Đã cập nhật câu hỏi.') : 'Đã thêm câu hỏi mới vào Ngân hàng.'),
           'success'
         );
         if (typeof onSaved === 'function') onSaved(savedQ);

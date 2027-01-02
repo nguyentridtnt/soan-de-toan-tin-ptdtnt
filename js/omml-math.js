@@ -25,8 +25,9 @@ window.ExamApp = window.ExamApp || {};
     const sz = o.szHalfPt || 24;
     const bold = o.bold ? '<w:b/>' : '';
     const italic = o.italic ? '<w:i/>' : '';
+    const underline = o.underline ? '<w:u w:val="single"/>' : '';
     const color = o.color ? `<w:color w:val="${escXml(o.color)}"/>` : '';
-    return `<w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${bold}${italic}${color}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>`;
+    return `<w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${bold}${italic}${underline}${color}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>`;
   }
 
   function makeMathWRPr(szHalfPt) {
@@ -57,10 +58,13 @@ window.ExamApp = window.ExamApp || {};
     cup: '∪', cap: '∩', setminus: '∖', empty: '∅', varnothing: '∅', emptyset: '∅',
     forall: '∀', exists: '∃', nexists: '∄',
     Rightarrow: '⇒', Leftarrow: '⇐', Leftrightarrow: '⇔',
-    rightarrow: '→', to: '→', leftarrow: '←', mapsto: '↦',
+    Longrightarrow: '⇒', Longleftarrow: '⇐', Longleftrightarrow: '⇔',
+    rightarrow: '→', longrightarrow: '→', to: '→', leftarrow: '←', longleftarrow: '←', mapsto: '↦',
+    rightleftharpoons: '⇌', leftrightharpoons: '⇌',
     uparrow: '↑', downarrow: '↓',
-    perp: '⊥', parallel: '∥', angle: '∠', triangle: '△',
-    circ: '°', degree: '°', prime: '′',
+    perp: '⊥', parallel: '∥', nparallel: '∦', angle: '∠', triangle: '△',
+    cong: '≅', simeq: '≃', propto: '∝', mid: '|', therefore: '∴', because: '∵',
+    circ: '°', degree: '°', prime: '′', ohm: 'Ω', angstrom: 'Å',
     int: '∫', iint: '∬', sum: '∑', prod: '∏',
     partial: '∂', nabla: '∇',
     ldots: '…', cdots: '⋯', vdots: '⋮', ddots: '⋱',
@@ -72,6 +76,88 @@ window.ExamApp = window.ExamApp || {};
     Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ',
     Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω'
   };
+
+  // Chuyển cú pháp mhchem \ce{...} (Hóa học & KHTN) sang biểu thức LaTeX chuẩn OMML cho Word
+  function expandChemCeToLatex(ceRaw) {
+    let s = String(ceRaw || '').trim();
+    if (!s) return '';
+    // Mũi tên có điều kiện trên/dưới: ->[t^\circ][xt] hoặc ->[t^\circ]
+    s = s.replace(/->\[([^\]]*)\]\[([^\]]*)\]/g, ' \\xrightarrow[$2]{$1} ');
+    s = s.replace(/->\[([^\]]*)\]/g, ' \\xrightarrow{$1} ');
+    s = s.replace(/<=>\[([^\]]*)\]\[([^\]]*)\]/g, ' \\xrightleftharpoons[$2]{$1} ');
+    s = s.replace(/<=>\[([^\]]*)\]/g, ' \\xrightleftharpoons{$1} ');
+    s = s.replace(/<=>/g, ' \\rightleftharpoons ');
+    s = s.replace(/->/g, ' \\rightarrow ');
+    s = s.replace(/<-/g, ' \\leftarrow ');
+    // Khí bay lên (^), kết tủa (v)
+    s = s.replace(/\s+\^(?=\s|$|,|\.)/g, '\\uparrow ');
+    s = s.replace(/\s+v(?=\s|$|,|\.)/g, '\\downarrow ');
+    // Chuyển từng token hóa học thành chữ đứng \text{...} kèm chỉ số dưới/trên đúng chuẩn SGK Hóa học
+    const tokens = s.split(/(\s+|\\(?:xrightarrow|xrightleftharpoons|rightleftharpoons|rightarrow|leftarrow|uparrow|downarrow)(?:\[[^\]]*\])?(?:\{(?:[^{}]|\{[^{}]*\})*\})?)/g);
+    return tokens.map(tok => {
+      if (!tok || /^\s+$/.test(tok) || tok.startsWith('\\')) return tok;
+      if (tok === '+' || tok === '=' || tok === ',' || tok === ';') return ` ${tok} `;
+      // Bóc hệ số cân bằng đứng đầu (VD: 2H2O, 3Fe2(SO4)3)
+      let out = '';
+      let rest = tok;
+      const coefM = rest.match(/^(\d+(?:\/\d+)?)(?=[A-Z(\[])/);
+      if (coefM) {
+        out += coefM[1];
+        rest = rest.slice(coefM[1].length);
+      }
+      // Bóc điện tích ion ở cuối dạng ^{3+}, ^{2-}, ^+, ^- hoặc đồng vị đầu nguyên tố ^{14}_{6}C
+      let i = 0;
+      while (i < rest.length) {
+        const ch = rest[i];
+        if (ch === '^' || ch === '_') {
+          if (out === '') out += '{}';
+          const op = ch;
+          i++;
+          if (rest[i] === '{') {
+            let d = 1, start = i + 1;
+            i++;
+            while (i < rest.length && d > 0) {
+              if (rest[i] === '{') d++;
+              else if (rest[i] === '}') { d--; if (d === 0) break; }
+              i++;
+            }
+            const grp = rest.slice(start, i);
+            if (rest[i] === '}') i++;
+            out += grp.includes('\\') ? `${op}{${grp}}` : `${op}{\\text{${grp}}}`;
+          } else {
+            let chg = '';
+            while (i < rest.length && /[0-9+-]/.test(rest[i])) chg += rest[i++];
+            out += `${op}{\\text{${chg}}}`;
+          }
+          continue;
+        }
+        if (/[A-Za-z]/.test(ch)) {
+          let elem = ch;
+          i++;
+          while (i < rest.length && /[a-z]/.test(rest[i])) elem += rest[i++];
+          out += `\\text{${elem}}`;
+          // Chỉ số nguyên tử ngay sau nguyên tố (VD: H2 -> \text{H}_{2})
+          let num = '';
+          while (i < rest.length && /\d/.test(rest[i])) num += rest[i++];
+          if (num) out += `_{${num}}`;
+          continue;
+        }
+        if (ch === '(' || ch === ')' || ch === '[' || ch === ']') {
+          out += `\\text{${ch}}`;
+          i++;
+          if (ch === ')' || ch === ']') {
+            let num = '';
+            while (i < rest.length && /\d/.test(rest[i])) num += rest[i++];
+            if (num) out += `_{${num}}`;
+          }
+          continue;
+        }
+        out += `\\text{${ch}}`;
+        i++;
+      }
+      return out;
+    }).join('');
+  }
 
   const UPRIGHT_FUNCS = new Set([
     'sin', 'cos', 'tan', 'cot', 'sec', 'csc',
@@ -455,6 +541,58 @@ window.ExamApp = window.ExamApp || {};
         return makeMathRun(mapped, this.sz, true);
       }
 
+      if (cmd === 'ce') {
+        const rawCe = this.readBraceGroupRaw();
+        const expanded = expandChemCeToLatex(rawCe);
+        return parseMathToOmmlInner(expanded, this.sz);
+      }
+
+      if (cmd === 'xrightarrow' || cmd === 'xleftarrow' || cmd === 'xrightleftharpoons') {
+        const belowRaw = this.readBracketGroupRaw();
+        const aboveRaw = this.readBraceGroupRaw();
+        const arrowChr = cmd === 'xleftarrow' ? '←' : (cmd === 'xrightleftharpoons' ? '⇌' : '→');
+        let xml = makeMathRun(` ${arrowChr} `, this.sz, true);
+        if (aboveRaw && aboveRaw.trim()) {
+          const topXml = ensureNonEmpty(parseMathToOmmlInner(aboveRaw, this.sz), this.sz);
+          xml = `<m:limUpp><m:e>${xml}</m:e><m:lim>${topXml}</m:lim></m:limUpp>`;
+        }
+        if (belowRaw && belowRaw.trim()) {
+          const botXml = ensureNonEmpty(parseMathToOmmlInner(belowRaw, this.sz), this.sz);
+          xml = `<m:limLow><m:e>${xml}</m:e><m:lim>${botXml}</m:lim></m:limLow>`;
+        }
+        return xml;
+      }
+
+      if (cmd === 'overset' || cmd === 'stackrel') {
+        const topRaw = this.readBraceGroupRaw();
+        const baseRaw = this.readBraceGroupRaw();
+        const topXml = ensureNonEmpty(parseMathToOmmlInner(topRaw, this.sz), this.sz);
+        const baseXml = ensureNonEmpty(parseMathToOmmlInner(baseRaw, this.sz), this.sz);
+        return `<m:limUpp><m:e>${baseXml}</m:e><m:lim>${topXml}</m:lim></m:limUpp>`;
+      }
+
+      if (cmd === 'underset') {
+        const botRaw = this.readBraceGroupRaw();
+        const baseRaw = this.readBraceGroupRaw();
+        const botXml = ensureNonEmpty(parseMathToOmmlInner(botRaw, this.sz), this.sz);
+        const baseXml = ensureNonEmpty(parseMathToOmmlInner(baseRaw, this.sz), this.sz);
+        return `<m:limLow><m:e>${baseXml}</m:e><m:lim>${botXml}</m:lim></m:limLow>`;
+      }
+
+      if (cmd === 'binom' || cmd === 'dbinom' || cmd === 'tbinom') {
+        const topRaw = this.readBraceGroupRaw();
+        const botRaw = this.readBraceGroupRaw();
+        const topXml = ensureNonEmpty(parseMathToOmmlInner(topRaw, this.sz), this.sz);
+        const botXml = ensureNonEmpty(parseMathToOmmlInner(botRaw, this.sz), this.sz);
+        return `<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/></m:dPr><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${topXml}</m:num><m:den>${botXml}</m:den></m:f></m:e></m:d>`;
+      }
+
+      if (cmd === 'boxed') {
+        const innerRaw = this.readBraceGroupRaw();
+        const innerXml = ensureNonEmpty(parseMathToOmmlInner(innerRaw, this.sz), this.sz);
+        return `<m:borderBox><m:e>${innerXml}</m:e></m:borderBox>`;
+      }
+
       if (cmd === 'text' || cmd === 'textrm' || cmd === 'mathrm' || cmd === 'textbf' || cmd === 'operatorname' || cmd === 'mbox') {
         const raw = this.readBraceGroupRaw();
         return makeMathRun(raw, this.sz, true);
@@ -577,6 +715,36 @@ window.ExamApp = window.ExamApp || {};
     }
 
     parseAtomWithScripts() {
+      // Hỗ trợ chỉ số trái đồng vị hạt nhân (Vật lí 12 / Hóa học 10): {}^{14}_{6}\text{C} hoặc ^{14}_{6}\text{C} -> chuẩn OOXML <m:sPre>
+      this.skipSpaces();
+      const restPre = this.src.slice(this.pos);
+      const preEmptyMatch = restPre.match(/^\{\s*\}(?=\s*[_^])/);
+      const isBarePreScript = !preEmptyMatch && (restPre[0] === '^' || restPre[0] === '_');
+      if (preEmptyMatch || isBarePreScript) {
+        if (preEmptyMatch) this.pos += preEmptyMatch[0].length;
+        let preSub = null;
+        let preSup = null;
+        while (true) {
+          const saved = this.pos;
+          this.skipSpaces();
+          const ch = this.src[this.pos];
+          if (ch === '_' && preSub === null) {
+            this.pos++;
+            preSub = this.readBraceGroupRaw();
+          } else if (ch === '^' && preSup === null) {
+            this.pos++;
+            preSup = this.readBraceGroupRaw();
+          } else {
+            this.pos = saved;
+            break;
+          }
+        }
+        const targetXml = ensureNonEmpty(this.parseAtomCore(), this.sz);
+        const subXml = preSub !== null ? ensureNonEmpty(parseMathToOmmlInner(preSub, this.sz), this.sz) : makeMathRun('', this.sz, true);
+        const supXml = preSup !== null ? ensureNonEmpty(parseMathToOmmlInner(preSup, this.sz), this.sz) : makeMathRun('', this.sz, true);
+        return `<m:sPre><m:sub>${subXml}</m:sub><m:sup>${supXml}</m:sup><m:e>${targetXml}</m:e></m:sPre>`;
+      }
+
       const baseXml = this.parseAtomCore();
       if (!baseXml) return '';
 
@@ -674,6 +842,8 @@ window.ExamApp = window.ExamApp || {};
     return `<m:oMath>${inner}</m:oMath>`;
   }
 
+  const PYTHON_DUNDER_RE = /^__(?:init|main|name|str|repr|len|new|del|call|iter|next|dict|class|file|doc|all|version|eq|ne|lt|le|gt|ge|add|sub|mul|truediv)__$/;
+
   function makeTextRuns(text, opts) {
     const o = opts || {};
     const decoded = decodeHtmlEntities(text);
@@ -681,13 +851,27 @@ window.ExamApp = window.ExamApp || {};
     const lines = decoded.split('\n');
     return lines.map((line, idx) => {
       const br = idx > 0 ? '<w:br/>' : '';
-      // Hỗ trợ **chữ in đậm** trong văn bản Word
-      const chunks = line.split(/(\*\*[^*\n]{1,120}\*\*)/g);
+      // Hỗ trợ **chữ in đậm** và gạch chân phát âm Tiếng Anh <u>...</u> / __...__ trong văn bản Word (bảo vệ Python dunder)
+      const chunks = line.split(/(\*\*[^*\n]{1,120}\*\*|<u>[^<\n]{1,60}<\/u>|__[^_\n`]{1,60}__)/gi);
       return chunks.map((chunk, ci) => {
         if (!chunk) return '';
-        const isStrong = chunk.startsWith('**') && chunk.endsWith('**') && chunk.length > 4;
-        const innerTxt = isStrong ? chunk.slice(2, -2) : chunk;
-        const wRPr = makeWRPr(Object.assign({}, o, { bold: Boolean(o.bold || isStrong) }));
+        let isStrong = false;
+        let isUnderline = false;
+        let innerTxt = chunk;
+        if (chunk.startsWith('**') && chunk.endsWith('**') && chunk.length > 4) {
+          isStrong = true;
+          innerTxt = chunk.slice(2, -2);
+        } else if (/^<u>[\s\S]+<\/u>$/i.test(chunk)) {
+          isUnderline = true;
+          innerTxt = chunk.slice(3, -4);
+        } else if (chunk.startsWith('__') && chunk.endsWith('__') && chunk.length > 4 && !PYTHON_DUNDER_RE.test(chunk)) {
+          isUnderline = true;
+          innerTxt = chunk.slice(2, -2);
+        }
+        const wRPr = makeWRPr(Object.assign({}, o, {
+          bold: Boolean(o.bold || isStrong),
+          underline: Boolean(o.underline || isUnderline)
+        }));
         const brTag = ci === 0 ? br : '';
         return `<w:r>${wRPr}${brTag}<w:t xml:space="preserve">${escXml(innerTxt)}</w:t></w:r>`;
       }).join('');
@@ -704,7 +888,7 @@ window.ExamApp = window.ExamApp || {};
 
     // Đồng bộ chuẩn hóa SGK: nếu còn lệnh LaTeX trần ngoài $...$ thì bọc lại, và luôn giữ khoảng trắng quanh công thức
     if (ExamApp.MathRenderer) {
-      const bareRe = /\\(?:sin|cos|tan|cot|log|ln|lim|int|sum|frac|dfrac|tfrac|sqrt|overrightarrow|overleftarrow|vec|widehat|overline|angle|mathbb|mathrm|text|le|leq|ge|geq|ne|neq|pm|mp|infty|in|notin|subset|subseteq|cap|cup|emptyset|varnothing|perp|parallel|approx|equiv|Rightarrow|Leftrightarrow|rightarrow|to|alpha|beta|gamma|delta|Delta|pi|theta|varphi|omega|sigma|circ|times|cdot|left|right)\b/;
+      const bareRe = /\\(?:ce|xrightarrow|xleftarrow|rightleftharpoons|leftrightharpoons|uparrow|downarrow|sin|cos|tan|cot|log|ln|lim|int|sum|frac|dfrac|tfrac|sqrt|overrightarrow|overleftarrow|vec|widehat|overline|angle|mathbb|mathrm|text|le|leq|ge|geq|ne|neq|pm|mp|infty|in|notin|subset|subseteq|cap|cup|emptyset|varnothing|perp|parallel|approx|equiv|Rightarrow|Leftrightarrow|rightarrow|to|alpha|beta|gamma|delta|Delta|pi|theta|varphi|omega|Omega|lambda|mu|Phi|rho|eta|tau|varepsilon|sigma|circ|times|cdot|left|right)(?![a-zA-Z])/;
       const hasBareOutside = src
         .split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g)
         .some((tok, idx) => idx % 2 === 0 && bareRe.test(tok));

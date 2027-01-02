@@ -776,6 +776,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   const LEGACY_COMPETENCY_MAP = {
+    GQVĐ: 'GQ', GQVD: 'GQ', MHH: 'MH', GTTH: 'GT', SDCC: 'CC',
     VL_NT: 'NTVL', VL_TH: 'THVL', VL_VD: 'VDKT',
     HH_NT: 'NTHH', HH_TH: 'THHH', HH_VD: 'VDKT',
     SH_NT: 'NTSH', SH_TH: 'THSH', SH_VD: 'VDKT',
@@ -3424,6 +3425,133 @@ window.ExamApp = window.ExamApp || {};
     return q;
   }
 
+  // Tự động đồng bộ Bảng đặc tả (YCCĐ còn thiếu + Mã năng lực theo câu hỏi thực tế trên Đề gốc)
+  // TUYỆT ĐỐI giữ nguyên cấu trúc số câu của Ma trận ban đầu (không làm lệch điểm/tỉ lệ Ma trận)
+  function syncSpecWithMatrixAndExam(profile, opts) {
+    const res = { updatedComp: 0, filledYccd: 0, cleanedComp: 0 };
+    if (!profile || !Array.isArray(profile.matrixRows) || profile.matrixRows.length === 0) return res;
+    const o = opts || {};
+    const m = profile.meta || {};
+    const subject = m.subject || 'math';
+    const grade = Number(m.grade) || 12;
+
+    const validComps = (ExamApp.Presets && typeof ExamApp.Presets.getCompetenciesBySubject === 'function')
+      ? ExamApp.Presets.getCompetenciesBySubject(subject)
+      : [];
+    const validCompSet = new Set(validComps.map(c => c.code));
+    const defaultComp = (ExamApp.Presets && typeof ExamApp.Presets.getDefaultCompCode === 'function')
+      ? ExamApp.Presets.getDefaultCompCode(subject)
+      : 'TD';
+
+    // Tra cứu YCCĐ chuẩn SGK CT2018 theo unitId
+    const unitLookup = new Map();
+    const chapters = getCurriculumBySubjectGrade(subject, grade) || [];
+    chapters.forEach(ch => {
+      (ch.units || []).forEach(u => {
+        if (u && u.id) unitLookup.set(u.id, u);
+      });
+    });
+
+    // Gom các câu hỏi đang gắn trên Đề gốc chính thức theo (unitId | type | level)
+    const assigned = (profile.assignedQuestions && typeof profile.assignedQuestions === 'object')
+      ? profile.assignedQuestions
+      : {};
+    const bankLookup = new Map((state.questionBank || []).map(item => [item.id, item]));
+    const cellCompMap = new Map(); // key: `${unitId}|${type}|${lv}` -> Set/Array of valid comp codes
+    const pushComp = (unitId, type, lv, rawComp, prioritize) => {
+      if (!unitId || !type || !lv) return;
+      const norm = normalizeLegacyCompetencyCode(subject, rawComp);
+      if (!norm || (validCompSet.size > 0 && !validCompSet.has(norm))) return;
+      const k = `${unitId}|${type}|${lv}`;
+      const list = cellCompMap.get(k) || [];
+      if (prioritize) list.unshift(norm);
+      else list.push(norm);
+      cellCompMap.set(k, list);
+    };
+
+    const prioQ = o.prioritizeQuestion || null;
+    TYPES.forEach(t => {
+      const ids = Array.isArray(assigned[t]) ? assigned[t] : [];
+      ids.forEach(qid => {
+        const q = qid ? bankLookup.get(qid) : null;
+        if (!q || !q.unitId) return;
+        const isPrio = Boolean(prioQ && prioQ.id && q.id === prioQ.id);
+        if (t === 'tf' && Array.isArray(q.tfItems) && q.tfItems.length > 0) {
+          const lvs = new Set(q.tfItems.map(it => (it && ['biet', 'hieu', 'vd'].includes(it.level)) ? it.level : 'hieu'));
+          lvs.forEach(lv => pushComp(q.unitId, 'tf', lv, q.competency, isPrio));
+        } else {
+          const lv = ['biet', 'hieu', 'vd'].includes(q.level) ? q.level : 'hieu';
+          pushComp(q.unitId, t, lv, q.competency, isPrio);
+        }
+      });
+    });
+
+    profile.matrixRows.forEach(row => {
+      if (!row) return;
+      row.counts = row.counts || {};
+      row.yccd = row.yccd || { biet: '', hieu: '', vd: '' };
+      row.compCodes = row.compCodes || {};
+
+      const unitMeta = row.unitId ? unitLookup.get(row.unitId) : null;
+      const levelTotals = { biet: 0, hieu: 0, vd: 0 };
+
+      TYPES.forEach(t => {
+        const nc = normalizeCellCounts(row.counts[t]);
+        LEVELS.forEach(lv => {
+          const cnt = nc[lv] || 0;
+          levelTotals[lv] += cnt;
+          const compKey = `${t}-${lv}`;
+          if (cnt > 0) {
+            const curRaw = row.compCodes[compKey];
+            const curNorm = normalizeLegacyCompetencyCode(subject, curRaw);
+            const curValid = Boolean(curNorm && (validCompSet.size === 0 || validCompSet.has(curNorm)));
+            const examComps = row.unitId ? (cellCompMap.get(`${row.unitId}|${t}|${lv}`) || []) : [];
+
+            let nextCode = curValid ? curNorm : '';
+            if (examComps.length > 0) {
+              // Ưu tiên mã năng lực của câu hỏi vừa chỉnh sửa/gắn vào đúng ô Ma trận – Đặc tả
+              if (prioQ && prioQ.unitId === row.unitId) {
+                nextCode = examComps[0];
+              } else if (!nextCode || o.syncCompFromExam !== false) {
+                // Chọn mã xuất hiện nhiều nhất (hoặc đầu tiên) từ câu hỏi thực tế trong đề
+                const freq = new Map();
+                examComps.forEach(c => freq.set(c, (freq.get(c) || 0) + 1));
+                let best = examComps[0], bestN = 0;
+                freq.forEach((n, c) => { if (n > bestN) { bestN = n; best = c; } });
+                nextCode = best;
+              }
+            } else if (!nextCode) {
+              nextCode = defaultComp;
+            }
+
+            if (nextCode && row.compCodes[compKey] !== nextCode) {
+              row.compCodes[compKey] = nextCode;
+              res.updatedComp++;
+            }
+          } else if (Object.prototype.hasOwnProperty.call(row.compCodes, compKey)) {
+            delete row.compCodes[compKey];
+            res.cleanedComp++;
+          }
+        });
+      });
+
+      // Tự động nạp YCCĐ chuẩn SGK cho các mức có số câu > 0 nhưng đang trống (không ghi đè YCCĐ thầy/cô đã tự sửa)
+      if (unitMeta && unitMeta.yccd) {
+        LEVELS.forEach(lv => {
+          if (levelTotals[lv] > 0 && !String(row.yccd[lv] || '').trim()) {
+            const arr = Array.isArray(unitMeta.yccd[lv]) ? unitMeta.yccd[lv] : [];
+            if (arr.length > 0) {
+              row.yccd[lv] = arr.map(s => '- ' + s).join('\n');
+              res.filledYccd++;
+            }
+          }
+        });
+      }
+    });
+
+    return res;
+  }
+
   function syncProfilesAfterQuestionChange(q, changeType) {
     if (!q || !q.id) return;
     const qid = q.id;
@@ -3435,40 +3563,64 @@ window.ExamApp = window.ExamApp || {};
         if (!v) return;
         TYPES.forEach(t => {
           const arr = Array.isArray(v[t]) ? v[t] : [];
-          arr.forEach((vq, idx) => {
+          arr.forEach((vq) => {
             if (!vq || vq.id !== qid) return;
             touched = true;
             if (changeType === 'delete') return;
             vq.content = qObj.content;
             vq.visualHtml = qObj.visualHtml || '';
+            vq.svg = qObj.svg || '';
+            vq.imageDataUrl = qObj.imageDataUrl || '';
             vq.answerDisplay = qObj.answerDisplay || '';
-            if (t === 'short' || t === 'essay') {
+            vq.passageGroup = qObj.passageGroup || '';
+            vq.passageTitle = qObj.passageTitle || '';
+            vq.passageText = qObj.passageText || '';
+            vq.audioUrl = qObj.audioUrl || '';
+            vq.competency = qObj.competency || vq.competency;
+            if (t === 'short') {
               vq.answer = qObj.answer;
               vq.solution = qObj.solution || '';
+            } else if (t === 'essay') {
+              vq.answer = qObj.answer;
+              vq.rubric = clone(qObj.rubric || []);
+              vq.solution = qObj.solution || '';
             } else if (t === 'mcq') {
-              const oldAns = String(vq.answer || '').trim().toUpperCase();
               const newOrigAns = String(qObj.answer || 'A').trim().toUpperCase();
-              const newAnsIdx = letters.indexOf(newOrigAns);
-              const targetOptTxt = (qObj.options || [])[newAnsIdx];
-              const matchInVarIdx = targetOptTxt !== undefined
-                ? (vq.options || []).findIndex(o => String(o || '').trim() === String(targetOptTxt || '').trim())
-                : -1;
-              if (matchInVarIdx >= 0) {
-                const mappedAns = letters[matchInVarIdx];
+              const newOrigOpts = Array.isArray(qObj.options) ? qObj.options : [];
+              const newAnsIdx = Math.max(0, letters.indexOf(newOrigAns));
+              if (Array.isArray(vq._optOrder) && vq._optOrder.length === newOrigOpts.length) {
+                // Giữ đúng thứ tự hoán vị phương án đã trộn & cập nhật cả 4 phương án + đáp án mới
+                vq.options = vq._optOrder.map(origIdx => newOrigOpts[origIdx] || '');
+                const mappedIdx = vq._optOrder.indexOf(newAnsIdx);
+                const mappedAns = letters[mappedIdx >= 0 ? mappedIdx : 0];
                 vq.answer = mappedAns;
                 const solBase = qObj.solution || '';
                 vq.solution = (ExamApp.Mixer && typeof ExamApp.Mixer.syncMcqSolutionLetter === 'function')
                   ? ExamApp.Mixer.syncMcqSolutionLetter(solBase, newOrigAns, mappedAns)
                   : solBase;
               } else {
-                vq.options = clone(qObj.options || []);
+                // Biến thể cũ chưa có _optOrder -> đồng bộ nguyên bộ phương án & đáp án để tránh lệch đáp án nhiễu
+                vq.options = clone(newOrigOpts);
                 vq.answer = newOrigAns;
                 vq.solution = qObj.solution || '';
               }
-              if (oldAns && vq.answer !== oldAns) touched = true;
             } else if (t === 'tf') {
-              vq.tfItems = clone(qObj.tfItems || []);
-              vq.solution = qObj.solution || '';
+              const newTf = Array.isArray(qObj.tfItems) ? qObj.tfItems : [];
+              if (Array.isArray(vq._tfOrder) && vq._tfOrder.length === newTf.length) {
+                const subLetters = ['a', 'b', 'c', 'd'];
+                vq.tfItems = vq._tfOrder.map(origIdx => clone(newTf[origIdx] || { text: '', correct: false, level: 'hieu' }));
+                const map = {};
+                vq._tfOrder.forEach((origIdx, newIdx) => {
+                  if (subLetters[origIdx] && subLetters[newIdx]) map[subLetters[origIdx]] = subLetters[newIdx];
+                });
+                const solBase = qObj.solution || '';
+                vq.solution = (ExamApp.Mixer && typeof ExamApp.Mixer.remapTfSolutionLetters === 'function')
+                  ? ExamApp.Mixer.remapTfSolutionLetters(solBase, map)
+                  : solBase;
+              } else {
+                vq.tfItems = clone(newTf);
+                vq.solution = qObj.solution || '';
+              }
             }
           });
         });
@@ -3482,17 +3634,20 @@ window.ExamApp = window.ExamApp || {};
       const inBak = TYPES.some(t => p.backupAssignedQuestions && Array.isArray(p.backupAssignedQuestions[t]) && p.backupAssignedQuestions[t].includes(qid));
       const touchedOff = syncVariantList(p.mixedVariants, q);
       const touchedBak = syncVariantList(p.backupMixedVariants, q);
+      if (inOff && changeType === 'update') {
+        syncSpecWithMatrixAndExam(p, { prioritizeQuestion: q });
+      }
       if ((inOff || touchedOff) && Array.isArray(p.mixedVariants) && p.mixedVariants.length > 0) {
         p._variantsStale = true;
         p._variantsStaleReason = changeType === 'delete'
           ? 'Một câu hỏi trong đề chính thức vừa bị xóa — hãy kiểm tra Đề gốc và trộn lại mã đề.'
-          : 'Câu hỏi trong Đề chính thức vừa được chỉnh sửa — bấm "Trộn lại mã đề" để đảm bảo đồng bộ 100%.';
+          : 'Câu hỏi trong Đề chính thức vừa được chỉnh sửa — hệ thống sẽ tự cập nhật lại mã đề trộn khi xuất.';
       }
       if ((inBak || touchedBak) && Array.isArray(p.backupMixedVariants) && p.backupMixedVariants.length > 0) {
         p._backupVariantsStale = true;
         p._backupVariantsStaleReason = changeType === 'delete'
           ? 'Một câu hỏi trong Đề dự phòng vừa bị xóa — hãy kiểm tra và trộn lại mã đề.'
-          : 'Câu hỏi trong Đề dự phòng vừa được chỉnh sửa — bấm "Trộn lại mã đề" để đảm bảo đồng bộ 100%.';
+          : 'Câu hỏi trong Đề dự phòng vừa được chỉnh sửa — hệ thống sẽ tự cập nhật lại mã đề trộn khi xuất.';
       }
       if (p._practiceRoomId && (inOff || inBak || (p.meta && p.meta.subject === q.subject && Number(p.meta.grade) === Number(q.grade)))) {
         p._practiceRoomStale = true;
@@ -4546,6 +4701,7 @@ window.ExamApp = window.ExamApp || {};
     computeQuestionSimilarity,
     findDuplicateClustersInBank,
     syncMatrixAndSpecToExam,
+    syncSpecWithMatrixAndExam,
     stampExamUsage,
     setQuestionsApprovalLocal,
     upsertCloudProfileLocally,

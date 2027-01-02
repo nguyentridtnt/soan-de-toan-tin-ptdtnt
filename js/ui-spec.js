@@ -38,7 +38,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   function render(container) {
     const profile = ExamApp.Store.getActiveProfile();
     if (!profile) return;
-    if (ExamApp.Store.pruneInvalidMatrixRows(profile)) {
+    let dirty = Boolean(ExamApp.Store.pruneInvalidMatrixRows(profile));
+    if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+      const syncRes = ExamApp.Store.syncSpecWithMatrixAndExam(profile, { syncCompFromExam: false });
+      if (syncRes && (syncRes.filledYccd > 0 || syncRes.updatedComp > 0 || syncRes.cleanedComp > 0)) dirty = true;
+    }
+    if (dirty) {
       ExamApp.Store.save();
     }
     const m = profile.meta;

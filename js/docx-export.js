@@ -1635,6 +1635,9 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function exportSpecDocx(profile, opts) {
+    if (ExamApp.Store && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+      ExamApp.Store.syncSpecWithMatrixAndExam(profile, { syncCompFromExam: false });
+    }
     const landscape = (opts && opts.landscape !== undefined)
       ? Boolean(opts.landscape)
       : (ExamApp.Store.getState().settings.specOrientation !== 'portrait');
@@ -1729,12 +1732,18 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function exportFullBundleZip(profile, onProgress) {
+    if (ExamApp.Store && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+      ExamApp.Store.syncSpecWithMatrixAndExam(profile, { syncCompFromExam: false });
+    }
     const bank = ExamApp.Store.getState().questionBank;
     const orig = ExamApp.Mixer.resolveOriginalExamData(profile, bank);
     const totalOrigQ = orig.mcq.length + orig.tf.length + orig.short.length + orig.essay.length;
-    let variants = profile.mixedVariants || [];
-    let generatedNew = false;
-
+    const prevVarsLen = (profile.mixedVariants || []).length;
+    const wasStale = Boolean(profile._variantsStale);
+    let variants = (typeof ExamApp.Mixer.ensureFreshVariants === 'function')
+      ? ExamApp.Mixer.ensureFreshVariants(profile, bank, 'official', { autoGenerateIfEmpty: true })
+      : (profile.mixedVariants || []);
+    let generatedNew = (prevVarsLen === 0 && variants.length > 0) || wasStale;
     if (variants.length === 0 && totalOrigQ > 0) {
       variants = ExamApp.Mixer.generateVariants(profile, bank);
       generatedNew = true;
@@ -1824,11 +1833,12 @@ window.ExamApp = window.ExamApp || {};
     let backupExcelCount = 0;
     let backupVariantCount = 0;
     if (totalBackupQ > 0) {
-      let backupVars = ExamApp.Mixer.getVariantsArr(profile, 'backup');
-      if (backupVars.length === 0) {
-        backupVars = ExamApp.Mixer.generateVariants(profile, bank, { examSet: 'backup' });
-        generatedNew = true;
-      }
+      const prevBakLen = ExamApp.Mixer.getVariantsArr(profile, 'backup').length;
+      const bakWasStale = Boolean(profile._backupVariantsStale);
+      let backupVars = (typeof ExamApp.Mixer.ensureFreshVariants === 'function')
+        ? ExamApp.Mixer.ensureFreshVariants(profile, bank, 'backup', { autoGenerateIfEmpty: true })
+        : ExamApp.Mixer.getVariantsArr(profile, 'backup');
+      if (prevBakLen === 0 || bakWasStale) generatedNew = true;
       backupVariantCount = backupVars.length;
 
       notify('Đang tạo Word & PDF Đề gốc Dự phòng...');
@@ -1892,9 +1902,15 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function exportAllInOneDocx(profile) {
+    if (ExamApp.Store && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+      ExamApp.Store.syncSpecWithMatrixAndExam(profile, { syncCompFromExam: false });
+    }
     const bank = ExamApp.Store.getState().questionBank;
     const orig = ExamApp.Mixer.resolveOriginalExamData(profile, bank);
-    const variants = (profile.mixedVariants && profile.mixedVariants.length > 0) ? profile.mixedVariants : [orig];
+    const freshVars = (typeof ExamApp.Mixer.ensureFreshVariants === 'function')
+      ? ExamApp.Mixer.ensureFreshVariants(profile, bank, 'official', { autoGenerateIfEmpty: false })
+      : (profile.mixedVariants || []);
+    const variants = (freshVars && freshVars.length > 0) ? freshVars : [orig];
     const doc = new DocxBuilder();
     appendMatrixToBuilder(doc, profile);
     doc.sectionBreak(true); // Kết thúc Section Ngang 1 -> sang Ngang 2
@@ -1909,8 +1925,10 @@ window.ExamApp = window.ExamApp || {};
 
   // Xuất bảng đáp án tổng hợp tất cả mã đề ra CSV (UTF-8 BOM cho Excel)
   function exportAnswerMatrixCsv(profile) {
-    const variants = profile.mixedVariants || [];
     const bank = ExamApp.Store.getState().questionBank;
+    const variants = (typeof ExamApp.Mixer.ensureFreshVariants === 'function')
+      ? ExamApp.Mixer.ensureFreshVariants(profile, bank, 'official', { autoGenerateIfEmpty: false })
+      : (profile.mixedVariants || []);
     const list = variants.length > 0 ? variants : [ExamApp.Mixer.resolveOriginalExamData(profile, bank)];
     const lines = [];
     lines.push(['Mã đề', 'Phần', 'Câu', 'Đáp án đúng'].join(','));

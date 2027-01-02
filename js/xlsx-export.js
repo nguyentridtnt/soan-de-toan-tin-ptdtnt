@@ -141,11 +141,13 @@ window.ExamApp = window.ExamApp || {};
 
   function getVariantsOrOriginal(profile, examSet) {
     const setKey = (ExamApp.Mixer && ExamApp.Mixer.normalizeExamSet) ? ExamApp.Mixer.normalizeExamSet(examSet) : 'official';
-    const variants = (ExamApp.Mixer && ExamApp.Mixer.getVariantsArr)
-      ? ExamApp.Mixer.getVariantsArr(profile, setKey)
-      : (setKey === 'backup' ? (profile.backupMixedVariants || []) : (profile.mixedVariants || []));
-    if (variants.length > 0) return variants;
     const bank = ExamApp.Store.getState().questionBank;
+    const variants = (ExamApp.Mixer && typeof ExamApp.Mixer.ensureFreshVariants === 'function')
+      ? ExamApp.Mixer.ensureFreshVariants(profile, bank, setKey, { autoGenerateIfEmpty: false })
+      : ((ExamApp.Mixer && ExamApp.Mixer.getVariantsArr)
+        ? ExamApp.Mixer.getVariantsArr(profile, setKey)
+        : (setKey === 'backup' ? (profile.backupMixedVariants || []) : (profile.mixedVariants || [])));
+    if (variants.length > 0) return variants;
     return [ExamApp.Mixer.resolveOriginalExamData(profile, bank, setKey)];
   }
 
