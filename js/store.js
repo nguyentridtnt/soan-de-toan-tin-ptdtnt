@@ -957,6 +957,72 @@ window.ExamApp = window.ExamApp || {};
     save();
   }
 
+  function populateDefaultMatrixRows(profile, opts) {
+    if (!profile || !profile.meta) return { added: 0, distributed: false };
+    const o = opts || {};
+    const m = profile.meta;
+    const semKey = String(m.semester || 'hk1').toLowerCase();
+    const chaps = getCurriculumForProfile(profile) || getCurriculumBySubjectGrade(m.subject, m.grade) || [];
+    if (!Array.isArray(profile.matrixRows)) profile.matrixRows = [];
+
+    let added = 0;
+    if (profile.matrixRows.length === 0 || o.forceReplace) {
+      const units = [];
+      chaps.forEach(ch => (ch.units || []).forEach(u => {
+        const uSem = u.semester || ch.semester || '';
+        const matchSem = semKey === 'all'
+          || !uSem
+          || ((semKey === 'gk1' || semKey === 'hk1')
+            ? (uSem === 'gk1' || uSem === 'hk1')
+            : (uSem === 'gk2' || uSem === 'hk2'));
+        if (matchSem) units.push({ ch, u });
+      }));
+      const picked = (units.length > 0 ? units : chaps.flatMap(ch => (ch.units || []).map(u => ({ ch, u })))).slice(0, Number(o.maxUnits) || 4);
+      const normY = (v) => Array.isArray(v)
+        ? v.map(x => {
+            const s = String(x || '').trim();
+            return s ? (s.startsWith('-') ? s : '- ' + s) : '';
+          }).filter(Boolean).join('\n')
+        : String(v || '');
+      const nextRows = picked.map(({ ch, u }) => ({
+        id: uid('row'),
+        chapterId: ch.id,
+        chapterName: ch.name,
+        unitId: u.id,
+        unitName: u.name,
+        periods: 3,
+        yccd: u.yccd ? { biet: normY(u.yccd.biet), hieu: normY(u.yccd.hieu), vd: normY(u.yccd.vd) } : { biet: '', hieu: '', vd: '' },
+        counts: {
+          mcq: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+          tf: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+          short: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
+          essay: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 }
+        },
+        essayPoints: 0,
+        compCodes: {}
+      }));
+      profile.matrixRows = nextRows;
+      added = nextRows.length;
+    }
+
+    let distributed = false;
+    if (o.distribute !== false && profile.matrixRows.length > 0) {
+      const curStats = computeMatrixStats(profile);
+      if (o.forceDistribute || (curStats.totalPoints || 0) <= 0.01) {
+        try {
+          const distRes = autoDistributeMatrix(profile, { dryRun: false });
+          if (distRes && distRes.ok) {
+            distributed = true;
+            if (typeof syncSpecWithMatrixAndExam === 'function') {
+              syncSpecWithMatrixAndExam(profile);
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    return { added, distributed, rowCount: profile.matrixRows.length };
+  }
+
   function createNewProfile(opts) {
     const o = opts || {};
     let subject = o.subject || 'math';
@@ -1019,38 +1085,7 @@ window.ExamApp = window.ExamApp || {};
 
     // Tự nạp sẵn 3–4 đơn vị kiến thức học kì tương ứng nếu có để giáo viên thao tác ngay
     if (o.autoPopulateRows) {
-      const chaps = getCurriculumBySubjectGrade(subject, grade) || [];
-      const units = [];
-      chaps.forEach(ch => (ch.units || []).forEach(u => {
-        const uSem = u.semester || ch.semester || '';
-        if (semKey === 'all' || !uSem || ((semKey === 'gk1' || semKey === 'hk1') ? (uSem === 'gk1' || uSem === 'hk1') : (uSem === 'gk2' || uSem === 'hk2'))) {
-          units.push({ ch, u });
-        }
-      }));
-      const picked = (units.length > 0 ? units : chaps.flatMap(ch => (ch.units || []).map(u => ({ ch, u })))).slice(0, 4);
-      picked.forEach(({ ch, u }) => {
-        const normY = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean).join('\n') : String(v || '');
-        prof.matrixRows.push({
-          id: uid('row'),
-          chapterId: ch.id,
-          chapterName: ch.name,
-          unitId: u.id,
-          unitName: u.name,
-          periods: 3,
-          yccd: u.yccd ? { biet: normY(u.yccd.biet), hieu: normY(u.yccd.hieu), vd: normY(u.yccd.vd) } : { biet: '', hieu: '', vd: '' },
-          counts: {
-            mcq: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
-            tf: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
-            short: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 },
-            essay: { biet: 0, hieu: 0, vdt: 0, vdc: 0, vd: 0 }
-          },
-          essayPoints: 0,
-          compCodes: {}
-        });
-      });
-      if (prof.matrixRows.length > 0) {
-        try { autoDistributeMatrix(prof, { dryRun: false }); } catch (e) {}
-      }
+      populateDefaultMatrixRows(prof, { distribute: true });
     }
 
     state.profiles.unshift(prof);
@@ -4770,6 +4805,7 @@ window.ExamApp = window.ExamApp || {};
     getVisibleProfiles,
     getActiveProfile,
     setActiveProfile,
+    populateDefaultMatrixRows,
     createNewProfile,
     enforceAllowedScope,
     enforceAllowedSubjects,

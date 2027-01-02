@@ -680,6 +680,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           profile.mixedVariants = [];
           profile.backupAssignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
           profile.backupMixedVariants = [];
+          if (typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+            ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true });
+          }
           ExamApp.Store.save();
           ExamApp.App.refreshHeader();
           ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
@@ -689,6 +692,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           profile.mixedVariants = [];
           profile.backupAssignedQuestions = { mcq: [], tf: [], short: [], essay: [] };
           profile.backupMixedVariants = [];
+          if ((!profile.matrixRows || profile.matrixRows.length === 0) && typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+            ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true });
+          }
           ExamApp.Store.save();
           ExamApp.App.refreshHeader();
           ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();
@@ -708,7 +714,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               const previewNames = offRows.map(r => r.unitName || r.chapterName).slice(0, 3).join('; ');
               const shouldClear = (ExamApp.App && typeof ExamApp.App.confirmDialog === 'function')
                 ? await ExamApp.App.confirmDialog(
-                    `Hồ sơ đang có ${offRows.length} bài học thuộc ${oldLbl} (${previewNames}${offRows.length > 3 ? '...' : ''}).\n\nGỡ các bài thuộc ${oldLbl} để chọn mới đúng phạm vi ${nextLbl}?`,
+                    `Hồ sơ đang có ${offRows.length} bài học thuộc ${oldLbl} (${previewNames}${offRows.length > 3 ? '...' : ''}).\n\nGỡ các bài thuộc ${oldLbl} để tự nạp bài mới đúng phạm vi ${nextLbl}?`,
                     { title: `Chuyển sang ${nextLbl}`, okText: `Gỡ ${offRows.length} bài ${oldLbl}`, cancelText: 'Giữ nguyên' }
                   )
                 : false;
@@ -718,7 +724,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 }
                 const offSet = new Set(offRows.map(r => r.unitId || r.id));
                 profile.matrixRows = profile.matrixRows.filter(r => !offSet.has(r.unitId || r.id));
-                ExamApp.App.showToast(`Đã gỡ ${offRows.length} bài thuộc ${oldLbl}. Thầy/cô chọn bài mới cho ${nextLbl}!`, 'success');
+                if (profile.matrixRows.length === 0 && typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+                  const popRes = ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true });
+                  ExamApp.App.showToast(`Đã gỡ ${offRows.length} bài ${oldLbl} và tự nạp ${popRes.rowCount} bài ${nextLbl} (đủ 10,0đ)!`, 'success');
+                } else {
+                  ExamApp.App.showToast(`Đã gỡ ${offRows.length} bài thuộc ${oldLbl}. Thầy/cô chọn bài mới cho ${nextLbl}!`, 'success');
+                }
               }
             }
           }
@@ -733,6 +744,20 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const goMatrix = () => {
       saveFields();
+      const curStats = ExamApp.Store.computeMatrixStats(profile);
+      if ((!profile.matrixRows || profile.matrixRows.length === 0 || (curStats.totalPoints || 0) <= 0.01)
+          && typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+        const res = ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true });
+        if (res && (res.added > 0 || res.distributed)) {
+          profile.updatedAt = new Date().toISOString();
+          ExamApp.Store.save();
+          ExamApp.App.refreshHeader();
+          const stAfter = ExamApp.Store.computeMatrixStats(profile);
+          if (stAfter.totalPoints > 0) {
+            ExamApp.App.showToast(`✨ Đã tự động phân bổ Ma trận (${ExamApp.Store.formatVnNum(stAfter.totalPoints)}đ) cho ${res.rowCount} bài học đã chọn.`, 'success');
+          }
+        }
+      }
       ExamApp.App.switchTab('matrix');
     };
     const nextBtn = container.querySelector('#btnNextToMatrixBottom');

@@ -168,6 +168,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p class="card-subtitle">Tự động lọc đúng các chủ đề và mức độ có câu hỏi từ Ma trận. ${hiddenZeroCount > 0 ? `<strong>Đã ẩn ${hiddenZeroCount} bài chưa phân bổ câu hỏi.</strong>` : ''}</p>
           </div>
           <div class="btn-group">
+            <button type="button" class="btn btn-outline btn-sm" id="btnBackToMatrixTop">← Trở về Ma trận</button>
             <button class="btn btn-outline btn-sm" id="btnOpenHandbook">Sổ tay Năng lực & Động từ</button>
             <button class="btn btn-soft btn-sm" id="btnFillAllYccd">Nạp YCCĐ chuẩn cho tất cả dòng</button>
           </div>
@@ -212,12 +213,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div style="margin-top:10px;font-size:12px;color:#475569;">
           <strong>Ghi chú mã năng lực:</strong> ${comps.map(c => `<strong>${c.code}</strong>: ${c.name}`).join(' | ')}
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-          <button class="btn btn-success" id="btnExportSpecQuick">Xuất Word Đặc tả</button>
-          <button class="btn btn-primary" id="btnNextToExam">Sang Bước 4: Đề gốc &amp; Trộn mã đề →</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="btnBackToMatrixBottom">← Trở về Bước 2: Ma trận</button>
+          <div class="btn-group">
+            <button class="btn btn-success" id="btnExportSpecQuick">Xuất Word Đặc tả</button>
+            <button class="btn btn-primary" id="btnNextToExam">Sang Bước 4: Đề gốc &amp; Trộn mã đề →</button>
+          </div>
         </div>
       </div>
     `;
+
+    const backToMatrix = () => ExamApp.App.switchTab('matrix');
+    const btnBackTop = container.querySelector('#btnBackToMatrixTop');
+    if (btnBackTop) btnBackTop.addEventListener('click', backToMatrix);
+    const btnBackBottom = container.querySelector('#btnBackToMatrixBottom');
+    if (btnBackBottom) btnBackBottom.addEventListener('click', backToMatrix);
 
     container.querySelector('#btnOpenHandbook').addEventListener('click', () => openCompetencyHandbookModal(m.subject));
 

@@ -96,9 +96,26 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         // Giữ lại các dòng tùy chỉnh người dùng tự thêm tay
         profile.matrixRows.filter(r => r.isCustom).forEach(r => nextRows.push(r));
         profile.matrixRows = nextRows;
+        let autoDist = false;
+        if (nextRows.length > 0 && (ExamApp.Store.computeMatrixStats(profile).totalPoints || 0) <= 0.01) {
+          const distRes = ExamApp.Store.autoDistributeMatrix(profile, { dryRun: false });
+          if (distRes && distRes.ok) {
+            autoDist = true;
+            if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+              ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+            }
+          }
+        }
+        profile.updatedAt = new Date().toISOString();
         ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
         ExamApp.App.closeModal();
-        ExamApp.App.showToast(`Đã cập nhật ${nextRows.length} đơn vị kiến thức vào Ma trận.`, 'success');
+        ExamApp.App.showToast(
+          autoDist
+            ? `Đã cập nhật ${nextRows.length} đơn vị kiến thức và tự động phân bổ đủ 10,0đ vào Ma trận.`
+            : `Đã cập nhật ${nextRows.length} đơn vị kiến thức vào Ma trận.`,
+          'success'
+        );
         onDone();
       });
     });
@@ -290,6 +307,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <p class="card-subtitle">Môn ${ExamApp.Presets.getSubjectName(m.subject)} – Lớp ${m.grade} (${ExamApp.Presets.getSubjectBookName(m.subject)}) | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> để tính tỉ lệ <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong> và xuất Word chuẩn CV 7991.</p>
           </div>
           <div class="btn-group">
+            <button type="button" class="btn btn-outline btn-sm" id="btnBackToSetupTop">← Trở về Thiết lập</button>
             ${(() => {
               const u = (ExamApp.Store && ExamApp.Store.getUndoState) ? ExamApp.Store.getUndoState(profile.id) : { canUndo: false, canRedo: false, undoCount: 0, lastLabel: '' };
               return `
@@ -326,6 +344,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
               : `🔔 <strong>Liên kết Ma trận ↔ Đề gốc:</strong> Ma trận hiện cần <strong>${needTotal} câu</strong> nhưng Đề gốc (Tab 4) đang giữ <strong>${haveTotal} câu</strong>.`
             }</span>
             <div class="btn-group" style="gap:6px;">
+              ${ptDiff ? '<button type="button" class="btn btn-xs btn-primary" id="btnMatrixQuickAutoFill">⚡ Tự phân bổ đủ 10,0đ ngay</button>' : ''}
               ${examOutOfSync ? '<button type="button" class="btn btn-xs btn-primary" id="btnMatrixSyncToExamNow">🔄 Đồng bộ sang Đề gốc (Tab 4)</button>' : ''}
               <button type="button" class="btn btn-xs btn-outline" id="btnMatrixJumpSpec">Sang Phụ lục II: Đặc tả →</button>
             </div>
@@ -436,11 +455,47 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </table>
         </div>
         ${stats.counters.tf > 0 ? `<div style="margin-top:8px;font-size:12px;color:#1e3a8a;background:#eff6ff;padding:6px 10px;border-radius:6px;border:1px solid #bfdbfe;">${esc(ExamApp.Presets.getTfScoringText(m).matrixNote)}</div>` : ''}
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-          <button class="btn btn-primary" id="btnNextToSpec">Sang Bước 3: Bảng đặc tả →</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="btnBackToSetupBottom">← Trở về Bước 1: Thiết lập</button>
+          <button type="button" class="btn btn-primary" id="btnNextToSpec">Sang Bước 3: Bảng đặc tả →</button>
         </div>
       </div>
     `;
+
+    const backToSetup = () => ExamApp.App.switchTab('setup');
+    const btnBackTop = container.querySelector('#btnBackToSetupTop');
+    if (btnBackTop) btnBackTop.addEventListener('click', backToSetup);
+    const btnBackBottom = container.querySelector('#btnBackToSetupBottom');
+    if (btnBackBottom) btnBackBottom.addEventListener('click', backToSetup);
+
+    const btnQuickAutoFill = container.querySelector('#btnMatrixQuickAutoFill');
+    if (btnQuickAutoFill) {
+      btnQuickAutoFill.addEventListener('click', () => {
+        ExamApp.Store.pushProfileSnapshot(profile, 'Tự phân bổ Ma trận đủ 10,0đ');
+        const res = (typeof ExamApp.Store.populateDefaultMatrixRows === 'function')
+          ? ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: true, forceDistribute: true })
+          : null;
+        if (!res || !res.distributed) {
+          const fallback = ExamApp.Store.autoDistributeMatrix(profile, { dryRun: false });
+          if (!fallback || !fallback.ok) {
+            ExamApp.App.showToast((fallback && fallback.message) || 'Không thể tự phân bổ Ma trận. Vui lòng kiểm tra cấu trúc điểm ở Bước 1.', 'warn');
+            return;
+          }
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+          }
+        }
+        profile.updatedAt = new Date().toISOString();
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+        const stAfter = ExamApp.Store.computeMatrixStats(profile);
+        ExamApp.App.showToast(
+          `✨ Đã phân bổ Ma trận đủ ${fmt(stAfter.totalPoints)}đ (${fmt(stAfter.levelPercents.biet)}% Biết – ${fmt(stAfter.levelPercents.hieu)}% Hiểu – ${fmt(stAfter.levelPercents.vd)}% VD) cho ${(profile.matrixRows || []).length} bài học!`,
+          'success'
+        );
+        render(container);
+      });
+    }
 
     const btnPruneOffSem = container.querySelector('#btnMatrixPruneOffSem');
     if (btnPruneOffSem && offSemesterRows.length > 0) {
@@ -585,9 +640,17 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   function openAutoDistributeModal(profile, onApplied) {
     const esc = ExamApp.MathRenderer.escapeHtml;
     const fmt = ExamApp.Store.formatVnNum;
-    if (!profile || !Array.isArray(profile.matrixRows) || profile.matrixRows.length === 0) {
-      ExamApp.App.showToast('Chưa có bài học nào trong Ma trận. Hãy chọn bài học ở Tab 1 hoặc bấm "+ Chọn chủ đề/đơn vị".', 'warn');
-      return;
+    if (!profile) return;
+    if (!Array.isArray(profile.matrixRows) || profile.matrixRows.length === 0) {
+      if (typeof ExamApp.Store.populateDefaultMatrixRows === 'function') {
+        ExamApp.Store.populateDefaultMatrixRows(profile, { distribute: false });
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+      }
+      if (!Array.isArray(profile.matrixRows) || profile.matrixRows.length === 0) {
+        ExamApp.App.showToast('Chưa có bài học nào trong Ma trận. Hãy chọn bài học ở Tab 1 hoặc bấm "+ Chọn chủ đề/đơn vị".', 'warn');
+        return;
+      }
     }
 
     const m = profile.meta || {};
@@ -596,7 +659,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     let isRunning = false;
     let statusMsg = '';
-    let previewRes = null;
+    const initStats = ExamApp.Store.computeMatrixStats(profile);
+    // Nếu Ma trận đang 0đ, tạo sẵn bản xem trước phân bổ 10,0đ để thầy/cô bấm "✅ Áp dụng" ngay trong 1 chạm
+    let previewRes = (initStats.totalPoints || 0) <= 0.01
+      ? ExamApp.Store.autoDistributeMatrix(profile, { dryRun: true })
+      : null;
+    if (previewRes && !previewRes.ok) previewRes = null;
     let webRefInfo = null;
 
     const sumRowCounts = (r, type) => {

@@ -571,7 +571,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270102_fastauth1';
+  const LAZY_VERSION = '20270102_matrixux1';
   const LAZY_GROUPS = {
     ai: {
       check: () => Boolean(ExamApp.GeminiAI),
