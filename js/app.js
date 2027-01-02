@@ -571,7 +571,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270102_ratiofix1';
+  const LAZY_VERSION = '20270102_dualfix1';
   const LAZY_GROUPS = {
     ai: {
       check: () => Boolean(ExamApp.GeminiAI),

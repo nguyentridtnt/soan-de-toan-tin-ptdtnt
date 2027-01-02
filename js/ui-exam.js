@@ -12,6 +12,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
   let lastMeasuredExamPages = null;
   let lastAuditAiHtml = '';
   let lastAiReviewText = '';
+  let lastDualPickStatusHtml = '';
 
   function cleanOptText(text) {
     if (ExamApp.DocxExport && ExamApp.DocxExport.stripOptionPrefix) {
@@ -1351,6 +1352,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
         </div>
         <div class="u-mt-8">${overlapBannerHtml}</div>
+        ${lastDualPickStatusHtml}
         ${cloudRevBannerHtml}
       </div>
 
@@ -1574,23 +1576,159 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (!previewMode.startsWith('BACKUP') && !previewMode.startsWith('PROFILE::')) previewMode = 'BACKUP_GỐC';
       render(container);
     });
-    container.querySelector('#btnAutoPickBothSets').addEventListener('click', () => {
-      const pickOpts = { avoidUsedMonths: avoidUsed12m ? 12 : 0, approvedOnly: approvedBankOnly };
-      const both = ExamApp.Mixer.autoPickBothSets(profile, bank, pickOpts);
-      lastMissingSlots = activeExamSet === 'backup' ? both.backup.missing : both.official.missing;
-      ExamApp.Store.save();
-      ExamApp.App.refreshHeader();
-      const s1 = both.official.stats || {};
-      const s2 = both.backup.stats || {};
-      const allFull = both.official.missing.length === 0 && both.backup.missing.length === 0;
-      const skipNote = (s1.skippedRecentCount || 0) > 0 ? ` (đã tránh ${s1.skippedRecentCount} câu vừa ra trong 12 tháng)` : '';
-      ExamApp.App.showToast(
-        allFull
-          ? `Đã sinh đủ cả 2 Đề gốc khớp chặt cùng Ma trận – Đặc tả (0 câu trùng)${skipNote}: Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}!`
-          : `Đã bốc 2 Đề gốc (0 câu trùng)${skipNote}: Chính thức ${s1.pickedCount}/${s1.totalSlots} · Dự phòng ${s2.pickedCount}/${s2.totalSlots}. Vị trí còn thiếu thầy bấm "AI sinh câu hỏi còn thiếu".`,
-        allFull ? 'success' : 'warn'
-      );
-      render(container);
+    container.querySelector('#btnAutoPickBothSets').addEventListener('click', async () => {
+      const btnBoth = container.querySelector('#btnAutoPickBothSets');
+      const origBtnText = btnBoth ? btnBoth.textContent : '🎲 Sinh cả 2 Đề gốc (Chính thức + Dự phòng)';
+      if (ExamApp.Store && typeof ExamApp.Store.pushProfileSnapshot === 'function') {
+        ExamApp.Store.pushProfileSnapshot(profile, 'Sinh cả 2 Đề gốc (Chính thức + Dự phòng)');
+      }
+      if (btnBoth) {
+        btnBoth.disabled = true;
+        btnBoth.textContent = '⏳ Đang bốc mới 2 Đề gốc...';
+      }
+      try {
+        const liveBank = ExamApp.Store.getState().questionBank || [];
+        const pickOpts = { avoidUsedMonths: avoidUsed12m ? 12 : 0, approvedOnly: approvedBankOnly, preferFresh: true };
+        const both = ExamApp.Mixer.autoPickBothSets(profile, liveBank, pickOpts);
+        ExamApp.Store.save();
+
+        const s1 = both.official.stats || {};
+        const s2 = both.backup.stats || {};
+        const changedFromBank = (s1.changedCount || 0) + (s2.changedCount || 0);
+        const totalSlotsEach = s1.totalSlots || totalNeed || 0;
+        let offMissing = (both.official.missing || []).slice();
+        let bakMissing = (both.backup.missing || []).slice();
+        const initialMissing = offMissing.length + bakMissing.length;
+        let aiAddedTotal = 0;
+        let aiErrMsg = '';
+        const aiReady = Boolean(ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey());
+
+        // Nếu Ngân hàng chưa đủ câu cho cả 2 Đề gốc (VD: Chính thức 28/28, Dự phòng 22/28) và AI đã sẵn sàng -> tự động gọi AI sinh bù đủ 100%!
+        if (initialMissing > 0 && aiReady) {
+          const allAiSaved = [];
+          const fillSetMissingWithAi = async (setKey, missingList, setTitle) => {
+            if (!missingList || missingList.length === 0) return;
+            const BATCH_SIZE = 6;
+            const targetAssigned = ExamApp.Mixer.getAssignedObj(profile, setKey);
+            for (let i = 0; i < missingList.length; i += BATCH_SIZE) {
+              const batch = missingList.slice(i, i + BATCH_SIZE);
+              if (btnBoth) {
+                btnBoth.textContent = `🤖 AI đang sinh bù ${setTitle} (${aiAddedTotal}/${initialMissing} câu)...`;
+              }
+              try {
+                const generated = await ExamApp.GeminiAI.generateQuestionsForGaps(profile, batch);
+                (generated || []).forEach((gq, gIdx) => {
+                  const arrType = (gq && gq.type) || (batch[gIdx] && batch[gIdx].type) || 'mcq';
+                  const arr = targetAssigned[arrType] || [];
+                  const matchingGap = batch.find(g => g.type === arrType && arr[g.slotIdx] == null) || batch[gIdx];
+                  const cleanQ = alignQuestionWithSlotSpec(
+                    Object.assign({ sourceFile: 'AI_sinh_bo_2_de_goc' }, gq),
+                    matchingGap || { type: arrType },
+                    profile
+                  );
+                  const savedQ = ExamApp.Store.upsertQuestion(cleanQ, { skipSave: true, skipEmit: true });
+                  allAiSaved.push(savedQ);
+                  aiAddedTotal++;
+                  const targetArr = targetAssigned[savedQ.type] || [];
+                  if (matchingGap && matchingGap.type === savedQ.type && typeof matchingGap.slotIdx === 'number') {
+                    targetArr[matchingGap.slotIdx] = savedQ.id;
+                  } else {
+                    const emptyIdx = targetArr.indexOf(null);
+                    if (emptyIdx >= 0) targetArr[emptyIdx] = savedQ.id;
+                    else targetArr.push(savedQ.id);
+                  }
+                  targetAssigned[savedQ.type] = targetArr;
+                });
+                ExamApp.Mixer.setAssignedObj(profile, setKey, targetAssigned);
+                ExamApp.Mixer.setVariantsArr(profile, setKey, []);
+                ExamApp.Store.save();
+              } catch (batchErr) {
+                aiErrMsg = batchErr && batchErr.message ? batchErr.message : String(batchErr);
+                break;
+              }
+            }
+          };
+
+          await fillSetMissingWithAi('official', offMissing, 'Đề Chính thức');
+          if (!aiErrMsg) {
+            // Cập nhật lại avoidContent cho các ô thiếu của Đề Dự phòng sau khi Đề Chính thức đã đủ câu
+            bakMissing = ExamApp.Mixer.findMissingSlots
+              ? ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank || [], 'backup')
+              : bakMissing;
+            await fillSetMissingWithAi('backup', bakMissing, 'Đề Dự phòng');
+          }
+          if (allAiSaved.length > 0) {
+            persistExamQuestionsToBank(allAiSaved);
+          }
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+          }
+          offMissing = ExamApp.Mixer.findMissingSlots
+            ? ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank || [], 'official')
+            : [];
+          bakMissing = ExamApp.Mixer.findMissingSlots
+            ? ExamApp.Mixer.findMissingSlots(profile, ExamApp.Store.getState().questionBank || [], 'backup')
+            : [];
+        }
+
+        const latestBank = ExamApp.Store.getState().questionBank || [];
+        const finalOffData = ExamApp.Mixer.resolveOriginalExamData(profile, latestBank, 'official');
+        const finalBakData = ExamApp.Mixer.resolveOriginalExamData(profile, latestBank, 'backup');
+        const finalOffCnt = finalOffData.mcq.length + finalOffData.tf.length + finalOffData.short.length + finalOffData.essay.length;
+        const finalBakCnt = finalBakData.mcq.length + finalBakData.tf.length + finalBakData.short.length + finalBakData.essay.length;
+        const remainTotal = offMissing.length + bakMissing.length;
+        const allFull = remainTotal === 0 && totalSlotsEach > 0;
+
+        // Nếu vẫn còn ô thiếu (chưa bật AI hoặc AI dừng giữa chừng), tự chuyển sang bộ đề đang thiếu để giáo viên thấy rõ ô cần bổ sung
+        if (!allFull) {
+          if (offMissing.length > 0) {
+            activeExamSet = 'official';
+            mixExamSet = 'official';
+            lastMissingSlots = offMissing;
+          } else if (bakMissing.length > 0) {
+            activeExamSet = 'backup';
+            mixExamSet = 'backup';
+            if (!previewMode.startsWith('BACKUP')) previewMode = 'BACKUP_GỐC';
+            lastMissingSlots = bakMissing;
+          }
+        } else {
+          lastMissingSlots = [];
+        }
+
+        const timeLabel = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const skipNote = (s1.skippedRecentCount || 0) > 0 ? ` · đã tránh ${s1.skippedRecentCount} câu vừa ra 12 tháng` : '';
+        const detailParts = [];
+        if (changedFromBank > 0) detailParts.push(`đổi mới ${changedFromBank} vị trí từ kho`);
+        if (aiAddedTotal > 0) detailParts.push(`AI sinh bù +${aiAddedTotal} câu mới`);
+        const detailStr = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
+
+        lastDualPickStatusHtml = allFull
+          ? `<div style="margin-top:8px;padding:7px 10px;border-radius:8px;font-size:12.5px;background:#ecfdf5;border:1px solid #86efac;color:#166534;">
+              ✅ <strong>Đã sinh xong cả 2 Đề gốc lúc ${esc(timeLabel)}</strong>${esc(detailStr)}:
+              Chính thức <strong>${finalOffCnt}/${totalSlotsEach}</strong> · Dự phòng <strong>${finalBakCnt}/${totalSlotsEach}</strong> (0 câu trùng nhau${esc(skipNote)}).
+            </div>`
+          : `<div style="margin-top:8px;padding:7px 10px;border-radius:8px;font-size:12.5px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;">
+              ⚠️ <strong>Đã bốc 2 Đề gốc lúc ${esc(timeLabel)}</strong>${esc(detailStr)}:
+              Chính thức <strong>${finalOffCnt}/${totalSlotsEach}</strong> · Dự phòng <strong>${finalBakCnt}/${totalSlotsEach}</strong> (còn thiếu <strong>${remainTotal} câu</strong>${esc(skipNote)}).
+              ${aiErrMsg ? `Lỗi AI: ${esc(aiErrMsg)}. ` : ''}${!aiReady ? 'Bật AI ở tab ⚙️ Cài đặt hoặc ' : ''}Bấm <strong>"✨ AI sinh ô thiếu"</strong> bên dưới để điền nốt.
+            </div>`;
+
+        ExamApp.Store.save();
+        ExamApp.App.refreshHeader();
+        ExamApp.App.showToast(
+          allFull
+            ? `✅ Đã sinh đủ cả 2 Đề gốc (0 câu trùng)${detailStr}: Chính thức ${finalOffCnt}/${totalSlotsEach} · Dự phòng ${finalBakCnt}/${totalSlotsEach}!`
+            : `Đã bốc 2 Đề gốc (0 câu trùng)${detailStr}: Chính thức ${finalOffCnt}/${totalSlotsEach} · Dự phòng ${finalBakCnt}/${totalSlotsEach} (còn thiếu ${remainTotal} câu).`,
+          allFull ? 'success' : 'warn'
+        );
+        render(container);
+      } catch (err) {
+        if (btnBoth) {
+          btnBoth.disabled = false;
+          btnBoth.textContent = origBtnText;
+        }
+        ExamApp.App.showToast('Lỗi khi sinh 2 Đề gốc: ' + (err && err.message ? err.message : String(err)), 'error');
+      }
     });
     container.querySelector('#btnAiCreateBackupFromOfficial').addEventListener('click', () => {
       if (officialCount === 0) {

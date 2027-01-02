@@ -156,43 +156,43 @@ window.ExamApp = window.ExamApp || {};
     return { dist, qUniqueLevels, rUniqueLevels };
   }
 
-  function pickTopScored(candidates, scoreFn) {
+  function pickTopScored(candidates, scoreFn, tieBand) {
     if (!candidates || candidates.length === 0) return null;
+    const band = Math.max(0, Number(tieBand) || 0);
+    const scored = candidates.map(c => ({ c, sc: scoreFn(c) }));
     let bestScore = -Infinity;
-    let topList = [];
-    candidates.forEach(c => {
-      const sc = scoreFn(c);
-      if (sc > bestScore) {
-        bestScore = sc;
-        topList = [c];
-      } else if (sc === bestScore) {
-        topList.push(c);
-      }
+    scored.forEach(item => {
+      if (item.sc > bestScore) bestScore = item.sc;
     });
+    const topList = scored.filter(item => item.sc >= bestScore - band).map(item => item.c);
     return topList[Math.floor(Math.random() * topList.length)] || null;
   }
 
-  function pickBestSimpleCandidate(pool, type, slot, usedIds) {
+  function pickBestSimpleCandidate(pool, type, slot, usedIds, preferAvoidIds) {
     const candidates = pool.filter(q =>
       q.type === type && !usedIds.has(q.id) && q.unitId === slot.unitId && q.level === slot.level && isCleanQuestion(q)
     );
+    const hasPreferAvoid = preferAvoidIds && preferAvoidIds.size > 0;
     return pickTopScored(candidates, (q) => {
       let sc = 0;
       if (slot.competency && q.competency === slot.competency) sc += 100;
-      sc += yccdOverlapScore(slot.yccd, q) * 12;
+      sc += Math.min(36, yccdOverlapScore(slot.yccd, q) * 12);
       if (type === 'essay' && slot.essayTargetPoint > 0 && Array.isArray(q.rubric) && q.rubric.length > 0) {
         const sumPts = q.rubric.reduce((s, r) => s + (Number(r.point) || 0), 0);
         if (Math.abs(sumPts - slot.essayTargetPoint) <= 0.05) sc += 30;
       }
+      // Khi sinh lại đề mới: ưu tiên bốc câu khác với lần bốc trước (phạt mềm -45đ; vẫn lấy lại nếu kho không còn câu khác)
+      if (hasPreferAvoid && preferAvoidIds.has(q.id)) sc -= 45;
       return sc;
-    });
+    }, 12);
   }
 
-  function pickBestTfCandidate(pool, group, usedIds) {
+  function pickBestTfCandidate(pool, group, usedIds, preferAvoidIds) {
     const unitArr = Array.from(group.unitIds || []);
     const reqLevels = group.tfLevels || group.items.map(i => i.level);
     const reqComps = group.tfCompetencies || [];
     const reqYccd = (group.yccdList || []).join(' ');
+    const hasPreferAvoid = preferAvoidIds && preferAvoidIds.size > 0;
 
     const candidates = pool.filter(q => {
       if (q.type !== 'tf' || usedIds.has(q.id) || !unitArr.includes(q.unitId) || !isCleanQuestion(q)) return false;
@@ -208,9 +208,10 @@ window.ExamApp = window.ExamApp || {};
       if (lvInfo.dist === 0) sc += 150;
       else if (lvInfo.dist <= 2) sc += 60;
       if (reqComps.length > 0 && reqComps.includes(q.competency)) sc += 40;
-      sc += yccdOverlapScore(reqYccd, q) * 10;
+      sc += Math.min(30, yccdOverlapScore(reqYccd, q) * 10);
+      if (hasPreferAvoid && preferAvoidIds.has(q.id)) sc -= 45;
       return sc;
-    });
+    }, 10);
   }
 
   function normalizeExamSet(examSet) {
@@ -306,6 +307,7 @@ window.ExamApp = window.ExamApp || {};
     const avoidOtherSet = o.avoidOtherSet !== undefined ? Boolean(o.avoidOtherSet) : true;
     const approvedOnly = Boolean(o.approvedOnly);
     const avoidUsedMonths = Number(o.avoidUsedMonths || 0);
+    const preferFresh = o.preferFresh !== false;
     const reqs = getMatrixRequirements(profile);
     const subject = profile.meta.subject;
     const grade = Number(profile.meta.grade);
@@ -323,6 +325,16 @@ window.ExamApp = window.ExamApp || {};
       const freshPool = pool.filter(q => !isRecentlyUsedQuestion(q, avoidUsedMonths));
       skippedRecentCount = pool.length - freshPool.length;
       pool = freshPool;
+    }
+
+    const prevSame = getAssignedObj(profile, setKey);
+    const preferAvoidIds = new Set();
+    if (o.preferAvoidIds && typeof o.preferAvoidIds.forEach === 'function') {
+      o.preferAvoidIds.forEach(id => { if (id) preferAvoidIds.add(id); });
+    } else if (preferFresh) {
+      ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+        (prevSame[t] || []).forEach(id => { if (id) preferAvoidIds.add(id); });
+      });
     }
 
     const usedIds = new Set();
@@ -344,7 +356,7 @@ window.ExamApp = window.ExamApp || {};
     // 1. NLC, Trả lời ngắn, Tự luận: bốc câu sạch khớp ĐÚNG đơn vị kiến thức, mức độ, ưu tiên mã năng lực & YCCĐ
     ['mcq', 'short', 'essay'].forEach(type => {
       reqs[type].forEach((slot, idx) => {
-        const picked = pickBestSimpleCandidate(pool, type, slot, usedIds);
+        const picked = pickBestSimpleCandidate(pool, type, slot, usedIds, preferAvoidIds);
         if (picked) {
           usedIds.add(picked.id);
           assigned[type].push(picked.id);
@@ -374,7 +386,7 @@ window.ExamApp = window.ExamApp || {};
       const unitArr = Array.from(group.unitIds);
       const chapArr = Array.from(group.chapterIds);
       const uNameArr = Array.from(group.unitNames || []);
-      const picked = pickBestTfCandidate(pool, group, usedIds);
+      const picked = pickBestTfCandidate(pool, group, usedIds, preferAvoidIds);
       if (picked) {
         usedIds.add(picked.id);
         assigned.tf.push(picked.id);
@@ -400,6 +412,14 @@ window.ExamApp = window.ExamApp || {};
       }
     });
 
+    let changedCount = 0;
+    ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+      const prevArr = prevSame[t] || [];
+      (assigned[t] || []).forEach((id, i) => {
+        if (id !== (prevArr[i] || null)) changedCount++;
+      });
+    });
+
     setAssignedObj(profile, setKey, assigned);
     setVariantsArr(profile, setKey, []);
     if (setKey === 'official' && ExamApp.Store && typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
@@ -414,6 +434,7 @@ window.ExamApp = window.ExamApp || {};
         totalSlots,
         pickedCount,
         missingCount: missing.length,
+        changedCount,
         exactCompCount,
         exactTfLevelCount,
         filteredDraftCount,
@@ -422,11 +443,32 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  // Bốc đồng thời cả 2 đề gốc (Chính thức + Dự phòng) cùng Ma trận – Đặc tả, bảo đảm không trùng câu hỏi
+  // Bốc đồng thời cả 2 đề gốc (Chính thức + Dự phòng) cùng Ma trận – Đặc tả, bảo đảm không trùng câu hỏi & luôn đổi mới khi sinh lại
   function autoPickBothSets(profile, bank, opts) {
     const o = opts || {};
-    const official = autoPickFromBank(profile, bank, Object.assign({}, o, { examSet: 'official', avoidOtherSet: false }));
-    const backup = autoPickFromBank(profile, bank, Object.assign({}, o, { examSet: 'backup', avoidOtherSet: true }));
+    const preferFresh = o.preferFresh !== false;
+    const prevOffIds = new Set();
+    const prevBakIds = new Set();
+    if (preferFresh) {
+      const curOff = getAssignedObj(profile, 'official');
+      const curBak = getAssignedObj(profile, 'backup');
+      ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+        (curOff[t] || []).forEach(id => { if (id) prevOffIds.add(id); });
+        (curBak[t] || []).forEach(id => { if (id) prevBakIds.add(id); });
+      });
+    }
+    const official = autoPickFromBank(profile, bank, Object.assign({}, o, {
+      examSet: 'official',
+      avoidOtherSet: false,
+      preferFresh,
+      preferAvoidIds: prevOffIds
+    }));
+    const backup = autoPickFromBank(profile, bank, Object.assign({}, o, {
+      examSet: 'backup',
+      avoidOtherSet: true,
+      preferFresh,
+      preferAvoidIds: prevBakIds
+    }));
     return { official, backup };
   }
 
