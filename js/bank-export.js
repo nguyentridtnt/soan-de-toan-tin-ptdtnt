@@ -308,9 +308,17 @@ window.ExamApp = window.ExamApp || {};
     const stripTf = ExamApp.DocxExport.stripTfPrefix;
     const letters = ['A', 'B', 'C', 'D'];
 
-    const renderVis = (q) => q.svg
-      ? `<div class="svg-holder${q.svg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}" style="margin:6px 0;text-align:center;">${q.svg}</div>`
-      : (q.imageDataUrl ? `<div class="svg-holder" style="margin:6px 0;text-align:center;"><img src="${q.imageDataUrl}" style="max-height:190px;max-width:95%;"></div>` : '');
+    const renderVis = (q) => {
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      if (safeSvg) {
+        return `<div class="svg-holder${safeSvg.includes('data-kind="bbt"') ? ' bbt-holder' : ''}" style="margin:6px 0;text-align:center;">${safeSvg}</div>`;
+      }
+      return q && q.imageDataUrl
+        ? `<div class="svg-holder" style="margin:6px 0;text-align:center;"><img src="${q.imageDataUrl}" style="max-height:190px;max-width:95%;"></div>`
+        : '';
+    };
 
     const renderTag = (q) => includeTags
       ? `<div style="font-size:9.5pt;color:#475569;font-style:italic;margin:2px 0 4px;">${esc(formatTagText(q))}</div>`
@@ -612,11 +620,14 @@ window.ExamApp = window.ExamApp || {};
     ];
 
     const emitVisualComment = (q) => {
-      if (q.svg && q.svg.includes('data-kind="bbt"')) {
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      if (safeSvg && safeSvg.includes('data-kind="bbt"')) {
         lines.push('\\noindent{\\itshape [Xem Bảng biến thiên đính kèm trong bản Word/PDF]}');
-      } else if (q.svg) {
+      } else if (safeSvg) {
         lines.push('\\noindent{\\itshape [Xem Đồ thị hàm số SVG đính kèm trong bản Word/PDF]}');
-      } else if (q.imageDataUrl) {
+      } else if (q && q.imageDataUrl) {
         lines.push('\\noindent{\\itshape [Xem Hình ảnh minh họa đính kèm trong bản Word/PDF]}');
       }
     };

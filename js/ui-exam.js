@@ -366,12 +366,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
 
     const safeVisInner = (q, mh) => {
       const style = `max-height:${mh}px;max-width:100%;height:auto;`;
-      if (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
-        const h = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      if (safeSvg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
+        const h = ExamApp.CloudBank.svgToSafeImgHtml(safeSvg, style);
         if (h) return h;
       }
-      if (q && q.svg) {
-        const s = String(q.svg).trim();
+      if (safeSvg) {
+        const s = String(safeSvg).trim();
         if (s.length <= 30000 && /^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s) && !/<\/svg[\s\S]*</i.test(s) && !/(<script|<foreignobject|<iframe|<object|<embed|<style|<form|<input|<button|<meta|<link|<base|<animate|<set|<use|<image|<feimage|<img|<video|<audio|<source|<track|<discard|<tref|<handler|<listener|<marquee|<details|<dialog|<frame|<frameset|<applet|<cursor|<font-face-uri|<altglyph|<mpath|<color-profile|<a[\s>/]|<[a-z0-9._-]+:|<\/[a-z0-9._-]+:|xmlns:|xlink:|xhtml|\bhref\b|\bsrc\s*=|\baction\s*=|\bformaction\s*=|\bposter\s*=|&#|data:|javascript:|vbscript:|\bon[a-z]+\s*=|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f])/i.test(s) && !/url\s*\(\s*("[^#]|"\s|[^#"\s)])/i.test(s.replace(/'/g, '"'))) {
           const withNs = /\bxmlns\s*=/i.test(s) ? s : s.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
           return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs)}" alt="Hình minh họa" style="${style}" />`;
@@ -387,7 +390,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     };
     const renderVis = (q) => {
       const inner = safeVisInner(q, 200);
-      return inner ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      return inner ? `<div class="svg-holder${(safeSvg && safeSvg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
     };
 
     return `<div class="a4-paper" data-footer-left="Mã đề ${esc(codeLabel)}">
@@ -1128,15 +1134,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const renderSlotVisual = (q) => {
       const style = 'max-height:160px;max-width:100%;height:auto;';
       let inner = '';
-      if (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
-        inner = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      if (safeSvg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
+        inner = ExamApp.CloudBank.svgToSafeImgHtml(safeSvg, style);
       } else if (q && q.imageDataUrl) {
         const u = String(q.imageDataUrl).trim();
         if (u.length >= 40 && u.length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(u)) {
           inner = `<img src="${u}" alt="Hình minh họa" style="${style}" />`;
         }
       }
-      return inner ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
+      return inner ? `<div class="svg-holder${(safeSvg && safeSvg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}">${inner}</div>` : '';
     };
 
     const buildSlotList = (type, needCount) => {
@@ -2592,13 +2601,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const esc = ExamApp.MathRenderer.escapeHtml;
     const renderRich = ExamApp.MathRenderer.renderRichContent;
     const visStyle = 'max-height:130px;max-width:100%;height:auto;';
-    const visInner = (q && q.svg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function')
-      ? ExamApp.CloudBank.svgToSafeImgHtml(q.svg, visStyle)
+    const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+      ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+      : (q && q.svg || '');
+    const visInner = (safeSvg && ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function')
+      ? ExamApp.CloudBank.svgToSafeImgHtml(safeSvg, visStyle)
       : ((q && q.imageDataUrl && String(q.imageDataUrl).trim().length >= 40 && String(q.imageDataUrl).trim().length <= 150000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(String(q.imageDataUrl).trim()))
         ? `<img src="${String(q.imageDataUrl).trim()}" alt="Hình minh họa" style="${visStyle}" />`
         : '');
     const vis = visInner
-      ? `<div class="svg-holder${(q.svg && q.svg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}" style="margin:6px 0;">${visInner}</div>`
+      ? `<div class="svg-holder${(safeSvg && safeSvg.includes('data-kind="bbt"')) ? ' bbt-holder' : ''}" style="margin:6px 0;">${visInner}</div>`
       : '';
     let ansHtml = '';
     if (q.type === 'mcq') {
@@ -2639,9 +2651,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     } else if (origQ.type === 'essay') {
       if (Array.isArray(fixed.rubric) && fixed.rubric.length > 0) origQ.rubric = fixed.rubric;
     }
-    if (fixed.svg) {
-      origQ.svg = fixed.svg;
-      origQ.imageDataUrl = '';
+    if (fixed.svg !== undefined) {
+      origQ.svg = String(fixed.svg || '');
+      if (origQ.svg) origQ.imageDataUrl = '';
     }
     if (slotReq && !isSlotMatchingMatrix(origQ, slotReq, origQ.type)) {
       alignQuestionWithSlotSpec(origQ, Object.assign({ type: origQ.type }, slotReq), profile);
@@ -3003,7 +3015,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   const needsFix = res.status === 'needs_fix';
                   const cls = !needsFix ? 'is-ok' : (res.severity === 'major' ? 'is-major' : 'is-minor');
                   const previewFixed = hasFixObj
-                    ? Object.assign({}, origItem, res.fixed, { svg: res.fixed.svg || origItem.svg, imageDataUrl: res.fixed.svg ? '' : origItem.imageDataUrl })
+                    ? Object.assign({}, origItem, res.fixed, { svg: res.fixed.svg !== undefined ? res.fixed.svg : origItem.svg, imageDataUrl: res.fixed.svg ? '' : origItem.imageDataUrl })
                     : null;
                   return `<div class="bank-review-item ${cls}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">

@@ -117,12 +117,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     if (!q) return '';
     const mh = Number(maxHeightPx) || 220;
     const style = `max-height:${mh}px;max-width:100%;height:auto;`;
-    if (q.svg) {
+    const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+      ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+      : (q.svg || '');
+    if (safeSvg) {
       if (ExamApp.CloudBank && typeof ExamApp.CloudBank.svgToSafeImgHtml === 'function') {
-        const html = ExamApp.CloudBank.svgToSafeImgHtml(q.svg, style);
+        const html = ExamApp.CloudBank.svgToSafeImgHtml(safeSvg, style);
         if (html) return html;
       }
-      const s = String(q.svg || '').trim();
+      const s = String(safeSvg || '').trim();
       if (
         s.length <= 30000
         && /^\s*<svg[\s>][\s\S]*<\/svg>\s*$/i.test(s)
@@ -1030,14 +1033,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div id="qeAudioPreviewWrap" style="margin-top:8px;display:${q.audioUrl ? 'block' : 'none'};"></div>
       </details>
 
-      <div id="qeVisualPreview" class="svg-holder" style="display:${(q.svg || q.imageDataUrl) ? 'block' : 'none'};">
-        ${(() => {
-          if (q.svg && q.svg.includes('data-kind="bbt"') && />\s*(?:plus|minus|zero)\s*</i.test(q.svg) && q.solution && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {
-            const fixedSvgs = ExamApp.GraphBuilder.extractVariationTableSvgsFromText(q.solution);
-            if (fixedSvgs && fixedSvgs.length > 0) q.svg = fixedSvgs[0];
-          }
-          return renderSafeVisualHtml(q, 220);
-        })()}
+      <div id="qeVisualPreview" class="svg-holder" style="display:${(() => {
+        if (q.svg && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function') {
+          q.svg = ExamApp.GraphBuilder.getSafeVisualSvg(q);
+        }
+        return (q.svg || q.imageDataUrl) ? 'block' : 'none';
+      })()};">
+        ${renderSafeVisualHtml(q, 220)}
         <div><button type="button" class="btn btn-xs btn-danger u-mt-4" id="btnClearVisual">Xóa hình vẽ đính kèm</button></div>
       </div>
 
@@ -1528,6 +1530,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                 visBox.style.display = 'none';
               });
             }
+          }
+          updatedCnt++;
+        } else if (fx.svg === '' && q.svg) {
+          q.svg = '';
+          const visBox = modal.querySelector('#qeVisualPreview');
+          if (visBox && !q.imageDataUrl) {
+            visBox.style.display = 'none';
           }
           updatedCnt++;
         }
@@ -4832,9 +4841,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     } else if (origQ.type === 'essay') {
       if (Array.isArray(fixed.rubric) && fixed.rubric.length > 0) origQ.rubric = fixed.rubric;
     }
-    if (fixed.svg) {
-      origQ.svg = fixed.svg;
-      origQ.imageDataUrl = '';
+    if (fixed.svg !== undefined) {
+      origQ.svg = String(fixed.svg || '');
+      if (origQ.svg) origQ.imageDataUrl = '';
     }
     return true;
   }
@@ -4960,7 +4969,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   const needsFix = res.status === 'needs_fix' && res.fixed;
                   const cls = !needsFix ? 'is-ok' : (res.severity === 'major' ? 'is-major' : 'is-minor');
                   const unitInfo = getUnitDisplay(orig.subject, orig.grade, orig.unitId);
-                  const previewFixed = needsFix ? Object.assign({}, orig, res.fixed, { svg: res.fixed.svg || orig.svg, imageDataUrl: res.fixed.svg ? '' : orig.imageDataUrl }) : null;
+                  const previewFixed = needsFix ? Object.assign({}, orig, res.fixed, { svg: res.fixed.svg !== undefined ? res.fixed.svg : orig.svg, imageDataUrl: res.fixed.svg ? '' : orig.imageDataUrl }) : null;
                   return `<div class="bank-review-item ${cls}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                       <div class="u-flex-wrap">

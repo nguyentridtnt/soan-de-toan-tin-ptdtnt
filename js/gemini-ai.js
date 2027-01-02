@@ -1430,7 +1430,8 @@ Trả về JSON là một mảng các đối tượng câu hỏi theo đúng m�
         q.rubric = q.rubric.map(r => Object.assign({}, r, { step: normalizeFieldWithSgk(r.step || '', m.subject) }));
       }
       q.solution = normalizeFieldWithSgk(q.solution || '', m.subject);
-      if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+      const hasInlineBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(q.content || ''));
+      if (!hasInlineBbt && q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
         try {
           const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(q.variationSpec);
           if (bbtSvg) q.svg = bbtSvg;
@@ -1642,7 +1643,8 @@ Quy tắc xuất JSON (trả về DUY NHẤT mảng JSON các câu hỏi):
       }
       q.solution = normSgk(q.solution || '');
 
-      if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+      const hasInlineBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(q.content || ''));
+      if (!hasInlineBbt && q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
         try {
           const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(q.variationSpec);
           if (bbtSvg) q.svg = bbtSvg;
@@ -2221,8 +2223,9 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
           const refQ = (origData[b.type] || [])[sIdx] || (origRef && origRef.q) || {};
           if (!gen || !gen.content) return;
 
-          let finalSvg = refQ.svg || '';
-          if (gen.variationSpec && Array.isArray(gen.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+          const genHasInlineBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(gen.content || ''));
+          let finalSvg = (genHasInlineBbt && refQ.svg && String(refQ.svg).includes('data-kind="bbt"')) ? '' : (refQ.svg || '');
+          if (!genHasInlineBbt && gen.variationSpec && Array.isArray(gen.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
             try {
               const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(gen.variationSpec);
               if (bbtSvg) finalSvg = bbtSvg;
@@ -2594,12 +2597,17 @@ ${JSON.stringify(batch)}`;
         }
       }
 
-      const bbtSvgs = (ExamApp.GraphBuilder && ExamApp.GraphBuilder.extractVariationTableSvgsFromText)
-        ? ExamApp.GraphBuilder.extractVariationTableSvgsFromText(fixed.content)
-        : [];
-      if (bbtSvgs.length > 0 && !q.svg && !q.imageDataUrl) {
-        markMinor('Có thể chuyển Bảng biến thiên text thành hình vẽ SVG chuẩn SGK.');
-        fixed.svg = bbtSvgs[0];
+      if (ExamApp.GraphBuilder && q.svg && String(q.svg).includes('data-kind="bbt"')) {
+        if (typeof ExamApp.GraphBuilder.isDuplicateBbtVisual === 'function' && ExamApp.GraphBuilder.isDuplicateBbtVisual(q)) {
+          markMajor('Câu hỏi bị lặp 2 Bảng biến thiên (vừa có bảng trong nội dung vừa có ảnh SVG đính kèm).');
+          fixed.svg = '';
+        } else if (typeof ExamApp.GraphBuilder.inspectBbtSvg === 'function') {
+          const bbtChk = ExamApp.GraphBuilder.inspectBbtSvg(q.svg);
+          if (!bbtChk.valid) {
+            markMajor(`Bảng biến thiên SVG bị sai toán học: ${bbtChk.issues[0] || 'dấu đạo hàm/mũi tên mâu thuẫn'}`);
+            if (bbtChk.repairedSvg) fixed.svg = bbtChk.repairedSvg;
+          }
+        }
       }
 
       // Kiểm tra xem chuẩn hóa SGK (LaTeX/KaTeX/tọa độ/vectơ) có cải thiện hiển thị công thức so với bản gốc không
@@ -2802,7 +2810,10 @@ Trả về DUY NHẤT mảng JSON (cùng số phần tử, đúng thứ tự):
               }
             }
 
-            if (fixed.variationSpec && Array.isArray(fixed.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+            const fixedHasInlineBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(fixed.content !== undefined ? fixed.content : (origQ.content || '')));
+            if (fixedHasInlineBbt && origQ.svg && String(origQ.svg).includes('data-kind="bbt"')) {
+              fixed.svg = '';
+            } else if (!fixedHasInlineBbt && fixed.variationSpec && Array.isArray(fixed.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
               try {
                 const svg = ExamApp.GraphBuilder.buildVariationTableSvg(fixed.variationSpec);
                 if (svg) fixed.svg = svg;
@@ -3082,7 +3093,8 @@ Trả về JSON là một mảng gồm đúng ${slots.length} phần tử theo �
       }
       q.solution = normalizeFieldWithSgk(q.solution || '', subject);
 
-      if (q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
+      const hasInlineBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(q.content || ''));
+      if (!hasInlineBbt && q.variationSpec && Array.isArray(q.variationSpec.x) && ExamApp.GraphBuilder && ExamApp.GraphBuilder.buildVariationTableSvg) {
         try {
           const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(q.variationSpec);
           if (bbtSvg) q.svg = bbtSvg;
@@ -3272,10 +3284,29 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       }));
     }
 
+    // Kiểm tra hình vẽ Bảng biến thiên đính kèm (phát hiện BBT bị trùng lặp 2 bảng hoặc sai dấu/chiều mũi tên toán học)
+    if (ExamApp.GraphBuilder && question.svg && String(question.svg).includes('data-kind="bbt"')) {
+      if (typeof ExamApp.GraphBuilder.isDuplicateBbtVisual === 'function' && ExamApp.GraphBuilder.isDuplicateBbtVisual(question)) {
+        cleanChecks.stem.ok = false;
+        cleanChecks.stem.note = 'Đề bài đang bị lặp 2 Bảng biến thiên (vừa có bảng trong nội dung vừa có ảnh SVG đính kèm). Bấm "Áp dụng bản sửa" để gỡ bảng lặp.';
+        issues.push('Đề bài bị lặp 2 Bảng biến thiên (vừa có bảng trong nội dung vừa có ảnh SVG đính kèm).');
+        cleanFixed.svg = '';
+      } else if (typeof ExamApp.GraphBuilder.inspectBbtSvg === 'function') {
+        const bbtChk = ExamApp.GraphBuilder.inspectBbtSvg(question.svg);
+        if (!bbtChk.valid) {
+          cleanChecks.stem.ok = false;
+          const bbtMsg = bbtChk.issues.join(' ');
+          cleanChecks.stem.note = `Bảng biến thiên SVG có lỗi toán học: ${bbtMsg}`;
+          issues.push(`Bảng biến thiên SVG bị sai toán học: ${bbtMsg}`);
+          if (bbtChk.repairedSvg) cleanFixed.svg = bbtChk.repairedSvg;
+        }
+      }
+    }
+
     const officialSources = mergeOfficialSources(res.officialSources, grounding && grounding.sources);
     const allOk = cleanChecks.textbook.ok && cleanChecks.advancedSources.ok && cleanChecks.stem.ok && cleanChecks.answer.ok && cleanChecks.solution.ok && cleanChecks.formula.ok && knowledgeScope !== 'unverified' && issues.length === 0;
     const status = ['ok', 'warning', 'error'].includes(res.status)
-      ? (allOk ? 'ok' : (res.status === 'ok' ? 'warning' : res.status))
+      ? (allOk ? 'ok' : (!cleanChecks.stem.ok || !cleanChecks.answer.ok || !cleanChecks.textbook.ok ? 'error' : (res.status === 'ok' ? 'warning' : res.status)))
       : (allOk ? 'ok' : (!cleanChecks.textbook.ok || !cleanChecks.advancedSources.ok || !cleanChecks.answer.ok || !cleanChecks.stem.ok || knowledgeScope === 'unverified' ? 'error' : 'warning'));
 
     return {
@@ -3286,11 +3317,13 @@ Trả về DUY NHẤT 1 đối tượng JSON (không kèm văn bản thừa ngo�
       officialSources,
       groundingSources: officialSources,
       usedWebGrounding: Boolean(grounding && grounding.usedSearch),
-      summary: String(res.summary || (status === 'ok'
-        ? (knowledgeScope === 'advanced_verified'
-          ? 'Nội dung nâng cao ngoài SGK đã được kiểm chứng chính xác theo nguồn chính thống trên Internet.'
-          : `Câu hỏi, đáp án, lời giải và công thức đều chính xác theo ${bookName} Lớp ${grade}.`)
-        : 'Phát hiện một số điểm cần điều chỉnh để đúng chuẩn SGK thống nhất KNTT / nguồn chính thống.')).trim(),
+      summary: String(allOk && res.summary ? res.summary : (!allOk && res.status === 'ok'
+        ? 'Phát hiện lỗi hình vẽ/Bảng biến thiên hoặc công thức cần chỉnh sửa để đề bài chính xác tuyệt đối.'
+        : (res.summary || (status === 'ok'
+          ? (knowledgeScope === 'advanced_verified'
+            ? 'Nội dung nâng cao ngoài SGK đã được kiểm chứng chính xác theo nguồn chính thống trên Internet.'
+            : `Câu hỏi, đáp án, lời giải và công thức đều chính xác theo ${bookName} Lớp ${grade}.`)
+          : 'Phát hiện một số điểm cần điều chỉnh để đúng chuẩn SGK thống nhất KNTT / nguồn chính thống.')))).trim(),
       checks: cleanChecks,
       issues,
       fixed: cleanFixed
@@ -3374,22 +3407,21 @@ YÊU CẦU BẮT BUỘC:
         });
     }
 
-    // Dựng hình SVG chuẩn SGK nếu AI trả variationSpec / graphSpec (ưu tiên BBT nếu có)
-    if (parsed.variationSpec && Array.isArray(parsed.variationSpec.x) && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildVariationTableSvg === 'function') {
-      try {
-        const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(parsed.variationSpec);
-        if (bbtSvg) out.svg = bbtSvg;
-      } catch (e) {}
-    } else if (parsed.graphSpec && parsed.graphSpec.expr && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildFunctionGraphSvg === 'function') {
-      try {
-        const gSvg = ExamApp.GraphBuilder.buildFunctionGraphSvg(parsed.graphSpec);
-        if (gSvg) out.svg = gSvg;
-      } catch (e) {}
-    } else if (out.solution && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {
-      try {
-        const bbtSvgs = ExamApp.GraphBuilder.extractVariationTableSvgsFromText(out.solution);
-        if (bbtSvgs && bbtSvgs.length > 0) out.svg = bbtSvgs[0];
-      } catch (e) {}
+    // Chỉ gắn SVG mới cho câu hỏi nếu câu hỏi CHƯA có BBT inline trong đề bài và KHÔNG làm lộ đáp án (bài yêu cầu HS tự lập BBT)
+    const contentHasBbt = Boolean(ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.hasInlineVariationTable === 'function' && ExamApp.GraphBuilder.hasInlineVariationTable(question.content || ''));
+    const asksStudentToDrawBbt = /(?:khảo sát|lập bảng biến thiên|vẽ bảng biến thiên|vẽ đồ thị)/i.test(String(question.content || ''));
+    if (!contentHasBbt && !asksStudentToDrawBbt && !question.svg && !question.imageDataUrl) {
+      if (parsed.variationSpec && Array.isArray(parsed.variationSpec.x) && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildVariationTableSvg === 'function') {
+        try {
+          const bbtSvg = ExamApp.GraphBuilder.buildVariationTableSvg(parsed.variationSpec);
+          if (bbtSvg) out.svg = bbtSvg;
+        } catch (e) {}
+      } else if (parsed.graphSpec && parsed.graphSpec.expr && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.buildFunctionGraphSvg === 'function') {
+        try {
+          const gSvg = ExamApp.GraphBuilder.buildFunctionGraphSvg(parsed.graphSpec);
+          if (gSvg) out.svg = gSvg;
+        } catch (e) {}
+      }
     }
 
     return out;

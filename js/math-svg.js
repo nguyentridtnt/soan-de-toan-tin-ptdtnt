@@ -1850,6 +1850,62 @@ window.ExamApp = window.ExamApp || {};
     return { xLabel, yPrimeLabel, yLabel, x, yPrimeSigns, yPrimeNodes, y };
   }
 
+  function parseBbtYNumericRank(val) {
+    const rawStr = (val && typeof val === 'object') ? String(val.right || val.left || '') : String(val || '');
+    const c = cleanBbtExprText(rawStr).replace(/\s+/g, '');
+    if (!c) return NaN;
+    if (/^−∞$|^-∞$/.test(c)) return -Infinity;
+    if (/^\+?∞$/.test(c)) return Infinity;
+
+    const evalSimpleAtom = (expr) => {
+      let s = String(expr || '').trim().replace(/−/g, '-').replace(/,/g, '.');
+      if (!s) return NaN;
+      // Phân số LaTeX \frac{a}{b} hoặc a/b
+      const mFrac = s.match(/^([+-]?)\\frac\{([^{}]+)\}\{([^{}]+)\}$/);
+      if (mFrac) {
+        const sign = mFrac[1] === '-' ? -1 : 1;
+        const a = evalSimpleAtom(mFrac[2]);
+        const b = evalSimpleAtom(mFrac[3]);
+        return (Number.isFinite(a) && Number.isFinite(b) && b !== 0) ? (sign * a) / b : NaN;
+      }
+      if (s.includes('/') && !s.includes('\\')) {
+        const parts = s.split('/');
+        if (parts.length === 2) {
+          const a = evalSimpleAtom(parts[0]);
+          const b = evalSimpleAtom(parts[1]);
+          return (Number.isFinite(a) && Number.isFinite(b) && b !== 0) ? a / b : NaN;
+        }
+      }
+      // Hằng số π, e và căn bậc hai √k hoặc \sqrt{k}
+      const mSqrt = s.match(/^([+-]?\d*(?:\.\d+)?)?(?:√|\\sqrt\{?)(\d+(?:\.\d+)?)\}?$/);
+      if (mSqrt) {
+        const coefRaw = mSqrt[1];
+        const coef = (!coefRaw || coefRaw === '+') ? 1 : (coefRaw === '-' ? -1 : Number(coefRaw));
+        const rad = Number(mSqrt[2]);
+        return (Number.isFinite(coef) && Number.isFinite(rad) && rad >= 0) ? coef * Math.sqrt(rad) : NaN;
+      }
+      if (s === 'π' || s === '+π') return Math.PI;
+      if (s === '-π') return -Math.PI;
+      if (s === 'e' || s === '+e') return Math.E;
+      if (s === '-e') return -Math.E;
+      const num = Number(s);
+      return Number.isFinite(num) ? num : NaN;
+    };
+
+    return evalSimpleAtom(c);
+  }
+
+  function inferForcedBbtSign(leftVal, rightVal) {
+    const ra = parseBbtYNumericRank(leftVal);
+    const rb = parseBbtYNumericRank(rightVal);
+    if (ra === -Infinity || rb === Infinity) return '+';
+    if (ra === Infinity || rb === -Infinity) return '-';
+    if (Number.isFinite(ra) && Number.isFinite(rb) && Math.abs(rb - ra) > 1e-9) {
+      return rb > ra ? '+' : '-';
+    }
+    return '';
+  }
+
   function buildVariationTableSvg(spec) {
     if (!spec || !Array.isArray(spec.x) || spec.x.length < 2) return '';
     const xNodes = spec.x.map(v => String(v || '').trim());
@@ -1875,29 +1931,18 @@ window.ExamApp = window.ExamApp || {};
       if (s === '+' || s === '-' || s === '−' || s === 'plus' || s === 'minus') return '';
       return String(raw || '').trim();
     };
-    const parseYNumericRank = (val) => {
-      const rawStr = (val && typeof val === 'object') ? String(val.right || val.left || '') : String(val || '');
-      const c = cleanBbtExprText(rawStr).replace(/\s+/g, '');
-      if (/^−∞$|^-∞$/.test(c)) return -Infinity;
-      if (/^\+?∞$/.test(c)) return Infinity;
-      const num = Number(c.replace('−', '-').replace(',', '.'));
-      return Number.isFinite(num) ? num : NaN;
-    };
 
+    // Ràng buộc đơn điệu toán học nghiêm ngặt: trên mỗi khoảng liên tục (x_i, x_{i+1}),
+    // dấu y' và chiều mũi tên PHẢI khớp tuyệt đối với cặp giá trị y[i] -> y[i+1] (chặn lỗi vẽ -1 ↘ +∞).
     const yPrimeSigns = Array.from({ length: nIntervals }, (_, i) => {
-      let s = normalizeSignToken(spec.yPrimeSigns && spec.yPrimeSigns[i]);
-      if (!s) {
-        const leftObj = yNodesRaw[i];
-        const rightObj = yNodesRaw[i + 1];
-        const aVal = (leftObj && typeof leftObj === 'object') ? leftObj.right : leftObj;
-        const bVal = (rightObj && typeof rightObj === 'object') ? rightObj.left : rightObj;
-        const ra = parseYNumericRank(aVal);
-        const rb = parseYNumericRank(bVal);
-        if (!Number.isNaN(ra) && !Number.isNaN(rb) && ra !== rb) {
-          s = rb > ra ? '+' : '-';
-        }
-      }
-      return s;
+      const rawSign = normalizeSignToken(spec.yPrimeSigns && spec.yPrimeSigns[i]);
+      const leftObj = yNodesRaw[i];
+      const rightObj = yNodesRaw[i + 1];
+      const aVal = (leftObj && typeof leftObj === 'object') ? leftObj.right : leftObj;
+      const bVal = (rightObj && typeof rightObj === 'object') ? rightObj.left : rightObj;
+      const forced = inferForcedBbtSign(aVal, bVal);
+      if (forced) return forced;
+      return rawSign;
     });
     const yPrimeNodes = Array.from({ length: nInner }, (_, i) => {
       let nd = normalizeNodeToken(spec.yPrimeNodes && spec.yPrimeNodes[i]);
@@ -2133,6 +2178,240 @@ window.ExamApp = window.ExamApp || {};
     return out;
   }
 
+  function hasInlineVariationTable(rawText) {
+    if (!rawText) return false;
+    const s = String(rawText);
+    if (!s.includes('|') && !/\\begin\s*\{(?:array|tabular)\}/.test(s)) return false;
+    return extractVariationTableSvgsFromText(s).length > 0;
+  }
+
+  function isDuplicateBbtVisual(q) {
+    if (!q || !q.svg) return false;
+    return String(q.svg).includes('data-kind="bbt"') && hasInlineVariationTable(q.content || '');
+  }
+
+  // Kiểm định & tự sửa Bảng biến thiên SVG đã lưu (phát hiện chữ plus/minus/zero, dấu y' sai hoặc mũi tên ngược toán học như -1 ↘ +∞)
+  function inspectBbtSvg(svgStr) {
+    const emptyRes = { isBbt: false, valid: true, issues: [], repairedSvg: '' };
+    const s = String(svgStr || '').trim();
+    if (!s || !s.includes('data-kind="bbt"')) return emptyRes;
+
+    const issues = [];
+    const hasWordCorrupt = />\s*(?:plus|minus|zero)\s*</i.test(s);
+    if (hasWordCorrupt) {
+      issues.push('Bảng biến thiên SVG chứa chữ lỗi "plus/minus/zero" thay cho kí hiệu toán học.');
+    }
+
+    // Xác định vạch chia cột nhãn và vạch chia hàng từ các thẻ <line>
+    let labelW = 54;
+    const hLines = [];
+    const asymXs = [];
+    const arrows = [];
+    const lineRe = /<line\b([^>]*?)\/>/gi;
+    let lm;
+    const vertLines = [];
+    while ((lm = lineRe.exec(s)) !== null) {
+      const attrs = lm[1];
+      const getAttr = (k) => {
+        const m = attrs.match(new RegExp(`\\b${k}="([^"]*)"`, 'i'));
+        return m ? m[1] : '';
+      };
+      const x1 = Number(getAttr('x1')), y1 = Number(getAttr('y1'));
+      const x2 = Number(getAttr('x2')), y2 = Number(getAttr('y2'));
+      if (attrs.includes('marker-end')) {
+        arrows.push({ x1, y1, x2, y2 });
+      } else if (Math.abs(y1 - y2) < 0.5 && x1 <= 2 && x2 > 150) {
+        hLines.push(y1);
+      } else if (Math.abs(x1 - x2) < 0.5 && y1 <= 2 && y2 > 80 && x1 >= 30 && x1 <= 100) {
+        labelW = x1;
+      } else if (Math.abs(x1 - x2) < 0.5 && y1 >= 25 && y2 > 100) {
+        vertLines.push(x1);
+      }
+    }
+    hLines.sort((a, b) => a - b);
+    const rowXH = hLines[0] || 34;
+    const hasYPrime = hLines.length >= 2;
+    const yRowTop = hasYPrime ? hLines[1] : rowXH;
+
+    // Nhận diện cặp vạch dọc tiệm cận đứng || (cách nhau ~4.6px)
+    vertLines.sort((a, b) => a - b);
+    for (let i = 0; i < vertLines.length - 1; i++) {
+      if (Math.abs(vertLines[i + 1] - vertLines[i]) <= 8) {
+        asymXs.push((vertLines[i] + vertLines[i + 1]) / 2);
+        i++;
+      }
+    }
+
+    const decodeSvgTxt = (inner) => String(inner || '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .trim();
+
+    // Tách phân số <g>...</g> trước để không bị tách rời tử/mẫu thành 2 token riêng
+    const tokens = [];
+    const stripped = s.replace(/<g\b[^>]*>([\s\S]*?)<\/g>/gi, (full, body) => {
+      const innerTexts = [];
+      const tRe = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
+      let tm;
+      while ((tm = tRe.exec(body)) !== null) {
+        const ax = Number((tm[1].match(/\bx="([^"]*)"/) || [])[1]);
+        const ay = Number((tm[1].match(/\by="([^"]*)"/) || [])[1]);
+        const txt = decodeSvgTxt(tm[2]);
+        if (txt) innerTexts.push({ x: ax, y: ay, text: txt });
+      }
+      if (innerTexts.length >= 2) {
+        innerTexts.sort((a, b) => a.y - b.y);
+        let sign = '';
+        let num = '', den = '';
+        if (innerTexts.length === 3) {
+          const signItem = innerTexts.find(t => /^[+-−]$/.test(t.text));
+          const others = innerTexts.filter(t => t !== signItem).sort((a, b) => a.y - b.y);
+          sign = signItem ? (signItem.text === '−' ? '-' : signItem.text) : '';
+          num = others[0].text;
+          den = others[1].text;
+          tokens.push({ x: others[0].x, y: (others[0].y + others[1].y) / 2, text: `${sign}\\frac{${num}}{${den}}` });
+        } else {
+          num = innerTexts[0].text;
+          den = innerTexts[1].text;
+          tokens.push({ x: innerTexts[0].x, y: (innerTexts[0].y + innerTexts[1].y) / 2, text: `\\frac{${num}}{${den}}` });
+        }
+      }
+      return '';
+    });
+
+    const textRe = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
+    let tm;
+    while ((tm = textRe.exec(stripped)) !== null) {
+      const ax = Number((tm[1].match(/\bx="([^"]*)"/) || [])[1]);
+      const ay = Number((tm[1].match(/\by="([^"]*)"/) || [])[1]);
+      const txt = decodeSvgTxt(tm[2]);
+      if (txt && Number.isFinite(ax) && Number.isFinite(ay)) {
+        tokens.push({ x: ax, y: ay, text: txt });
+      }
+    }
+
+    const labelToks = tokens.filter(t => t.x <= labelW + 2);
+    const dataToks = tokens.filter(t => t.x > labelW + 2);
+
+    const xLabel = (labelToks.find(t => t.y <= rowXH + 2) || {}).text || 'x';
+    const yPrimeLabel = hasYPrime ? ((labelToks.find(t => t.y > rowXH && t.y <= yRowTop + 2) || {}).text || "y'") : '';
+    const yLabel = (labelToks.find(t => t.y > yRowTop) || {}).text || 'y';
+
+    const xItems = dataToks.filter(t => t.y <= rowXH + 2).sort((a, b) => a.x - b.x);
+    if (xItems.length < 2) {
+      return { isBbt: true, valid: issues.length === 0, issues, repairedSvg: '' };
+    }
+
+    const nIntervals = xItems.length - 1;
+    const nInner = Math.max(0, xItems.length - 2);
+    const ypItems = hasYPrime ? dataToks.filter(t => t.y > rowXH + 2 && t.y <= yRowTop + 2) : [];
+    const yItems = dataToks.filter(t => t.y > yRowTop + 2);
+
+    const normSignTok = (t) => {
+      const lo = String(t || '').trim().toLowerCase();
+      if (lo === '+' || lo === 'plus') return '+';
+      if (lo === '-' || lo === '−' || lo === 'minus') return '-';
+      return '';
+    };
+
+    const yPrimeSigns = Array(nIntervals).fill('');
+    const yPrimeNodes = Array(nInner).fill('');
+
+    if (hasYPrime) {
+      for (let i = 0; i < nIntervals; i++) {
+        const midX = (xItems[i].x + xItems[i + 1].x) / 2;
+        const halfSpan = Math.abs(xItems[i + 1].x - xItems[i].x) * 0.35;
+        const hit = ypItems.find(t => Math.abs(t.x - midX) <= halfSpan && normSignTok(t.text));
+        if (hit) yPrimeSigns[i] = normSignTok(hit.text);
+      }
+      for (let j = 1; j < xItems.length - 1; j++) {
+        const nx = xItems[j].x;
+        if (asymXs.some(ax => Math.abs(ax - nx) <= 12)) {
+          yPrimeNodes[j - 1] = '||';
+        } else {
+          const hit = ypItems.find(t => Math.abs(t.x - nx) <= 16);
+          if (hit) {
+            const lo = hit.text.toLowerCase();
+            yPrimeNodes[j - 1] = (lo === 'zero' || lo === '0') ? '0' : hit.text;
+          }
+        }
+      }
+    }
+
+    // Ghép các giá trị hàng y theo từng mốc x (kể cả giới hạn trái/phải quanh tiệm cận đứng)
+    const yNodes = xItems.map((xi, j) => {
+      const nx = xi.x;
+      const isAsym = j > 0 && j < xItems.length - 1 && yPrimeNodes[j - 1] === '||';
+      const leftBound = j === 0 ? labelW : (xItems[j - 1].x + nx) / 2;
+      const rightBound = j === xItems.length - 1 ? 10000 : (nx + xItems[j + 1].x) / 2;
+      const near = yItems.filter(t => t.x >= leftBound && t.x <= rightBound);
+      if (isAsym) {
+        const leftTok = near.filter(t => t.x < nx).sort((a, b) => Math.abs(a.x - nx) - Math.abs(b.x - nx))[0];
+        const rightTok = near.filter(t => t.x > nx).sort((a, b) => Math.abs(a.x - nx) - Math.abs(b.x - nx))[0];
+        return { isAsymptote: true, left: leftTok ? leftTok.text : '', right: rightTok ? rightTok.text : '' };
+      }
+      near.sort((a, b) => Math.abs(a.x - nx) - Math.abs(b.x - nx));
+      return near[0] ? near[0].text : '';
+    });
+
+    // Kiểm tra mâu thuẫn toán học trên từng khoảng (x_i, x_{i+1})
+    for (let i = 0; i < nIntervals; i++) {
+      const leftObj = yNodes[i];
+      const rightObj = yNodes[i + 1];
+      const aVal = (leftObj && typeof leftObj === 'object') ? leftObj.right : leftObj;
+      const bVal = (rightObj && typeof rightObj === 'object') ? rightObj.left : rightObj;
+      const forced = inferForcedBbtSign(aVal, bVal);
+      const ypSign = yPrimeSigns[i];
+      const arr = arrows.find(a => a.x1 >= xItems[i].x - 10 && a.x2 <= xItems[i + 1].x + 10);
+      const arrDir = arr ? (arr.y2 < arr.y1 - 3 ? '+' : (arr.y2 > arr.y1 + 3 ? '-' : '')) : '';
+
+      if (forced && ypSign && ypSign !== forced) {
+        issues.push(`Khoảng (${xItems[i].text}; ${xItems[i + 1].text}): giá trị y đi từ ${aVal} đến ${bVal} nên y' phải mang dấu "${forced}", nhưng bảng vẽ dấu "${ypSign}".`);
+      }
+      if (forced && arrDir && arrDir !== forced) {
+        issues.push(`Khoảng (${xItems[i].text}; ${xItems[i + 1].text}): chiều mũi tên (${arrDir === '+' ? 'đi lên' : 'đi xuống'}) mâu thuẫn với giá trị y (${aVal} → ${bVal}).`);
+      }
+      if (!forced && ypSign && arrDir && ypSign !== arrDir) {
+        issues.push(`Khoảng (${xItems[i].text}; ${xItems[i + 1].text}): dấu y' ("${ypSign}") ngược với chiều mũi tên.`);
+      }
+    }
+
+    let repairedSvg = '';
+    if (issues.length > 0) {
+      try {
+        repairedSvg = buildVariationTableSvg({
+          xLabel,
+          yPrimeLabel,
+          yLabel,
+          x: xItems.map(it => it.text),
+          yPrimeSigns,
+          yPrimeNodes,
+          y: yNodes
+        });
+      } catch (e) {}
+    }
+
+    return {
+      isBbt: true,
+      valid: issues.length === 0,
+      issues,
+      repairedSvg
+    };
+  }
+
+  // Trả về SVG an toàn & chuẩn xác cho câu hỏi: chặn lặp BBT (khi nội dung đã có bảng BBT) và tự sửa BBT SVG sai chiều toán học
+  function getSafeVisualSvg(q) {
+    if (!q || !q.svg) return '';
+    const svgStr = String(q.svg).trim();
+    if (!svgStr) return '';
+    if (svgStr.includes('data-kind="bbt"')) {
+      if (hasInlineVariationTable(q.content || '')) return '';
+      const chk = inspectBbtSvg(svgStr);
+      if (!chk.valid && chk.repairedSvg) return chk.repairedSvg;
+    }
+    return svgStr;
+  }
+
   ExamApp.MathRenderer = {
     escapeHtml,
     highlightCode,
@@ -2156,6 +2435,10 @@ window.ExamApp = window.ExamApp || {};
     isVariationTableRows,
     parseVariationTableFromGrid,
     extractVariationTableSvgsFromText,
+    hasInlineVariationTable,
+    isDuplicateBbtVisual,
+    inspectBbtSvg,
+    getSafeVisualSvg,
     upgradeSvgStringMathTitle,
     svgToPngDataUrl
   };

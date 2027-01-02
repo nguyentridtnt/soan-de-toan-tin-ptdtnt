@@ -1242,14 +1242,19 @@ window.ExamApp = window.ExamApp || {};
         const png = await imageDataUrlToPng(q.imageDataUrl);
         if (png) imgMap.set(q.id, { dataUrl: png, maxW: 300, maxH: 225 });
       } else if (q.svg && ExamApp.GraphBuilder) {
-        const dims = parseSvgDims(q.svg);
-        const png = await ExamApp.GraphBuilder.svgToPngDataUrl(q.svg, dims.w, dims.h);
-        if (png) {
-          imgMap.set(q.id, {
-            dataUrl: png,
-            maxW: dims.isBbt ? 440 : 300,
-            maxH: dims.isBbt ? 210 : 225
-          });
+        const safeSvg = typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function'
+          ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+          : q.svg;
+        if (safeSvg) {
+          const dims = parseSvgDims(safeSvg);
+          const png = await ExamApp.GraphBuilder.svgToPngDataUrl(safeSvg, dims.w, dims.h);
+          if (png) {
+            imgMap.set(q.id, {
+              dataUrl: png,
+              maxW: dims.isBbt ? 440 : 300,
+              maxH: dims.isBbt ? 210 : 225
+            });
+          }
         }
       }
       if (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.extractVariationTableSvgsFromText === 'function') {

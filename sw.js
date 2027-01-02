@@ -2,7 +2,7 @@
  * Chiến lược: Network-First kèm dự phòng Offline Cache cho tài nguyên cục bộ.
  * Không bao giờ chặn hay lưu đệm API Firebase, Google, Gemini, OpenAI, Anthropic.
  */
-const CACHE_NAME = 'soande-ptdtnt-v20270101-examsync1';
+const CACHE_NAME = 'soande-ptdtnt-v20270102-bbtfix1';
 const PRECACHE_URLS = [
   './',
   './index.html',

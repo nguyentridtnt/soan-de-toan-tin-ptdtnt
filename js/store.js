@@ -112,6 +112,24 @@ window.ExamApp = window.ExamApp || {};
             state.settings.migratedRepairLatexV2 = true;
             save();
           }
+          if (!state.settings.migratedSanitizeBbtV3) {
+            if (Array.isArray(state.questionBank)) {
+              state.questionBank.forEach(q => sanitizeQuestionLatex(q));
+            }
+            state.profiles.forEach(p => {
+              ['mixedVariants', 'backupMixedVariants'].forEach(vKey => {
+                if (p && Array.isArray(p[vKey])) {
+                  p[vKey].forEach(v => {
+                    ['mcq', 'tf', 'short', 'essay'].forEach(t => {
+                      (v && Array.isArray(v[t]) ? v[t] : []).forEach(q => sanitizeQuestionLatex(q));
+                    });
+                  });
+                }
+              });
+            });
+            state.settings.migratedSanitizeBbtV3 = true;
+            save();
+          }
           try {
             const sharedKey = localStorage.getItem('ptdtnt_shared_ai_api_key_v1') || '';
             if (sharedKey && !state.settings.unifiedApiKey) {
@@ -2377,21 +2395,32 @@ window.ExamApp = window.ExamApp || {};
     const normTf = s => normTxt(s).replace(/^[a-d][\.\)\:]\s+/i, '').trim();
     const cleanCmp = s => normOpt(s).replace(/[\$\s]/g, '').toLowerCase();
 
-    // 1. Chuẩn hóa LaTeX/công thức bị hỏng trên các câu Đề gốc
+    // 1. Chuẩn hóa LaTeX/công thức bị hỏng & dọn Bảng biến thiên SVG trùng lặp/sai chiều toán học trên Đề gốc
     let latexFixed = 0;
+    let bbtFixed = 0;
     allOrig.forEach(q => {
       const snap = JSON.stringify({
         c: q.content, o: q.options, tf: q.tfItems, a: q.answer, s: q.solution, r: q.rubric
       });
+      const prevSvg = q.svg || '';
       sanitizeQuestionLatex(q);
       const after = JSON.stringify({
         c: q.content, o: q.options, tf: q.tfItems, a: q.answer, s: q.solution, r: q.rubric
       });
+      const svgChanged = prevSvg !== (q.svg || '');
       if (snap !== after) latexFixed++;
+      if (svgChanged) bbtFixed++;
+      if (snap !== after || svgChanged) {
+        syncProfilesAfterQuestionChange(q, 'update');
+      }
     });
     if (latexFixed > 0) {
       out.fixedCount += latexFixed;
       out.actions.push(`Đã chuẩn hóa công thức Toán trên ${latexFixed} câu hỏi trong Đề gốc.`);
+    }
+    if (bbtFixed > 0) {
+      out.fixedCount += bbtFixed;
+      out.actions.push(`Đã gỡ Bảng biến thiên trùng lặp / sửa lỗi dấu & chiều mũi tên toán học trên ${bbtFixed} câu hỏi trong Đề gốc.`);
     }
 
     // 2. Sửa đáp án NLC dạng text/kí hiệu (VD: "$[160; 165)$" -> "C") nếu khớp phương án
@@ -3076,10 +3105,37 @@ window.ExamApp = window.ExamApp || {};
       } else if (new Set(opts).size < 4) {
         origErrors.push(`NLC Câu ${i + 1} có phương án bị trùng nội dung`);
       }
-      if (!['A', 'B', 'C', 'D'].includes(String(q.answer || '').trim().toUpperCase())) {
+      const ansLtr = String(q.answer || '').trim().toUpperCase();
+      if (!['A', 'B', 'C', 'D'].includes(ansLtr)) {
         origErrors.push(`NLC Câu ${i + 1} có đáp án không hợp lệ ("${q.answer || ''}")`);
+      } else if (q.solution) {
+        const mSol = String(q.solution).match(/(?:chọn|đáp\s*án(?:\s*đúng)?\s*(?:là|:)?)\s*(?:phương\s*án\s*)?(?:\*\*)?([A-D])(?:\*\*)?(?=[\.\s,;\)\n]|$)/i);
+        if (mSol && mSol[1].toUpperCase() !== ansLtr) {
+          origErrors.push(`NLC Câu ${i + 1} có lời giải kết luận "Chọn ${mSol[1].toUpperCase()}" mâu thuẫn đáp án "${ansLtr}"`);
+        }
       }
     });
+
+    // Kiểm tra trùng 2 Bảng biến thiên hoặc BBT SVG sai dấu/chiều mũi tên toán học trên toàn bộ Đề gốc
+    if (ExamApp.GraphBuilder) {
+      const checkBbtOf = (list, label) => {
+        list.forEach((q, i) => {
+          if (!q || !q.svg || !String(q.svg).includes('data-kind="bbt"')) return;
+          if (typeof ExamApp.GraphBuilder.isDuplicateBbtVisual === 'function' && ExamApp.GraphBuilder.isDuplicateBbtVisual(q)) {
+            origErrors.push(`${label} Câu ${i + 1} bị lặp 2 Bảng biến thiên (trong nội dung & ảnh đính kèm)`);
+          } else if (typeof ExamApp.GraphBuilder.inspectBbtSvg === 'function') {
+            const chk = ExamApp.GraphBuilder.inspectBbtSvg(q.svg);
+            if (!chk.valid) {
+              origErrors.push(`${label} Câu ${i + 1} có Bảng biến thiên SVG sai dấu/chiều mũi tên toán học`);
+            }
+          }
+        });
+      };
+      checkBbtOf(origMcq, 'NLC');
+      checkBbtOf(origTf, 'Đ/S');
+      checkBbtOf(origShort, 'TLN');
+      checkBbtOf(origEssay, 'Tự luận');
+    }
 
     origTf.forEach((q, i) => {
       if (!normTxt(q.content)) origErrors.push(`Đ/S Câu ${i + 1} trống ngữ cảnh`);
@@ -3409,8 +3465,19 @@ window.ExamApp = window.ExamApp || {};
         if (r && r.step !== undefined) r.step = fix(r.step);
       });
     }
-    if (q.svg && ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.upgradeSvgStringMathTitle === 'function') {
-      q.svg = ExamApp.GraphBuilder.upgradeSvgStringMathTitle(q.svg);
+    if (q.svg && ExamApp.GraphBuilder) {
+      if (typeof ExamApp.GraphBuilder.upgradeSvgStringMathTitle === 'function') {
+        q.svg = ExamApp.GraphBuilder.upgradeSvgStringMathTitle(q.svg);
+      }
+      if (typeof ExamApp.GraphBuilder.isDuplicateBbtVisual === 'function' && ExamApp.GraphBuilder.isDuplicateBbtVisual(q)) {
+        // Nội dung câu hỏi đã có Bảng biến thiên inline (hiển thị đúng vị trí giữa câu dẫn và câu hỏi) -> gỡ ảnh SVG BBT đính kèm bị lặp/lệch
+        q.svg = '';
+      } else if (typeof ExamApp.GraphBuilder.inspectBbtSvg === 'function' && String(q.svg).includes('data-kind="bbt"')) {
+        const chk = ExamApp.GraphBuilder.inspectBbtSvg(q.svg);
+        if (!chk.valid && chk.repairedSvg) {
+          q.svg = chk.repairedSvg;
+        }
+      }
     }
     return q;
   }

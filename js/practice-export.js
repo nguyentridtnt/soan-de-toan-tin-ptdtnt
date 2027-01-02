@@ -494,7 +494,15 @@ window.ExamApp = window.ExamApp || {};
       tfItems: Array.isArray(q.tfItems) ? q.tfItems.map(it => ({ text: normMath(stripTfPrefix(it.text)), correct: Boolean(it.correct) })) : [],
       solution: normMath(q.solution || ''),
       rubric: Array.isArray(q.rubric) ? q.rubric : [],
-      visualHtml: q.svg ? safeSanitizeSvg(q.svg) : (q.imageDataUrl && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(q.imageDataUrl) ? `<img src="${q.imageDataUrl}" alt="Hình minh họa" style="max-height:220px;max-width:100%;" />` : '')
+      visualHtml: (() => {
+        const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+          ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+          : (q.svg || '');
+        if (safeSvg) return safeSanitizeSvg(safeSvg);
+        return (q.imageDataUrl && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(q.imageDataUrl))
+          ? `<img src="${q.imageDataUrl}" alt="Hình minh họa" style="max-height:220px;max-width:100%;" />`
+          : '';
+      })()
     });
 
     return {
@@ -2108,8 +2116,11 @@ window.ExamApp = window.ExamApp || {};
       ? ExamApp.MathRenderer.renderRichContent
       : (t) => escHtml(t);
     const renderVis = (q) => {
-      if (q && q.svg && ExamApp.CloudBank && ExamApp.CloudBank.svgToSafeImgHtml) {
-        return `<div style="text-align:center;margin:6px 0;">${ExamApp.CloudBank.svgToSafeImgHtml(q.svg, 'max-height:190px;max-width:100%;height:auto;')}</div>`;
+      const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
+        ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
+        : (q && q.svg || '');
+      if (safeSvg && ExamApp.CloudBank && ExamApp.CloudBank.svgToSafeImgHtml) {
+        return `<div style="text-align:center;margin:6px 0;">${ExamApp.CloudBank.svgToSafeImgHtml(safeSvg, 'max-height:190px;max-width:100%;height:auto;')}</div>`;
       }
       if (q && q.imageDataUrl && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(q.imageDataUrl)) {
         return `<div style="text-align:center;margin:6px 0;"><img src="${q.imageDataUrl}" style="max-height:190px;max-width:100%;" /></div>`;
