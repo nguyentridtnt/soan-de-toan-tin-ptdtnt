@@ -2325,7 +2325,11 @@ Trả về duy nhất mảng JSON các câu hỏi mới (giữ nguyên slotIdx t
 CĂN CỨ PHÁP LÍ CHUẨN ĐỂ ĐỐI CHIẾU (khi trích dẫn trong "sources" và "advice" BẮT BUỘC ghi đúng số hiệu và ngày ban hành dưới đây, tuyệt đối KHÔNG bịa ngày khác):
 ${legalRefList}
 
-Hãy tìm kiếm và đối chiếu đúng Yêu cầu cần đạt (YCCĐ) chính thống trong Chương trình GDPT 2018 môn ${subjLabel} lớp ${m.grade} để gợi ý và tự động hoàn thiện các cảnh báo/lỗi kiểm định sau đây.
+NGUYÊN TẮC CỐ ĐỊNH BẮT BUỘC:
+- TUYỆT ĐỐI KHÔNG đề xuất thay đổi Thiết lập (Tab 1) hay Ma trận (Tab 2) mà giáo viên đã cài đặt (giữ nguyên 100% số câu, tỉ lệ nhận thức, tỉ lệ TN–TL, danh sách bài học và phân bổ điểm).
+- Chỉ bổ sung Yêu cầu cần đạt (YCCĐ) & mã năng lực còn thiếu ở Bảng đặc tả và góp ý điều chỉnh NỘI DUNG CÂU HỎI / ĐÁP ÁN sao cho khớp chặt với thiết lập và Ma trận ban đầu.
+
+Hãy tìm kiếm và đối chiếu đúng Yêu cầu cần đạt (YCCĐ) chính thống trong Chương trình GDPT 2018 môn ${subjLabel} lớp ${m.grade} để gợi ý và hoàn thiện các cảnh báo/lỗi liên quan đến Đặc tả & câu hỏi sau đây.
 
 Các cảnh báo/lỗi hiện có:
 ${warnings.map(w => `- [${w.category}] ${w.message}`).join('\n') || '- Kiểm tra hoàn thiện YCCĐ & mã năng lực.'}
@@ -2351,7 +2355,7 @@ Hãy trả về duy nhất đối tượng JSON (KHÔNG thêm chữ thừa ngoà
     }
   ],
   "advice": [
-    "Gợi ý điều chỉnh cụ thể từng vấn đề cảnh báo (căn cứ đúng YCCĐ CT 2018)"
+    "Gợi ý điều chỉnh câu hỏi / đáp án / YCCĐ cụ thể sao cho phù hợp 100% với thiết lập và Ma trận ban đầu của giáo viên (không thay đổi Ma trận)"
   ],
   "sources": [
     "Liệt kê chính xác tên và ngày ban hành từ danh mục căn cứ pháp lí ở trên (VD: Thông tư 32/2018/TT-BGDĐT (26/12/2018), Thông tư 22/2021/TT-BGDĐT (20/07/2021), Công văn 7991/BGDĐT-GDTrH (17/12/2024)...)"

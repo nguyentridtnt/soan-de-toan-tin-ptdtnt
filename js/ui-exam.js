@@ -977,12 +977,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     const hasAuditIssues = audit.findings.some(f => f.level === 'warn' || f.level === 'error');
     const legalDocs = (ExamApp.Presets && ExamApp.Presets.CT2018_LEGAL_DOCS) || [];
 
+    const SETUP_AUDIT_CATS = new Set(['Thời lượng làm bài', 'Cấu trúc TN – TL', 'Mức độ nhận thức', 'Khớp cấu trúc Tab 1']);
+    const MATRIX_AUDIT_CATS = new Set(['Thang điểm', 'Ma trận', 'Phân bổ chủ đề', 'Đúng – Sai', 'Đúng – Sai (Phản biện)']);
     const auditHtml = audit.findings.map(f => {
       const label = f.level === 'ok' ? 'Đạt' : (f.level === 'warn' ? 'Lưu ý' : 'Cần sửa');
       const legalTag = f.legalRef ? ` <span class="audit-legal-badge">${esc(f.legalRef)}</span>` : '';
-      const fixBtn = (f.level === 'warn' || f.level === 'error')
-        ? ` <button type="button" class="btn btn-xs btn-soft btn-ai-fix-one" style="margin-left:8px;">✨ AI gợi ý &amp; sửa (CT 2018)</button>`
-        : '';
+      let fixBtn = '';
+      if (f.level === 'warn' || f.level === 'error') {
+        if (SETUP_AUDIT_CATS.has(f.category)) {
+          fixBtn = ` <button type="button" class="btn btn-xs btn-outline btn-jump-tab-from-audit" data-target-tab="setup" style="margin-left:8px;" title="AI không tự thay đổi Thiết lập ban đầu; thầy/cô mở Tab 1 nếu muốn chỉnh thủ công">⚙️ Tự chỉnh ở Tab 1</button>`;
+        } else if (MATRIX_AUDIT_CATS.has(f.category)) {
+          fixBtn = ` <button type="button" class="btn btn-xs btn-outline btn-jump-tab-from-audit" data-target-tab="matrix" style="margin-left:8px;" title="AI không tự thay đổi Ma trận đã cài đặt; thầy/cô mở Tab 2 nếu muốn chỉnh thủ công">📊 Tự chỉnh ở Tab 2</button>`;
+        } else {
+          fixBtn = ` <button type="button" class="btn btn-xs btn-soft btn-ai-fix-one" style="margin-left:8px;" title="Chỉ điều chỉnh câu hỏi, Đề trộn & YCCĐ cho khớp Ma trận ban đầu">✨ AI điều chỉnh câu hỏi</button>`;
+        }
+      }
       return `<div class="audit-item ${f.level}">
         <div style="flex:1;">
           <strong>[${label}] ${esc(f.category)}:</strong>${legalTag}
@@ -1485,7 +1494,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-primary btn-sm" id="btnReviewAiExam">🤖 AI Phản biện toàn bộ đề</button>
-            ${hasAuditIssues ? '<button type="button" class="btn btn-warning btn-sm" id="btnAiFixAuditWarnings">✨ AI gợi ý &amp; điều chỉnh (CT 2018)</button>' : ''}
+            ${hasAuditIssues ? '<button type="button" class="btn btn-warning btn-sm" id="btnAiFixAuditWarnings" title="Giữ nguyên 100% Thiết lập (Tab 1) & Ma trận (Tab 2); chỉ điều chỉnh câu hỏi, Đề trộn và bổ sung YCCĐ Đặc tả cho khớp">✨ AI điều chỉnh câu hỏi (giữ nguyên Ma trận)</button>' : ''}
             <button type="button" class="btn btn-soft btn-sm" id="btnExamReviewMinutes">📄 Tải Biên bản phản biện (.docx)</button>
             <button type="button" class="btn btn-outline btn-sm" id="btnReAuditExam">🔄 Kiểm tra lại</button>
           </div>
@@ -2265,14 +2274,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         let aiExamErrMsg = '';
 
         try {
-          // BƯỚC 1/4: Rà soát & tự điều chỉnh Thiết lập (Tab 1) + Ma trận (Tab 2) + Đặc tả offline (Tab 3)
-          setBusy('Bước 1/4: Rà soát Thiết lập (Tab 1) & Ma trận (Tab 2)...');
-          const r1 = ExamApp.Store.autoRepairSetupAndMatrix(profile);
-          if (r1.setupActions.length) logs.setup.push(...r1.setupActions);
-          if (r1.matrixActions.length) logs.matrix.push(...r1.matrixActions);
+          if (ExamApp.Store && typeof ExamApp.Store.pushProfileSnapshot === 'function') {
+            ExamApp.Store.pushProfileSnapshot(profile, 'AI điều chỉnh câu hỏi (giữ nguyên Ma trận)');
+          }
+
+          // BƯỚC 1/4: KHÓA NGUYÊN Thiết lập (Tab 1) & Ma trận (Tab 2) ban đầu; chỉ bổ sung YCCĐ/mã năng lực còn thiếu ở Bảng đặc tả (Tab 3)
+          setBusy('Bước 1/4: Giữ nguyên Thiết lập & Ma trận ban đầu, chuẩn hóa Đặc tả...');
+          const r1 = ExamApp.Store.autoRepairSetupAndMatrix(profile, { preserveSetupAndMatrix: true });
           if (r1.specActions.length) logs.spec.push(...r1.specActions);
 
-          // BƯỚC 2/4: Tra cứu CT 2018 bằng AI để hoàn thiện Bảng đặc tả (YCCĐ & Năng lực)
+          // BƯỚC 2/4: Tra cứu CT 2018 bằng AI để hoàn thiện Bảng đặc tả (YCCĐ & Năng lực — không sửa Ma trận)
           setBusy('Bước 2/4: AI đối chiếu CT 2018 hoàn thiện Bảng đặc tả...');
           const midAudit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
           try {
@@ -2314,8 +2325,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             aiSpecErrMsg = aiErr.message || 'Không kết nối được AI ở bước tra cứu Đặc tả.';
           }
 
-          // BƯỚC 3/4: Đồng bộ Đề gốc (cả Chính thức & Dự phòng) khớp chặt Ma trận – Đặc tả, AI sinh/thay câu lệch & lưu vào Ngân hàng
-          setBusy('Bước 3/4: Đồng bộ Đề gốc khớp Ma trận – Đặc tả & sửa lỗi câu hỏi...');
+          // BƯỚC 3/4: Đồng bộ Đề gốc (cả Chính thức & Dự phòng) khớp chặt Ma trận – Đặc tả ban đầu, AI sinh/thay câu lệch & lưu vào Ngân hàng
+          setBusy('Bước 3/4: Điều chỉnh câu hỏi Đề gốc khớp chặt Thiết lập & Ma trận ban đầu...');
           const allBankModifiedQs = [];
           const hasBackupAny = ['mcq', 'tf', 'short', 'essay'].some(t =>
             (ExamApp.Mixer.getAssignedObj(profile, 'backup')[t] || []).some(Boolean)
@@ -2337,13 +2348,18 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             return bad;
           };
 
-          const hasAuditExamIssue = beforeAudit.findings.some(f => (f.category === 'Bộ ba thống nhất' || f.category === 'Độ chính xác Đề gốc') && f.level !== 'ok');
+          const hasAuditExamIssue = beforeAudit.findings.some(f => f.level !== 'ok' && (
+            f.category === 'Bộ ba thống nhất'
+            || f.category === 'Độ chính xác Đề gốc'
+            || String(f.category || '').startsWith('Đề gốc Dự phòng')
+            || String(f.category || '').startsWith('Đề trộn & Đáp án sau trộn')
+          ));
 
           for (let sIdx = 0; sIdx < setsToFix.length; sIdx++) {
             const setKey = setsToFix[sIdx];
             const setLbl = setKey === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức';
             const badCnt = countMismatchedInSet(setKey);
-            if (!r1.matrixChanged && !hasAuditExamIssue && badCnt === 0) continue;
+            if (!hasAuditExamIssue && badCnt === 0) continue;
 
             const syncRes = ExamApp.Mixer.syncAssignedWithMatrix(
               profile,
@@ -2489,6 +2505,9 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (allBankModifiedQs.length > 0) {
             persistExamQuestionsToBank(allBankModifiedQs);
           }
+          if (typeof ExamApp.Store.syncSpecWithMatrixAndExam === 'function') {
+            ExamApp.Store.syncSpecWithMatrixAndExam(profile);
+          }
 
           // BƯỚC 4/4: Đồng bộ Trộn lại các mã đề (Chính thức & Dự phòng nếu có) & Kiểm định lại toàn bộ Hồ sơ bộ ba
           setBusy('Bước 4/4: Đồng bộ Đề trộn & kiểm định lại toàn bộ quy trình...');
@@ -2506,11 +2525,16 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           const hasOrigNow = ['mcq', 'tf', 'short', 'essay'].some(t =>
             (profile.assignedQuestions && profile.assignedQuestions[t] || []).some(Boolean)
           );
+          const hasBackupNow = ['mcq', 'tf', 'short', 'essay'].some(t =>
+            (ExamApp.Mixer.getAssignedObj(profile, 'backup')[t] || []).some(Boolean)
+          );
           const needsRemixOfficial = hasOrigNow && (
             hadVariantsBefore ||
             r1.changed ||
             logs.exam.length > 0 ||
-            beforeAudit.findings.some(f => f.category === 'Đề trộn & Đáp án sau trộn' && f.level !== 'ok')
+            allBankModifiedQs.length > 0 ||
+            profile._variantsStale === true ||
+            beforeAudit.findings.some(f => String(f.category || '').startsWith('Đề trộn & Đáp án sau trộn') && f.level !== 'ok')
           );
 
           if (needsRemixOfficial) {
@@ -2522,7 +2546,11 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, Object.assign({ examSet: 'official', codes }, mixOptsBase));
             logs.exam.push(`Đã tự động trộn lại ${codes.length} mã đề Chính thức (${codes.join(', ')}) đồng bộ 100% với Đề gốc.`);
           }
-          if (hadBackupVariantsBefore && hasBackupAny) {
+          const needsRemixBackup = hasBackupNow && (
+            hadBackupVariantsBefore ||
+            profile._backupVariantsStale === true
+          );
+          if (needsRemixBackup) {
             const bCodes = prevBackupCodes.length > 0 ? prevBackupCodes : ExamApp.Mixer.getDefaultCodes(profile, 'backup');
             ExamApp.Mixer.generateVariants(profile, ExamApp.Store.getState().questionBank, Object.assign({ examSet: 'backup', codes: bCodes }, mixOptsBase));
             logs.exam.push(`Đã tự động trộn lại ${bCodes.length} mã đề Dự phòng (${bCodes.join(', ')}) đồng bộ 100% với Đề gốc.`);
@@ -2537,21 +2565,22 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             : '';
 
           const allOk = afterCnt.errs === 0 && afterCnt.warns === 0;
-          const totalChanges = logs.setup.length + logs.matrix.length + logs.spec.length + logs.exam.length;
+          const totalChanges = logs.spec.length + logs.exam.length;
           lastAuditAiHtml = `
             <div style="padding:8px 10px;border-radius:6px;margin-bottom:8px;background:${allOk ? '#ecfdf5' : '#fefce8'};border:1px solid ${allOk ? '#6ee7b7' : '#fde047'};color:${allOk ? '#065f46' : '#854d0e'};">
-              <strong>✨ Kết quả rà soát &amp; tự điều chỉnh đồng bộ 4 bước (CT 2018 – CV 7991):</strong>
+              <strong>✨ Kết quả rà soát &amp; điều chỉnh câu hỏi (giữ nguyên Thiết lập &amp; Ma trận ban đầu):</strong>
               Trước: <strong>${beforeCnt.errs} lỗi, ${beforeCnt.warns} lưu ý</strong> → Sau điều chỉnh: <strong>${afterCnt.errs} lỗi, ${afterCnt.warns} lưu ý</strong>
               ${allOk ? ' (Đạt chuẩn 100%!)' : ''}
             </div>
+            <div style="padding:6px 10px;border-radius:6px;margin-bottom:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:12.5px;">
+              🔒 <strong>Đã giữ nguyên 100% Thiết lập (Tab 1) &amp; Ma trận (Tab 2)</strong> thầy/cô đã cài đặt — chỉ điều chỉnh câu hỏi, Đề trộn và bổ sung YCCĐ Đặc tả cho phù hợp thiết lập ban đầu.
+            </div>
             ${totalChanges > 0 ? `
               <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px 12px;margin-bottom:8px;">
-                ${renderGroupLog('1. Thiết lập (Tab 1)', logs.setup)}
-                ${renderGroupLog('2. Ma trận (Tab 2)', logs.matrix)}
-                ${renderGroupLog('3. Bảng đặc tả (Tab 3)', logs.spec)}
-                ${renderGroupLog('4. Đề gốc &amp; Đề trộn (Tab 4)', logs.exam)}
+                ${renderGroupLog('Bảng đặc tả (Tab 3)', logs.spec)}
+                ${renderGroupLog('Đề gốc &amp; Đề trộn (Tab 4)', logs.exam)}
               </div>
-            ` : '<div style="margin-bottom:6px;color:#334155;">Không cần thay đổi cấu trúc; đã kiểm tra chéo đầy đủ 4 bước.</div>'}
+            ` : '<div style="margin-bottom:6px;color:#334155;">Các câu hỏi &amp; Đề trộn đã khớp thiết lập ban đầu; nếu có lưu ý về Thiết lập/Ma trận, thầy/cô có thể tự chỉnh thủ công ở Tab 1 hoặc Tab 2.</div>'}
             ${(aiSpecErrMsg || aiExamErrMsg) ? `<div style="color:#b45309;font-size:12px;margin-bottom:6px;">⚠️ Lưu ý kết nối AI: ${esc([aiSpecErrMsg, aiExamErrMsg].filter(Boolean).join(' | '))}</div>` : ''}
             ${adviceArr.length > 0 ? `<div class="u-mt-6"><strong>Khuyến nghị chuyên môn từ AI:</strong><ul style="margin:3px 0 0 18px;padding:0;">${adviceArr.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
             ${srcArr.length > 0 ? `<div style="font-size:12px;color:#475569;margin-top:6px;"><strong>Nguồn CT 2018 tham chiếu:</strong> ${srcArr.map(s => esc(s)).join(' · ')}</div>` : ''}
@@ -2560,8 +2589,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           ExamApp.App.refreshHeader();
           ExamApp.App.showToast(
             allOk
-              ? 'Đã tự động rà soát & điều chỉnh đồng bộ 4 bước: 100% tiêu chí Đạt chuẩn CT 2018!'
-              : `Đã hoàn tất rà soát & điều chỉnh 4 bước (còn ${afterCnt.errs} lỗi, ${afterCnt.warns} lưu ý).`,
+              ? 'Đã rà soát & điều chỉnh câu hỏi khớp 100% Thiết lập & Ma trận ban đầu!'
+              : `Đã điều chỉnh câu hỏi (giữ nguyên Ma trận ban đầu; còn ${afterCnt.errs} lỗi, ${afterCnt.warns} lưu ý).`,
             allOk ? 'success' : 'warn'
           );
           render(container);
@@ -2569,7 +2598,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           if (box) box.innerHTML = `<span style="color:#b91c1c;">${esc(err.message)}</span>`;
           ExamApp.App.showToast('Lỗi trong quá trình rà soát & điều chỉnh.', 'error');
           allFixBtns.forEach(b => { b.disabled = false; });
-          if (triggerBtn) triggerBtn.textContent = '✨ AI gợi ý & điều chỉnh (CT 2018)';
+          if (triggerBtn) triggerBtn.textContent = '✨ AI điều chỉnh câu hỏi (giữ nguyên Ma trận)';
         }
       });
     };
@@ -2580,6 +2609,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
     }
     container.querySelectorAll('.btn-ai-fix-one').forEach(btn => {
       btn.addEventListener('click', () => runAiResolveAudit(btn));
+    });
+    container.querySelectorAll('.btn-jump-tab-from-audit').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-target-tab');
+        if (target) ExamApp.App.switchTab(target);
+      });
     });
 
     const fmtSel = container.querySelector('#examExcelFormat');
