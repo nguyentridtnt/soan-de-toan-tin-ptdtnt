@@ -175,7 +175,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
 
         ${(() => {
-          const missingYccd = activeRowInfos.filter(({ row, rs }) => {
+          const missingYccd = activeEntries.filter(({ row, rs }) => {
             const y = row.yccd || {};
             return (rs.totalsByLevel.biet > 0 && !String(y.biet || '').trim())
               || (rs.totalsByLevel.hieu > 0 && !String(y.hieu || '').trim())

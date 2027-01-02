@@ -571,7 +571,7 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270102_matrixux1';
+  const LAZY_VERSION = '20270102_specfix1';
   const LAZY_GROUPS = {
     ai: {
       check: () => Boolean(ExamApp.GeminiAI),
@@ -763,6 +763,30 @@ window.ExamApp = window.ExamApp || {};
     const workspace = document.getElementById('workspace');
     const deps = TAB_LAZY_DEPS[state.activeTab] || [];
     const mySeq = ++tabSwitchSeq;
+    const safeRenderTab = (tabName) => {
+      const mod = TAB_VIEWS[tabName] && TAB_VIEWS[tabName]();
+      if (!mod || typeof mod.render !== 'function' || !workspace) return;
+      try {
+        mod.render(workspace);
+      } catch (err) {
+        console.error(`Lỗi hiển thị tab "${tabName}":`, err);
+        const msg = err && err.message ? err.message : String(err);
+        const escFn = (ExamApp.MathRenderer && ExamApp.MathRenderer.escapeHtml) ? ExamApp.MathRenderer.escapeHtml : (s) => String(s || '');
+        workspace.innerHTML = `<div class="card" style="padding:24px;">
+          <h3 style="margin-top:0;color:#b91c1c;">⚠️ Không thể hiển thị tab hiện tại</h3>
+          <p style="font-size:13.5px;color:#475569;">Đã xảy ra sự cố kỹ thuật khi chuyển bước: <code>${escFn(msg)}</code></p>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary btn-sm" id="btnRetryTabRender">🔄 Thử tải lại bước này</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnFallbackSetup">← Về Bước 1: Thiết lập</button>
+          </div>
+        </div>`;
+        const btnRetry = workspace.querySelector('#btnRetryTabRender');
+        if (btnRetry) btnRetry.addEventListener('click', () => switchTab(tabName));
+        const btnBack = workspace.querySelector('#btnFallbackSetup');
+        if (btnBack) btnBack.addEventListener('click', () => switchTab('setup'));
+        showToast('Lỗi hiển thị bước hiện tại: ' + msg, 'error');
+      }
+    };
 
     if (deps.length > 0 && !areGroupsLoaded(deps)) {
       if (workspace) {
@@ -775,10 +799,7 @@ window.ExamApp = window.ExamApp || {};
       refreshHeader();
       ensureGroups(deps).then(() => {
         if (mySeq !== tabSwitchSeq) return;
-        const mod = TAB_VIEWS[state.activeTab]();
-        if (mod && typeof mod.render === 'function' && workspace) {
-          mod.render(workspace);
-        }
+        safeRenderTab(state.activeTab);
         refreshHeader();
         scrollPageToTop();
       }).catch(err => {
@@ -788,10 +809,7 @@ window.ExamApp = window.ExamApp || {};
       return;
     }
 
-    const mod = TAB_VIEWS[state.activeTab]();
-    if (mod && typeof mod.render === 'function') {
-      mod.render(workspace);
-    }
+    safeRenderTab(state.activeTab);
     refreshHeader();
     scrollPageToTop();
   }
