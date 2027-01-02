@@ -135,13 +135,67 @@ window.ExamApp = window.ExamApp || {};
     const supMap = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', 'n': 'ⁿ', 'x': 'ˣ' };
     const subMap = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉', 'a': 'ₐ', 'n': 'ₙ', 'x': 'ₓ' };
 
+    const toSup = (str) => String(str || '').split('').map(c => supMap[c] || c).join('');
+    const toSub = (str) => String(str || '').split('').map(c => subMap[c] || c).join('');
+
+    const readBraceMacros = (str, macroName, transformer) => {
+      let out = '';
+      let i = 0;
+      const needle = '\\' + macroName + '{';
+      while (i < str.length) {
+        const idx = str.indexOf(needle, i);
+        if (idx < 0) { out += str.slice(i); break; }
+        out += str.slice(i, idx);
+        let j = idx + needle.length;
+        let depth = 1;
+        while (j < str.length && depth > 0) {
+          if (str[j] === '{' && str[j - 1] !== '\\') depth++;
+          else if (str[j] === '}' && str[j - 1] !== '\\') depth--;
+          if (depth > 0) j++;
+        }
+        const inner = str.slice(idx + needle.length, j);
+        out += transformer(inner);
+        i = j + 1;
+      }
+      return out;
+    };
+
+    const chemToUnicode = (ceRaw) => {
+      let c = String(ceRaw || '').trim();
+      c = c.replace(/->\[([^\]]*)\]\[([^\]]*)\]/g, ' →($1/$2) ');
+      c = c.replace(/->\[([^\]]*)\]/g, ' →($1) ');
+      c = c.replace(/<=>\[([^\]]*)\]/g, ' ⇌($1) ');
+      c = c.replace(/<=>/g, ' ⇌ ');
+      c = c.replace(/->/g, ' → ');
+      c = c.replace(/<-/g, ' ← ');
+      c = c.replace(/\s+\^(?=\s|$|,|\.)/g, '↑');
+      c = c.replace(/\s+v(?=\s|$|,|\.)/g, '↓');
+      c = c.replace(/\\circ\b/g, '°');
+      c = c.replace(/\^\{([^{}]+)\}/g, (_, g) => toSup(g.replace(/\\circ/g, '°')));
+      c = c.replace(/\^([0-9+-]+)/g, (_, g) => toSup(g));
+      c = c.replace(/_\{([^{}]+)\}/g, (_, g) => toSub(g));
+      c = c.replace(/([A-Za-z)\]])(\d+)/g, (_, a, d) => a + toSub(d));
+      return c.replace(/\s+/g, ' ').trim();
+    };
+
+    const puToUnicode = (puRaw) => {
+      let p = String(puRaw || '').trim();
+      p = p.replace(/(\d+(?:[.,]\d+)?)[eE]([+-]?\d+)/g, (_, m, e) => `${m} × 10${toSup(e)}`);
+      p = p.replace(/\^\{([^{}]+)\}/g, (_, g) => toSup(g));
+      p = p.replace(/\^([+-]?\d+)/g, (_, g) => toSup(g));
+      return p;
+    };
+
     s = s.replace(/\$\$([\s\S]+?)\$\$/g, '$1').replace(/\$([^$\n]+?)\$/g, '$1');
+    s = readBraceMacros(s, 'ce', chemToUnicode);
+    s = readBraceMacros(s, 'pu', puToUnicode);
 
     const replacements = [
-      [/\\le\b|\\leq\b/g, '≤'],
-      [/\\ge\b|\\geq\b/g, '≥'],
+      [/\\le\b|\\leq\b|\\leqslant\b/g, '≤'],
+      [/\\ge\b|\\geq\b|\\geqslant\b/g, '≥'],
       [/\\ne\b|\\neq\b/g, '≠'],
       [/\\approx\b/g, '≈'],
+      [/\\equiv\b/g, '≡'],
       [/\\pm\b/g, '±'],
       [/\\times\b/g, '×'],
       [/\\cdot\b/g, '·'],
@@ -151,19 +205,28 @@ window.ExamApp = window.ExamApp || {};
       [/\\subset\b|\\subseteq\b/g, '⊂'],
       [/\\cup\b/g, '∪'],
       [/\\cap\b/g, '∩'],
-      [/\\emptyset\b/g, '∅'],
+      [/\\emptyset\b|\\varnothing\b/g, '∅'],
       [/\\forall\b/g, '∀'],
       [/\\exists\b/g, '∃'],
       [/\\Rightarrow\b/g, '⇒'],
       [/\\Leftrightarrow\b/g, '⇔'],
+      [/\\rightleftharpoons\b/g, '⇌'],
       [/\\rightarrow\b|\\to\b/g, '→'],
+      [/\\leftarrow\b/g, '←'],
+      [/\\uparrow\b/g, '↑'], [/\\downarrow\b/g, '↓'],
       [/\\alpha\b/g, 'α'], [/\\beta\b/g, 'β'], [/\\gamma\b/g, 'γ'],
-      [/\\delta\b/g, 'δ'], [/\\Delta\b/g, 'Δ'], [/\\pi\b/g, 'π'],
-      [/\\theta\b/g, 'θ'], [/\\varphi\b/g, 'φ'], [/\\sigma\b/g, 'σ'],
+      [/\\delta\b/g, 'δ'], [/\\Delta\b/g, 'Δ'], [/\\epsilon\b|\\varepsilon\b/g, 'ε'],
+      [/\\lambda\b/g, 'λ'], [/\\Lambda\b/g, 'Λ'], [/\\mu\b/g, 'μ'],
+      [/\\rho\b/g, 'ρ'], [/\\pi\b/g, 'π'], [/\\Pi\b/g, 'Π'],
+      [/\\theta\b/g, 'θ'], [/\\phi\b|\\varphi\b/g, 'φ'], [/\\Phi\b/g, 'Φ'],
+      [/\\sigma\b/g, 'σ'], [/\\Sigma\b/g, 'Σ'], [/\\omega\b/g, 'ω'], [/\\Omega\b|\\ohm\b/g, 'Ω'],
+      [/\\tau\b/g, 'τ'], [/\\eta\b/g, 'η'],
       [/\\mathbb\{R\}/g, 'ℝ'], [/\\mathbb\{N\}/g, 'ℕ'], [/\\mathbb\{Z\}/g, 'ℤ'],
+      [/\\mathbb\{Q\}/g, 'ℚ'], [/\\mathbb\{C\}/g, 'ℂ'],
       [/\\int\b/g, '∫'], [/\\sum\b/g, '∑'], [/\\perp\b/g, '⊥'], [/\\parallel\b/g, '∥'],
-      [/\\circ\b/g, '°'],
+      [/\\circ\b|\\degree\b/g, '°'],
       [/\\text\{([^{}]+)\}/g, '$1'],
+      [/\\mathrm\{([^{}]+)\}/g, '$1'],
       [/\\widehat\{([^{}]+)\}/g, '∠$1'],
       [/\\vec\{([^{}]+)\}/g, '$1⃗'],
       [/\\overrightarrow\{([^{}]+)\}/g, '$1⃗'],
@@ -176,19 +239,21 @@ window.ExamApp = window.ExamApp || {};
       [/\\begin\{cases\}/g, '{ '], [/\\end\{cases\}/g, ' }'],
       [/\\\\/g, '; '],
       [/\\\{/g, '{'], [/\\\}/g, '}'],
+      [/\\%/g, '%'],
+      [/\\,|\\;|\\:|\\!|\\quad\b|\\qquad\b/g, ' '],
       [/\\lim\b/g, 'lim'], [/\\sin\b/g, 'sin'], [/\\cos\b/g, 'cos'],
       [/\\tan\b/g, 'tan'], [/\\cot\b/g, 'cot'], [/\\log\b/g, 'log'], [/\\ln\b/g, 'ln']
     ];
     for (const [re, rep] of replacements) s = s.replace(re, rep);
 
-    for (let i = 0; i < 3; i++) {
-      s = s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
+    for (let i = 0; i < 4; i++) {
+      s = s.replace(/\\[dt]?frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1)/($2)');
     }
     s = s.replace(/\^\{([^{}]+)\}/g, (_, g) => g.split('').map(c => supMap[c] || '^' + c).join(''));
     s = s.replace(/\^([0-9nx])/g, (_, c) => supMap[c] || '^' + c);
     s = s.replace(/_\{([^{}]+)\}/g, (_, g) => g.split('').map(c => subMap[c] || '_' + c).join(''));
     s = s.replace(/_([0-9anx])/g, (_, c) => subMap[c] || '_' + c);
-    return s;
+    return s.replace(/\s{2,}/g, ' ').trim();
   }
 
   function dataUrlToUint8(dataUrl) {
@@ -936,7 +1001,8 @@ window.ExamApp = window.ExamApp || {};
     doc.p('Phụ lục I', { bold: true, sizePt: 12, before: 0, after: 20 });
     doc.p(`MA TRẬN ${m.examType.toUpperCase()}`, { bold: true, align: 'center', sizePt: 13, before: 20, after: 20 });
     doc.p(`MÔN HỌC: ${subjName}, LỚP ${m.grade}, NĂM HỌC ${m.schoolYear}`, { bold: true, align: 'center', sizePt: 12, before: 0, after: 20 });
-    doc.p(`(${m.referenceDoc})`, { italic: true, align: 'center', sizePt: 11, before: 0, after: 100 });
+    const refDoc = String(m.referenceDoc || '').trim();
+    if (refDoc) doc.p(`(${refDoc})`, { italic: true, align: 'center', sizePt: 11, before: 0, after: 100 });
 
     // Tổng bề rộng A4 ngang ~ 15000 dxa (19 cột), A4 dọc = 9600 dxa
     const baseCols = [420, 1850, 2450, 560, 560, 560, 620, 620, 620, 560, 560, 560, 560, 560, 560, 600, 600, 600, 750];
@@ -1079,7 +1145,8 @@ window.ExamApp = window.ExamApp || {};
     doc.p('Phụ lục II', { bold: true, sizePt: 12, before: 0, after: 20 });
     doc.p(`BẢNG ĐẶC TẢ ${m.examType.toUpperCase()}`, { bold: true, align: 'center', sizePt: 13, before: 20, after: 20 });
     doc.p(`MÔN HỌC: ${subjName}, LỚP ${m.grade}, NĂM HỌC ${m.schoolYear}`, { bold: true, align: 'center', sizePt: 12, before: 0, after: 20 });
-    doc.p(`(${m.referenceDoc})`, { italic: true, align: 'center', sizePt: 11, before: 0, after: 100 });
+    const refDoc = String(m.referenceDoc || '').trim();
+    if (refDoc) doc.p(`(${refDoc})`, { italic: true, align: 'center', sizePt: 11, before: 0, after: 100 });
 
     const baseCols = [420, 1550, 1950, 3600, 620, 620, 620, 650, 650, 650, 620, 620, 620, 620, 620, 620];
     const cols = landscape ? baseCols : scaleCols(baseCols, 9600);
@@ -1488,14 +1555,15 @@ window.ExamApp = window.ExamApp || {};
 
     if (baseExam.tf && baseExam.tf.length > 0) {
       doc.p(`PHẦN ${partRom.tf || 'II'}. Câu trắc nghiệm đúng sai (${formatExamPts(stats.typePoints.tf)} điểm). Thí sinh trả lời từ câu 1 đến câu ${baseExam.tf.length}. Trong mỗi ý a), b), c), d) ở mỗi câu, thí sinh chọn đúng hoặc sai.`, { bold: true, sizePt: 11.5, before: 100, after: 30 });
-      if (!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026') {
-        doc.p('- Thí sinh chỉ lựa chọn chính xác 01 ý trong 01 câu hỏi được 0,1 điểm;', { sizePt: 11, before: 10, after: 10 });
-        doc.p('- Thí sinh chỉ lựa chọn chính xác 02 ý trong 01 câu hỏi được 0,25 điểm;', { sizePt: 11, before: 10, after: 10 });
-        doc.p('- Thí sinh chỉ lựa chọn chính xác 03 ý trong 01 câu hỏi được 0,5 điểm;', { sizePt: 11, before: 10, after: 10 });
-        doc.p('- Thí sinh chỉ lựa chọn chính xác 04 ý trong 01 câu hỏi được 1 điểm.', { sizePt: 11, before: 10, after: 40 });
-      } else {
-        doc.p(`- Mỗi ý trả lời đúng thí sinh được ${fmt(m.weights.tf)} điểm.`, { sizePt: 11, before: 10, after: 40 });
-      }
+      const tfTextObj = (ExamApp.Presets && typeof ExamApp.Presets.getTfScoringText === 'function')
+        ? ExamApp.Presets.getTfScoringText(m)
+        : null;
+      const tfBullets = (tfTextObj && Array.isArray(tfTextObj.bulletLines) && tfTextObj.bulletLines.length > 0)
+        ? tfTextObj.bulletLines
+        : [`Mỗi ý trả lời đúng thí sinh được ${fmt(m.weights.tf)} điểm.`];
+      tfBullets.forEach((line, idx) => {
+        doc.p(`- ${line}`, { sizePt: 11, before: 10, after: idx === tfBullets.length - 1 ? 40 : 10 });
+      });
       const tfRows = [[
         { text: 'Câu\\Mã Đề', bold: true, align: 'center', fill: 'E8EEF7' },
         ...list.map(v => ({ text: String(v.code || 'GỐC'), bold: true, align: 'center', fill: 'E8EEF7' }))
@@ -1573,11 +1641,17 @@ window.ExamApp = window.ExamApp || {};
     doc.p('Lưu ý: Nếu thí sinh giải bằng phương pháp khác mà kết quả vẫn đúng so với đáp án thì vẫn chấm điểm tối đa.', { italic: true, sizePt: 11, before: 80 });
   }
 
-  // ================= 5. BIÊN BẢN PHẢN BIỆN NỘI BỘ TỔ TOÁN - TIN =================
+  // ================= 5. BIÊN BẢN PHẢN BIỆN NỘI BỘ =================
   function appendReviewMinutesToBuilder(doc, profile) {
     const m = profile.meta;
     const audit = ExamApp.Store.auditProfile(profile, ExamApp.Store.getState().questionBank);
     const subjName = ExamApp.Presets.getSubjectName(m.subject);
+    const isSchoolCustom = (ExamApp.Presets && ExamApp.Presets.getRegulationMode)
+      ? ExamApp.Presets.getRegulationMode(m) === 'school_custom'
+      : (m.regulationMode !== 'cv7991');
+    const legalLine = isSchoolCustom
+      ? `2. Căn cứ đối chiếu: Chương trình GDPT 2018 (TT 32/2018/TT-BGDĐT, TT 13/2022/TT-BGDĐT), Thông tư 22/2021/TT-BGDĐT và ${m.referenceDoc || 'Quy định kiểm tra, đánh giá riêng của nhà trường / Tổ chuyên môn'}.`
+      : '2. Căn cứ đối chiếu: Chương trình GDPT 2018 (TT 32/2018/TT-BGDĐT ngày 26/12/2018, TT 13/2022/TT-BGDĐT ngày 03/08/2022), Thông tư 22/2021/TT-BGDĐT (20/07/2021), Công văn 7991/BGDĐT-GDTrH (17/12/2024), Công văn 1760/SGDĐT-GDTrH và Công văn 471/SGDĐT-GDPT Tây Ninh.';
 
     doc.table([4500, 5100], [[
       {
@@ -1595,7 +1669,7 @@ window.ExamApp = window.ExamApp || {};
     doc.p(`${m.examType} – Môn ${subjName} – Lớp ${m.grade} (Năm học ${m.schoolYear})`, { italic: true, align: 'center', sizePt: 11.5, after: 100 });
 
     doc.p(`1. Đơn vị chuyên môn: ${m.group} – ${m.school}`, { sizePt: 12 });
-    doc.p('2. Căn cứ đối chiếu: Chương trình GDPT 2018 (TT 32/2018/TT-BGDĐT ngày 26/12/2018, TT 13/2022/TT-BGDĐT ngày 03/08/2022), Thông tư 22/2021/TT-BGDĐT (20/07/2021), Công văn 7991/BGDĐT-GDTrH (17/12/2024), Công văn 1760/SGDĐT-GDTrH và Công văn 471/SGDĐT-GDPT Tây Ninh.', { sizePt: 12 });
+    doc.p(legalLine, { sizePt: 12 });
     doc.p('3. Kết quả kiểm định tự động cấu trúc và tính thống nhất bộ ba (Ma trận – Đặc tả – Đề gốc):', { bold: true, sizePt: 12, before: 60 });
 
     audit.findings.forEach(f => {

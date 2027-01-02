@@ -437,6 +437,25 @@ body.sidebar-drawer-open {
   gap: 12px;
 }
 
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > * {
+  min-width: 0;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 1180px) {
+  .exam-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1100px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3619,7 +3638,8 @@ body.auth-gate-locked .app-shell {
     min-height: 40px;
   }
   .autosave-pill {
-    display: none;
+    font-size: 11px;
+    padding: 3px 7px;
   }
 }
 

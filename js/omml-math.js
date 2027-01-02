@@ -159,6 +159,21 @@ window.ExamApp = window.ExamApp || {};
     }).join('');
   }
 
+  // Chuyển cú pháp mhchem \pu{...} (đơn vị Vật lí / Hóa học) sang LaTeX chuẩn OMML cho Word
+  function expandPhysicalUnitToLatex(puRaw) {
+    let s = String(puRaw || '').trim();
+    if (!s) return '';
+    // Dạng khoa học: 1,5e-3 hoặc 3.0E+8 -> 1,5 \times 10^{-3}
+    s = s.replace(/(\d+(?:[.,]\d+)?)[eE]([+-]?\d+)/g, '$1 \\times 10^{$2}');
+    // Dấu nhân chấm giữa các đơn vị: g.cm^-3 hoặc kJ*mol^-1
+    s = s.replace(/(?<=[A-Za-z0-9\)\}])\s*\*\s*(?=[A-Za-z\\(])/g, ' \\cdot ');
+    // Chuyển số mũ không ngoặc dạng ^-2, ^+3, ^2 -> ^{-2}, ^{+3}, ^{2}
+    s = s.replace(/\^([+-]?\d+)/g, '^{$1}');
+    // Bọc tên đơn vị bằng chữ cái đứng \text{...} (giữ nguyên lệnh LaTeX \mu, \Omega, \times, ...)
+    s = s.replace(/\\[A-Za-z]+|[A-Za-z]+/g, (tok) => (tok.startsWith('\\') ? tok : `\\text{${tok}}`));
+    return s;
+  }
+
   const UPRIGHT_FUNCS = new Set([
     'sin', 'cos', 'tan', 'cot', 'sec', 'csc',
     'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh',
@@ -544,6 +559,12 @@ window.ExamApp = window.ExamApp || {};
       if (cmd === 'ce') {
         const rawCe = this.readBraceGroupRaw();
         const expanded = expandChemCeToLatex(rawCe);
+        return parseMathToOmmlInner(expanded, this.sz);
+      }
+
+      if (cmd === 'pu') {
+        const rawPu = this.readBraceGroupRaw();
+        const expanded = expandPhysicalUnitToLatex(rawPu);
         return parseMathToOmmlInner(expanded, this.sz);
       }
 

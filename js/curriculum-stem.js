@@ -202,7 +202,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'phy11-c4', name: 'Chương IV. Dòng điện. Mạch điện', semester: 'hk2',
         units: [
-          u('phy11-b7', 'Bài 22–25. Cường độ dòng điện, Điện trở – Định luật Ohm, Nguồn điện, Năng lượng và Công suất điện', 'Viết được I = Snve, định luật Ohm toàn mạch I = E/(R + r), suất điện động E và công suất điện P = UI.', 'Phân tích đường đặc trưng Vôn – Ampe của điện trở kim loại, đèn sợi đốt, nhiệt điện trở.', 'Vận dụng giải bài toán mạch điện có nguồn và tính công suất tiêu thụ, hiệu suất nguồn điện.')
+          u('phy11-b7', 'Bài 22–23. Cường độ dòng điện và Điện trở – Định luật Ohm', 'Viết được I = Snve, định nghĩa điện trở R = U/I và định luật Ohm cho đoạn mạch.', 'Phân tích đường đặc trưng Vôn – Ampe của điện trở kim loại, đèn sợi đốt, nhiệt điện trở.', 'Vận dụng tính cường độ dòng điện, điện trở và chọn dây dẫn an toàn.'),
+          u('phy11-b7b', 'Bài 24–25. Nguồn điện, Suất điện động, Năng lượng và Công suất điện', 'Viết được định luật Ohm toàn mạch I = E/(R + r), suất điện động E, năng lượng điện và công suất P = UI.', 'Phân tích hiệu suất nguồn điện và hiện tượng đoản mạch.', 'Vận dụng giải bài toán mạch điện có nguồn và tính công suất tiêu thụ, tiền điện thực tế.')
         ]
       }
     ],
@@ -210,14 +211,16 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'phy12-c1', name: 'Chương I. Vật lí nhiệt', semester: 'hk1',
         units: [
-          u('phy12-b1', 'Bài 1–3. Cấu trúc của chất, Sự chuyển thể, Nội năng – Định luật I nhiệt động lực học và Nhiệt độ', 'Phát biểu được mô hình động học phân tử, định luật I NĐLH ΔU = A + Q và thang nhiệt độ Kelvin (T = t + 273).', 'Giải thích sự thay đổi nội năng bằng thực hiện công và truyền nhiệt; chuyển đổi giữa °C và K.', 'Vận dụng định luật I NĐLH giải bài toán biến đổi nội năng và hiệu suất động cơ nhiệt.'),
+          u('phy12-b1', 'Bài 1–2. Cấu trúc của chất, Sự chuyển thể và Nội năng – Định luật I nhiệt động lực học', 'Phát biểu được mô hình động học phân tử và định luật I nhiệt động lực học ΔU = A + Q.', 'Giải thích sự thay đổi nội năng bằng thực hiện công và truyền nhiệt trong quá trình chuyển thể.', 'Vận dụng định luật I NĐLH giải bài toán biến đổi nội năng và hiệu suất động cơ nhiệt.'),
+          u('phy12-b1b', 'Bài 3. Nhiệt độ. Thang nhiệt độ – Nhiệt kế', 'Nêu được bản chất nhiệt độ, thang nhiệt độ Celsius và thang nhiệt độ tuyệt đối Kelvin (T = t + 273).', 'Chuyển đổi chính xác giá trị và độ biến thiên nhiệt độ giữa thang °C và thang K.', 'Vận dụng chọn loại nhiệt kế phù hợp đo nhiệt độ trong thực hành và đời sống.'),
           u('phy12-b2', 'Bài 4–6. Nhiệt dung riêng, Nhiệt nóng chảy riêng và Nhiệt hóa hơi riêng', 'Viết được công thức Q = m.c.ΔT, Q = λ.m và Q = L.m; nêu ý nghĩa vật lí của c, λ, L.', 'Khai thác đồ thị nhiệt độ – thời gian của quá trình nóng chảy/sôi và phương án đo c, λ, L.', 'Vận dụng phương trình cân bằng nhiệt giải bài toán trao đổi nhiệt thực tế.')
         ]
       },
       {
         id: 'phy12-c2', name: 'Chương II. Khí lí tưởng', semester: 'hk1',
         units: [
-          u('phy12-b3', 'Bài 8–11. Mô hình động học phân tử chất khí, Định luật Boyle, Định luật Charles và Phương trình trạng thái khí lí tưởng', 'Phát biểu định luật Boyle (pV = const), Charles (V/T = const) và phương trình Clapeyron pV = nRT.', 'Đọc, vẽ các đường đẳng nhiệt, đẳng áp, đẳng tích trong hệ tọa độ (p,V), (p,T), (V,T).', 'Vận dụng phương trình trạng thái giải bài toán bơm khí, khinh khí cầu, bình chứa khí.'),
+          u('phy12-b3', 'Bài 8–10. Mô hình động học phân tử chất khí, Định luật Boyle và Định luật Charles', 'Phát biểu mô hình khí lí tưởng, định luật Boyle (pV = const) và định luật Charles (V/T = const).', 'Đọc, vẽ các đường đẳng nhiệt, đẳng áp trong hệ tọa độ (p,V), (V,T).', 'Vận dụng định luật Boyle và Charles giải bài toán nén khí, giãn nở khí thực tế.'),
+          u('phy12-b3b', 'Bài 11. Phương trình trạng thái của khí lí tưởng', 'Viết được phương trình trạng thái pV/T = const và phương trình Clapeyron pV = nRT.', 'Xác định biến đổi trạng thái qua nhiều đẳng quá trình trên đồ thị (p,V), (p,T).', 'Vận dụng phương trình trạng thái giải bài toán bơm khí, khinh khí cầu, bình chứa khí.'),
           u('phy12-b4', 'Bài 12. Áp suất khí theo mô hình động học phân tử và Động năng phân tử khí', 'Viết được công thức áp suất p = (1/3)μm v² và động năng tịnh tiến trung bình Ed = (3/2)kT.', 'Giải thích mối quan hệ giữa nhiệt độ tuyệt đối và động năng trung bình của phân tử khí.', 'Tính được tốc độ căn quân phương và mật độ phân tử khí trong các điều kiện nhiệt độ khác nhau.')
         ]
       },
@@ -225,7 +228,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
         id: 'phy12-c3', name: 'Chương III. Từ trường', semester: 'hk2',
         units: [
           u('phy12-b5', 'Bài 14–15. Từ trường và Lực từ tác dụng lên dây dẫn mang dòng điện – Cảm ứng từ B', 'Nêu được định nghĩa cảm ứng từ B, quy tắc bàn tay trái và công thức lực từ F = B.I.L.sinα.', 'Xác định phương, chiều, độ lớn lực từ tác dụng lên đoạn dây dẫn thẳng trong từ trường đều.', 'Vận dụng bài toán cân bằng thanh dẫn mang dòng điện treo trong từ trường.'),
-          u('phy12-b6', 'Bài 16–18. Từ thông – Hiện tượng cảm ứng điện từ, Máy phát điện xoay chiều và Sóng điện từ', 'Viết được từ thông Φ = N.B.S.cosα, định luật Faraday e = -ΔΦ/Δt, định luật Lenz và giá trị hiệu dụng I, U.', 'Giải thích nguyên tắc hoạt động của máy phát điện xoay chiều, máy biến áp và quá trình truyền tải điện.', 'Vận dụng tính suất điện động cảm ứng, công suất xoay chiều và giải thích ứng dụng cảm ứng điện từ.')
+          u('phy12-b6', 'Bài 16–17. Từ thông – Hiện tượng cảm ứng điện từ và Máy phát điện xoay chiều', 'Viết được từ thông Φ = N.B.S.cosα, định luật Faraday e = -ΔΦ/Δt, định luật Lenz và giá trị hiệu dụng I, U.', 'Giải thích nguyên tắc hoạt động của máy phát điện xoay chiều, máy biến áp và quá trình truyền tải điện.', 'Vận dụng tính suất điện động cảm ứng, công suất xoay chiều và giải thích ứng dụng cảm ứng điện từ.'),
+          u('phy12-b6b', 'Bài 18. Ứng dụng hiện tượng cảm ứng điện từ & Mô hình sóng điện từ', 'Nêu được bản chất điện từ trường, sự lan truyền sóng điện từ và ứng dụng dòng điện xoay chiều.', 'Phân tích mối liên hệ giữa biến thiên điện trường và từ trường trong sóng điện từ.', 'Giải thích nguyên lí hoạt động của bếp từ, đàn guitar điện và sạc không dây.')
         ]
       },
       {
@@ -251,7 +255,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'chem10-c2', name: 'Chương III & IV. Liên kết hóa học và Phản ứng oxi hóa – khử', semester: 'hk1',
         units: [
-          u('chem10-b3', 'Bài 10–14. Quy tắc octet, Liên kết ion, Liên kết cộng hóa trị, Liên kết hydrogen và Tương tác van der Waals', 'Trình bày được quy tắc octet, sự hình thành liên kết ion, liên kết cộng hóa trị phân cực/không phân cực và liên kết hydrogen.', 'Viết được công thức Lewis, dự đoán loại liên kết theo hiệu độ âm điện và giải thích nhiệt độ sôi của H2O, NH3.', 'Giải thích tính chất vật lí (nhiệt độ nóng chảy, độ tan) của các chất dựa vào bản chất liên kết.'),
+          u('chem10-b3', 'Bài 10–13. Quy tắc octet, Liên kết ion và Liên kết cộng hóa trị', 'Trình bày được quy tắc octet, sự hình thành liên kết ion và liên kết cộng hóa trị phân cực/không phân cực.', 'Viết được công thức Lewis và dự đoán loại liên kết theo hiệu độ âm điện.', 'Giải thích cấu tạo phân tử và tính chất vật lí cơ bản từ loại liên kết.'),
+          u('chem10-b3b', 'Bài 14. Liên kết hydrogen và Tương tác van der Waals', 'Nêu được bản chất và điều kiện hình thành liên kết hydrogen, tương tác van der Waals.', 'Giải thích nhiệt độ sôi cao bất thường của nước, ammonia và hydrogen fluoride.', 'Vận dụng liên kết liên phân tử giải thích độ tan và tính chất của các chất trong đời sống.'),
           u('chem10-b4', 'Bài 15. Phản ứng oxi hóa – khử', 'Xác định được số oxi hóa của nguyên tử trong đơn chất, hợp chất, ion và nhận diện chất khử, chất oxi hóa.', 'Lập được phương trình hóa học của phản ứng oxi hóa – khử bằng phương pháp thăng bằng electron.', 'Vận dụng bảo toàn electron giải bài toán oxi hóa – khử trong thực tiễn và sản xuất.')
         ]
       },
@@ -265,7 +270,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'chem10-c4', name: 'Chương VII. Nguyên tố nhóm VIIA – Halogen', semester: 'hk2',
         units: [
-          u('chem10-b7', 'Bài 21–22. Nhóm Halogen, Hydrogen halide và Muối halide', 'Nêu được trạng thái tự nhiên, tính chất vật lí, xu hướng tính oxi hóa từ F2 đến I2 và tính chất của HX, muối halide.', 'Viết được phương trình hóa học chứng minh tính oxi hóa giảm dần của halogen và nhận biết ion F-, Cl-, Br-, I-.', 'Giải thích ứng dụng của nước Javel, chloride vôi, muối ăn và giải bài toán hỗn hợp halogen/halide.')
+          u('chem10-b7', 'Bài 21. Nhóm Halogen (F2, Cl2, Br2, I2)', 'Nêu được trạng thái tự nhiên, tính chất vật lí và xu hướng tính oxi hóa giảm dần từ F2 đến I2.', 'Viết được phương trình hóa học của halogen với kim loại, hydrogen, nước và dung dịch kiềm.', 'Giải thích ứng dụng nước Javel, chloride vôi và bài toán hỗn hợp halogen.'),
+          u('chem10-b7b', 'Bài 22. Hydrogen halide và Muối halide', 'Nêu được xu hướng nhiệt độ sôi, tính acid của HF, HCl, HBr, HI và tính khử của ion halide.', 'Trình bày phương pháp nhận biết ion F-, Cl-, Br-, I- bằng dung dịch AgNO3.', 'Giải bài toán dung dịch acid hydrohalic và ứng dụng muối ăn trong đời sống.')
         ]
       }
     ],
@@ -274,14 +280,16 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
         id: 'chem11-c1', name: 'Chương I & II. Cân bằng hóa học và Nitrogen – Sulfur', semester: 'hk1',
         units: [
           u('chem11-b1', 'Bài 1–2. Khái niệm cân bằng hóa học, Cân bằng trong dung dịch nước, pH và Chuẩn độ acid – base', 'Viết được biểu thức hằng số cân bằng KC, thuyết Brønsted – Lowry về acid/base và công thức tính pH.', 'Vận dụng nguyên lí chuyển dịch cân bằng Le Chatelier và tính pH dung dịch acid/base mạnh.', 'Giải bài toán chuẩn độ acid – base và giải thích ý nghĩa thực tiễn của pH trong máu, đất, nước.'),
-          u('chem11-b2', 'Bài 4–8. Nitrogen, Ammonia – Muối ammonium, Nitric acid, Sulfur, SO2 và Sulfuric acid', 'Nêu được cấu tạo, tính chất của N2, NH3, HNO3, S, SO2, H2SO4 đặc/loãng và hiện tượng phú dưỡng, mưa acid.', 'Viết được phương trình hóa học của NH3, HNO3, H2SO4 đặc nóng với kim loại/phi kim và quy trình pha loãng H2SO4.', 'Giải bài toán hiệu suất tổng hợp NH3/H2SO4 và đề xuất biện pháp giảm thiểu mưa acid.')
+          u('chem11-b2', 'Bài 4–6. Nitrogen, Ammonia – Muối ammonium và Hợp chất của Nitrogen với Oxygen (HNO3)', 'Nêu được cấu tạo, tính chất của N2, NH3, muối ammonium, HNO3 và hiện tượng phú dưỡng.', 'Viết phương trình hóa học của NH3, HNO3 và giải thích chu trình tổng hợp ammonia (Haber–Bosch).', 'Giải bài toán hiệu suất tổng hợp NH3 và sử dụng phân đạm hợp lí.'),
+          u('chem11-b2b', 'Bài 7–8. Sulfur, Sulfur dioxide (SO2) và Sulfuric acid – Muối sulfate', 'Nêu được tính chất của S, SO2, H2SO4 loãng/đặc và nguyên nhân mưa acid.', 'Viết phương trình H2SO4 đặc nóng với kim loại/phi kim, nhận biết ion sulfate và quy trình pha loãng H2SO4.', 'Giải bài toán sản xuất H2SO4 và đề xuất biện pháp giảm thiểu khí thải SO2.')
         ]
       },
       {
         id: 'chem11-c2', name: 'Chương III & IV. Đại cương hóa học hữu cơ và Hydrocarbon', semester: 'hk1',
         units: [
           u('chem11-b3', 'Bài 10–13. Hợp chất hữu cơ, Phương pháp tách biệt – tinh chế, Công thức phân tử và Cấu tạo hóa học', 'Nêu được khái niệm nhóm chức, phổ hồng ngoại IR, phổ khối lượng MS, đồng đẳng và đồng phân.', 'Xác định công thức đơn giản nhất, công thức phân tử từ % khối lượng và phổ MS; viết công thức cấu tạo.', 'Lựa chọn phương pháp chưng cất, chiết, kết tinh, sắc kí để tách tinh dầu/hợp chất hữu cơ.'),
-          u('chem11-b4', 'Bài 15–17. Alkane, Hydrocarbon không no (Alkene, Alkyne) và Arene (Hydrocarbon thơm)', 'Gọi tên theo danh pháp IUPAC và nêu tính chất hóa học đặc trưng của alkane, alkene, alkyne, benzene – toluene.', 'Viết phương trình phản ứng thế, cộng theo quy tắc Markovnikov, trùng hợp, oxi hóa và phân biệt hydrocarbon.', 'Giải bài toán cracking, đốt cháy hydrocarbon và giải thích vấn đề nhiên liệu sạch.')
+          u('chem11-b4', 'Bài 15–16. Alkane và Hydrocarbon không no (Alkene, Alkyne)', 'Gọi tên theo danh pháp IUPAC và nêu tính chất hóa học đặc trưng của alkane, alkene, alkyne.', 'Viết phương trình phản ứng thế halogen, cộng theo quy tắc Markovnikov, trùng hợp và phân biệt hydrocarbon.', 'Giải bài toán cracking, đốt cháy hydrocarbon và giải thích vấn đề nhiên liệu sạch.'),
+          u('chem11-b4b', 'Bài 17. Arene (Hydrocarbon thơm: Benzene, Toluene, Styrene)', 'Nêu được cấu tạo vòng benzene, danh pháp IUPAC và tính chất hóa học đặc trưng của arene.', 'Viết phương trình phản ứng thế vào vòng thơm (halogen hóa, nitro hóa) và phản ứng oxi hóa mạch nhánh.', 'Phân tích ứng dụng công nghiệp của arene và quy tắc an toàn với dung môi thơm.')
         ]
       },
       {
@@ -338,14 +346,16 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
         id: 'bio10-c2', name: 'Chương III & IV. Cấu trúc tế bào và Trao đổi chất – Chuyển hóa năng lượng ở tế bào', semester: 'hk1',
         units: [
           u('bio10-b3', 'Bài 8–10. Tế bào nhân sơ và Tế bào nhân thực', 'Mô tả được cấu tạo tế bào nhân sơ và cấu trúc, chức năng các bào quan ở tế bào nhân thực.', 'So sánh tế bào nhân sơ với nhân thực; tế bào thực vật với tế bào động vật.', 'Giải thích mối quan hệ phối hợp giữa các bào quan trong tổng hợp và tiết protein.'),
-          u('bio10-b4', 'Bài 11–14. Vận chuyển các chất qua màng, Truyền tin tế bào, Enzyme, Hô hấp tế bào và Quang hợp', 'Phân biệt vận chuyển thụ động, chủ động, xuất/nhập bào; nêu cơ chế tác động của enzyme và các giai đoạn hô hấp – quang hợp.', 'Giải thích hiện tượng co nguyên sinh/tan bào và các yếu tố ảnh hưởng đến hoạt tính enzyme.', 'Vận dụng giải thích cách muối dưa cà, ngâm rau sống và bảo quản nông sản.')
+          u('bio10-b4', 'Bài 11–12. Vận chuyển các chất qua màng sinh chất và Truyền tin tế bào', 'Phân biệt vận chuyển thụ động, chủ động, xuất bào – nhập bào và các giai đoạn truyền tin tế bào.', 'Giải thích hiện tượng co nguyên sinh, phản co nguyên sinh và tan bào trong các dung dịch.', 'Vận dụng giải thích cách muối dưa cà, ngâm rau sống và bảo quản thực phẩm.'),
+          u('bio10-b4b', 'Bài 13–14. Chuyển hóa vật chất – Enzyme, Hô hấp tế bào và Quang hợp', 'Nêu được cấu trúc – cơ chế tác động của enzyme, các giai đoạn hô hấp tế bào và quang hợp.', 'Phân tích các yếu tố ảnh hưởng đến hoạt tính enzyme và năng suất ATP của hô hấp hiếu khí.', 'Vận dụng kiến thức enzyme và hô hấp tế bào vào bảo quản nông sản, thực phẩm.')
         ]
       },
       {
         id: 'bio10-c3', name: 'Chương V, VI & VII. Chu kì tế bào, Công nghệ tế bào và Sinh học vi sinh vật – Virus', semester: 'hk2',
         units: [
           u('bio10-b5', 'Bài 16–18. Chu kì tế bào, Nguyên phân, Giảm phân và Công nghệ tế bào', 'Trình bày được các pha của chu kì tế bào, diễn biến nguyên phân – giảm phân và nguyên lí công nghệ tế bào.', 'Phân tích ý nghĩa nguyên phân, giảm phân và cơ chế hình thành tế bào ung thư.', 'Vận dụng tính số tế bào con, số NST và giải thích ứng dụng nuôi cấy mô, tế bào gốc.'),
-          u('bio10-b6', 'Bài 20–26. Vi sinh vật, Quá trình sinh trưởng – ứng dụng và Virus – Bệnh truyền nhiễm', 'Nêu được các kiểu dinh dưỡng của VSV, 4 pha sinh trưởng của quần thể vi khuẩn và chu trình nhân lên của virus.', 'Giải thích nguyên lí sản xuất kháng sinh, sữa chua, nước mắm và cơ chế gây bệnh của virus (HIV, cúm...).', 'Đề xuất biện pháp phòng chống dịch bệnh do virus và ứng dụng vi sinh vật bảo vệ môi trường.')
+          u('bio10-b6', 'Bài 20–23. Vi sinh vật, Quá trình sinh trưởng và Ứng dụng vi sinh vật', 'Nêu được các kiểu dinh dưỡng của VSV và 4 pha sinh trưởng của quần thể vi khuẩn trong nuôi cấy không liên tục.', 'Giải thích nguyên lí sản xuất kháng sinh, sữa chua, nước mắm và xử lí rác thải bằng vi sinh vật.', 'Vận dụng ứng dụng vi sinh vật bảo vệ môi trường và sản xuất thực phẩm an toàn.'),
+          u('bio10-b6b', 'Bài 24–26. Khái quát về Virus, Quá trình nhân lên và Phòng chống bệnh do Virus', 'Nêu được cấu tạo virus và 5 giai đoạn trong chu trình nhân lên của virus trong tế bào chủ.', 'Phân biệt chu trình sinh tan và tiềm tan; giải thích cơ chế gây bệnh của HIV, cúm, sốt xuất huyết.', 'Đề xuất biện pháp tiêm phòng vaccine và phòng chống dịch bệnh do virus trong cộng đồng.')
         ]
       }
     ],
@@ -353,15 +363,18 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'bio11-c1', name: 'Chương I. Trao đổi chất và chuyển hóa năng lượng ở sinh vật', semester: 'hk1',
         units: [
-          u('bio11-b1', 'Bài 1–6. Trao đổi nước – khoáng, Quang hợp và Hô hấp ở thực vật', 'Trình bày cơ chế hấp thụ nước – ion khoáng, pha sáng – pha tối (C3, C4, CAM) và các con đường hô hấp ở thực vật.', 'So sánh quang hợp ở thực vật C3, C4, CAM và phân tích các nhân tố ảnh hưởng đến quang hợp, hô hấp.', 'Vận dụng kiến thức đề xuất biện pháp tưới nước, bón phân hợp lí và tăng năng suất cây trồng.'),
-          u('bio11-b2', 'Bài 8–13. Dinh dưỡng – Tiêu hóa, Hô hấp, Tuần hoàn, Miễn dịch và Bài tiết – Cân bằng nội môi ở động vật', 'Mô tả các hình thức tiêu hóa, hô hấp, tuần hoàn (hở/kín, đơn/kép), miễn dịch không đặc hiệu – đặc hiệu và cân bằng nội môi.', 'Giải thích hoạt động của tim, hệ mạch, cơ chế đông máu, kháng nguyên – kháng thể và điều hòa đường huyết.', 'Vận dụng phòng tránh bệnh tim mạch, tiểu đường, tiêm phòng vaccine và bảo vệ hệ hô hấp.')
+          u('bio11-b1', 'Bài 1–3. Trao đổi nước – khoáng và Dinh dưỡng nitrogen ở thực vật', 'Trình bày cơ chế hấp thụ nước – ion khoáng ở rễ, dòng mạch gỗ – mạch rây và vai trò thoát hơi nước.', 'Phân tích các nhân tố ảnh hưởng trao đổi nước – khoáng và nguồn cung cấp nitrogen cho thực vật.', 'Vận dụng kiến thức đề xuất biện pháp tưới nước và bón phân hợp lí cho cây trồng.'),
+          u('bio11-b1b', 'Bài 4–6. Quang hợp và Hô hấp ở thực vật', 'Nêu được phương trình tổng quát, pha sáng – pha tối (C3, C4, CAM) và các giai đoạn hô hấp ở thực vật.', 'So sánh quang hợp ở thực vật C3, C4, CAM và mối quan hệ giữa quang hợp với hô hấp.', 'Vận dụng điều khiển ánh sáng, CO2 và nhiệt độ để nâng cao năng suất cây trồng, bảo quản nông sản.'),
+          u('bio11-b2', 'Bài 8–10. Dinh dưỡng – Tiêu hóa, Hô hấp và Tuần hoàn ở động vật', 'Mô tả các hình thức tiêu hóa, trao đổi khí và hệ tuần hoàn (hở/kín, đơn/kép) ở động vật.', 'Giải thích chu kì hoạt động của tim, biến động huyết áp – vận tốc máu trong hệ mạch.', 'Vận dụng phòng tránh bệnh tim mạch, bệnh đường hô hấp và xây dựng chế độ dinh dưỡng khoa học.'),
+          u('bio11-b2b', 'Bài 12–13. Miễn dịch và Bài tiết – Cân bằng nội môi ở động vật', 'Phân biệt miễn dịch không đặc hiệu với miễn dịch đặc hiệu; nêu khái niệm và vai trò cân bằng nội môi.', 'Giải thích cơ chế kháng nguyên – kháng thể, tác dụng của vaccine và điều hòa đường huyết, pH máu.', 'Đề xuất biện pháp nâng cao miễn dịch, phòng chống bệnh tiểu đường và suy thận.')
         ]
       },
       {
         id: 'bio11-c2', name: 'Chương II, III & IV. Cảm ứng, Sinh trưởng – Phát triển và Sinh sản ở sinh vật', semester: 'hk2',
         units: [
           u('bio11-b3', 'Bài 15–18. Cảm ứng ở thực vật, Cảm ứng ở động vật và Tập tính ở động vật', 'Nêu được hướng động, ứng động ở thực vật; cung phản xạ, dẫn truyền xung thần kinh qua synapse và tập tính ở động vật.', 'Phân biệt phản xạ không điều kiện và có điều kiện; giải thích cơ chế tác dụng của chất giảm đau/chất gây nghiện lên synapse.', 'Vận dụng phòng tránh ma túy, bảo vệ hệ thần kinh và ứng dụng cảm ứng trong trồng trọt, chăn nuôi.'),
-          u('bio11-b4', 'Bài 19–27. Sinh trưởng – Phát triển và Sinh sản ở thực vật, động vật', 'Nêu được các nhóm hormone thực vật (Auxin, GA, Cytokinin, ABA, Ethylene), hormone động vật và cơ chế điều hòa sinh sản.', 'Phân tích mối tương quan hormone và các giai đoạn phát triển qua biến thái/không biến thái.', 'Vận dụng điều khiển ra hoa, tạo quả không hạt và chăm sóc sức khỏe sinh sản vị thành niên.')
+          u('bio11-b4', 'Bài 19–22. Sinh trưởng – Phát triển ở thực vật và động vật', 'Nêu được vai trò 5 nhóm hormone thực vật (Auxin, GA, Cytokinin, ABA, Ethylene) và các hormone tăng trưởng ở động vật.', 'Phân tích mối tương quan hormone và các giai đoạn phát triển qua biến thái/không biến thái.', 'Vận dụng điều khiển ra hoa, tạo quả không hạt và chăm sóc sức khỏe tuổi dậy thì.'),
+          u('bio11-b4b', 'Bài 24–27. Sinh sản ở thực vật và Sinh sản ở động vật', 'Trình bày các hình thức sinh sản vô tính – hữu tính, thụ tinh kép ở thực vật hạt kín và cơ chế điều hòa sinh sản ở động vật.', 'So sánh ưu, nhược điểm của sinh sản vô tính và hữu tính; phân tích cơ chế tác dụng biện pháp tránh thai.', 'Vận dụng nhân giống cây ăn quả địa phương và bảo vệ sức khỏe sinh sản vị thành niên.')
         ]
       }
     ],
@@ -369,15 +382,19 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
       {
         id: 'bio12-c1', name: 'Chương I & II. Di truyền phân tử và Di truyền nhiễm sắc thể', semester: 'hk1',
         units: [
-          u('bio12-b1', 'Bài 1–5. DNA, Cơ chế tái bản, Phiên mã, Dịch mã, Điều hòa biểu hiện gene (Operon lac), Đột biến gene và Công nghệ gene', 'Trình bày cơ chế nhân đôi DNA, phiên mã, dịch mã, cấu trúc operon lac và các dạng đột biến điểm.', 'Giải thích cơ chế điều hòa hoạt động gene ở sinh vật nhân sơ và nguyên lí tạo DNA tái tổ hợp.', 'Vận dụng tính số nucleotide, amino acid và phân tích thành tựu, đạo đức sinh học của công nghệ gene.'),
-          u('bio12-b2', 'Bài 6–13. Nhiễm sắc thể, Quy luật Mendel, Tương tác gene, Liên kết – Hoán vị gene, Di truyền giới tính, Ngoài nhân và Đột biến NST', 'Phát biểu nội dung và cơ sở tế bào học của quy luật Mendel, Morgan, di truyền liên kết giới tính và các dạng đột biến cấu trúc/số lượng NST.', 'Lập sơ đồ lai, tính tần số hoán vị gene, phân tích phả hệ và xác định quy luật di truyền chi phối tính trạng.', 'Vận dụng giải bài toán di truyền tổng hợp và tư vấn di truyền y học.')
+          u('bio12-b1', 'Bài 1–3. DNA, Cơ chế tái bản, Phiên mã, Dịch mã và Điều hòa biểu hiện gene (Operon lac)', 'Trình bày cơ chế nhân đôi DNA, phiên mã, dịch mã và cấu trúc – cơ chế điều hòa operon lac.', 'Giải thích nguyên tắc bổ sung, bán bảo toàn và vai trò điều hòa biểu hiện gene ở sinh vật.', 'Vận dụng tính số nucleotide, chiều dài gene, số amino acid chuỗi polypeptide.'),
+          u('bio12-b1b', 'Bài 4–5. Đột biến gene và Công nghệ gene', 'Nêu được các dạng đột biến điểm (thay thế, mất, thêm cặp nucleotide) và quy trình tạo DNA tái tổ hợp.', 'Phân tích hậu quả đột biến gene đối với chuỗi polypeptide và ứng dụng công nghệ gene trong y học, nông nghiệp.', 'Giải bài tập biến đổi số liên kết hydrogen sau đột biến điểm và đánh giá đạo đức sinh học.'),
+          u('bio12-b2', 'Bài 6–10. Nhiễm sắc thể, Quy luật Mendel, Tương tác gene, Liên kết – Hoán vị gene và Di truyền giới tính', 'Phát biểu nội dung và cơ sở tế bào học của quy luật Mendel, Morgan và di truyền liên kết giới tính.', 'Lập sơ đồ lai, tính tần số hoán vị gene và xác định quy luật di truyền chi phối tính trạng.', 'Vận dụng giải bài toán di truyền tổng hợp và chọn giống vật nuôi, cây trồng.'),
+          u('bio12-b2b', 'Bài 11–13. Di truyền ngoài nhân, Tương tác kiểu gene – môi trường, Đột biến NST và Di truyền học người', 'Nêu được đặc điểm di truyền ngoài nhân (ti thể, lục lạp), mức phản ứng và các dạng đột biến cấu trúc/số lượng NST.', 'Phân tích phả hệ xác định quy luật di truyền bệnh ở người và tính xác suất sinh con mang bệnh.', 'Vận dụng tư vấn di truyền y học, sàng lọc trước sinh và ứng dụng đa bội thể.')
         ]
       },
       {
         id: 'bio12-c2', name: 'Chương III, IV & V. Di truyền quần thể, Tiến hóa và Sinh thái học', semester: 'hk2',
         units: [
-          u('bio12-b3', 'Bài 15–19. Di truyền học quần thể (Hardy – Weinberg), Bằng chứng tiến hóa và Học thuyết tiến hóa tổng hợp hiện đại', 'Phát biểu định luật Hardy – Weinberg (p² + 2pq + q² = 1), nêu các nhân tố tiến hóa và cơ chế hình thành loài.', 'Tính tần số allele, thành phần kiểu gene quần thể tự phối/ngẫu phối; phân tích vai trò của chọn lọc tự nhiên và phiêu bạt di truyền.', 'Giải thích hiện tượng vi khuẩn kháng kháng sinh và nguồn gốc đa dạng sinh giới.'),
-          u('bio12-b4', 'Bài 20–27. Môi trường, Sinh thái học quần thể, Quần xã, Hệ sinh thái, Sinh quyển và Sinh thái học phục hồi – bảo tồn', 'Nêu được các đặc trưng của quần thể, quần xã, diễn thế sinh thái, dòng năng lượng và chu trình sinh địa hóa (C, N, nước).', 'Phân tích tháp sinh thái, hiệu suất sinh thái và các mối quan hệ hỗ trợ – đối kháng trong quần xã.', 'Đề xuất giải pháp bảo tồn đa dạng sinh học, phục hồi hệ sinh thái rừng và ứng phó biến đổi khí hậu.')
+          u('bio12-b3', 'Bài 15–16. Di truyền học quần thể (Định luật Hardy – Weinberg)', 'Nêu khái niệm vốn gene, tần số allele, tần số kiểu gene và điều kiện nghiệm đúng định luật Hardy – Weinberg.', 'Tính tần số allele và cấu trúc di truyền của quần thể tự phối, quần thể ngẫu phối cân bằng (p² + 2pq + q² = 1).', 'Vận dụng tính tỉ lệ người mang gene bệnh lặn trong cộng đồng và giải thích luật cấm kết hôn cận huyết.'),
+          u('bio12-b3b', 'Bài 17–19. Bằng chứng tiến hóa, Học thuyết tiến hóa tổng hợp hiện đại và Hình thành loài', 'Kể tên các bằng chứng tiến hóa, 5 nhân tố tiến hóa và các con đường hình thành loài.', 'Phân tích vai trò của chọn lọc tự nhiên, phiêu bạt di truyền và cách li sinh sản trong tiến hóa.', 'Giải thích hiện tượng vi khuẩn kháng kháng sinh và nguồn gốc đa dạng sinh giới.'),
+          u('bio12-b4', 'Bài 20–23. Môi trường, Sinh thái học quần thể và Sinh thái học quần xã', 'Nêu được các đặc trưng cơ bản của quần thể, quần xã và các mối quan hệ sinh thái (hỗ trợ, đối kháng).', 'Phân tích biến động số lượng cá thể, ổ sinh thái và diễn thế sinh thái nguyên sinh – thứ sinh.', 'Vận dụng mật độ nuôi trồng hợp lí và biện pháp đấu tranh sinh học trong nông nghiệp.'),
+          u('bio12-b4b', 'Bài 24–27. Hệ sinh thái, Sinh quyển và Sinh thái học phục hồi – bảo tồn', 'Trình bày cấu trúc hệ sinh thái, dòng năng lượng, tháp sinh thái và chu trình sinh địa hóa (C, N, nước).', 'Tính hiệu suất sinh thái qua các bậc dinh dưỡng và phân tích nguyên nhân suy thoái hệ sinh thái.', 'Đề xuất giải pháp bảo tồn đa dạng sinh học, phục hồi rừng và ứng phó biến đổi khí hậu.')
         ]
       }
     ]
@@ -421,7 +438,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
         u('tech9-b2', 'Chủ đề 2. Thiết bị đóng cắt, lấy điện, Dụng cụ đo điện và Thiết kế – Lắp đặt mạng điện trong nhà', 'Nêu được công dụng của aptomat, công tắc, ổ cắm, công tơ điện, đồng hồ vạn năng và vật liệu lắp đặt.', 'Vẽ được sơ đồ nguyên lí và sơ đồ lắp đặt mạch điện bảng điện, đèn cầu thang, đèn ống.', 'Tính toán dự trù vật liệu và kiểm tra an toàn mạch điện gia đình.')
       ]},
       { id: 'tech9-c2', name: 'Thực hành lắp đặt mạch điện & Ứng dụng công nghệ thực tế', semester: 'hk2', units: [
-        u('tech9-b3', 'Chủ đề 3. Lắp đặt, kiểm tra và khắc phục sự cố mạch điện chiếu sáng gia đình', 'Nêu được quy trình lắp đặt, đấu nối dây dẫn và kiểm tra thông mạch an toàn.', 'Phát hiện và giải thích nguyên nhân các lỗi thường gặp trong mạch điện gia đình.', 'Vận dụng thiết kế và dự toán lắp đặt mạch điện cho một phòng học/phòng ở.')
+        u('tech9-b3', 'Chủ đề 3. Lắp đặt, kiểm tra và khắc phục sự cố mạch điện chiếu sáng gia đình', 'Nêu được quy trình lắp đặt, đấu nối dây dẫn và kiểm tra thông mạch an toàn.', 'Phát hiện và giải thích nguyên nhân các lỗi thường gặp trong mạch điện gia đình.', 'Vận dụng thiết kế và dự toán lắp đặt mạch điện cho một phòng học/phòng ở.'),
+        u('tech9-b3b', 'Chủ đề 4. An toàn điện nâng cao và Tiết kiệm điện năng trong gia đình', 'Nêu được tác dụng của nối đất, cầu dao chống rò (ELCB/RCCB) và nhãn năng lượng.', 'Phân tích nguyên nhân sự cố quá tải, ngắn mạch và biện pháp phòng ngừa.', 'Đề xuất giải pháp nâng cao an toàn và giảm chi phí điện năng cho hộ gia đình.')
       ]}
     ],
     10: [
@@ -430,7 +448,8 @@ window.ExamApp.Curriculum = window.ExamApp.Curriculum || {};
         u('tech10-b2', 'Chương II & III. Vẽ kĩ thuật cơ sở, Hình chiếu trục đo, Hình cắt – Mặt cắt và Vẽ kĩ thuật ứng dụng', 'Nêu được quy ước hình chiếu vuông góc, hình cắt, mặt cắt, hình chiếu trục đo và hình chiếu phối cảnh.', 'Đọc được bản vẽ chi tiết, bản vẽ lắp và bản vẽ xây dựng cơ bản.', 'Vẽ được hình chiếu vuông góc và hình chiếu trục đo của vật thể đơn giản.')
       ]},
       { id: 'tech10-c2', name: 'Phần 2. Thiết kế kĩ thuật và Công nghệ trồng trọt (KNTT)', semester: 'hk2', units: [
-        u('tech10-b3', 'Chương IV. Quy trình thiết kế kĩ thuật và Thiết kế sản phẩm', 'Trình bày các bước quy trình thiết kế kĩ thuật, các nguyên tắc thiết kế và vai trò yếu tố thẩm mĩ, công thái học.', 'Phân tích các yếu tố ảnh hưởng đến quá trình thiết kế kĩ thuật.', 'Vận dụng lập hồ sơ thiết kế sơ bộ một sản phẩm hữu ích cho học tập/đời sống.')
+        u('tech10-b3', 'Chương IV. Quy trình thiết kế kĩ thuật và Thiết kế sản phẩm', 'Trình bày các bước quy trình thiết kế kĩ thuật, các nguyên tắc thiết kế và vai trò yếu tố thẩm mĩ, công thái học.', 'Phân tích các yếu tố ảnh hưởng đến quá trình thiết kế kĩ thuật.', 'Vận dụng lập hồ sơ thiết kế sơ bộ một sản phẩm hữu ích cho học tập/đời sống.'),
+        u('tech10-b3b', 'Chuyên đề Công nghệ trồng trọt: Đất trồng, Phân bón, Giống cây trồng và Công nghệ cao', 'Trình bày thành phần đất trồng, các nhóm phân bón, nhân giống cây trồng và trồng trọt công nghệ cao (thủy canh, nhà màng).', 'So sánh ưu, nhược điểm của nông nghiệp truyền thống và nông nghiệp công nghệ cao.', 'Đề xuất mô hình trồng rau sạch hoặc cây ăn trái ứng dụng công nghệ cao tại địa phương.')
       ]}
     ],
     11: [

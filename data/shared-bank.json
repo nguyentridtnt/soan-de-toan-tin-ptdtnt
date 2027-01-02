@@ -1,6 +1,6 @@
 {
-  "version": "2027-01-01-tt32-clean",
-  "updatedAt": "2026-12-29T14:34:13.718Z",
+  "version": "2027-01-02-pkg3flex1",
+  "updatedAt": "2027-01-02T13:50:42.603Z",
   "source": "built-in-ptdtnt",
   "questions": [
     {
@@ -7209,8 +7209,3841 @@
       ],
       "answer": "A",
       "solution": "Phương tiện phi ngôn ngữ giúp cụ thể hóa, hệ thống hóa số liệu trực quan, hỗ trợ đắc lực cho kênh chữ trong văn bản thông tin. Chọn A."
+    },
+    {
+      "id": "q_it6_mcq_exp1",
+      "subject": "it",
+      "grade": 6,
+      "chapterId": "it6-c1",
+      "unitId": "it6-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Đơn vị nhỏ nhất dùng để đo dung lượng thông tin trong máy tính là gì?",
+      "options": [
+        "Bit (b)",
+        "Byte (B)",
+        "Kilobyte (KB)",
+        "Megabyte (MB)"
+      ],
+      "answer": "A",
+      "solution": "Bit (kí hiệu b) là đơn vị nhỏ nhất biểu diễn một chữ số nhị phân (0 hoặc 1). $1\\text{ Byte} = 8\\text{ bit}$. Chọn A.",
+      "contentHash": "634470d81478c18323728a50250ed53242a146ae8802c11f5fac5c19c33ef821"
+    },
+    {
+      "id": "q_it6_tf_exp1",
+      "subject": "it",
+      "grade": 6,
+      "chapterId": "it6-c3",
+      "unitId": "it6-b8",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NLb",
+      "content": "Xét việc sử dụng thư điện tử (Email) và an toàn thông tin trên Internet đối với học sinh lớp 6:",
+      "tfItems": [
+        {
+          "text": "Mỗi địa chỉ thư điện tử trên toàn cầu là duy nhất và có dạng <tên_đăng_nhập>@<tên_miền>.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLa"
+        },
+        {
+          "text": "Học sinh có thể gửi kèm tệp hình ảnh, văn bản trong thư điện tử.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLa"
+        },
+        {
+          "text": "Nên đặt mật khẩu email là ngày sinh của bản thân để dễ nhớ và dễ chia sẻ cho bạn bè.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NLb"
+        },
+        {
+          "text": "Khi nhận được email từ người lạ đính kèm liên kết trúng thưởng, cần cảnh giác và không nhấp vào liên kết đó.",
+          "correct": true,
+          "level": "vd",
+          "competency": "NLb"
+        }
+      ],
+      "solution": "a) Đúng: cấu trúc chuẩn email là duy nhất.\nb) Đúng: email hỗ trợ tệp đính kèm (attachment).\nc) Sai: mật khẩu cần mạnh (chữ hoa, thường, số, kí tự đặc biệt) và tuyệt đối giữ bí mật.\nd) Đúng: liên kết trúng thưởng từ người lạ thường là lừa đảo (phishing) hoặc chứa mã độc.",
+      "contentHash": "bbfbef091ad7a9d2de585b951f5027b96fdbafcecece8468dd542d7fa901796a"
+    },
+    {
+      "id": "q_it6_short_exp1",
+      "subject": "it",
+      "grade": 6,
+      "chapterId": "it6-c1",
+      "unitId": "it6-b3",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NLa",
+      "content": "Một thẻ nhớ có dung lượng $4\\text{ GB}$. Biết $1\\text{ GB} = 1024\\text{ MB}$, hỏi thẻ nhớ đó có thể lưu tối đa bao nhiêu tệp ảnh có dung lượng $8\\text{ MB}$ mỗi tệp?",
+      "answer": "512",
+      "solution": "Đổi $4\\text{ GB} = 4 \\times 1024 = 4096\\text{ MB}$. Số tệp ảnh lưu được tối đa là $4096 : 8 = 512$ (tệp).",
+      "contentHash": "29223e6353c4e727f7130a6cb48604026bd8fad1111aa0efea72fed46e437094"
+    },
+    {
+      "id": "q_it6_essay_exp1",
+      "subject": "it",
+      "grade": 6,
+      "chapterId": "it6-c6",
+      "unitId": "it6-b15",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLc",
+      "content": "Mô tả thuật toán tính chu vi hình chữ nhật có chiều dài $a$ và chiều rộng $b$ bằng phương pháp liệt kê các bước, xác định rõ đầu vào (Input) và đầu ra (Output).",
+      "solution": "- Đầu vào (Input): Chiều dài $a$ và chiều rộng $b$ ($a > 0, b > 0$).\n- Đầu ra (Output): Chu vi $C$ của hình chữ nhật.\n- Các bước thực hiện:\n  Bước 1: Nhập giá trị chiều dài $a$ và chiều rộng $b$.\n  Bước 2: Tính chu vi $C = (a + b) \\times 2$.\n  Bước 3: Thông báo kết quả $C$ và kết thúc.",
+      "rubric": [
+        {
+          "step": "Xác định đúng Đầu vào (a, b > 0) và Đầu ra (chu vi C)",
+          "point": 0.5
+        },
+        {
+          "step": "Liệt kê đầy đủ, đúng thứ tự 3 bước nhập, tính C = (a + b) × 2 và xuất kết quả",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "e949921cbf5f84b8c3976ac79bc099d4c8243ca098e055465049408eb85dc509"
+    },
+    {
+      "id": "q_it7_mcq_exp1",
+      "subject": "it",
+      "grade": 7,
+      "chapterId": "it7-c1",
+      "unitId": "it7-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Nhóm thiết bị nào sau đây đều là thiết bị vào (Input devices) của máy tính?",
+      "options": [
+        "Màn hình, máy in, loa, máy chiếu",
+        "Bàn phím, chuột, micro, máy quét",
+        "Chuột, máy in, loa, webcam",
+        "Bàn phím, màn hình, tai nghe, máy quét"
+      ],
+      "answer": "B",
+      "solution": "Bàn phím, chuột, micro, máy quét đều dùng để đưa dữ liệu từ bên ngoài vào máy tính. Màn hình, máy in, loa, tai nghe, máy chiếu là thiết bị ra. Chọn B.",
+      "contentHash": "d6ea1ad7bcfa198f9ff2e4483e092c427ffda76a8c53a52de87a6ff1f82b9122"
+    },
+    {
+      "id": "q_it7_short_exp1",
+      "subject": "it",
+      "grade": 7,
+      "chapterId": "it7-c4",
+      "unitId": "it7-b8",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Trên trang tính điện tử, các ô A1, A2, A3, A4 lần lượt chứa các số $6, 8, 9, 9$. Kết quả của công thức =AVERAGE(A1:A4) là bao nhiêu?",
+      "answer": "8",
+      "solution": "Hàm AVERAGE tính trung bình cộng của các số trong vùng A1:A4: $\\dfrac{6 + 8 + 9 + 9}{4} = \\dfrac{32}{4} = 8$.",
+      "contentHash": "b60c2a59f5a0ee8676879bc64fa6af53c6acdcfe41f23c8a9d1c3988f92a2610"
+    },
+    {
+      "id": "q_it7_essay_exp1",
+      "subject": "it",
+      "grade": 7,
+      "chapterId": "it7-c5",
+      "unitId": "it7-b13",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLc",
+      "content": "Cho danh sách đã sắp xếp tăng dần gồm $7$ số: $[4, 9, 15, 22, 30, 41, 55]$. Hãy trình bày từng bước thực hiện thuật toán tìm kiếm nhị phân để tìm số $41$ trong danh sách trên.",
+      "solution": "- Bước 1: Vùng tìm kiếm gồm $7$ phần tử từ vị trí $1$ đến $7$. Phần tử ở giữa (vị trí $4$) có giá trị $22$. Vì $41 > 22$, loại bỏ nửa đầu, chỉ tìm ở nửa sau $[30, 41, 55]$ (vị trí $5$ đến $7$).\n- Bước 2: Phần tử ở giữa vùng mới (vị trí $6$) có giá trị $41$.\n- Bước 3: So sánh thấy $41 = 41$, tìm thấy số $41$ tại vị trí thứ $6$ và kết thúc thuật toán (chỉ sau $2$ bước so sánh).",
+      "rubric": [
+        {
+          "step": "Xác định đúng phần tử giữa lần 1 là 22 và thu hẹp vùng tìm kiếm sang nửa phải [30, 41, 55]",
+          "point": 0.5
+        },
+        {
+          "step": "Xác định đúng phần tử giữa lần 2 là 41, kết luận tìm thấy tại vị trí 6 và kết thúc",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "cfd752fef73db9e1f85b36a2699b4c45ff4d25fd315b824836bc1edd87368aaf"
+    },
+    {
+      "id": "q_it8_mcq_exp1",
+      "subject": "it",
+      "grade": 8,
+      "chapterId": "it8-c4",
+      "unitId": "it8-b5",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Trong phần mềm bảng tính điện tử, để cố định cả tên cột và tên hàng tạo thành địa chỉ tuyệt đối (không thay đổi khi sao chép công thức), ta đặt kí hiệu nào trước tên cột và tên hàng?",
+      "options": [
+        "Dấu phần trăm (%)",
+        "Dấu thăng (#)",
+        "Dấu đô-la (kí hiệu tiền tệ USD)",
+        "Dấu hoa thị (*)"
+      ],
+      "answer": "C",
+      "solution": "Địa chỉ tuyệt đối đặt kí hiệu đô-la trước cả tên cột và tên hàng giúp địa chỉ ô không thay đổi khi sao chép công thức sang ô khác. Chọn C.",
+      "contentHash": "923e482b1785c7bfb64df355b2adec2ec37afd41065b69da9633def9c08faf74"
+    },
+    {
+      "id": "q_it8_tf_exp1",
+      "subject": "it",
+      "grade": 8,
+      "chapterId": "it8-c5",
+      "unitId": "it8-b14",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Xét các cấu trúc điều khiển cơ bản trong lập trình trực quan (Scratch) ở Tin học 8:",
+      "tfItems": [
+        {
+          "text": "Cấu trúc tuần tự thực hiện các lệnh lần lượt từ trên xuống dưới.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Cấu trúc rẽ nhánh dạng đầy đủ (nếu ... thì ... nếu không thì ...) luôn thực hiện đồng thời cả hai nhánh lệnh.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Vòng lặp với số lần biết trước (lặp lại n lần) phù hợp khi cần vẽ một hình lục giác đều gồm 6 cạnh bằng nhau.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NLc"
+        },
+        {
+          "text": "Để tính tổng các số nguyên dương cho đến khi tổng vượt quá 100, nên dùng vòng lặp có điều kiện (lặp lại cho đến khi).",
+          "correct": true,
+          "level": "vd",
+          "competency": "NLc"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Sai: tại mỗi lần kiểm tra điều kiện, chỉ thực hiện một trong hai nhánh (đúng hoặc sai).\nc) Đúng: lục giác đều lặp 6 lần bước tiến và xoay $60^\\circ$.\nd) Đúng: số lần lặp chưa biết trước, dừng theo điều kiện tổng $> 100$.",
+      "contentHash": "cb7f31e081416ef52e1c6432539ff78ae98634e098b1fbb186f47cf0e60c822a"
+    },
+    {
+      "id": "q_it8_short_exp1",
+      "subject": "it",
+      "grade": 8,
+      "chapterId": "it8-c4",
+      "unitId": "it8-b5",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Trong bảng tính theo dõi doanh thu, ô B2 chứa đơn giá $25$ (nghìn đồng), ô C2 chứa số lượng $4$, ô D2 nhập công thức =B2*C2. Khi sao chép công thức từ ô D2 xuống ô D3 (với B3 chứa $30$ và C3 chứa $5$), kết quả hiển thị ở ô D3 là bao nhiêu?",
+      "answer": "150",
+      "solution": "Vì B2 và C2 là địa chỉ tương đối, khi sao chép từ D2 xuống D3 công thức tự động cập nhật thành =B3*C3 $= 30 \\times 5 = 150$.",
+      "contentHash": "aad6cc3b2cb78a122a6684231a9799662af78ab37dcff5470ef6852d45e13b15"
+    },
+    {
+      "id": "q_it8_essay_exp1",
+      "subject": "it",
+      "grade": 8,
+      "chapterId": "it8-c3",
+      "unitId": "it8-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLb",
+      "content": "Khi làm bài thuyết trình nhóm, một bạn đề xuất tải ảnh và đoạn văn bản trên mạng về đưa vào bài mà không ghi nguồn tác giả. Em hãy giải thích vì sao việc làm đó chưa đúng đạo đức, văn hóa số và đề xuất cách ứng xử phù hợp.",
+      "solution": "- Vi phạm đạo đức và pháp luật về bản quyền (đạo văn/sao chép trái phép sản phẩm số của người khác).\n- Cách ứng xử phù hợp: tìm sử dụng tài nguyên có giấy phép mở (Creative Commons/miễn phí), tự tóm tắt nội dung bằng lời của nhóm, và luôn ghi rõ tên tác giả, đường dẫn nguồn trích dẫn đầy đủ trong bài thuyết trình.",
+      "rubric": [
+        {
+          "step": "Chỉ rõ hành vi vi phạm bản quyền, thiếu tôn trọng quyền tác giả trong môi trường số",
+          "point": 0.5
+        },
+        {
+          "step": "Đề xuất được ít nhất 2 giải pháp đúng: ghi nguồn trích dẫn đầy đủ, dùng ảnh/tư liệu có giấy phép cho phép sử dụng",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "9b40f874b359383bfe43895cc328c04cd5f55aa5bdc2ee99b6377c843202d164"
+    },
+    {
+      "id": "q_it9_mcq_exp1",
+      "subject": "it",
+      "grade": 9,
+      "chapterId": "it9-c4",
+      "unitId": "it9-b9a",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLd",
+      "content": "Trong phần mềm bảng tính điện tử, hàm nào dùng để đếm số ô trong một vùng thỏa mãn một điều kiện cho trước?",
+      "options": [
+        "COUNTA",
+        "SUMIF",
+        "AVERAGEIF",
+        "COUNTIF"
+      ],
+      "answer": "D",
+      "solution": "Hàm COUNTIF(range, criteria) đếm số ô thỏa mãn điều kiện. SUMIF tính tổng theo điều kiện, COUNTA đếm ô không trống. Chọn D.",
+      "contentHash": "babb5c5d7ceb81531f4496f34d6776ac22436b4bc4f845d3675e3405d22985a4"
+    },
+    {
+      "id": "q_it9_mcq_exp2",
+      "subject": "it",
+      "grade": 9,
+      "chapterId": "it9-c4",
+      "unitId": "it9-b5",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLa",
+      "content": "Phần mềm mô phỏng trực quan (như PhET, GeoGebra) mang lại lợi ích nổi bật nào trong học tập?",
+      "options": [
+        "Giúp quan sát, thay đổi tham số và kiểm nghiệm các hiện tượng khoa học an toàn, trực quan",
+        "Thay thế hoàn toàn mọi thí nghiệm thực hành trong phòng thí nghiệm thực tế",
+        "Tự động viết toàn bộ bài kiểm tra thay học sinh mà không cần suy luận",
+        "Chỉ hoạt động được khi máy tính có cấu hình siêu máy tính"
+      ],
+      "answer": "A",
+      "solution": "Phần mềm mô phỏng hỗ trợ trực quan hóa các thí nghiệm khó/nguy hiểm hoặc tốn kém, cho phép thay đổi tham số và quan sát ngay kết quả. Chọn A.",
+      "contentHash": "d22b1172e6c75d90d2925b146d555b6c40ee4005201710e9733d63d1df8327b6"
+    },
+    {
+      "id": "q_it9_short_exp1",
+      "subject": "it",
+      "grade": 9,
+      "chapterId": "it9-c4",
+      "unitId": "it9-b9a",
+      "type": "short",
+      "level": "vd",
+      "competency": "NLd",
+      "content": "Trong bảng quản lí chi tiêu, vùng A2:A6 lần lượt chứa loại chi: \"Ăn uống\", \"Học tập\", \"Ăn uống\", \"Đi lại\", \"Ăn uống\"; vùng B2:B6 lần lượt chứa số tiền (nghìn đồng): $50, 120, 45, 30, 55$. Kết quả của hàm =SUMIF(A2:A6,\"Ăn uống\",B2:B6) là bao nhiêu?",
+      "answer": "150",
+      "solution": "Các dòng có loại chi là \"Ăn uống\" ở vùng A2:A6 tương ứng với các số tiền $50, 45, 55$ (nghìn đồng). Tổng $= 50 + 45 + 55 = 150$.",
+      "contentHash": "4fb441f63d97fe91784d4f4729495df2dd279d5a4562537f4c14af50cdb95781"
+    },
+    {
+      "id": "q_it9_essay_exp1",
+      "subject": "it",
+      "grade": 9,
+      "chapterId": "it9-c3",
+      "unitId": "it9-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLb",
+      "content": "Trình bày $3$ hành vi bị nghiêm cấm khi sử dụng dịch vụ Internet và mạng xã hội theo quy định pháp luật Việt Nam (Luật An ninh mạng), từ đó nêu trách nhiệm của học sinh THCS.",
+      "solution": "- 3 hành vi bị nghiêm cấm: (1) Đăng tải, phát tán thông tin sai sự thật, xuyên tạc, vu khống, xúc phạm danh dự nhân phẩm người khác; (2) Xâm nhập trái phép, phát tán phần mềm độc hại, đánh cắp thông tin cá nhân; (3) Xúi giục bạo lực, lừa đảo chiếm đoạt tài sản qua mạng.\n- Trách nhiệm học sinh: kiểm chứng thông tin trước khi chia sẻ, tôn trọng quyền riêng tư và danh dự người khác, bảo vệ tài khoản cá nhân và báo người lớn/thầy cô khi gặp hành vi vi phạm.",
+      "rubric": [
+        {
+          "step": "Nêu đúng và rõ 3 hành vi vi phạm pháp luật trên không gian mạng",
+          "point": 0.6
+        },
+        {
+          "step": "Liên hệ trách nhiệm thiết thực của học sinh khi tham gia mạng xã hội",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "13655deadcb07e5dcaec8fe68cb28c743a1e86563c299de44848c925c3e62025"
+    },
+    {
+      "id": "q_it10_mcq_exp1",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c1",
+      "unitId": "it10-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NLa",
+      "content": "Số $25$ trong hệ thập phân được biểu diễn trong hệ nhị phân là số nào sau đây?",
+      "options": [
+        "$10101_2$",
+        "$11001_2$",
+        "$11011_2$",
+        "$10011_2$"
+      ],
+      "answer": "B",
+      "solution": "Ta có $25 = 16 + 8 + 1 = 1\\cdot 2^4 + 1\\cdot 2^3 + 0\\cdot 2^2 + 0\\cdot 2^1 + 1\\cdot 2^0 = 11001_2$. Chọn B.",
+      "contentHash": "c0ba4f74cfdf8202055fc2c714dc3fc1c2b4c701e9a081693260f0bc974400f9"
+    },
+    {
+      "id": "q_it10_mcq_exp2",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c5",
+      "unitId": "it10-b16",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLc",
+      "content": "Trong ngôn ngữ lập trình Python, quy tắc đặt tên biến nào sau đây là HỢP LỆ?",
+      "options": [
+        "diem-toan",
+        "10_diem_toan",
+        "diem_toan_10",
+        "for"
+      ],
+      "answer": "C",
+      "solution": "Tên biến trong Python chỉ gồm chữ cái, chữ số, dấu gạch dưới (`_`), không bắt đầu bằng chữ số và không trùng từ khóa (`for`). Do đó `diem_toan_10` hợp lệ. Chọn C.",
+      "contentHash": "113bdc61f07f4b530458594bfc3633cf8a337497ad8f8cf412e7ac8f6235d6f2"
+    },
+    {
+      "id": "q_it10_tf_exp1",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c5",
+      "unitId": "it10-b22",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Cho danh sách trong Python: `a = [3, 7, 2, 9, 5]`. Xét tính đúng sai của các nhận định sau:",
+      "tfItems": [
+        {
+          "text": "Giá trị của `len(a)` bằng 5.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Phần tử `a[1]` có giá trị bằng 3.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NLc"
+        },
+        {
+          "text": "Sau lệnh `a.append(10)`, phần tử cuối cùng của danh sách là 10.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NLc"
+        },
+        {
+          "text": "Vòng lặp `sum(x for x in a if x % 2 == 1)` trên danh sách ban đầu cho kết quả bằng 24.",
+          "correct": true,
+          "level": "vd",
+          "competency": "NLc"
+        }
+      ],
+      "solution": "a) Đúng: danh sách có 5 phần tử.\nb) Sai: chỉ số Python bắt đầu từ 0 nên `a[0] = 3`, `a[1] = 7`.\nc) Đúng: `append(10)` thêm 10 vào cuối danh sách.\nd) Đúng: các số lẻ ban đầu là $3, 7, 9, 5$, tổng $= 3 + 7 + 9 + 5 = 24$.",
+      "contentHash": "a4e9d515407267ccff3f5de6216b16f65f8b839b2602289c271936a7260e9958"
+    },
+    {
+      "id": "q_it10_short_exp1",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c5",
+      "unitId": "it10-b19",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NLc",
+      "content": "Đoạn chương trình Python sau in ra kết quả bao nhiêu?\n`s = 0`\n`for i in range(1, 10, 2): s += i`\n`print(s)`",
+      "answer": "25",
+      "solution": "`range(1, 10, 2)` sinh ra các số $1, 3, 5, 7, 9$. Tổng `s` $= 1 + 3 + 5 + 7 + 9 = 25$.",
+      "contentHash": "5e06a111ad5213a22eb0649c7ce0dafd90020f27022ab02ab14d8676910e97f7"
+    },
+    {
+      "id": "q_it10_essay_exp1",
+      "subject": "it",
+      "grade": 10,
+      "chapterId": "it10-c5",
+      "unitId": "it10-b27",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLc",
+      "content": "Viết hàm `dem_chan(ds)` bằng ngôn ngữ Python nhận vào một danh sách số nguyên `ds` và trả về số lượng phần tử chẵn trong danh sách đó. Sau đó viết lệnh gọi hàm với danh sách `[4, 7, 12, 9, 0, -6]` và in kết quả.",
+      "solution": "```python\ndef dem_chan(ds):\n    dem = 0\n    for x in ds:\n        if x % 2 == 0:\n            dem += 1\n    return dem\n\nkq = dem_chan([4, 7, 12, 9, 0, -6])\nprint(kq)  # Kết quả: 4\n```",
+      "rubric": [
+        {
+          "step": "Khai báo đúng cú pháp hàm def dem_chan(ds): và khởi tạo biến đếm",
+          "point": 0.3
+        },
+        {
+          "step": "Duyệt danh sách, kiểm tra điều kiện x % 2 == 0 và return đúng giá trị đếm",
+          "point": 0.5
+        },
+        {
+          "step": "Gọi hàm đúng với dữ liệu mẫu và in kết quả (4)",
+          "point": 0.2
+        }
+      ],
+      "contentHash": "cca9b8cb391f79cf94b6615af8007f6c349daf9a47c31d017c372192d962714e"
+    },
+    {
+      "id": "q_it11_mcq_exp1",
+      "subject": "it",
+      "grade": 11,
+      "chapterId": "it11-c4",
+      "unitId": "it11-b13",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NLa",
+      "content": "Trong cơ sở dữ liệu quan hệ, khóa chính (Primary Key) của một bảng có đặc điểm bắt buộc nào sau đây?",
+      "options": [
+        "Chỉ được phép tạo tối đa cho một bảng duy nhất trong toàn bộ CSDL",
+        "Có thể lặp lại nhiều lần trong cùng một bảng để nhóm dữ liệu",
+        "Bắt buộc phải là kiểu dữ liệu văn bản dài trên 255 kí tự",
+        "Xác định duy nhất mỗi bản ghi và không được chứa giá trị rỗng (NULL)"
+      ],
+      "answer": "D",
+      "solution": "Khóa chính xác định duy nhất từng bộ (bản ghi) trong bảng nên giá trị không trùng lặp và không được để trống (NOT NULL). Chọn D.",
+      "contentHash": "2c1f1dc9773821fc30c24b24d3c044e3488358ba551d9d0f58f7503784f579b7"
+    },
+    {
+      "id": "q_it11_short_exp1",
+      "subject": "it",
+      "grade": 11,
+      "chapterId": "it11-c4",
+      "unitId": "it11-b14",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NLd",
+      "content": "Trong bảng `HOCSINH(MaHS, HoTen, DiemTB)` có 5 bản ghi với giá trị `DiemTB` lần lượt là $6.5; 8.0; 9.2; 7.8; 8.5$. Câu truy vấn SQL `SELECT COUNT(*) FROM HOCSINH WHERE DiemTB >= 8.0;` trả về kết quả là số nào?",
+      "answer": "3",
+      "solution": "Các bản ghi có `DiemTB >= 8.0` là $8.0; 9.2; 8.5$ (gồm $3$ bản ghi). Do đó `COUNT(*)` trả về $3$.",
+      "contentHash": "41ba1127dd92f6c0cbbccc84c40866221d0d1c15569852bd92944494456188de"
+    },
+    {
+      "id": "q_it11_essay_exp1",
+      "subject": "it",
+      "grade": 11,
+      "chapterId": "it11-c4",
+      "unitId": "it11-b14",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NLd",
+      "content": "Cho hai bảng trong CSDL quản lí thư viện: `SACH(MaSach, TenSach, MaTG)` và `TACGIA(MaTG, TenTG)`. Hãy viết câu truy vấn SQL lấy ra danh sách gồm `MaSach`, `TenSach`, `TenTG` của tất cả các cuốn sách, sắp xếp theo `TenSach` tăng dần.",
+      "solution": "```sql\nSELECT SACH.MaSach, SACH.TenSach, TACGIA.TenTG\nFROM SACH\nINNER JOIN TACGIA ON SACH.MaTG = TACGIA.MaTG\nORDER BY SACH.TenSach ASC;\n```",
+      "rubric": [
+        {
+          "step": "Chọn đúng 3 trường MaSach, TenSach, TenTG trong mệnh đề SELECT",
+          "point": 0.3
+        },
+        {
+          "step": "Liên kết đúng 2 bảng SACH và TACGIA qua khóa ngoài MaTG (INNER JOIN ... ON hoặc WHERE)",
+          "point": 0.5
+        },
+        {
+          "step": "Sắp xếp đúng theo TenSach tăng dần (ORDER BY TenSach ASC)",
+          "point": 0.2
+        }
+      ],
+      "contentHash": "d75f5cd52a379ea61455af4e61810782ccd7c331a1ed2b4f17ced2483cab2bcd"
+    },
+    {
+      "id": "q_khtn6_tf_exp1",
+      "subject": "khtn",
+      "grade": 6,
+      "chapterId": "khtn6-c3",
+      "unitId": "khtn6-b7",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTKHTN",
+      "content": "Xét cấu tạo tế bào và tổ chức cơ thể sinh vật trong chương trình KHTN 6:",
+      "tfItems": [
+        {
+          "text": "Mọi cơ thể sinh vật đều được cấu tạo từ tế bào.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Tế bào nhân sơ có màng nhân bao bọc vật chất di truyền hoàn chỉnh.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Tế bào thực vật có thành tế bào bằng cellulose và lục lạp giúp quang hợp.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Thứ tự các cấp độ tổ chức trong cơ thể đa bào từ thấp đến cao là: Tế bào -> Mô -> Cơ quan -> Hệ cơ quan -> Cơ thể.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTKHTN"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Sai: tế bào nhân sơ chưa có màng nhân (chỉ có vùng nhân).\nc) Đúng: tế bào thực vật có thành tế bào và lục lạp.\nd) Đúng: thứ tự chuẩn các cấp độ tổ chức cơ thể đa bào.",
+      "contentHash": "b2bab157ca2ea050498763afd14fa359d2513ba502b8c6c90e55ee2039bbf831"
+    },
+    {
+      "id": "q_khtn6_short_exp1",
+      "subject": "khtn",
+      "grade": 6,
+      "chapterId": "khtn6-c5",
+      "unitId": "khtn6-b10",
+      "type": "short",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Một túi gạo có khối lượng $5\\text{ kg}$. Lấy gần đúng $P = 10 \\cdot m$, trọng lượng của túi gạo đó bằng bao nhiêu Newton (N)?",
+      "answer": "50",
+      "solution": "Trọng lượng của túi gạo là $P = 10 \\cdot m = 10 \\times 5 = 50\\text{ N}$.",
+      "contentHash": "069cce233e696c62c11b41caa7c0933ed02d55da6be84070deb6160046145ad0"
+    },
+    {
+      "id": "q_khtn6_essay_exp1",
+      "subject": "khtn",
+      "grade": 6,
+      "chapterId": "khtn6-c3",
+      "unitId": "khtn6-b6",
+      "type": "essay",
+      "level": "vd",
+      "competency": "THKHTN",
+      "content": "Trình bày các bước tách riêng cát và muối ăn ra khỏi hỗn hợp cát lẫn muối ăn, giải thích cơ sở khoa học của từng phương pháp tách đã dùng.",
+      "solution": "- Bước 1: Hòa tan hỗn hợp vào nước sạch, khuấy đều. Muối ăn tan hoàn toàn tạo dung dịch muối, còn cát không tan.\n- Bước 2: Dùng phương pháp lọc (giấy lọc + phễu) để tách cát (chất rắn không tan) giữ lại trên giấy lọc, thu được nước muối trong suốt ở bình hứng.\n- Bước 3: Dùng phương pháp cô cạn (đun nóng nhẹ dung dịch nước muối) để nước bay hơi hết, thu lại tinh thể muối ăn rắn (do muối có nhiệt độ sôi cao hơn nước rất nhiều, không bay hơi theo nước).",
+      "rubric": [
+        {
+          "step": "Nêu đúng bước hòa tan hỗn hợp vào nước và lọc tách cát không tan",
+          "point": 0.5
+        },
+        {
+          "step": "Nêu đúng bước cô cạn dung dịch nước muối để thu muối rắn và giải thích đúng tính chất vật lí",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "7f57218a186fb1a2a7699e6f6e5d79ba7a02182eb57b14dae94099a072b20cb2"
+    },
+    {
+      "id": "q_khtn7_tf_exp1",
+      "subject": "khtn",
+      "grade": 7,
+      "chapterId": "khtn7-c1",
+      "unitId": "khtn7-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTKHTN",
+      "content": "Xét cấu tạo nguyên tử oxygen có $8$ proton và $8$ neutron trong hạt nhân:",
+      "tfItems": [
+        {
+          "text": "Số electron ở lớp vỏ của nguyên tử oxygen trung hòa điện là $8$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Hạt nhân nguyên tử mang điện tích âm do chứa các hạt proton.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Khối lượng nguyên tử oxygen xấp xỉ bằng $16\\text{ amu}$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Nguyên tử oxygen có $2$ lớp electron với $6$ electron ở lớp ngoài cùng.",
+          "correct": true,
+          "level": "vd",
+          "competency": "NTKHTN"
+        }
+      ],
+      "solution": "a) Đúng: nguyên tử trung hòa điện nên số electron $=$ số proton $= 8$.\nb) Sai: proton mang điện tích dương ($+1$), neutron không mang điện nên hạt nhân mang điện tích dương.\nc) Đúng: $m \\approx 8 + 8 = 16\\text{ amu}$.\nd) Đúng: lớp thứ nhất tối đa $2$ electron, lớp thứ hai còn $8 - 2 = 6$ electron.",
+      "contentHash": "6b392deaf89779d6ac2a2f6fe918f415e01f76e88ca0b94139c094a0dc4223d4"
+    },
+    {
+      "id": "q_khtn7_mcq_exp1",
+      "subject": "khtn",
+      "grade": 7,
+      "chapterId": "khtn7-c2",
+      "unitId": "khtn7-b5",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTKHTN",
+      "content": "Chiếu một tia sáng tới gương phẳng hợp với mặt gương một góc $35^\\circ$. Góc phản xạ có giá trị bằng bao nhiêu?",
+      "options": [
+        "$55^\\circ$",
+        "$35^\\circ$",
+        "$70^\\circ$",
+        "$110^\\circ$"
+      ],
+      "answer": "A",
+      "solution": "Pháp tuyến vuông góc với mặt gương nên góc tới $i = 90^\\circ - 35^\\circ = 55^\\circ$. Theo định luật phản xạ ánh sáng, góc phản xạ $i' = i = 55^\\circ$. Chọn A.",
+      "contentHash": "01dce8e1f97555c28d9324a16a64ca5a8b2c9260c41b462cb73ee619d164e5c6"
+    },
+    {
+      "id": "q_khtn7_essay_exp1",
+      "subject": "khtn",
+      "grade": 7,
+      "chapterId": "khtn7-c3",
+      "unitId": "khtn7-b7",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Viết phương trình chữ của quá trình quang hợp ở cây xanh và giải thích vì sao trồng nhiều cây xanh xung quanh trường học giúp bầu không khí trong lành, mát mẻ hơn.",
+      "solution": "- Phương trình chữ của quang hợp:\n  $\\text{Nước} + \\text{Carbon dioxide} \\xrightarrow{\\text{Ánh sáng, diệp lục}} \\text{Glucose} + \\text{Oxygen}$.\n- Giải thích: Khi quang hợp, cây xanh hấp thụ khí carbon dioxide ($\\ce{CO2}$) và giải phóng khí oxygen ($\\ce{O2}$) giúp điều hòa không khí; đồng thời quá trình thoát hơi nước qua khí khổng giúp làm dịu nhiệt độ môi trường và tán lá che nắng, cản bụi.",
+      "rubric": [
+        {
+          "step": "Viết đúng phương trình chữ của quang hợp (đủ chất tham gia, sản phẩm, điều kiện ánh sáng và diệp lục)",
+          "point": 0.5
+        },
+        {
+          "step": "Giải thích rõ vai trò hấp thụ CO2, thải O2 và thoát hơi nước làm mát không khí của cây xanh",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "9349e96a2069be9ec5c6b7b49db38d6c27b641095fd8ea0626513735455b6307"
+    },
+    {
+      "id": "q_khtn9_tf_exp1",
+      "subject": "khtn",
+      "grade": 9,
+      "chapterId": "khtn9-c1",
+      "unitId": "khtn9-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Cho đoạn mạch gồm hai điện trở $R_1 = 6\\,\\Omega$ và $R_2 = 12\\,\\Omega$ mắc song song vào hiệu điện thế không đổi $U = 12\\text{ V}$. Xét các phát biểu sau:",
+      "tfItems": [
+        {
+          "text": "Hiệu điện thế hai đầu mỗi điện trở đều bằng $12\\text{ V}$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Điện trở tương đương của đoạn mạch bằng $18\\,\\Omega$.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTKHTN"
+        },
+        {
+          "text": "Cường độ dòng điện chạy qua điện trở $R_1$ bằng $2\\text{ A}$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "VDKT"
+        },
+        {
+          "text": "Công suất tiêu thụ toàn mạch bằng $36\\text{ W}$.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng: đoạn mạch song song nên $U_1 = U_2 = U = 12\\text{ V}$.\nb) Sai: $R_{\\text{td}} = \\dfrac{R_1 R_2}{R_1 + R_2} = \\dfrac{6 \\cdot 12}{6 + 12} = 4\\,\\Omega$.\nc) Đúng: $I_1 = \\dfrac{U}{R_1} = \\dfrac{12}{6} = 2\\text{ A}$.\nd) Đúng: $P = \\dfrac{U^2}{R_{\\text{td}}} = \\dfrac{12^2}{4} = 36\\text{ W}$.",
+      "contentHash": "c47b24ba68de66e439a7b5d1fa44b79304e72b8b10a7334a187bc24bb5cae322"
+    },
+    {
+      "id": "q_khtn9_mcq_exp1",
+      "subject": "khtn",
+      "grade": 9,
+      "chapterId": "khtn9-c2",
+      "unitId": "khtn9-b5",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTKHTN",
+      "content": "Chất nào sau đây có khả năng làm mất màu dung dịch nước bromine ở điều kiện thường?",
+      "options": [
+        "Methane ($\\ce{CH4}$)",
+        "Ethylene ($\\ce{C2H4}$)",
+        "Ethane ($\\ce{C2H6}$)",
+        "Acetic acid ($\\ce{CH3COOH}$)"
+      ],
+      "answer": "B",
+      "solution": "Ethylene ($\\ce{CH2=CH2}$) là alkene có một liên kết đôi $\\ce{C=C}$ nên tham gia phản ứng cộng với $\\ce{Br2}$ làm mất màu nước bromine. Chọn B.",
+      "contentHash": "e9dd0616652668e17c85cc9db31d7f63047ba076c26661ee90f49688ee9e9efd"
+    },
+    {
+      "id": "q_khtn9_short_exp1",
+      "subject": "khtn",
+      "grade": 9,
+      "chapterId": "khtn9-c3",
+      "unitId": "khtn9-b7",
+      "type": "short",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Một đoạn phân tử DNA mạch kép có tổng số $2400$ nucleotide, trong đó số nucleotide loại Adenine ($A$) chiếm $20\\%$ tổng số nucleotide. Số nucleotide loại Guanine ($G$) của đoạn DNA này là bao nhiêu?",
+      "answer": "720",
+      "solution": "Theo nguyên tắc bổ sung trong DNA mạch kép, $\\%A + \\%G = 50\\% \\Rightarrow \\%G = 50\\% - 20\\% = 30\\%$. Số nucleotide loại $G$ là $2400 \\times 30\\% = 720$.",
+      "contentHash": "f553e485ea71be05997acd2a480a63408c9a61f30289f561bc9c348afe2e8edb"
+    },
+    {
+      "id": "q_phy10_mcq_exp1",
+      "subject": "phy",
+      "grade": 10,
+      "chapterId": "phy10-c1",
+      "unitId": "phy10-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTVL",
+      "content": "Một vật rơi tự do không vận tốc đầu từ độ cao $h = 45\\text{ m}$ tại nơi có gia tốc rơi tự do $g = 10\\text{ m/s}^2$. Thời gian rơi của vật là:",
+      "options": [
+        "$9\\text{ s}$",
+        "$4,5\\text{ s}$",
+        "$3\\text{ s}$",
+        "$2\\text{ s}$"
+      ],
+      "answer": "C",
+      "solution": "Áp dụng công thức rơi tự do $h = \\dfrac{1}{2} g t^2 \\Rightarrow t = \\sqrt{\\dfrac{2h}{g}} = \\sqrt{\\dfrac{2 \\cdot 45}{10}} = 3\\text{ s}$. Chọn C.",
+      "contentHash": "fec9c3357c7369177cc6c7873c1caf6f796ddc95b2a559a435478a0a25590962"
+    },
+    {
+      "id": "q_phy10_short_exp1",
+      "subject": "phy",
+      "grade": 10,
+      "chapterId": "phy10-c3",
+      "unitId": "phy10-b8",
+      "type": "short",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Một xe lăn khối lượng $m_1 = 2\\text{ kg}$ chuyển động với vận tốc $v_1 = 6\\text{ m/s}$ đến va chạm mềm và dính chặt vào xe lăn thứ hai khối lượng $m_2 = 4\\text{ kg}$ đang đứng yên trên mặt phẳng ngang không ma sát. Vận tốc chung của hệ hai xe ngay sau va chạm bằng bao nhiêu $\\text{m/s}$?",
+      "answer": "2",
+      "solution": "Theo định luật bảo toàn động lượng: $m_1 v_1 = (m_1 + m_2) v \\Rightarrow v = \\dfrac{2 \\cdot 6}{2 + 4} = 2\\text{ m/s}$.",
+      "contentHash": "565e590245cdebc12caf844d4666d7b21658c8e5ff0e9436d69b8ab85cdd68b8"
+    },
+    {
+      "id": "q_phy10_essay_exp1",
+      "subject": "phy",
+      "grade": 10,
+      "chapterId": "phy10-c3",
+      "unitId": "phy10-b7",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Một vật có khối lượng $m = 2\\text{ kg}$ được thả trượt không vận tốc đầu từ đỉnh một mặt phẳng nghiêng nhẵn dài $l = 5\\text{ m}$, cao $h = 3,2\\text{ m}$. Lấy $g = 10\\text{ m/s}^2$, chọn mốc thế năng tại chân mặt phẳng nghiêng.\na) Tính cơ năng của vật tại đỉnh mặt phẳng nghiêng.\nb) Áp dụng định luật bảo toàn cơ năng, tính vận tốc của vật khi tới chân mặt phẳng nghiêng.",
+      "solution": "a) Tại đỉnh mặt phẳng nghiêng, $v_0 = 0$ nên động năng bằng $0$. Cơ năng của vật là:\n$W = W_t = mgh = 2 \\cdot 10 \\cdot 3,2 = 64\\text{ J}$.\nb) Mặt phẳng nghiêng nhẵn (bỏ qua ma sát) nên cơ năng bảo toàn. Tại chân mặt phẳng nghiêng ($h = 0$):\n$W_d = \\dfrac{1}{2} m v^2 = W = 64\\text{ J} \\Rightarrow v = \\sqrt{\\dfrac{2 \\cdot 64}{2}} = \\sqrt{64} = 8\\text{ m/s}$.",
+      "rubric": [
+        {
+          "step": "Tính đúng cơ năng tại đỉnh mặt phẳng nghiêng W = mgh = 64 J",
+          "point": 0.5
+        },
+        {
+          "step": "Áp dụng định luật bảo toàn cơ năng, tìm đúng vận tốc tại chân mặt phẳng nghiêng v = 8 m/s",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "ec707030c7eaec17018bd385e2cb99b40e4beb7dc4556c95875c3a9b2fe324cc"
+    },
+    {
+      "id": "q_phy11_short_exp1",
+      "subject": "phy",
+      "grade": 11,
+      "chapterId": "phy11-c4",
+      "unitId": "phy11-b7b",
+      "type": "short",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Một nguồn điện có suất điện động $\\mathscr{E} = 12\\text{ V}$, điện trở trong $r = 1\\,\\Omega$ mắc với điện trở mạch ngoài $R = 5\\,\\Omega$ thành mạch kín. Cường độ dòng điện chạy trong mạch bằng bao nhiêu Ampe (A)?",
+      "answer": "2",
+      "solution": "Theo định luật Ohm cho toàn mạch: $I = \\dfrac{\\mathscr{E}}{R + r} = \\dfrac{12}{5 + 1} = 2\\text{ A}$.",
+      "contentHash": "009c2d575da9f099ba361053828b4db9a3489a56ca5c5a0284e9dcb6d2c82aef"
+    },
+    {
+      "id": "q_phy12_mcq_exp1",
+      "subject": "phy",
+      "grade": 12,
+      "chapterId": "phy12-c1",
+      "unitId": "phy12-b1b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTVL",
+      "content": "Trong thang nhiệt độ Kelvin, nhiệt độ $27^\\circ\\text{C}$ tương ứng với giá trị nào sau đây (lấy $T(\\text{K}) = t(^\\circ\\text{C}) + 273$)?",
+      "options": [
+        "$327\\text{ K}$",
+        "$246\\text{ K}$",
+        "$273\\text{ K}$",
+        "$300\\text{ K}$"
+      ],
+      "answer": "D",
+      "solution": "Áp dụng công thức chuyển đổi $T(\\text{K}) = t(^\\circ\\text{C}) + 273 = 27 + 273 = 300\\text{ K}$. Chọn D.",
+      "contentHash": "d4adb024c3447da16a6a7bab0701eaf6a2bde4727cedd129efa46107d1a6bc45"
+    },
+    {
+      "id": "q_phy12_short_exp1",
+      "subject": "phy",
+      "grade": 12,
+      "chapterId": "phy12-c2",
+      "unitId": "phy12-b3b",
+      "type": "short",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Một khối khí lí tưởng ở trạng thái ban đầu có áp suất $p_1 = 2\\text{ atm}$, thể tích $V_1 = 6\\text{ lít}$ và nhiệt độ $T_1 = 300\\text{ K}$. Nén khí sang trạng thái có thể tích $V_2 = 4\\text{ lít}$ và nhiệt độ $T_2 = 400\\text{ K}$. Áp suất $p_2$ của khối khí khi đó bằng bao nhiêu $\\text{atm}$?",
+      "answer": "4",
+      "solution": "Theo phương trình trạng thái khí lí tưởng: $\\dfrac{p_1 V_1}{T_1} = \\dfrac{p_2 V_2}{T_2} \\Rightarrow p_2 = \\dfrac{2 \\cdot 6 \\cdot 400}{300 \\cdot 4} = 4\\text{ atm}$.",
+      "contentHash": "966a32b1fc77e06ad7865ea9df38a2017dd284edb0d117e48d6c1f23bc5e261e"
+    },
+    {
+      "id": "q_phy12_tf_exp1",
+      "subject": "phy",
+      "grade": 12,
+      "chapterId": "phy12-c4",
+      "unitId": "phy12-b7",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTVL",
+      "content": "Xét hạt nhân helium $^4_2\\text{He}$ có khối lượng $m_{\\text{He}} = 4,0015\\text{ amu}$. Biết khối lượng proton $m_p = 1,0073\\text{ amu}$, khối lượng neutron $m_n = 1,0087\\text{ amu}$ và $1\\text{ amu}\\cdot c^2 \\approx 931,5\\text{ MeV}$.",
+      "tfItems": [
+        {
+          "text": "Hạt nhân $^4_2\\text{He}$ gồm $2$ proton và $2$ neutron.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTVL"
+        },
+        {
+          "text": "Tổng khối lượng các nucleon riêng rẽ nhỏ hơn khối lượng hạt nhân $^4_2\\text{He}$.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTVL"
+        },
+        {
+          "text": "Độ hụt khối của hạt nhân $^4_2\\text{He}$ là $\\Delta m = 0,0305\\text{ amu}$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "VDKT"
+        },
+        {
+          "text": "Năng lượng liên kết riêng của hạt nhân $^4_2\\text{He}$ xấp xỉ $7,10\\text{ MeV/nucleon}$.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng: $Z = 2$ proton, $N = A - Z = 4 - 2 = 2$ neutron.\nb) Sai: tổng khối lượng các nucleon riêng rẽ luôn lớn hơn khối lượng hạt nhân tạo thành.\nc) Đúng: $\\Delta m = 2(1,0073 + 1,0087) - 4,0015 = 4,0320 - 4,0015 = 0,0305\\text{ amu}$.\nd) Đúng: $E_{\\text{lk}} = 0,0305 \\times 931,5 \\approx 28,41\\text{ MeV} \\Rightarrow E_{\\text{lkr}} = \\dfrac{28,41}{4} \\approx 7,10\\text{ MeV/nucleon}$.",
+      "contentHash": "8bd9c81f15be717f34cb088e782ffcdf48a0a005c50980beee44c9a2b2737c89"
+    },
+    {
+      "id": "q_chem10_tf_exp1",
+      "subject": "chem",
+      "grade": 10,
+      "chapterId": "chem10-c2",
+      "unitId": "chem10-b3b",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTHH",
+      "content": "Xét liên kết hóa học và tương tác giữa các phân tử nước ($\\ce{H2O}$) và hydrogen sulfide ($\\ce{H2S}$):",
+      "tfItems": [
+        {
+          "text": "Liên kết giữa nguyên tử $\\ce{O}$ và nguyên tử $\\ce{H}$ trong phân tử $\\ce{H2O}$ là liên kết cộng hóa trị phân cực.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTHH"
+        },
+        {
+          "text": "Giữa các phân tử $\\ce{H2O}$ hình thành liên kết hydrogen liên phân tử bền hơn tương tác van der Waals thông thường.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTHH"
+        },
+        {
+          "text": "Ở điều kiện thường, $\\ce{H2O}$ có nhiệt độ sôi thấp hơn $\\ce{H2S}$ do khối lượng phân tử nhỏ hơn.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "VDKT"
+        },
+        {
+          "text": "Nước đá nổi được trên mặt nước lỏng vì trong cấu trúc tinh thể nước đá có nhiều khoảng trống tạo bởi mạng lưới liên kết hydrogen.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng: độ âm điện của O ($3,44$) lớn hơn H ($2,20$).\nb) Đúng: nguyên tử O có độ âm điện lớn, bán kính nhỏ và còn cặp electron tự do nên tạo liên kết hydrogen giữa các phân tử $\\ce{H2O}$.\nc) Sai: nhờ liên kết hydrogen, $\\ce{H2O}$ sôi ở $100^\\circ\\text{C}$, cao hơn hẳn $\\ce{H2S}$ ($-60^\\circ\\text{C}$).\nd) Đúng: cấu trúc tứ diện rỗng làm khối lượng riêng nước đá nhỏ hơn nước lỏng.",
+      "contentHash": "3daa4345f928bd06797eb9aea0f1dc29a7bf614c557a85012480fdba67821eeb"
+    },
+    {
+      "id": "q_chem10_short_exp1",
+      "subject": "chem",
+      "grade": 10,
+      "chapterId": "chem10-c3",
+      "unitId": "chem10-b5",
+      "type": "short",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Cho phản ứng đốt cháy methane: $\\ce{CH4(g) + 2O2(g) -> CO2(g) + 2H2O(l)}$ có biến thiên enthalpy chuẩn $\\Delta_r H^\\circ_{298} = -890\\text{ kJ}$. Khi đốt cháy hoàn toàn $0,5\\text{ mol}$ khí $\\ce{CH4}$ ở điều kiện chuẩn thì nhiệt lượng tỏa ra bằng bao nhiêu $\\text{kJ}$?",
+      "answer": "445",
+      "solution": "Đốt cháy $1\\text{ mol } \\ce{CH4}$ tỏa ra $890\\text{ kJ}$, nên đốt $0,5\\text{ mol } \\ce{CH4}$ tỏa ra $0,5 \\times 890 = 445\\text{ kJ}$.",
+      "contentHash": "979a09d48f74e90f68a6bef4e71f9fc095c74af1e6815f2653e2bfe21304f584"
+    },
+    {
+      "id": "q_chem10_essay_exp1",
+      "subject": "chem",
+      "grade": 10,
+      "chapterId": "chem10-c2",
+      "unitId": "chem10-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "THHH",
+      "content": "Lập phương trình hóa học của phản ứng oxi hóa – khử sau theo phương pháp thăng bằng electron, chỉ rõ chất oxi hóa và chất khử:\n$\\ce{Cu + HNO3 (loãng) -> Cu(NO3)2 + NO ^ + H2O}$.",
+      "solution": "- Xác định số oxi hóa thay đổi: $\\overset{0}{\\ce{Cu}} \\to \\overset{+2}{\\ce{Cu}} + 2e$ (quá trình oxi hóa, $\\ce{Cu}$ là chất khử); $\\overset{+5}{\\ce{N}} + 3e \\to \\overset{+2}{\\ce{N}}$ (quá trình khử, $\\ce{HNO3}$ là chất oxi hóa).\n- Nhân hệ số thăng bằng electron: $3$ cho quá trình oxi hóa và $2$ cho quá trình khử.\n- Phương trình hóa học hoàn chỉnh:\n  $\\ce{3Cu + 8HNO3 (loãng) -> 3Cu(NO3)2 + 2NO ^ + 4H2O}$.",
+      "rubric": [
+        {
+          "step": "Xác định đúng số oxi hóa thay đổi, chất khử (Cu) và chất oxi hóa (HNO3)",
+          "point": 0.4
+        },
+        {
+          "step": "Viết đúng 2 bán phản ứng cho – nhận electron và cân bằng đúng phương trình 3Cu + 8HNO3 -> 3Cu(NO3)2 + 2NO + 4H2O",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "078e8de9f1d039b92b735c55c59d2f049bd4ae980fbe4c71a187d5f6b05b4208"
+    },
+    {
+      "id": "q_chem11_mcq_exp1",
+      "subject": "chem",
+      "grade": 11,
+      "chapterId": "chem11-c1",
+      "unitId": "chem11-b2b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTHH",
+      "content": "Để pha loãng dung dịch sulfuric acid ($\\ce{H2SO4}$) đặc an toàn trong phòng thí nghiệm, cách thao tác đúng là:",
+      "options": [
+        "Rót từ từ sulfuric acid đặc vào nước và khuấy nhẹ bằng đũa thủy tinh",
+        "Rót nhanh nước lạnh vào bình chứa sulfuric acid đặc rồi đậy nắp",
+        "Đun nóng sulfuric acid đặc trước khi rót nước vào",
+        "Rót đồng thời nước và sulfuric acid đặc vào ống nghiệm nhỏ"
+      ],
+      "answer": "A",
+      "solution": "Sulfuric acid đặc nặng hơn nước và tỏa nhiệt rất mạnh khi tan; phải rót từ từ acid vào nước và khuấy nhẹ để nhiệt phân tán đều, tránh bắn bỏng. Chọn A.",
+      "contentHash": "e59dcbad73cb8b821fc812396b7c84c6e3ff300af58a68c857e7419baf512f22"
+    },
+    {
+      "id": "q_chem11_short_exp1",
+      "subject": "chem",
+      "grade": 11,
+      "chapterId": "chem11-c1",
+      "unitId": "chem11-b1",
+      "type": "short",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Một dung dịch $\\ce{HCl}$ loãng có nồng độ mol $[\\ce{H+}] = 0,001\\text{ M}$ ở $25^\\circ\\text{C}$. Giá trị $\\text{pH}$ của dung dịch đó bằng bao nhiêu?",
+      "answer": "3",
+      "solution": "Ta có $[\\ce{H+}] = 0,001 = 10^{-3}\\text{ M} \\Rightarrow \\text{pH} = -\\lg[\\ce{H+}] = -\\lg(10^{-3}) = 3$.",
+      "contentHash": "d1781655a5458e2bc9b8f771bca57dee5fec506043904b8bf7c0a4e0371bc7b7"
+    },
+    {
+      "id": "q_chem11_essay_exp1",
+      "subject": "chem",
+      "grade": 11,
+      "chapterId": "chem11-c3",
+      "unitId": "chem11-b6",
+      "type": "essay",
+      "level": "vd",
+      "competency": "THHH",
+      "content": "Trình bày phương pháp hóa học phân biệt $3$ chất lỏng đựng trong $3$ lọ mất nhãn: ethanol ($\\ce{C2H5OH}$), ethanal ($\\ce{CH3CHO}$) và acetic acid ($\\ce{CH3COOH}$). Viết các phương trình hóa học minh họa.",
+      "solution": "- Bước 1: Dùng giấy quỳ tím thử $3$ mẫu. Mẫu làm quỳ tím chuyển sang màu đỏ là acetic acid ($\\ce{CH3COOH}$).\n- Bước 2: Dùng thuốc thử Tollens ($\\ce{[Ag(NH3)2]OH}$, đun nóng nhẹ) thử $2$ mẫu còn lại. Mẫu tạo lớp bạc sáng bóng bám trên thành ống nghiệm là ethanal ($\\ce{CH3CHO}$):\n  $\\ce{CH3CHO + 2[Ag(NH3)2]OH ->[t^\\circ] CH3COONH4 + 2Ag v + 3NH3 + H2O}$.\n- Mẫu không có hiện tượng phản ứng tráng bạc là ethanol ($\\ce{C2H5OH}$).",
+      "rubric": [
+        {
+          "step": "Nhận biết đúng acetic acid bằng quỳ tím (hoặc Na2CO3 tạo khí CO2)",
+          "point": 0.4
+        },
+        {
+          "step": "Nhận biết đúng ethanal bằng thuốc thử Tollens (hoặc Cu(OH)2/OH- đun nóng), viết đúng phương trình và kết luận mẫu còn lại là ethanol",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "90426254d32533ce6d1cf9f377ec9f9f02658336bca8da25189900ddd0d77077"
+    },
+    {
+      "id": "q_chem12_short_exp1",
+      "subject": "chem",
+      "grade": 12,
+      "chapterId": "chem12-c3",
+      "unitId": "chem12-b5",
+      "type": "short",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Cho thế điện cực chuẩn $E^\\circ_{\\ce{Zn^{2+}/Zn}} = -0,76\\text{ V}$ và $E^\\circ_{\\ce{Cu^{2+}/Cu}} = +0,34\\text{ V}$. Sức điện động chuẩn $E^\\circ_{\\text{pin}}$ của pin Galvani $\\ce{Zn - Cu}$ bằng bao nhiêu Vôn (V)?",
+      "answer": "1,1",
+      "solution": "Sức điện động chuẩn của pin Galvani $\\ce{Zn - Cu}$ là $E^\\circ_{\\text{pin}} = E^\\circ_{\\text{cathode}} - E^\\circ_{\\text{anode}} = (+0,34) - (-0,76) = 1,10\\text{ V}$ (hay $1,1$).",
+      "contentHash": "0e42960bbf07844d98b182bc94434d3870bdfab5c23172bb8fbd2725ccf53181"
+    },
+    {
+      "id": "q_bio10_tf_exp1",
+      "subject": "bio",
+      "grade": 10,
+      "chapterId": "bio10-c2",
+      "unitId": "bio10-b4b",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTSH",
+      "content": "Xét quá trình hô hấp tế bào hiếu khí phân giải hoàn toàn $1$ phân tử glucose ($\\ce{C6H12O6}$) ở tế bào nhân thực:",
+      "tfItems": [
+        {
+          "text": "Giai đoạn đường phân diễn ra tại tế bào chất và không cần sự có mặt của oxygen.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Chu trình Krebs diễn ra trong chất nền ti thể.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Chuỗi chuyền electron hô hấp tạo ra ít phân tử ATP nhất trong $3$ giai đoạn.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Khi cơ bắp hoạt động gắng sức thiếu oxygen, tế bào cơ có thể lên men lactic tạo lactic acid gây mỏi cơ.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng: đường phân xảy ra ở tế bào chất, tạo 2 pyruvate và 2 ATP.\nb) Đúng: chu trình Krebs xảy ra ở chất nền (matrix) ti thể.\nc) Sai: chuỗi chuyền electron ở màng trong ti thể tạo ra nhiều ATP nhất (khoảng 26–28 ATP).\nd) Đúng: lên men lactic giúp tái tạo $\\text{NAD}^+$ tạm thời nhưng tích tụ lactic acid.",
+      "contentHash": "6f644c8ef8ba67be9c9f02a7ce44d2357e7f071640756264bca9227c0e959600"
+    },
+    {
+      "id": "q_bio10_mcq_exp1",
+      "subject": "bio",
+      "grade": 10,
+      "chapterId": "bio10-c3",
+      "unitId": "bio10-b6b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTSH",
+      "content": "Đặc điểm nào sau đây là ĐÚNG về virus?",
+      "options": [
+        "Có cấu tạo tế bào nhân sơ và tự sinh sản bằng cách phân đôi ngoài môi trường",
+        "Chưa có cấu tạo tế bào, sống kí sinh nội bào bắt buộc và gồm lõi nucleic acid bọc bởi vỏ protein (capsid)",
+        "Thuộc giới Nấm và luôn có màng sinh chất bằng phospholipid kép",
+        "Có thể tiêu diệt hoàn toàn mọi loại virus bằng thuốc kháng sinh thông thường"
+      ],
+      "answer": "B",
+      "solution": "Virus là dạng sống chưa có cấu tạo tế bào, kí sinh nội bào bắt buộc, cấu tạo cơ bản gồm lõi DNA hoặc RNA và vỏ capsid (một số có thêm vỏ ngoài). Thuốc kháng sinh diệt vi khuẩn, không diệt virus. Chọn B.",
+      "contentHash": "b504a15592c6be7684afcff6690d3f06c7e95e2d3efd527832b1bf05677872a8"
+    },
+    {
+      "id": "q_bio10_essay_exp1",
+      "subject": "bio",
+      "grade": 10,
+      "chapterId": "bio10-c3",
+      "unitId": "bio10-b5",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NTSH",
+      "content": "So sánh điểm khác nhau cơ bản giữa nguyên phân và giảm phân về số lần phân bào, số tế bào con tạo thành và bộ nhiễm sắc thể của tế bào con; từ đó nêu ý nghĩa sinh học của giảm phân kết hợp thụ tinh.",
+      "solution": "- Nguyên phân: 1 lần phân bào, từ 1 tế bào mẹ ($2n$) tạo 2 tế bào con có bộ NST giống hệt tế bào mẹ ($2n$).\n- Giảm phân: 2 lần phân bào liên tiếp (1 lần nhân đôi NST), từ 1 tế bào sinh giao tử ($2n$) tạo 4 tế bào con có bộ NST giảm đi một nửa ($n$).\n- Ý nghĩa: Giảm phân tạo giao tử đơn bội ($n$) và tổ hợp biến dị di truyền phong phú; kết hợp thụ tinh khôi phục bộ NST lưỡng bội ($2n$) đặc trưng của loài qua các thế hệ.",
+      "rubric": [
+        {
+          "step": "So sánh chính xác số lần phân bào, số tế bào con và bộ NST giữa nguyên phân và giảm phân",
+          "point": 0.6
+        },
+        {
+          "step": "Nêu đúng ý nghĩa duy trì ổn định bộ NST 2n của loài và tạo biến dị tổ hợp",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "355645d00a811287b48cf0c57cfb557426fef521ac6719a3120aeee915db5b37"
+    },
+    {
+      "id": "q_bio11_mcq_exp1",
+      "subject": "bio",
+      "grade": 11,
+      "chapterId": "bio11-c1",
+      "unitId": "bio11-b2b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTSH",
+      "content": "Cơ chế nào sau đây giúp bảo vệ cơ thể người một cách ĐẶC HIỆU trước một tác nhân gây bệnh nhất định (như khi tiêm vaccine)?",
+      "options": [
+        "Dịch acid HCl trong dạ dày tiêu diệt vi sinh vật theo thức ăn",
+        "Hàng rào vật lí da và niêm mạc đường hô hấp",
+        "Miễn dịch thể dịch (tế bào B tạo kháng thể) và miễn dịch tế bào (tế bào T độc)",
+        "Phản ứng thực bào không phân biệt kháng nguyên của đại thực bào"
+      ],
+      "answer": "C",
+      "solution": "Miễn dịch đặc hiệu gồm miễn dịch dịch thể (tế bào lympho B tiết kháng thể đặc hiệu) và miễn dịch tế bào (tế bào lympho T độc), hình thành trí nhớ miễn dịch. Các phương án còn lại đều thuộc miễn dịch không đặc hiệu. Chọn C.",
+      "contentHash": "424f4a91e983e2c494180748c40632264f096dddbc911a5d0434964ccf47864f"
+    },
+    {
+      "id": "q_bio11_short_exp1",
+      "subject": "bio",
+      "grade": 11,
+      "chapterId": "bio11-c1",
+      "unitId": "bio11-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Một người trưởng thành khỏe mạnh có nhịp tim trung bình $75$ nhịp/phút. Thời gian của một chu kì tim ở người này bằng bao nhiêu giây (s)?",
+      "answer": "0,8",
+      "solution": "Một phút có $60\\text{ s}$. Thời gian một chu kì tim là $T = \\dfrac{60}{75} = 0,8\\text{ s}$.",
+      "contentHash": "444ca5e82e96a2db8efcbfb0d830578083dd9a4b6dbe01696d6d6cfe1720378b"
+    },
+    {
+      "id": "q_bio11_essay_exp1",
+      "subject": "bio",
+      "grade": 11,
+      "chapterId": "bio11-c1",
+      "unitId": "bio11-b1",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Giải thích vì sao khi bón phân hóa học quá liều lượng cho cây trồng trên đất khô có thể làm cây bị héo và chết.",
+      "solution": "- Khi bón phân quá liều làm nồng độ chất tan trong dung dịch đất tăng cao hơn nồng độ dịch bào của tế bào lông hút (môi trường ưu trương).\n- Theo cơ chế thẩm thấu, nước không đi từ đất vào rễ được mà thậm chí thoát ngược từ tế bào lông hút ra ngoài đất, làm rễ mất sức trương, cây mất nước nhanh dẫn đến héo và chết.\n- Biện pháp khắc phục: bón phân đúng liều lượng, kết hợp tưới đủ nước để pha loãng nồng độ dung dịch đất.",
+      "rubric": [
+        {
+          "step": "Giải thích đúng cơ chế thẩm thấu: dung dịch đất ưu trương hơn dịch bào tế bào lông hút nên rễ không hút được nước/mất nước",
+          "point": 0.7
+        },
+        {
+          "step": "Nêu được biện pháp thực tiễn phòng tránh (bón đúng liều, tưới đủ nước)",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "cf1374383d28716333a4560cdec2b555217442ac3d5fd1f3a28bed35e691b9d3"
+    },
+    {
+      "id": "q_bio12_tf_exp1",
+      "subject": "bio",
+      "grade": 12,
+      "chapterId": "bio12-c1",
+      "unitId": "bio12-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTSH",
+      "content": "Xét mô hình điều hòa biểu hiện gene ở Operon lac của vi khuẩn *E. coli* theo Jacob và Monod:",
+      "tfItems": [
+        {
+          "text": "Operon lac gồm vùng khởi động (P), vùng vận hành (O) và cụm gene cấu trúc $lacZ, lacY, lacA$.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Gene điều hòa $lacI$ nằm bên trong cụm gene cấu trúc của Operon lac.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Khi môi trường không có lactose, protein ức chế bám vào vùng vận hành (O) ngăn cản enzyme RNA polymerase phiên mã các gene cấu trúc.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTSH"
+        },
+        {
+          "text": "Nếu xảy ra đột biến làm mất khả năng bám của protein ức chế vào vùng O thì các gene cấu trúc $lacZ, lacY, lacA$ sẽ phiên mã liên tục ngay cả khi không có lactose.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng: cấu trúc chuẩn của Operon lac.\nb) Sai: gene điều hòa $lacI$ nằm ngoài Operon lac.\nc) Đúng: cơ chế ức chế phiên mã khi thiếu lactose.\nd) Đúng: vùng O không bị phong tỏa nên RNA polymerase trượt qua phiên mã liên tục.",
+      "contentHash": "a9c13c51963f123a8a1c3040e7fa3d385aaeb67487dd2fb179fd88e20b888379"
+    },
+    {
+      "id": "q_bio12_mcq_exp1",
+      "subject": "bio",
+      "grade": 12,
+      "chapterId": "bio12-c2",
+      "unitId": "bio12-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "VDKT",
+      "content": "Một quần thể sinh vật ngẫu phối đang ở trạng thái cân bằng di truyền Hardy – Weinberg có tần số allele $A$ là $p = 0,6$ và allele $a$ là $q = 0,4$. Tần số kiểu gene dị hợp $Aa$ trong quần thể là:",
+      "options": [
+        "$0,24$",
+        "$0,36$",
+        "$0,16$",
+        "$0,48$"
+      ],
+      "answer": "D",
+      "solution": "Theo định luật Hardy – Weinberg, cấu trúc di truyền là $p^2 AA + 2pq Aa + q^2 aa = 1$. Tần số kiểu gene $Aa$ là $2pq = 2 \\times 0,6 \\times 0,4 = 0,48$. Chọn D.",
+      "contentHash": "8fa19be61a9cbe11bd8264d4e6d5912276ce50e4e06da682b73964645d82562d"
+    },
+    {
+      "id": "q_tech6_mcq_exp1",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c1",
+      "unitId": "tech6-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Đặc điểm nổi bật nào sau đây là của ngôi nhà thông minh?",
+      "options": [
+        "Trang bị hệ thống điều khiển tự động/bán tự động các thiết bị tiện ích, an ninh và tiết kiệm năng lượng",
+        "Bắt buộc phải xây dựng bằng gỗ tự nhiên và không sử dụng điện lưới",
+        "Mọi thiết bị trong nhà đều phải bật sáng suốt 24 giờ mỗi ngày",
+        "Chỉ có duy nhất một tầng và không có hệ thống cảm biến"
+      ],
+      "answer": "A",
+      "solution": "Ngôi nhà thông minh tích hợp cảm biến và hệ thống điều khiển tự động/từ xa giúp tăng tiện nghi, an ninh và tiết kiệm năng lượng. Chọn A.",
+      "contentHash": "68d6dfaf137c87e1eeb5637508c9f64624331f53e5d290600fc069781938415a"
+    },
+    {
+      "id": "q_tech6_mcq_exp2",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c1",
+      "unitId": "tech6-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Nhóm thực phẩm nào sau đây giàu chất đạm (protein), giúp xây dựng cơ thể và phát triển cơ bắp ở lứa tuổi học sinh?",
+      "options": [
+        "Gạo, ngô, khoai, sắn",
+        "Thịt, cá, trứng, sữa, đậu đỗ",
+        "Rau muống, cải ngọt, cam, bưởi",
+        "Dầu thực vật, mỡ lợn, bơ"
+      ],
+      "answer": "B",
+      "solution": "Thịt, cá, trứng, sữa và các loại đậu thuộc nhóm thực phẩm giàu chất đạm (protein). Chọn B.",
+      "contentHash": "ab6a541bb72a5e491887cd74c921de7cce5cfe29978c89377802d5989f950cfd"
+    },
+    {
+      "id": "q_tech6_tf_exp1",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c2",
+      "unitId": "tech6-b4",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Xét việc sử dụng đồ dùng điện an toàn và tiết kiệm trong gia đình (Công nghệ 6):",
+      "tfItems": [
+        {
+          "text": "Bóng đèn LED tiết kiệm điện năng hơn và có tuổi thọ cao hơn bóng đèn sợi đốt.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Nồi cơm điện biến đổi điện năng chủ yếu thành nhiệt năng để làm chín gạo.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Có thể chạm tay trực tiếp vào mặt bếp hồng ngoại ngay khi vừa tắt bếp vì bếp nguội ngay lập tức.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Nên tắt các thiết bị điện khi ra khỏi phòng và chọn thiết bị có dán nhãn năng lượng nhiều sao.",
+          "correct": true,
+          "level": "vd",
+          "competency": "SDCN"
+        }
+      ],
+      "solution": "a) Đúng: đèn LED hiệu suất phát quang cao, ít tỏa nhiệt.\nb) Đúng.\nc) Sai: mặt bếp hồng ngoại còn rất nóng sau khi tắt, chạm tay sẽ gây bỏng.\nd) Đúng: giúp giảm điện năng tiêu thụ và bảo vệ môi trường.",
+      "contentHash": "efa1cb5bcb3cae8377cdd68cb10447d4cdb4e11e0712fd9a34a324f54962b201"
+    },
+    {
+      "id": "q_tech6_short_exp1",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c2",
+      "unitId": "tech6-b4",
+      "type": "short",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Một gia đình sử dụng $4$ bóng đèn LED loại $15\\text{ W}$ thay cho $4$ bóng đèn sợi đốt loại $60\\text{ W}$. Tổng công suất điện tiết kiệm được khi bật đồng thời cả $4$ bóng là bao nhiêu Oát (W)?",
+      "answer": "180",
+      "solution": "Mỗi bóng tiết kiệm $60 - 15 = 45\\text{ W}$. Cả $4$ bóng tiết kiệm được $4 \\times 45 = 180\\text{ W}$.",
+      "contentHash": "1b3e319749c5a082e62bf0199f2bfa6db0f11d92b2822e77cc3828dc18917c4c"
+    },
+    {
+      "id": "q_tech6_essay_exp1",
+      "subject": "tech",
+      "grade": 6,
+      "chapterId": "tech6-c2",
+      "unitId": "tech6-b3",
+      "type": "essay",
+      "level": "vd",
+      "competency": "SDCN",
+      "content": "Nêu $3$ nguyên tắc giúp học sinh lựa chọn và bảo quản trang phục phù hợp, bền đẹp và lịch sự khi đến trường.",
+      "solution": "- Lựa chọn: phù hợp với vóc dáng, thời tiết (vải cotton thấm hút mồ hôi vào mùa nóng, áo ấm vào mùa lạnh) và đúng nội quy đồng phục nhà trường.\n- Bảo quản: phân loại quần áo trắng và quần áo màu trước khi giặt; phơi nơi thoáng gió, tránh nắng gắt trực tiếp với vải dễ phai màu; là (ủi) ở nhiệt độ phù hợp từng loại vải và gấp/treo gọn gàng.",
+      "rubric": [
+        {
+          "step": "Nêu hợp lí tiêu chí chọn trang phục (phù hợp thời tiết, lứa tuổi, môi trường học đường)",
+          "point": 0.5
+        },
+        {
+          "step": "Nêu ít nhất 2 quy trình bảo quản đúng kĩ thuật (giặt phân loại, phơi, là hoặc cất giữ)",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "1a85246ae70b1e3effaa61f9519db46d37a764dfbc1a876090ce773fba1f7d53"
+    },
+    {
+      "id": "q_tech7_mcq_exp1",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c1",
+      "unitId": "tech7-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Phương pháp nhân giống vô tính nào sau đây dùng một đoạn cành còn dính trên cây mẹ, khoanh vỏ bó bầu đất cho ra rễ rồi mới cắt đem trồng?",
+      "options": [
+        "Gieo hạt",
+        "Giâm cành",
+        "Chiết cành",
+        "Nuôi cấy mô tế bào"
+      ],
+      "answer": "C",
+      "solution": "Chiết cành là làm cho cành ra rễ ngay trên cây mẹ rồi mới tách ra trồng, thường dùng cho cây ăn quả thân gỗ (cam, bưởi, nhãn...). Chọn C.",
+      "contentHash": "85521bd9cfb240317eaf0c0954914589ba48287fc7c7741e8abe97c87a8f33d9"
+    },
+    {
+      "id": "q_tech7_mcq_exp2",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c1",
+      "unitId": "tech7-b2",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Loại rừng nào có chức năng chủ yếu là bảo vệ nguồn nước, chống xói mòn đất, hạn chế thiên tai lũ lụt và chắn cát ven biển?",
+      "options": [
+        "Rừng đô thị",
+        "Rừng sản xuất",
+        "Rừng công nghiệp",
+        "Rừng phòng hộ"
+      ],
+      "answer": "D",
+      "solution": "Rừng phòng hộ (đầu nguồn, ven biển, chắn gió cát) có vai trò chính là bảo vệ môi trường sinh thái và hạn chế thiên tai. Chọn D.",
+      "contentHash": "fca8c43cdfde7c665c7726ea42a293d041d38f0c89642f8828ae911ee0536932"
+    },
+    {
+      "id": "q_tech7_tf_exp1",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c2",
+      "unitId": "tech7-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Xét các biện pháp chăm sóc và phòng trị bệnh cho vật nuôi an toàn, bền vững:",
+      "tfItems": [
+        {
+          "text": "Tiêm phòng vaccine định kì giúp vật nuôi tạo miễn dịch chủ động chống lại các bệnh truyền nhiễm nguy hiểm.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Chuồng nuôi cần đảm bảo thoáng mát mùa hè, ấm áp mùa đông và vệ sinh khử trùng thường xuyên.",
+          "correct": true,
+          "level": "biet",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Khi phát hiện vật nuôi chết vì dịch bệnh truyền nhiễm, có thể vứt xác xuống sông suối cho tiện xử lí.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "ĐGCN"
+        },
+        {
+          "text": "Xử lí chất thải chăn nuôi bằng hầm khí sinh học (biogas) vừa giảm ô nhiễm môi trường vừa tạo khí đốt phục vụ sinh hoạt.",
+          "correct": true,
+          "level": "vd",
+          "competency": "ĐGCN"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: vứt xác vật nuôi ra môi trường làm lây lan mầm bệnh và ô nhiễm nguồn nước, phải báo thú y và tiêu hủy đúng quy định.\nd) Đúng: hầm biogas tận dụng năng lượng tái tạo và bảo vệ môi trường.",
+      "contentHash": "6e4d8f11faa58706d978395ba28d754e513ee9c7c1d4228978bd8a0688b676ea"
+    },
+    {
+      "id": "q_tech7_short_exp1",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c2",
+      "unitId": "tech7-b4",
+      "type": "short",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Một ao nuôi cá nước ngọt có diện tích $400\\text{ m}^2$, thả nuôi với mật độ $3\\text{ con/m}^2$. Tổng số cá giống cần thả vào ao là bao nhiêu con?",
+      "answer": "1200",
+      "solution": "Số cá giống cần thả $= 400 \\times 3 = 1200$ (con).",
+      "contentHash": "960e14ea8c498fad44f2caddecb164e3e48e2091dc0f3057d9df6aebff941d2a"
+    },
+    {
+      "id": "q_tech7_essay_exp1",
+      "subject": "tech",
+      "grade": 7,
+      "chapterId": "tech7-c1",
+      "unitId": "tech7-b1",
+      "type": "essay",
+      "level": "vd",
+      "competency": "ĐGCN",
+      "content": "Vì sao trong trồng trọt hiện nay khuyến khích áp dụng biện pháp phòng trừ sâu, bệnh hại tổng hợp (ưu tiên biện pháp canh tác, sinh học) thay vì lạm dụng thuốc bảo vệ thực vật hóa học?",
+      "solution": "- Lạm dụng thuốc hóa học gây tồn dư độc hại trên nông sản ảnh hưởng sức khỏe con người, diệt luôn thiên địch có ích, làm sâu bệnh kháng thuốc và ô nhiễm đất, nước.\n- Biện pháp canh tác (luân canh, chọn giống kháng bệnh, vệ sinh đồng ruộng) và biện pháp sinh học (dùng thiên địch, chế phẩm sinh học) an toàn, bền vững, bảo vệ hệ sinh thái và nâng cao chất lượng nông sản sạch.",
+      "rubric": [
+        {
+          "step": "Nêu được tác hại của việc lạm dụng thuốc bảo vệ thực vật hóa học (dư lượng, ô nhiễm, diệt thiên địch)",
+          "point": 0.5
+        },
+        {
+          "step": "Nêu được ưu điểm của biện pháp canh tác, sinh học và phòng trừ tổng hợp",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "7e6be5819f7cada3e2bf2af805cf303c1ceb83a78c291cbcdca25a993664ba05"
+    },
+    {
+      "id": "q_tech8_mcq_exp1",
+      "subject": "tech",
+      "grade": 8,
+      "chapterId": "tech8-c1",
+      "unitId": "tech8-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "GTCN",
+      "content": "Theo phương pháp chiếu góc thứ nhất trong vẽ kĩ thuật, vị trí của hình chiếu bằng so với hình chiếu đứng trên bản vẽ là:",
+      "options": [
+        "Nằm ở phía dưới hình chiếu đứng",
+        "Nằm ở phía trên hình chiếu đứng",
+        "Nằm ở bên phải hình chiếu đứng",
+        "Nằm ở bên trái hình chiếu đứng"
+      ],
+      "answer": "A",
+      "solution": "Theo TCVN (chiếu góc thứ nhất): hình chiếu bằng đặt dưới hình chiếu đứng, hình chiếu cạnh đặt bên phải hình chiếu đứng. Chọn A.",
+      "contentHash": "fbf90623f5655f311e7b201b55de3d5d7d4637926ea2578bbefbc0fc3f9765b5"
+    },
+    {
+      "id": "q_tech8_mcq_exp2",
+      "subject": "tech",
+      "grade": 8,
+      "chapterId": "tech8-c1",
+      "unitId": "tech8-b2",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Cơ cấu nào sau đây biến đổi chuyển động quay tròn thành chuyển động tịnh tiến qua lại (như trong động cơ đốt trong)?",
+      "options": [
+        "Bộ truyền động đai",
+        "Cơ cấu tay quay con trượt",
+        "Bộ truyền động bánh răng",
+        "Bộ truyền động xích"
+      ],
+      "answer": "B",
+      "solution": "Cơ cấu tay quay – thanh truyền – con trượt biến đổi chuyển động quay thành chuyển động tịnh tiến qua lại và ngược lại. Các bộ truyền đai, xích, bánh răng truyền chuyển động quay. Chọn B.",
+      "contentHash": "1a30e0c3d55c723bf89bee65b3531216f4fb32b803ddf7f29f2f5da2a0f455e7"
+    },
+    {
+      "id": "q_tech8_tf_exp1",
+      "subject": "tech",
+      "grade": 8,
+      "chapterId": "tech8-c2",
+      "unitId": "tech8-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Xét quy tắc an toàn điện và xử lí tình huống khi có người bị điện giật:",
+      "tfItems": [
+        {
+          "text": "Cần ngắt ngay nguồn điện (cầu dao, aptomat) trước khi tiếp xúc với nạn nhân bị điện giật.",
+          "correct": true,
+          "level": "biet",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Có thể dùng thanh sắt trần để gạt dây điện đang có điện ra khỏi người bị nạn.",
+          "correct": false,
+          "level": "biet",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Cảm biến ánh sáng trong mạch điều khiển có thể dùng để tự động bật đèn hành lang khi trời tối.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Khi sử dụng dụng cụ sửa chữa điện, cần chọn dụng cụ có tay cầm bọc vật liệu cách điện và đứng trên vật cách điện khô ráo.",
+          "correct": true,
+          "level": "vd",
+          "competency": "SDCN"
+        }
+      ],
+      "solution": "a) Đúng: nguyên tắc sống còn là tách nạn nhân khỏi nguồn điện an toàn.\nb) Sai: sắt dẫn điện nên người cứu sẽ bị điện giật theo; phải dùng vật khô cách điện như gậy gỗ khô, tre khô.\nc) Đúng.\nd) Đúng.",
+      "contentHash": "4461736eeb8b9a8c5c259a2177d4d10bf2c3a53bc22111728df7635ad4bd3a36"
+    },
+    {
+      "id": "q_tech8_short_exp1",
+      "subject": "tech",
+      "grade": 8,
+      "chapterId": "tech8-c1",
+      "unitId": "tech8-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NTCN",
+      "content": "Một bộ truyền động bánh răng có bánh dẫn $Z_1 = 20$ răng quay với tốc độ $n_1 = 600\\text{ vòng/phút}$, ăn khớp với bánh bị dẫn $Z_2 = 60$ răng. Tốc độ quay $n_2$ của bánh bị dẫn bằng bao nhiêu vòng/phút?",
+      "answer": "200",
+      "solution": "Áp dụng tỉ số truyền $i = \\dfrac{n_1}{n_2} = \\dfrac{Z_2}{Z_1} \\Rightarrow n_2 = n_1 \\cdot \\dfrac{Z_1}{Z_2} = 600 \\cdot \\dfrac{20}{60} = 200\\text{ vòng/phút}$.",
+      "contentHash": "6009b05ac67ebacbcf55df6a1bf9c80bf2e48b30610e01bceed8711838eefe96"
+    },
+    {
+      "id": "q_tech8_essay_exp1",
+      "subject": "tech",
+      "grade": 8,
+      "chapterId": "tech8-c2",
+      "unitId": "tech8-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "TKCN",
+      "content": "Trình bày $5$ bước cơ bản trong quy trình thiết kế kĩ thuật và lấy ví dụ minh họa bước đầu tiên khi muốn thiết kế một giá đỡ điện thoại học trực tuyến cho học sinh.",
+      "solution": "- 5 bước quy trình thiết kế kĩ thuật: (1) Xác định vấn đề và yêu cầu thiết kế; (2) Tìm hiểu tổng quan, đề xuất và lựa chọn giải pháp; (3) Xây dựng nguyên mẫu (sản phẩm mẫu); (4) Thử nghiệm và đánh giá; (5) Lập hồ sơ kĩ thuật (hoàn thiện thiết kế).\n- Ví dụ bước 1: Xác định nhu cầu cần giá đỡ giữ chắc điện thoại ở góc nghiêng $60^\\circ$ để học trực tuyến không mỏi tay, vật liệu gọn nhẹ, dễ làm, chi phí thấp.",
+      "rubric": [
+        {
+          "step": "Nêu đầy đủ, đúng trình tự 5 bước của quy trình thiết kế kĩ thuật",
+          "point": 0.6
+        },
+        {
+          "step": "Ví dụ cụ thể, rõ tiêu chí kĩ thuật cho sản phẩm giá đỡ điện thoại ở bước xác định vấn đề",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "869a82e9a5604e553ee861f7f0a445a9ed4e32a57c0f05f5e4dfa3c627ec0f59"
+    },
+    {
+      "id": "q_tech9_mcq_exp1",
+      "subject": "tech",
+      "grade": 9,
+      "chapterId": "tech9-c1",
+      "unitId": "tech9-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Theo mô hình lí thuyết cây nghề nghiệp (hoặc định hướng nghề nghiệp lớp 9), yếu tố bên trong cá nhân (rễ cây) nào sau đây đóng vai trò nền tảng khi lựa chọn nghề?",
+      "options": [
+        "Số lượng bạn bè đăng kí cùng ngành",
+        "Mức lương khởi điểm của doanh nghiệp",
+        "Sở thích, năng lực, cá tính và giá trị nghề nghiệp",
+        "Quảng cáo tuyển sinh trên mạng xã hội"
+      ],
+      "answer": "C",
+      "solution": "Rễ cây nghề nghiệp gồm năng lực, sở thích, cá tính và giá trị nghề nghiệp — yếu tố cốt lõi giúp gắn bó và phát triển bền vững với nghề. Chọn C.",
+      "contentHash": "cd6f2521c7e8338017433dc1161b5223dcddc67c4305857ff57c3a9dc4b522a3"
+    },
+    {
+      "id": "q_tech9_tf_exp1",
+      "subject": "tech",
+      "grade": 9,
+      "chapterId": "tech9-c2",
+      "unitId": "tech9-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Xét việc lắp đặt mạch điện chiếu sáng gia đình gồm $1$ aptomat, $1$ công tắc hai cực điều khiển $1$ bóng đèn và $1$ ổ cắm điện:",
+      "tfItems": [
+        {
+          "text": "Công tắc hai cực phải được mắc nối tiếp trên dây pha (dây nóng) trước bóng đèn để đảm bảo an toàn khi thay bóng.",
+          "correct": true,
+          "level": "biet",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Ổ cắm điện được mắc nối tiếp với bóng đèn để khi tắt đèn thì ổ cắm cũng tắt theo.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Đồng hồ vạn năng (hoặc ampe kế kìm) có thể dùng để kiểm tra thông mạch và đo điện áp nguồn trước khi vận hành.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "SDCN"
+        },
+        {
+          "text": "Trước khi đóng điện thử mạch sau lắp đặt, cần kiểm tra độ chắc chắn của các mối nối, lớp băng keo cách điện và không có hiện tượng ngắn mạch.",
+          "correct": true,
+          "level": "vd",
+          "competency": "SDCN"
+        }
+      ],
+      "solution": "a) Đúng: ngắt công tắc trên dây pha sẽ cắt điện áp vào đui đèn.\nb) Sai: ổ cắm phải mắc song song với nhánh đèn để hoạt động độc lập ở điện áp định mức $220\\text{ V}$.\nc) Đúng.\nd) Đúng: quy trình kiểm tra an toàn bắt buộc trước khi cấp nguồn.",
+      "contentHash": "9956f0e3992460465eb9cc59f292f1751436a71741a17bffd26af3c7950b5a56"
+    },
+    {
+      "id": "q_tech9_short_exp1",
+      "subject": "tech",
+      "grade": 9,
+      "chapterId": "tech9-c2",
+      "unitId": "tech9-b3b",
+      "type": "short",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Một gia đình sử dụng một bình nóng lạnh công suất $2,5\\text{ kW}$ trung bình $2$ giờ mỗi ngày. Điện năng tiêu thụ của bình nóng lạnh trong $30$ ngày bằng bao nhiêu $\\text{kWh}$?",
+      "answer": "150",
+      "solution": "Điện năng tiêu thụ trong $30$ ngày là $A = P \\cdot t = 2,5 \\times 2 \\times 30 = 150\\text{ kWh}$.",
+      "contentHash": "901a997ce11946dff6aed45d6a15ab3ae08b63940a50d8aee4f47e305abca5a1"
+    },
+    {
+      "id": "q_tech9_essay_exp1",
+      "subject": "tech",
+      "grade": 9,
+      "chapterId": "tech9-c1",
+      "unitId": "tech9-b2",
+      "type": "essay",
+      "level": "vd",
+      "competency": "TKCN",
+      "content": "Nêu nguyên tắc mắc các thiết bị đóng cắt, bảo vệ (aptomat), công tắc và ổ cắm trong sơ đồ lắp đặt mạng điện trong nhà, giải thích vì sao cần chọn dây dẫn có tiết diện phù hợp với công suất tiêu thụ.",
+      "solution": "- Nguyên tắc: Aptomat tổng mắc ngay đầu nguồn trên dây pha (hoặc cả hai dây); công tắc mắc trên dây pha nối tiếp với đèn; các nhánh đèn và ổ cắm mắc song song vào nguồn $220\\text{ V}$.\n- Giải thích chọn tiết diện dây: Nếu tiết diện dây quá nhỏ so với dòng điện tải, dây bị phát nóng quá mức theo định luật Joule – Lenz, làm chảy lớp vỏ cách điện dẫn đến chập cháy; nếu quá lớn sẽ gây lãng phí chi phí lắp đặt.",
+      "rubric": [
+        {
+          "step": "Nêu đúng nguyên tắc đấu nối aptomat, công tắc (dây pha) và ổ cắm (mắc song song)",
+          "point": 0.5
+        },
+        {
+          "step": "Giải thích hợp lí mối liên hệ giữa tiết diện dây dẫn, dòng tải và nguy cơ quá tải/cháy nổ",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "aa3859337120c1d4178612885ca369fe20ff6168918804350eb7568f102099ab"
+    },
+    {
+      "id": "q_tech10_tf_exp1",
+      "subject": "tech",
+      "grade": 10,
+      "chapterId": "tech10-c1",
+      "unitId": "tech10-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "ĐGCN",
+      "content": "Xét mối quan hệ giữa khoa học, kĩ thuật, công nghệ và đánh giá công nghệ (Công nghệ 10):",
+      "tfItems": [
+        {
+          "text": "Khoa học khám phá quy luật tự nhiên; kĩ thuật ứng dụng tri thức khoa học để tạo giải pháp; công nghệ tạo ra sản phẩm và quy trình phục vụ đời sống.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Mọi công nghệ mới ra đời đều chỉ có tác động tích cực và không bao giờ gây ảnh hưởng đến môi trường.",
+          "correct": false,
+          "level": "biet",
+          "competency": "ĐGCN"
+        },
+        {
+          "text": "Các tiêu chí đánh giá công nghệ thường bao gồm hiệu quả, độ tin cậy, tính kinh tế và tác động môi trường.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "ĐGCN"
+        },
+        {
+          "text": "Trí tuệ nhân tạo (AI) và Internet vạn vật (IoT) là các công nghệ tiêu biểu của cuộc Cách mạng công nghiệp lần thứ tư (4.0).",
+          "correct": true,
+          "level": "hieu",
+          "competency": "NTCN"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Sai: công nghệ có tính hai mặt, có thể phát sinh rác thải điện tử, ô nhiễm hoặc rủi ro an ninh nếu thiếu kiểm soát.\nc) Đúng.\nd) Đúng.",
+      "contentHash": "a42c1a4ef515a2c6dfc6c115201c7218d7635d3c0a2886dc39f0d80c984442f3"
+    },
+    {
+      "id": "q_tech10_short_exp1",
+      "subject": "tech",
+      "grade": 10,
+      "chapterId": "tech10-c1",
+      "unitId": "tech10-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "GTCN",
+      "content": "Trên một bản vẽ kĩ thuật ghi tỉ lệ $1 : 5$, chiều dài đo được của một chi tiết trên bản vẽ là $24\\text{ mm}$. Chiều dài thực tế của chi tiết đó là bao nhiêu milimét (mm)?",
+      "answer": "120",
+      "solution": "Tỉ lệ thu nhỏ $1 : 5$ nghĩa là kích thước thực gấp $5$ lần kích thước vẽ: $L_{\\text{thực}} = 24 \\times 5 = 120\\text{ mm}$.",
+      "contentHash": "6cdb965f53f348d824bc5531e51b50d593ed11edbe3ed5db70494df4efacfa08"
+    },
+    {
+      "id": "q_tech10_essay_exp1",
+      "subject": "tech",
+      "grade": 10,
+      "chapterId": "tech10-c2",
+      "unitId": "tech10-b3b",
+      "type": "essay",
+      "level": "vd",
+      "competency": "ĐGCN",
+      "content": "Phân biệt vai trò và đặc điểm cơ bản giữa phân bón hóa học và phân bón hữu cơ đối với đất trồng và cây trồng; đề xuất cách bón phân cân đối giúp bảo vệ độ phì nhiêu của đất.",
+      "solution": "- Phân bón hóa học: hàm lượng dinh dưỡng cao, cây dễ hấp thụ nhanh nhưng nếu lạm dụng lâu dài dễ làm đất chai cứng, chua hóa và ô nhiễm nguồn nước.\n- Phân bón hữu cơ: chứa nhiều chất mùn và vi sinh vật có ích, tác dụng chậm hơn nhưng cải tạo cấu trúc đất tơi xốp, giữ ẩm và tăng độ phì bền vững.\n- Giải pháp: kết hợp hài hòa phân hữu cơ (bón lót cải tạo đất) với phân hóa học (bón thúc đúng giai đoạn, đúng liều lượng theo nguyên tắc \"4 đúng\").",
+      "rubric": [
+        {
+          "step": "So sánh chính xác ưu – nhược điểm của phân hóa học và phân hữu cơ",
+          "point": 0.6
+        },
+        {
+          "step": "Đề xuất được biện pháp bón phân phối hợp hợp lí, bảo vệ đất bền vững",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "d8e65ab2c024e76acc3aaca97a29d05e1ef73268eca509fbc5519ed2d59485c0"
+    },
+    {
+      "id": "q_tech11_mcq_exp1",
+      "subject": "tech",
+      "grade": 11,
+      "chapterId": "tech11-c2",
+      "unitId": "tech11-b4",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTCN",
+      "content": "Trên ô tô, hệ thống nào có nhiệm vụ truyền và biến đổi mômen quay từ động cơ đến các bánh xe chủ động?",
+      "options": [
+        "Hệ thống treo",
+        "Hệ thống lái",
+        "Hệ thống phanh",
+        "Hệ thống truyền lực"
+      ],
+      "answer": "D",
+      "solution": "Hệ thống truyền lực (li hợp, hộp số, trục các đăng, truyền lực chính và vi sai) truyền và biến đổi mômen quay từ động cơ tới bánh xe chủ động. Chọn D.",
+      "contentHash": "39729a427bef51445ab81020d9c3a54281870d80081a4c96077d194b064b7496"
+    },
+    {
+      "id": "q_tech11_short_exp1",
+      "subject": "tech",
+      "grade": 11,
+      "chapterId": "tech11-c2",
+      "unitId": "tech11-b3",
+      "type": "short",
+      "level": "hieu",
+      "competency": "NTCN",
+      "content": "Một động cơ đốt trong $4$ kì có thể tích công tác $V_s = 1200\\text{ cm}^3$ và thể tích buồng cháy $V_c = 150\\text{ cm}^3$. Tỉ số nén $\\varepsilon = \\dfrac{V_s + V_c}{V_c}$ của động cơ bằng bao nhiêu?",
+      "answer": "9",
+      "solution": "Thể tích toàn phần $V_a = V_s + V_c = 1200 + 150 = 1350\\text{ cm}^3$. Tỉ số nén $\\varepsilon = \\dfrac{1350}{150} = 9$.",
+      "contentHash": "f2bbcc6e4154a848ea3cb5a5754e792faec81ed580fa8f3bcaa8a876109d113b"
+    },
+    {
+      "id": "q_tech11_essay_exp1",
+      "subject": "tech",
+      "grade": 11,
+      "chapterId": "tech11-c1",
+      "unitId": "tech11-b2",
+      "type": "essay",
+      "level": "vd",
+      "competency": "ĐGCN",
+      "content": "Trình bày $3$ vai trò nổi bật của robot công nghiệp trong dây chuyền sản xuất cơ khí tự động hóa hiện nay.",
+      "solution": "1. Thực hiện các công việc nặng nhọc, lặp lại đơn điệu hoặc trong môi trường độc hại, nhiệt độ cao (hàn, phun sơn, đúc, rèn), bảo vệ sức khỏe và an toàn cho người lao động.\n2. Nâng cao độ chính xác gia công, đồng đều chất lượng sản phẩm và giảm tỉ lệ phế phẩm.\n3. Tăng năng suất lao động, hoạt động liên tục 24/7 và dễ dàng lập trình lại khi thay đổi mẫu mã sản phẩm.",
+      "rubric": [
+        {
+          "step": "Nêu được vai trò thay thế con người trong khâu nặng nhọc, độc hại, đảm bảo an toàn lao động",
+          "point": 0.4
+        },
+        {
+          "step": "Nêu được vai trò tăng độ chính xác, năng suất và tính linh hoạt của dây chuyền sản xuất",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "a3f97f9b719f8593d0b6186f4ffcab8888f5d8418371528803f194dfe51d6ba4"
+    },
+    {
+      "id": "q_tech12_tf_exp1",
+      "subject": "tech",
+      "grade": 12,
+      "chapterId": "tech12-c2",
+      "unitId": "tech12-b4",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTCN",
+      "content": "Xét các cổng logic cơ bản trong mạch điện tử số với hai đầu vào nhị phân $A, B \\in \\{0, 1\\}$:",
+      "tfItems": [
+        {
+          "text": "Cổng NOT có $1$ đầu vào và cho đầu ra luôn đảo ngược trạng thái logic của đầu vào.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Cổng OR cho đầu ra $Y = 1$ chỉ khi đồng thời cả hai đầu vào $A = 1$ và $B = 1$.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTCN"
+        },
+        {
+          "text": "Với $A = 1$ và $B = 0$, cổng NAND cho đầu ra $Y = 1$.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "TKCN"
+        },
+        {
+          "text": "Mạch cảnh báo cháy tự động phát chuông khi cảm biến khói ($A = 1$) HOẶC cảm biến nhiệt ($B = 1$) kích hoạt được thực hiện bằng cổng OR.",
+          "correct": true,
+          "level": "vd",
+          "competency": "TKCN"
+        }
+      ],
+      "solution": "a) Đúng: $\\overline{0} = 1, \\overline{1} = 0$.\nb) Sai: đó là cổng AND; cổng OR cho $Y = 1$ khi ít nhất một đầu vào bằng $1$.\nc) Đúng: $\\overline{A \\cdot B} = \\overline{1 \\cdot 0} = \\overline{0} = 1$.\nd) Đúng: phép toán logic HOẶC tương ứng cổng OR.",
+      "contentHash": "cf1fc976315466b63edaa59d1aa2f248210d5e6ff6b1fdd40cc91cc666b95463"
+    },
+    {
+      "id": "q_tech12_mcq_exp1",
+      "subject": "tech",
+      "grade": 12,
+      "chapterId": "tech12-c1",
+      "unitId": "tech12-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "SDCN",
+      "content": "Thiết bị đóng cắt chống giật (RCCB / RCBO) trong mạng điện gia đình hoạt động dựa trên nguyên lí phát hiện yếu tố nào sau đây?",
+      "options": [
+        "Dòng điện rò chênh lệch giữa dây pha và dây trung tính vượt ngưỡng an toàn (thường $30\\text{ mA}$)",
+        "Sự tăng giảm độ ẩm không khí trong phòng ngủ",
+        "Thay đổi tần số sóng vô tuyến xung quanh ngôi nhà",
+        "Số lượng bóng đèn đang tắt trong phòng"
+      ],
+      "answer": "A",
+      "solution": "Aptomat chống giật (RCCB/RCBO) so sánh dòng đi trên dây pha và dòng về trên dây trung tính; khi có dòng rò qua người hoặc vỏ thiết bị vượt ngưỡng (như $30\\text{ mA}$), thiết bị tự động ngắt điện trong tích tắc. Chọn A.",
+      "contentHash": "7dead61c075b46d24d920d99f9d419f7989d608d9d553d2988bfd3679819ebba"
+    },
+    {
+      "id": "q_lit6_mcq_exp1",
+      "subject": "lit",
+      "grade": 6,
+      "chapterId": "lit6-c1",
+      "unitId": "lit6-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Đặc điểm nổi bật nhất của thể loại truyện đồng thoại (như *Bài học đường đời đầu tiên* của Tô Hoài) là gì?",
+      "options": [
+        "Luôn kể về các vị thần sáng tạo ra trời đất và vạn vật từ thuở hồng hoang",
+        "Nhân vật thường là loài vật hoặc đồ vật được nhân hóa, vừa mang đặc tính tự nhiên vừa thể hiện tâm lí, hành động như con người",
+        "Chỉ ghi chép biên bản sự việc hành chính không có yếu tố tưởng tượng",
+        "Được viết hoàn toàn bằng thể thơ thất ngôn bát cú Đường luật"
+      ],
+      "answer": "B",
+      "solution": "Truyện đồng thoại viết cho thiếu nhi, thường nhân hóa loài vật, đồ vật để phản ánh sinh hoạt, suy nghĩ và bài học cuộc sống. Chọn B.",
+      "contentHash": "5f2e3c840f6b8c1687e3ccae4fe7fbc4db8a18d0d2f4ca3b194eacb8c168dee6"
+    },
+    {
+      "id": "q_lit6_mcq_exp2",
+      "subject": "lit",
+      "grade": 6,
+      "chapterId": "lit6-c2",
+      "unitId": "lit6-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NN",
+      "content": "Trong câu \"Mặt trời xuống biển như hòn lửa / Sóng đã cài then, đêm sập cửa\" (Huy Cận), hai biện pháp tu từ nào được kết hợp rõ nét nhất?",
+      "options": [
+        "Điệp ngữ và liệt kê",
+        "Nói quá và chơi chữ",
+        "So sánh và nhân hóa",
+        "Ẩn dụ chuyển đổi cảm giác và nói giảm"
+      ],
+      "answer": "C",
+      "solution": "\"Mặt trời xuống biển như hòn lửa\" là phép so sánh; \"Sóng đã cài then, đêm sập cửa\" nhân hóa sóng biển và màn đêm như hành động đóng cửa nghỉ ngơi của con người. Chọn C.",
+      "contentHash": "41c8be0de1d0c70d83268f1e6e819cf5ffd9a2a3e3199455502ecc8456fa3da7"
+    },
+    {
+      "id": "q_lit6_mcq_exp3",
+      "subject": "lit",
+      "grade": 6,
+      "chapterId": "lit6-c1",
+      "unitId": "lit6-b2b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Sự khác nhau cơ bản giữa ngôi kể thứ nhất và ngôi kể thứ ba trong văn bản tự sự là gì?",
+      "options": [
+        "Hai ngôi kể hoàn toàn giống nhau, chỉ khác nhau ở độ dài văn bản",
+        "Ngôi thứ nhất chỉ được dùng trong văn bản thông tin, ngôi thứ ba chỉ dùng trong thơ",
+        "Ngôi thứ ba không thể miêu tả nội tâm nhân vật còn ngôi thứ nhất luôn biết suy nghĩ mọi người",
+        "Ngôi thứ nhất xưng \"tôi\" (trực tiếp kể lại điều mình trải qua/chứng kiến), ngôi thứ ba giấu mình và gọi nhân vật bằng tên gọi"
+      ],
+      "answer": "D",
+      "solution": "Ngôi kể thứ nhất xưng \"tôi\", tạo cảm giác chân thực, gần gũi; ngôi kể thứ ba người kể giấu mình, có thể kể linh hoạt nhiều sự việc và nhân vật. Chọn D.",
+      "contentHash": "80cf2381c177f574fd81c26c2c10a433c1c282c39738a63f2777f5f6587f225b"
+    },
+    {
+      "id": "q_lit6_essay_exp1",
+      "subject": "lit",
+      "grade": 6,
+      "chapterId": "lit6-c2",
+      "unitId": "lit6-b4b",
+      "type": "essay",
+      "level": "vd",
+      "competency": "V",
+      "content": "Viết một đoạn văn (khoảng 150–200 chữ) trình bày ý kiến của em về việc học sinh cần hình thành thói quen phân loại rác và hạn chế sử dụng đồ nhựa dùng một lần để bảo vệ Trái Đất.",
+      "solution": "- Nêu rõ ý kiến đồng tình: phân loại rác và giảm rác thải nhựa dùng một lần là hành động thiết thực, cấp bách của mỗi học sinh.\n- Trình bày lí lẽ và bằng chứng: rác thải nhựa mất hàng trăm năm mới phân hủy, gây ô nhiễm đất, nước và đe dọa sinh vật biển; phân loại rác giúp tái chế hiệu quả, tiết kiệm tài nguyên.\n- Đề xuất việc làm cụ thể: mang bình nước cá nhân, hộp cơm tái sử dụng, bỏ rác đúng ngăn quy định tại trường lớp.",
+      "rubric": [
+        {
+          "step": "Đảm bảo hình thức đoạn văn nghị luận, nêu rõ ý kiến cá nhân về bảo vệ môi trường",
+          "point": 0.3
+        },
+        {
+          "step": "Có lí lẽ thuyết phục về tác hại rác thải nhựa và lợi ích phân loại rác",
+          "point": 0.4
+        },
+        {
+          "step": "Nêu được ít nhất 2 hành động cụ thể của học sinh; diễn đạt mạch lạc, đúng chính tả",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "71147e3985fa4b6dcfc414971a1aa8fb5fefed8a5bffc8495cb5ce6bdf9c8600"
+    },
+    {
+      "id": "q_lit7_mcq_exp1",
+      "subject": "lit",
+      "grade": 7,
+      "chapterId": "lit7-c1",
+      "unitId": "lit7-b2b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NN",
+      "content": "Từ \"đã\" trong câu \"Mùa xuân đã về trên khắp bản làng Tây Nguyên\" thuộc từ loại nào sau đây?",
+      "options": [
+        "Phó từ",
+        "Số từ",
+        "Danh từ",
+        "Đại từ"
+      ],
+      "answer": "A",
+      "solution": "Phó từ là những từ chuyên đi kèm động từ, tính từ để bổ sung ý nghĩa; từ \"đã\" bổ sung ý nghĩa thời gian (hoàn thành) cho động từ \"về\". Chọn A.",
+      "contentHash": "d4cdcb47f6d13040688f2f610cd827bd6eb4d0757437dffe1ec593ca655be35a"
+    },
+    {
+      "id": "q_lit7_mcq_exp2",
+      "subject": "lit",
+      "grade": 7,
+      "chapterId": "lit7-c2",
+      "unitId": "lit7-b3",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Đặc điểm tiêu biểu của truyện ngụ ngôn là gì?",
+      "options": [
+        "Dung lượng rất dài, gồm nhiều chương hồi ghi chép lịch sử các triều đại",
+        "Ngắn gọn, hàm súc, thường mượn chuyện loài vật, đồ vật hoặc con người để khuyên răn, gửi gắm bài học triết lí nhân sinh sâu sắc",
+        "Tập trung miêu tả thành tựu công nghệ vũ trụ ở tương lai xa",
+        "Chỉ sử dụng đối thoại trực tiếp để biểu diễn trên sân khấu chèo"
+      ],
+      "answer": "B",
+      "solution": "Truyện ngụ ngôn có kết cấu ngắn gọn, ẩn dụ qua hành động của con vật, đồ vật hoặc con người nhằm đúc kết bài học đạo lí, kinh nghiệm sống. Chọn B.",
+      "contentHash": "debd8dbcca1600e94755960a715fc244bd5f269c376215c05a530f8005dab181"
+    },
+    {
+      "id": "q_lit7_mcq_exp3",
+      "subject": "lit",
+      "grade": 7,
+      "chapterId": "lit7-c1",
+      "unitId": "lit7-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Điểm nổi bật về chất trữ tình của thể loại tùy bút, tản văn là gì?",
+      "options": [
+        "Bắt buộc phải có cốt truyện kịch tính với mâu thuẫn gay gắt giữa hai phe đối lập",
+        "Hoàn toàn loại bỏ cảm xúc chủ quan của người viết để chỉ liệt kê con số thống kê",
+        "Thể hiện trực tiếp cảm xúc, suy tư, cái \"tôi\" tinh tế của tác giả trước cảnh vật, văn hóa và con người",
+        "Luôn tuân thủ niêm luật đối thanh chặt chẽ của thơ thất ngôn"
+      ],
+      "answer": "C",
+      "solution": "Tùy bút và tản văn giàu chất trữ tình, ghi lại những quan sát tinh tế kết hợp bộc lộ cảm xúc, suy ngẫm chân thành của tác giả. Chọn C.",
+      "contentHash": "50d0b2ca8dea2467700a5b1d1cc76a5570a9804744ab0be66e16996dfca3cb96"
+    },
+    {
+      "id": "q_lit7_essay_exp1",
+      "subject": "lit",
+      "grade": 7,
+      "chapterId": "lit7-c2",
+      "unitId": "lit7-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "V",
+      "content": "Viết một đoạn văn (khoảng 180–200 chữ) trình bày suy nghĩ của em về ý nghĩa của sự tự giác và trung thực trong học tập đối với học sinh hiện nay.",
+      "solution": "- Giải thích ngắn gọn: tự giác là chủ động học tập không cần ai nhắc nhở; trung thực là đánh giá đúng năng lực, không quay cóp hay gian lận.\n- Bàn luận ý nghĩa: giúp học sinh nắm vững kiến thức thực chất, rèn luyện bản lĩnh tự lập và nhận được sự tin yêu của thầy cô, bạn bè.\n- Bài học liên hệ: lập kế hoạch tự học mỗi ngày, mạnh dạn hỏi thầy cô khi chưa hiểu thay vì chép bài mẫu đối phó.",
+      "rubric": [
+        {
+          "step": "Nêu rõ vấn đề và giải thích ngắn gọn khái niệm tự giác, trung thực trong học tập",
+          "point": 0.3
+        },
+        {
+          "step": "Phân tích thuyết phục ý nghĩa với kết quả học tập và nhân cách học sinh",
+          "point": 0.4
+        },
+        {
+          "step": "Liên hệ hành động bản thân cụ thể; văn phong trong sáng, đúng chính tả",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "775112a9a93f255c2ee01cd8260bc85358a18ca225a87c9579fb89af55659f3b"
+    },
+    {
+      "id": "q_lit8_mcq_exp1",
+      "subject": "lit",
+      "grade": 8,
+      "chapterId": "lit8-c1",
+      "unitId": "lit8-b2b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Mục đích chính của tiếng cười trào phúng trong văn học (thơ trào phúng, hài kịch, truyện cười) là gì?",
+      "options": [
+        "Hướng dẫn quy trình kĩ thuật sử dụng một thiết bị gia dụng",
+        "Chỉ nhằm mục đích ca ngợi vẻ đẹp hùng vĩ của thiên nhiên đất nước",
+        "Ghi chép chính xác mốc niên đại của các trận đánh lịch sử",
+        "Phơi bày, châm biếm, phê phán những thói hư tật xấu hoặc sự kệch cỡm, bất công trong xã hội để hướng con người tới điều tốt đẹp"
+      ],
+      "answer": "D",
+      "solution": "Nghệ thuật trào phúng dùng tiếng cười mỉa mai, đả kích cái xấu, cái giả dối nhằm thức tỉnh và hoàn thiện đạo đức xã hội. Chọn D.",
+      "contentHash": "794afa117ecc43d70c06388bfd05d2d511d8be2626f214ae18d533dbbcc8aceb"
+    },
+    {
+      "id": "q_lit8_mcq_exp2",
+      "subject": "lit",
+      "grade": 8,
+      "chapterId": "lit8-c1",
+      "unitId": "lit8-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Trong văn bản nghị luận, mối quan hệ giữa luận đề, luận điểm, lí lẽ và bằng chứng được hiểu đúng như thế nào?",
+      "options": [
+        "Luận đề là vấn đề trung tâm bao trùm; các luận điểm triển khai làm sáng tỏ luận đề bằng lí lẽ sắc bén và bằng chứng xác thực",
+        "Bằng chứng đứng độc lập không cần liên quan đến luận điểm hay luận đề",
+        "Luận điểm bao trùm luận đề và không cần sử dụng lí lẽ giải thích",
+        "Văn bản nghị luận chỉ cần kể một câu chuyện hư cấu, không cần luận điểm"
+      ],
+      "answer": "A",
+      "solution": "Cấu trúc chặt chẽ của văn bản nghị luận gồm: Luận đề (vấn đề chính) -> Hệ thống luận điểm -> Lí lẽ và bằng chứng thuyết phục. Chọn A.",
+      "contentHash": "d29bfa3c8b072add14e784966f1a9ee268879d986345bda2e48b08cd45f42cd9"
+    },
+    {
+      "id": "q_lit8_mcq_exp3",
+      "subject": "lit",
+      "grade": 8,
+      "chapterId": "lit8-c2",
+      "unitId": "lit8-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NN",
+      "content": "Thành phần biệt lập nào trong câu dùng để thể hiện thái độ, cách đánh giá của người nói đối với sự việc được nhắc tới (như: *chắc chắn, có lẽ, hình như*)?",
+      "options": [
+        "Thành phần gọi – đáp",
+        "Thành phần tình thái",
+        "Thành phần cảm thán",
+        "Thành phần phụ chú"
+      ],
+      "answer": "B",
+      "solution": "Thành phần tình thái biểu thị độ tin cậy hay thái độ nhìn nhận của người nói đối với nội dung câu (chắc chắn, có lẽ, hình như, dường như...). Chọn B.",
+      "contentHash": "ace798ab06e06313abbd85a833b0b2f99b19e50e6a2a46893b622c313df28eab"
+    },
+    {
+      "id": "q_lit8_essay_exp1",
+      "subject": "lit",
+      "grade": 8,
+      "chapterId": "lit8-c2",
+      "unitId": "lit8-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "V",
+      "content": "Viết một đoạn văn nghị luận (khoảng 200 chữ) trình bày suy nghĩ của em về vai trò của văn hóa đọc sách đối với học sinh trong thời đại công nghệ số.",
+      "solution": "- Khẳng định vai trò thiết yếu của đọc sách trong kỉ nguyên số: giữa luồng thông tin ngắn và nhanh trên mạng xã hội, sách cung cấp tri thức có hệ thống, chiều sâu tư duy và khả năng tập trung bền bỉ.\n- Giá trị tinh thần: nuôi dưỡng ngôn ngữ giàu đẹp, lòng nhân ái và khả năng thấu cảm qua những trang văn học.\n- Giải pháp rèn luyện: duy trì thói quen đọc ít nhất 15–20 phút mỗi ngày, kết hợp linh hoạt sách giấy và sách điện tử chọn lọc.",
+      "rubric": [
+        {
+          "step": "Nêu rõ luận điểm khẳng định giá trị không thể thay thế của việc đọc sách trong thời đại số",
+          "point": 0.3
+        },
+        {
+          "step": "Phân tích thuyết phục ít nhất 2 khía cạnh: bồi đắp tri thức sâu sắc và nuôi dưỡng tâm hồn, ngôn ngữ",
+          "point": 0.4
+        },
+        {
+          "step": "Đề xuất thói quen đọc thiết thực; diễn đạt chặt chẽ, đúng chuẩn ngữ pháp",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "48b4a12e794881ce4bfa5d2b00106cee78936e3fb365376d1a11c06443bd53ba"
+    },
+    {
+      "id": "q_lit9_mcq_exp1",
+      "subject": "lit",
+      "grade": 9,
+      "chapterId": "lit9-c1",
+      "unitId": "lit9-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Đặc điểm hình thức cơ bản của thể thơ song thất lục bát (tiêu biểu trong *Chinh phụ ngâm*, *Cung oán ngâm khúc*) là gì?",
+      "options": [
+        "Mỗi bài bắt buộc chỉ có 4 câu 7 tiếng gieo vần ở cuối câu 1, 2, 4",
+        "Toàn bài chỉ gồm các câu 5 tiếng không giới hạn số câu",
+        "Mỗi khổ gồm một cặp câu 7 tiếng (song thất) nối tiếp một cặp câu 6–8 tiếng (lục bát), giàu âm điệu trầm lắng, thiết tha",
+        "Không có quy định về số tiếng trong từng dòng thơ và không gieo vần"
+      ],
+      "answer": "C",
+      "solution": "Song thất lục bát là thể thơ dân tộc gồm từng khổ 4 dòng: 7 – 7 – 6 – 8 tiếng, vừa gieo vần lưng vừa gieo vần chân, rất phù hợp diễn tả tâm trạng sâu lắng. Chọn C.",
+      "contentHash": "72c2cd4481a8c8dd4e1ffc1d3d8e0bd125463bbb7a0149f641a6c7013a04bb8e"
+    },
+    {
+      "id": "q_lit9_mcq_exp2",
+      "subject": "lit",
+      "grade": 9,
+      "chapterId": "lit9-c1",
+      "unitId": "lit9-b1b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "VH",
+      "content": "Giá trị nhân đạo sâu sắc của *Truyện Kiều* (Nguyễn Du) được thể hiện nổi bật qua phương diện nào sau đây?",
+      "options": [
+        "Khuyên con người buông xuôi, từ bỏ hoàn toàn khát vọng tự do và hạnh phúc",
+        "Chỉ miêu tả thuần túy cảnh sinh hoạt cung đình mà không quan tâm thân phận người phụ nữ",
+        "Đề cao quyền lực của đồng tiền trong việc mua bán phẩm giá con người",
+        "Trân trọng vẻ đẹp tài sắc, phẩm giá con người; xót thương sâu sắc cho số phận bị chà đạp và lên án thế lực tàn bạo trong xã hội phong kiến"
+      ],
+      "answer": "D",
+      "solution": "Chủ nghĩa nhân đạo trong *Truyện Kiều* kết tinh ở lòng yêu thương, ngợi ca phẩm chất, tài năng và khát vọng tự do của con người đồng thời tố cáo xã hội bất công. Chọn D.",
+      "contentHash": "90b3fa4b3ca9a7d28fdd5a5559aaa49bc481724ffba9f4a08a0c92bb01b17e25"
+    },
+    {
+      "id": "q_lit9_mcq_exp3",
+      "subject": "lit",
+      "grade": 9,
+      "chapterId": "lit9-c2",
+      "unitId": "lit9-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Trong truyện trinh thám, yếu tố nào giữ vai trò cốt lõi để thúc đẩy tiến trình phá án của nhân vật thám tử?",
+      "options": [
+        "Hệ thống manh mối, chứng cứ, chi tiết đáng ngờ và lập luận suy luận logic chặt chẽ",
+        "Các phép thuật siêu nhiên do thần linh ban tặng ở cuối truyện",
+        "Danh sách dài các bài thơ cổ không liên quan đến vụ án",
+        "Lời giải thích công khai ngay từ câu đầu tiên về danh tính hung thủ"
+      ],
+      "answer": "A",
+      "solution": "Truyện trinh thám hấp dẫn nhờ chuỗi manh mối, dấu vết hiện trường và quá trình suy luận logic sắc bén để vén màn bí mật vụ án. Chọn A.",
+      "contentHash": "662683d3124a4cc82c7f4d53e1db815520ccb72bd32833c0a9d3224cf577a543"
+    },
+    {
+      "id": "q_lit9_mcq_exp4",
+      "subject": "lit",
+      "grade": 9,
+      "chapterId": "lit9-c1",
+      "unitId": "lit9-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NN",
+      "content": "Cách dẫn lời nói hoặc ý nghĩ của nhân vật mà đặt nguyên văn trong dấu ngoặc kép sau dấu hai chấm gọi là gì?",
+      "options": [
+        "Cách dẫn gián tiếp",
+        "Cách dẫn trực tiếp",
+        "Biện pháp nói giảm nói tránh",
+        "Phép điệp cấu trúc"
+      ],
+      "answer": "B",
+      "solution": "Dẫn trực tiếp là nhắc lại nguyên văn lời nói hay ý nghĩ của người/nhân vật và đặt trong dấu ngoặc kép. Chọn B.",
+      "contentHash": "48fa85c831bf0bf8afad808b7236a692d26743be0a71be9f356a27a672bba497"
+    },
+    {
+      "id": "q_lit10_mcq_exp1",
+      "subject": "lit",
+      "grade": 10,
+      "chapterId": "lit10-c1",
+      "unitId": "lit10-b2b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "VH",
+      "content": "Loại hình sân khấu dân gian truyền thống nào phổ biến ở vùng đồng bằng Bắc Bộ, thường kết hợp hát, múa, nói lối với các vai mẫu như đào chín, đào lệch, hề chèo?",
+      "options": [
+        "Kịch nói phương Tây",
+        "Tuồng cung đình",
+        "Chèo cổ",
+        "Nhạc kịch hiện đại"
+      ],
+      "answer": "C",
+      "solution": "Chèo là loại hình kịch hát dân gian đặc sắc của đồng bằng Bắc Bộ, phản ánh sinh hoạt làng quê với hệ thống vai diễn ước lệ (đào, kép, hề, lão, mụ). Chọn C.",
+      "contentHash": "2e8c4252a8602595ab54657859fd3cb8b301599cf1738c559fbd833549bddde8"
+    },
+    {
+      "id": "q_lit10_mcq_exp2",
+      "subject": "lit",
+      "grade": 10,
+      "chapterId": "lit10-c2",
+      "unitId": "lit10-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "VH",
+      "content": "Tư tưởng cốt lõi \"Việc nhân nghĩa cốt ở yên dân / Quân điếu phạt trước lo trừ bạo\" trong *Bình Ngô đại cáo* của Nguyễn Trãi thể hiện điều gì?",
+      "options": [
+        "Đề cao chiến tranh chinh phạt mở rộng lãnh thổ sang các nước láng giềng",
+        "Khẳng định nhân nghĩa chỉ dành riêng cho tầng lớp quan lại trong triều đình",
+        "Chủ trương hòa hoãn vô điều kiện với mọi thế lực xâm lăng",
+        "Gắn chặt tư tưởng nhân nghĩa với mục tiêu yêu nước, vì cuộc sống bình yên của nhân dân và đánh đuổi giặc xâm lược bạo tàn"
+      ],
+      "answer": "D",
+      "solution": "Nguyễn Trãi đã phát triển sáng tạo tư tưởng nhân nghĩa thành tư tưởng lấy dân làm gốc (\"yên dân\") và chống ngoại xâm bảo vệ độc lập dân tộc (\"trừ bạo\"). Chọn D.",
+      "contentHash": "59aa57f06b816bcab1e757a6ac2d32ffd65c4070c3bb4037ebeb44643787e7c4"
+    },
+    {
+      "id": "q_lit10_mcq_exp3",
+      "subject": "lit",
+      "grade": 10,
+      "chapterId": "lit10-c2",
+      "unitId": "lit10-b3b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Trong truyện ngắn hiện đại, người kể chuyện ngôi thứ ba \"toàn tri\" khác người kể chuyện ngôi thứ ba \"hạn tri\" ở điểm nào?",
+      "options": [
+        "Người kể toàn tri biết rõ mọi sự việc, quá khứ, tương lai và suy nghĩ của mọi nhân vật; người kể hạn tri thường bám sát điểm nhìn và nhận thức giới hạn của một nhân vật",
+        "Người kể toàn tri luôn xưng \"tôi\" còn người kể hạn tri xưng \"chúng ta\"",
+        "Người kể hạn tri không bao giờ được phép sử dụng lời thoại nhân vật",
+        "Người kể toàn tri chỉ xuất hiện trong văn bản hành chính công vụ"
+      ],
+      "answer": "A",
+      "solution": "Điểm nhìn toàn tri có tầm bao quát tuyệt đối mọi không gian, thời gian và nội tâm nhân vật; điểm nhìn hạn tri gắn chặt với góc nhìn của một nhân vật cụ thể. Chọn A.",
+      "contentHash": "362465a562f4837daacc43363d1de6b9603725c9721c70f06812df0e0755fe92"
+    },
+    {
+      "id": "q_lit10_essay_exp1",
+      "subject": "lit",
+      "grade": 10,
+      "chapterId": "lit10-c2",
+      "unitId": "lit10-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "V",
+      "content": "Viết một đoạn văn nghị luận (khoảng 200 chữ) trình bày suy nghĩ của anh/chị về ý nghĩa của việc giữ gìn bản sắc văn hóa dân tộc trong bối cảnh hội nhập quốc tế hiện nay.",
+      "solution": "- Giải thích: bản sắc văn hóa dân tộc là tổng hòa những giá trị tinh thần, ngôn ngữ, phong tục, nghệ thuật truyền thống làm nên diện mạo riêng của cộng đồng.\n- Phân tích ý nghĩa: hội nhập không có nghĩa là hòa tan; giữ gìn bản sắc giúp dân tộc khẳng định vị thế, tạo sức mạnh mềm văn hóa, phát triển du lịch bền vững và kết nối các thế hệ.\n- Trách nhiệm tuổi trẻ: tìm hiểu, tự hào về truyền thống quê hương, tiếp thu tinh hoa nhân loại có chọn lọc và lan tỏa văn hóa Việt Nam văn minh trên không gian số.",
+      "rubric": [
+        {
+          "step": "Nêu đúng vấn đề nghị luận và làm rõ khái niệm bản sắc văn hóa dân tộc trong hội nhập",
+          "point": 0.3
+        },
+        {
+          "step": "Lập luận chặt chẽ về vai trò của bản sắc văn hóa đối với cá nhân và quốc gia (\"hòa nhập nhưng không hòa tan\")",
+          "point": 0.4
+        },
+        {
+          "step": "Liên hệ trách nhiệm thiết thực của thế hệ trẻ; diễn đạt giàu sức thuyết phục",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "8b9e052b3f6cb1b0b245351b7dfe662a54c4b4e9036d69628999e6bac15a222d"
+    },
+    {
+      "id": "q_lit11_mcq_exp1",
+      "subject": "lit",
+      "grade": 11,
+      "chapterId": "lit11-c1",
+      "unitId": "lit11-b2b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐH",
+      "content": "Đặc trưng cốt lõi tạo nên sức lay động của thể loại bi kịch (như *Vũ Như Tô* của Nguyễn Huy Tưởng) là gì?",
+      "options": [
+        "Những tình huống hiểu lầm nhẹ nhàng gây tiếng cười giải trí cuối tác phẩm",
+        "Xung đột căng thẳng, không thể hóa giải giữa khát vọng cao đẹp của nhân vật chính với hoàn cảnh thực tại nghiệt ngã hoặc hạn chế bi đát của chính nhân vật, dẫn đến kết cục bi thương và sự thanh lọc tinh thần",
+        "Cốt truyện luôn kết thúc có hậu, nhân vật chính đạt trọn mọi mong ước mà không chịu mất mát",
+        "Hoàn toàn không có mâu thuẫn hay đối thoại giữa các nhân vật"
+      ],
+      "answer": "B",
+      "solution": "Bi kịch khai thác xung đột mang tầm vóc cao cả nhưng không thể dung hòa, dẫn đến sự hủy diệt hay tổn thất lớn lao, từ đó khơi gợi lòng thương cảm và sự thức tỉnh sâu sắc nơi người tiếp nhận. Chọn B.",
+      "contentHash": "d959ec1397e5b26fa8849b21ef5dff08548347d3c7c3adddf36513737fbd9cef"
+    },
+    {
+      "id": "q_lit11_mcq_exp2",
+      "subject": "lit",
+      "grade": 11,
+      "chapterId": "lit11-c2",
+      "unitId": "lit11-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Điểm giao thoa nghệ thuật giữa yếu tố \"xác thực\" và yếu tố \"tưởng tượng, hư cấu\" trong thể loại kí (bút kí, tản văn, phóng sự) là gì?",
+      "options": [
+        "Cấm tuyệt đối việc sử dụng biện pháp tu từ so sánh hay ẩn dụ",
+        "Bịa đặt toàn bộ tên địa danh, nhân vật lịch sử để tạo cảm giác kì ảo như truyện cổ tích",
+        "Tôn trọng tính chân thực của con người, sự kiện đời sống làm nền tảng nhưng vẫn giàu cảm xúc chủ quan, liên tưởng và chất văn học tinh tế của tác giả",
+        "Chỉ sao chép biên bản họp mà không cần ngôn ngữ nghệ thuật"
+      ],
+      "answer": "C",
+      "solution": "Kí lấy sự thật đời sống làm cốt lõi, đồng thời thể hiện cái tôi tài hoa, khả năng liên tưởng và cảm nhận sâu sắc của người viết. Chọn C.",
+      "contentHash": "33116a177469602742c94841e7c2b92b17a5d2f06acf353609fa8fdce1e16ebf"
+    },
+    {
+      "id": "q_lit12_mcq_exp1",
+      "subject": "lit",
+      "grade": 12,
+      "chapterId": "lit12-c1",
+      "unitId": "lit12-b2b",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Thủ pháp nghệ thuật đặc trưng thường tạo ra xung đột và tiếng cười châm biếm trong hài kịch (như *Quan thanh tra*, *Bệnh sĩ*, *Molière*) là gì?",
+      "options": [
+        "Giọng điệu bi thương tuyệt vọng kéo dài xuyên suốt các hồi kịch",
+        "Lời độc thoại trữ tình ca ngợi vẻ đẹp bất tử của các vị anh hùng thần thoại",
+        "Sự miêu tả tỉ mỉ quy trình sản xuất công nghiệp không có nhân vật phản diện",
+        "Sự tương phản giữa thực chất tầm thường, giả dối bên trong với vẻ ngoài phô trương, đạo mạo cùng các tình huống hiểu lầm, nói trạng bị đẩy đến cực điểm"
+      ],
+      "answer": "D",
+      "solution": "Hài kịch khai thác độ vênh giữa bản chất và hình thức (nhân vật tự phụ, keo kiệt, sĩ diện hão...) qua tình huống trớ trêu, đối thoại dí dỏm để phơi bày thói xấu. Chọn D.",
+      "contentHash": "1b77ca34a1de2b5c2d9af650653d5e5db2fe6f952f26f4927bbe74da4769f84b"
+    },
+    {
+      "id": "q_lit12_mcq_exp2",
+      "subject": "lit",
+      "grade": 12,
+      "chapterId": "lit12-c2",
+      "unitId": "lit12-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "VH",
+      "content": "Nét tiêu biểu nhất trong phong cách nghệ thuật văn chính luận của Chủ tịch Hồ Chí Minh (như *Tuyên ngôn Độc lập*) là gì?",
+      "options": [
+        "Lập luận chặt chẽ, sắc bén, lí lẽ đanh thép, chứng cứ xác thực, ngôn ngữ giản dị mà giàu sức biểu cảm và tính thuyết phục cao",
+        "Sử dụng dày đặc điển cố cầu kì, ngôn ngữ hoa mĩ khó hiểu với quần chúng nhân dân",
+        "Tránh né các vấn đề lịch sử – pháp lí quốc tế, chỉ thiên về kể chuyện đời tư",
+        "Chỉ viết theo thể văn biền ngẫu cổ điển không sử dụng câu văn hiện đại"
+      ],
+      "answer": "A",
+      "solution": "Văn chính luận Hồ Chí Minh kết hợp hoàn hảo giữa tư duy pháp lí chặt chẽ, dẫn chứng không thể bác bỏ và lời văn khúc chiết, trong sáng, giàu cảm xúc yêu nước. Chọn A.",
+      "contentHash": "effaf5912716eafea964160fbdb8c124c834ba09cccba35c95c3fbf0ce9dd499"
+    },
+    {
+      "id": "q_eng6_mcq_exp1",
+      "subject": "eng",
+      "grade": 6,
+      "chapterId": "eng6-hk1",
+      "unitId": "eng6-u46",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "KTNN",
+      "content": "Choose the correct comparative form: Ha Long Bay is ______ than any other bay in the region.",
+      "options": [
+        "famousest",
+        "more famous",
+        "most famous",
+        "famouser"
+      ],
+      "answer": "B",
+      "solution": "Tính từ dài \"famous\" (2 âm tiết) ở dạng so sánh hơn dùng \"more + adj + than\": \"more famous than\". Chọn B.",
+      "contentHash": "b6b7fcaf6081f70cbda29b2fb8ac55d131c44743a469461c0b0d380a147359b7"
+    },
+    {
+      "id": "q_eng6_mcq_exp2",
+      "subject": "eng",
+      "grade": 6,
+      "chapterId": "eng6-hk2",
+      "unitId": "eng6-u79",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct past simple verb: Last weekend, my class ______ a football match at the school stadium.",
+      "options": [
+        "watching",
+        "watch",
+        "watched",
+        "watches"
+      ],
+      "answer": "C",
+      "solution": "Trạng từ thời gian \"Last weekend\" chỉ quá khứ đơn nên chia động từ có quy tắc \"watch\" thành \"watched\". Chọn C.",
+      "contentHash": "1a3fbeb4170ba2cdb6a2dbe2cec35d6812a18b8086e4550113f387695d5d3ee4"
+    },
+    {
+      "id": "q_eng6_mcq_exp3",
+      "subject": "eng",
+      "grade": 6,
+      "chapterId": "eng6-hk2",
+      "unitId": "eng6-u1012",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the best option: If we plant more trees around our school, the air ______ much fresher.",
+      "options": [
+        "being",
+        "was",
+        "were",
+        "will be"
+      ],
+      "answer": "D",
+      "solution": "Câu điều kiện loại 1 (If + Present Simple, S + will + V-inf) diễn tả kết quả có thật trong tương lai: \"will be\". Chọn D.",
+      "contentHash": "06db58e82648eb79b5365d36f311bc2edb7acb5f5b3ca8d7814443480c36ac9a"
+    },
+    {
+      "id": "q_eng6_short_exp1",
+      "subject": "eng",
+      "grade": 6,
+      "chapterId": "eng6-hk2",
+      "unitId": "eng6-u1012",
+      "type": "short",
+      "level": "hieu",
+      "competency": "V",
+      "content": "Fill in ONE word (a modal verb) to complete the sentence: \"In the future, smart robots ______ help us clean the house and do the laundry.\"",
+      "answer": "will",
+      "solution": "Diễn tả dự đoán trong tương lai (\"In the future\") ở Tiếng Anh 6 dùng trợ động từ \"will\" (hoặc \"might/can\", chuẩn bài Unit 10–12 là \"will\").",
+      "contentHash": "53d8c577fcdf031088fda74d2d68053313575b58aca1469788c3b8c07abc936b"
+    },
+    {
+      "id": "q_eng7_mcq_exp1",
+      "subject": "eng",
+      "grade": 7,
+      "chapterId": "eng7-hk1",
+      "unitId": "eng7-u46",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "KTNN",
+      "content": "Choose the best quantifier: How ______ water should teenagers drink every day to stay healthy?",
+      "options": [
+        "much",
+        "many",
+        "few",
+        "several"
+      ],
+      "answer": "A",
+      "solution": "\"Water\" là danh từ không đếm được nên đi với \"How much\". Chọn A.",
+      "contentHash": "b6a842cd124a3b58858d4612d6fb1007f34ca04364cce52e2f21fcc4eb934827"
+    },
+    {
+      "id": "q_eng7_mcq_exp2",
+      "subject": "eng",
+      "grade": 7,
+      "chapterId": "eng7-hk2",
+      "unitId": "eng7-u79",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct connector: ______ the film had a simple plot, its visual effects were amazing.",
+      "options": [
+        "Because",
+        "Although",
+        "However",
+        "Therefore"
+      ],
+      "answer": "B",
+      "solution": "Hai mệnh đề mang nghĩa tương phản nhau (cốt truyện đơn giản >< hiệu ứng hình ảnh tuyệt vời) nên dùng liên từ \"Although\" đứng đầu mệnh đề phụ. Chọn B.",
+      "contentHash": "1b8c60cc6e8a3cbfc76e6591880d80c9ad6c09b0d681aab9f48e22fd8b982912"
+    },
+    {
+      "id": "q_eng7_mcq_exp3",
+      "subject": "eng",
+      "grade": 7,
+      "chapterId": "eng7-hk2",
+      "unitId": "eng7-u1012",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the best vocabulary word: Solar power and wind power are ______ energy sources because they do not run out.",
+      "options": [
+        "polluting",
+        "non-renewable",
+        "renewable",
+        "limited"
+      ],
+      "answer": "C",
+      "solution": "Năng lượng mặt trời và gió là nguồn năng lượng tái tạo (\"renewable energy sources\"). Chọn C.",
+      "contentHash": "6c67ec4e0911930927ab7dcb8198e52cf0309694a94f2cbf50c495c604137257"
+    },
+    {
+      "id": "q_eng7_short_exp1",
+      "subject": "eng",
+      "grade": 7,
+      "chapterId": "eng7-hk2",
+      "unitId": "eng7-u79",
+      "type": "short",
+      "level": "hieu",
+      "competency": "V",
+      "content": "Complete the sentence with ONE preposition: \"You must always wear a helmet when riding a motorbike ______ the road.\"",
+      "answer": "on",
+      "solution": "Cụm giới từ chuẩn về giao thông là \"on the road\" (trên đường). Đáp án: on.",
+      "contentHash": "763163be70cfbea27596a62e80fc1187c4eaf8b8bff0e4b3a93f86d85c66fa25"
+    },
+    {
+      "id": "q_eng8_mcq_exp1",
+      "subject": "eng",
+      "grade": 8,
+      "chapterId": "eng8-hk1",
+      "unitId": "eng8-u13",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct comparative adverb: People in the countryside often live ______ than those in big cities.",
+      "options": [
+        "more peaceful",
+        "peacefully",
+        "most peacefully",
+        "more peacefully"
+      ],
+      "answer": "D",
+      "solution": "Bổ nghĩa cho động từ thường \"live\" cần trạng từ \"peacefully\"; so sánh hơn với \"than\" là \"more peacefully\". Chọn D.",
+      "contentHash": "6bce8c185c10e836b2cfa90f736594ea223c2503d6da9fe84c9e664200c32cc8"
+    },
+    {
+      "id": "q_eng8_mcq_exp2",
+      "subject": "eng",
+      "grade": 8,
+      "chapterId": "eng8-hk2",
+      "unitId": "eng8-u79",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct tense combination: While the villagers ______ dinner, the heavy storm suddenly struck.",
+      "options": [
+        "were having",
+        "have",
+        "had",
+        "are having"
+      ],
+      "answer": "A",
+      "solution": "Hành động đang diễn ra trong quá khứ (quá khứ tiếp diễn: \"were having\") thì hành động khác xen vào (quá khứ đơn: \"struck\"). Chọn A.",
+      "contentHash": "ed6c814c19b41287557b356dd417c5f0e7bf59d7d7a7c0a9f038e5e7c9dd99e0"
+    },
+    {
+      "id": "q_eng8_mcq_exp3",
+      "subject": "eng",
+      "grade": 8,
+      "chapterId": "eng8-hk2",
+      "unitId": "eng8-u1012",
+      "type": "mcq",
+      "level": "vd",
+      "competency": "KTNN",
+      "content": "Choose the correct reported speech: Nam said, \"I am designing a science project now.\" -> Nam said that he ______ a science project then.",
+      "options": [
+        "is designing",
+        "was designing",
+        "designed",
+        "has designed"
+      ],
+      "answer": "B",
+      "solution": "Câu tường thuật lùi thì từ Hiện tại tiếp diễn (\"am designing\") sang Quá khứ tiếp diễn (\"was designing\"), \"now\" -> \"then\". Chọn B.",
+      "contentHash": "90ea366122796394df0e78a6c663d2aac678c72cd40013005018e02496ddca45"
+    },
+    {
+      "id": "q_eng8_short_exp1",
+      "subject": "eng",
+      "grade": 8,
+      "chapterId": "eng8-hk2",
+      "unitId": "eng8-u79",
+      "type": "short",
+      "level": "hieu",
+      "competency": "ĐH",
+      "content": "Write ONE word (noun form of \"pollute\") to fill the blank: \"Plastic waste is one of the major causes of water ______.\"",
+      "answer": "pollution",
+      "solution": "Sau danh từ \"water\" trong cụm danh từ ghép \"water pollution\" (ô nhiễm nguồn nước) cần danh từ \"pollution\".",
+      "contentHash": "7544205db16433e21c073196aa4896c91c9e80fbbafde69b23675341be7fd4b6"
+    },
+    {
+      "id": "q_eng9_mcq_exp1",
+      "subject": "eng",
+      "grade": 9,
+      "chapterId": "eng9-hk1",
+      "unitId": "eng9-u46",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct verb form: I wish I ______ enough free time to visit all the craft villages in Viet Nam.",
+      "options": [
+        "will have",
+        "have",
+        "had",
+        "having"
+      ],
+      "answer": "C",
+      "solution": "Câu ước cho hiện tại dùng cấu trúc: S + wish(es) + S + V-ed/V2 (quá khứ giả định) -> \"had\". Chọn C.",
+      "contentHash": "2833454d9efaf2003f5bacb581f7182f34c8ff3ff3367d3c5f8f47b85cf45040"
+    },
+    {
+      "id": "q_eng9_mcq_exp2",
+      "subject": "eng",
+      "grade": 9,
+      "chapterId": "eng9-hk2",
+      "unitId": "eng9-u79",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct relative pronoun: Phong Nha – Ke Bang National Park, ______ is famous for its limestone caves, attracts thousands of visitors.",
+      "options": [
+        "where",
+        "who",
+        "that",
+        "which"
+      ],
+      "answer": "D",
+      "solution": "Mệnh đề quan hệ không xác định (sau dấu phẩy), thay thế cho chủ ngữ chỉ địa danh/vật dùng \"which\" (không dùng \"that\" sau dấu phẩy). Chọn D.",
+      "contentHash": "c6fcc13a0dbc55f09b0c67d8b2c8550d70a6d98d3e6513736ff3711bc12a5bce"
+    },
+    {
+      "id": "q_eng9_mcq_exp3",
+      "subject": "eng",
+      "grade": 9,
+      "chapterId": "eng9-hk2",
+      "unitId": "eng9-u1012",
+      "type": "mcq",
+      "level": "vd",
+      "competency": "KTNN",
+      "content": "Choose the best option: The teacher recommended that students ______ reliable sources before writing their reports.",
+      "options": [
+        "check",
+        "checked",
+        "checking",
+        "to check"
+      ],
+      "answer": "A",
+      "solution": "Cấu trúc giả định sau \"recommend that + S + (should) + V-inf\" -> \"check\". Chọn A.",
+      "contentHash": "3061bfb16b343128a85012b852d8c2238c22f8e58dbee8411b3f9e08eca9f546"
+    },
+    {
+      "id": "q_eng9_short_exp1",
+      "subject": "eng",
+      "grade": 9,
+      "chapterId": "eng9-hk1",
+      "unitId": "eng9-u13",
+      "type": "short",
+      "level": "hieu",
+      "competency": "V",
+      "content": "Complete the sentence with ONE word (question word): \"Could you tell me ______ to get to the nearest bus stop?\"",
+      "answer": "how",
+      "solution": "Cấu trúc \"question word + to-infinitive\" hỏi đường đi dùng \"how to get to...\". Đáp án: how.",
+      "contentHash": "b53b13930d7dce1b64009e1534572d8e2f272d610c2f5c93be61ba16cc879a3b"
+    },
+    {
+      "id": "q_eng10_mcq_exp1",
+      "subject": "eng",
+      "grade": 10,
+      "chapterId": "eng10-hk1",
+      "unitId": "eng10-u13",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the correct passive voice form: Thousands of plastic bottles ______ every month by our school Green Club.",
+      "options": [
+        "recycle",
+        "are recycled",
+        "recycling",
+        "have recycled"
+      ],
+      "answer": "B",
+      "solution": "Chủ ngữ chỉ vật (\"Thousands of plastic bottles\") chịu tác động (\"by our school Green Club\") và có trạng từ chỉ tần suất \"every month\" -> Bị động hiện tại đơn: \"are recycled\". Chọn B.",
+      "contentHash": "29456eada84ef56c6cf7aba50c25a1e7513442b5963186dff8cfb68cd46ccd4d"
+    },
+    {
+      "id": "q_eng10_mcq_exp2",
+      "subject": "eng",
+      "grade": 10,
+      "chapterId": "eng10-hk2",
+      "unitId": "eng10-u68",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the best modal passive: Equal opportunities in education and employment must ______ to both men and women.",
+      "options": [
+        "giving",
+        "give",
+        "be given",
+        "gave"
+      ],
+      "answer": "C",
+      "solution": "Bị động với động từ khuyết thiếu: \"must + be + V3/V-ed\" -> \"be given\". Chọn C.",
+      "contentHash": "fe1331fd41513956413913ce4899081cc2135c95c9d6be6b695ec461c7b36f48"
+    },
+    {
+      "id": "q_eng10_mcq_exp3",
+      "subject": "eng",
+      "grade": 10,
+      "chapterId": "eng10-hk2",
+      "unitId": "eng10-u910",
+      "type": "mcq",
+      "level": "vd",
+      "competency": "KTNN",
+      "content": "Choose the correct conditional form: If ecotourism were promoted properly in this region, local communities ______ more sustainable income.",
+      "options": [
+        "earned",
+        "earn",
+        "will earn",
+        "would earn"
+      ],
+      "answer": "D",
+      "solution": "Câu điều kiện loại 2 (giả định trái thực tế hiện tại): If + S + V2/were, S + would + V-inf -> \"would earn\". Chọn D.",
+      "contentHash": "48e451bc2e340ba26eb58dfb4a086a4e52a7e1039a1472867634021feaf024aa"
+    },
+    {
+      "id": "q_eng10_short_exp1",
+      "subject": "eng",
+      "grade": 10,
+      "chapterId": "eng10-hk1",
+      "unitId": "eng10-u45",
+      "type": "short",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Write the correct form of the word \"VOLUNTEER\" (1 word): \"Participating in ______ work helps students develop empathy and teamwork skills.\"",
+      "answer": "voluntary",
+      "solution": "Trước danh từ \"work\" cần tính từ \"voluntary\" (tình nguyện). Đáp án: voluntary.",
+      "contentHash": "75b7dbcb4cb14691a06636680cbbd93fa6449c9ea9cc0744945e526f30639591"
+    },
+    {
+      "id": "q_eng12_mcq_exp1",
+      "subject": "eng",
+      "grade": 12,
+      "chapterId": "eng12-hk1",
+      "unitId": "eng12-u45",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "KTNN",
+      "content": "Choose the best double comparative structure: ______ urban areas become, ______ it is to maintain affordable green housing.",
+      "options": [
+        "The more crowded / the harder",
+        "More crowded / harder",
+        "The most crowded / the hardest",
+        "The crowded / the hard"
+      ],
+      "answer": "A",
+      "solution": "Cấu trúc so sánh kép (Double Comparatives): \"The + comparative adj/adv + S + V, the + comparative adj/adv + S + V\" -> \"The more crowded / the harder\". Chọn A.",
+      "contentHash": "25879bc7ec7eac8cbabb22c48f750b191c758b9c96a83d3161cf26e13ebeab66"
+    },
+    {
+      "id": "q_eng12_mcq_exp2",
+      "subject": "eng",
+      "grade": 12,
+      "chapterId": "eng12-hk1",
+      "unitId": "eng12-u5b",
+      "type": "mcq",
+      "level": "vd",
+      "competency": "ĐH",
+      "content": "Choose the correct option to complete the sentence: Not only ______ traditional crafts, but the festival also raises funds for rural schools.",
+      "options": [
+        "it preserves",
+        "does it preserve",
+        "it does preserve",
+        "preserving"
+      ],
+      "answer": "B",
+      "solution": "Đảo ngữ với \"Not only\" đứng đầu câu: \"Not only + trợ động từ (does) + S (it) + V-inf (preserve)\". Chọn B.",
+      "contentHash": "5ebd75c4bd60ec6dfba6942662c728e700b77e0c89bd7ac03d41854db4234290"
+    },
+    {
+      "id": "q_lsdl6_mcq_exp1",
+      "subject": "lsdl",
+      "grade": 6,
+      "chapterId": "lsdl6-ls1",
+      "unitId": "lsdl6-b2",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "NTLS",
+      "content": "Các nền văn minh cổ đại phương Đông (Ai Cập, Lưỡng Hà, Ấn Độ, Trung Quốc) có điểm chung nổi bật nhất là đều hình thành trên lưu vực của yếu tố tự nhiên nào?",
+      "options": [
+        "Các hòn đảo núi lửa xa đất liền",
+        "Các vùng núi cao băng tuyết quanh năm",
+        "Các con sông lớn có đồng bằng phù sa màu mỡ",
+        "Các hoang mạc cát khô hạn không có nguồn nước"
+      ],
+      "answer": "C",
+      "solution": "Ai Cập (sông Nin), Lưỡng Hà (sông Ti-gơ-rơ và Ơ-phơ-rát), Ấn Độ (sông Ấn, sông Hằng), Trung Quốc (Hoàng Hà, Trường Giang) đều gắn với lưu vực sông lớn thuận lợi nông nghiệp. Chọn C.",
+      "contentHash": "a61618d66e38912cf3780377e125849b50d09df31ca85b49a6e0cdb447b42281"
+    },
+    {
+      "id": "q_lsdl6_tf_exp1",
+      "subject": "lsdl",
+      "grade": 6,
+      "chapterId": "lsdl6-dl1",
+      "unitId": "lsdl6-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTĐL",
+      "content": "Xét chuyển động tự quay quanh trục của Trái Đất và các hệ quả địa lí:",
+      "tfItems": [
+        {
+          "text": "Trái Đất tự quay quanh trục tưởng tượng theo hướng từ Tây sang Đông.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Thời gian Trái Đất tự quay một vòng quanh trục xấp xỉ $24$ giờ (một ngày đêm).",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Do Trái Đất tự quay quanh trục nên mọi địa điểm trên bề mặt Trái Đất luôn có cùng một giờ giống nhau.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Lực Cô-ri-ô-lít làm vật chuyển động bị lệch về bên phải ở bán cầu Bắc và lệch về bên trái ở bán cầu Nam theo hướng chuyển động.",
+          "correct": true,
+          "level": "vd",
+          "competency": "NTĐL"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: bề mặt Trái Đất chia thành 24 khu vực giờ khác nhau.\nd) Đúng: hệ quả độ lệch hướng chuyển động của các vật thể.",
+      "contentHash": "94ecd0407fb5b1778919cd6177321b00da274af7dd227c5f274119a0de7fcacb"
+    },
+    {
+      "id": "q_lsdl6_essay_exp1",
+      "subject": "lsdl",
+      "grade": 6,
+      "chapterId": "lsdl6-ls2",
+      "unitId": "lsdl6-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Trình bày ý nghĩa lịch sử của sự ra đời nhà nước Văn Lang – Âu Lạc đối với tiến trình lịch sử dân tộc Việt Nam.",
+      "solution": "- Mở đầu thời đại dựng nước và giữ nước đầu tiên của dân tộc Việt Nam, đặt nền móng cho nhà nước sơ khai và nền văn minh sông Hồng (văn hóa Đông Sơn với trống đồng tiêu biểu).\n- Khẳng định bản sắc văn hóa, tinh thần đoàn kết trị thủy và ý chí quật cường chống giặc ngoại xâm bảo vệ quê hương của người Việt cổ.",
+      "rubric": [
+        {
+          "step": "Nêu được ý nghĩa mở đầu thời đại dựng nước đầu tiên và hình thành nền văn minh sông Hồng – Đông Sơn",
+          "point": 0.5
+        },
+        {
+          "step": "Nêu được giá trị bồi đắp bản sắc dân tộc và truyền thống đoàn kết dựng nước, giữ nước",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "2c11f54531b516f2b9ce9ac44586ba379667e6060311f61eba4de6d85c9e422c"
+    },
+    {
+      "id": "q_lsdl7_tf_exp1",
+      "subject": "lsdl",
+      "grade": 7,
+      "chapterId": "lsdl7-hk2",
+      "unitId": "lsdl7-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTLS",
+      "content": "Xét lịch sử nước Đại Việt thời Lý – Trần – Lê sơ (thế kỉ XI – XV):",
+      "tfItems": [
+        {
+          "text": "Năm 1010, vua Lý Thái Tổ ban Chiếu dời đô từ Hoa Lư về Đại La và đổi tên thành Thăng Long.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Bộ luật *Quốc triều hình luật* (Luật Hồng Đức) được ban hành dưới triều vua Lê Thánh Tông.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Khởi nghĩa Lam Sơn do Lê Lợi lãnh đạo nhằm chống lại ách đô hộ của quân xâm lược nhà Tống.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Bài học đoàn kết toàn dân và chính sách \"khoan thư sức dân\" thời Trần vẫn còn nguyên giá trị đối với sự nghiệp xây dựng đất nước ngày nay.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng: Luật Hồng Đức là bộ luật tiến bộ nổi bật thời Lê sơ.\nc) Sai: Khởi nghĩa Lam Sơn (1418–1427) chống ách đô hộ của nhà Minh.\nd) Đúng.",
+      "contentHash": "336fd6d00ba56bbec6cbe3fe0a8bd2ce745f97863ab1d590fc294c6240db7308"
+    },
+    {
+      "id": "q_lsdl7_short_exp1",
+      "subject": "lsdl",
+      "grade": 7,
+      "chapterId": "lsdl7-hk1",
+      "unitId": "lsdl7-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "THĐL",
+      "content": "Diện tích phần đất liền của châu Á khoảng $44,4\\text{ triệu km}^2$ và châu Âu khoảng $10,5\\text{ triệu km}^2$. Diện tích châu Á lớn hơn diện tích châu Âu bao nhiêu triệu $\\text{km}^2$?",
+      "answer": "33,9",
+      "solution": "Hiệu diện tích $= 44,4 - 10,5 = 33,9\\text{ triệu km}^2$.",
+      "contentHash": "c1131932955af6d5354229f7ccc7aa2ecc7f580168521d698a631ad53efc8c46"
+    },
+    {
+      "id": "q_lsdl7_essay_exp1",
+      "subject": "lsdl",
+      "grade": 7,
+      "chapterId": "lsdl7-hk2",
+      "unitId": "lsdl7-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NTĐL",
+      "content": "Trình bày đặc điểm nổi bật về khí hậu châu Phi và giải thích vì sao phần lớn lãnh thổ châu Phi có khí hậu khô nóng, hình thành hoang mạc Xa-ha-ra rộng lớn.",
+      "solution": "- Đặc điểm: châu Phi là châu lục nóng và khô bậc nhất thế giới, các đới khí hậu phân bố gần như đối xứng qua Xích đạo.\n- Nguyên nhân: đại bộ phận lãnh thổ nằm giữa hai đường chí tuyến (nhiệt độ trung bình năm trên $20^\\circ\\text{C}$); đường bờ biển ít bị cắt xẻ, lãnh thổ dạng hình khối rộng lớn; chịu tác động của dải áp cao cận chí tuyến và các dòng biển lạnh ven bờ làm không khí khô, rất ít mưa.",
+      "rubric": [
+        {
+          "step": "Nêu đúng đặc điểm nóng, khô và tính đối xứng qua Xích đạo của khí hậu châu Phi",
+          "point": 0.4
+        },
+        {
+          "step": "Giải thích đủ các nguyên nhân chính: vị trí nội chí tuyến, hình khối rộng lớn và áp cao chí tuyến/dòng biển lạnh",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "dde2a7b01f4265e5cb34d8740f4cb8f533eaa4596f065a5f24aa85a30929fa92"
+    },
+    {
+      "id": "q_lsdl8_short_exp1",
+      "subject": "lsdl",
+      "grade": 8,
+      "chapterId": "lsdl8-hk1",
+      "unitId": "lsdl8-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "THĐL",
+      "content": "Đỉnh Phan-xi-păng cao $3147\\text{ m}$ (làm tròn $3147$). Nếu nhiệt độ không khí ở chân núi (độ cao $147\\text{ m}$) là $28^\\circ\\text{C}$, biết cứ lên cao $100\\text{ m}$ nhiệt độ giảm $0,6^\\circ\\text{C}$, thì nhiệt độ ở đỉnh núi lúc đó là bao nhiêu $^\\circ\\text{C}$?",
+      "answer": "10",
+      "solution": "Chênh lệch độ cao $\\Delta h = 3147 - 147 = 3000\\text{ m}$. Nhiệt độ giảm $\\dfrac{3000}{100} \\times 0,6 = 18^\\circ\\text{C}$. Nhiệt độ trên đỉnh là $28 - 18 = 10^\\circ\\text{C}$.",
+      "contentHash": "cdc036e0a803b2056c9a44a521baaaed72d1ca5c0e226711fc83a59c5779fbb5"
+    },
+    {
+      "id": "q_lsdl8_essay_exp1",
+      "subject": "lsdl",
+      "grade": 8,
+      "chapterId": "lsdl8-hk2",
+      "unitId": "lsdl8-b4",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Nêu vai trò của biển, đảo đối với sự phát triển kinh tế và bảo vệ an ninh, chủ quyền quốc gia của Việt Nam.",
+      "solution": "- Về kinh tế: cung cấp nguồn tài nguyên sinh vật biển phong phú (thủy sản), khoáng sản (dầu khí, muối, cát thủy tinh), tiềm năng du lịch biển đảo, giao thông hàng hải quốc tế và năng lượng tái tạo (điện gió ngoài khơi).\n- Về quốc phòng – an ninh: tạo chiều sâu phòng thủ chiến lược hướng ra Biển Đông, với hệ thống đảo ven bờ và hai quần đảo Hoàng Sa, Trường Sa góp phần bảo vệ vững chắc chủ quyền, quyền chủ quyền quốc gia.",
+      "rubric": [
+        {
+          "step": "Trình bày được ít nhất 3 thế mạnh phát triển kinh tế biển của Việt Nam",
+          "point": 0.5
+        },
+        {
+          "step": "Trình bày rõ vai trò chiến lược của hệ thống đảo và quần đảo đối với an ninh, chủ quyền Tổ quốc",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "2a15e13c435e5a6fbfcaba409406ffe075fb0db6244bd66cc02a2d6660bf5682"
+    },
+    {
+      "id": "q_lsdl9_tf_exp1",
+      "subject": "lsdl",
+      "grade": 9,
+      "chapterId": "lsdl9-hk1",
+      "unitId": "lsdl9-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTLS",
+      "content": "Xét sự kiện Cách mạng tháng Tám năm 1945 ở Việt Nam:",
+      "tfItems": [
+        {
+          "text": "Tháng 8/1945, Đảng Cộng sản Đông Dương đã chớp thời cơ chiến lược khi phát xít Nhật đầu hàng Đồng minh không điều kiện.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Tổng khởi nghĩa diễn ra và giành chính quyền nhanh chóng tại Hà Nội (19/8), Huế (23/8) và Sài Gòn (25/8).",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Ngày 2/9/1945, tại Quảng trường Ba Đình, Chủ tịch Hồ Chí Minh đọc *Tuyên ngôn Độc lập*, khai sinh nước Cộng hòa xã hội chủ nghĩa Việt Nam.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Thắng lợi Cách mạng tháng Tám mở ra kỉ nguyên mới: kỉ nguyên độc lập, tự do và nhân dân lao động làm chủ đất nước.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: ngày 2/9/1945 khai sinh nước **Việt Nam Dân chủ Cộng hòa** (tên nước Cộng hòa xã hội chủ nghĩa Việt Nam được Quốc hội khóa VI quyết định năm 1976).\nd) Đúng.",
+      "contentHash": "9c2110d8986800b87741f2519bd0ac60624b4cfa0b671b2956c8265f9844291f"
+    },
+    {
+      "id": "q_lsdl9_mcq_exp1",
+      "subject": "lsdl",
+      "grade": 9,
+      "chapterId": "lsdl9-hk2",
+      "unitId": "lsdl9-b4",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTĐL",
+      "content": "Vùng kinh tế – xã hội nào sau đây dẫn đầu cả nước về tỉ trọng giá trị sản xuất công nghiệp, dịch vụ và thu hút vốn đầu tư trực tiếp nước ngoài (FDI) ở Việt Nam?",
+      "options": [
+        "Bắc Trung Bộ",
+        "Tây Nguyên",
+        "Trung du và miền núi Bắc Bộ",
+        "Đông Nam Bộ"
+      ],
+      "answer": "D",
+      "solution": "Đông Nam Bộ (gồm TP. Hồ Chí Minh, Bình Dương, Đồng Nai, Bà Rịa – Vũng Tàu, Tây Ninh, Bình Phước) là vùng kinh tế năng động nhất, đứng đầu cả nước về công nghiệp, dịch vụ và thu hút FDI. Chọn D.",
+      "contentHash": "0e5b60b1de985fc8b21d59f3e66e81bf387487f72f5d7ea18f53c5d88fa3ecf7"
+    },
+    {
+      "id": "q_lsdl9_short_exp1",
+      "subject": "lsdl",
+      "grade": 9,
+      "chapterId": "lsdl9-hk1",
+      "unitId": "lsdl9-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "THĐL",
+      "content": "Năm 2023, dân số một địa phương là $1\\,200\\,000$ người, trong đó dân số thành thị là $420\\,000$ người. Tỉ lệ dân thành thị của địa phương đó bằng bao nhiêu phần trăm (%)?",
+      "answer": "35",
+      "solution": "Tỉ lệ dân thành thị $= \\dfrac{420\\,000}{1\\,200\\,000} \\times 100\\% = 35\\%$.",
+      "contentHash": "4ccb50d8a55bc9fb720ad86756600a12fe916d943b0ff51ba4bb14e658a83483"
+    },
+    {
+      "id": "q_hist10_tf_exp1",
+      "subject": "hist",
+      "grade": 10,
+      "chapterId": "hist10-hk2",
+      "unitId": "hist10-b3",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTLS",
+      "content": "Xét các cuộc Cách mạng công nghiệp trong lịch sử thế giới từ thế kỉ XVIII đến đầu thế kỉ XXI:",
+      "tfItems": [
+        {
+          "text": "Cách mạng công nghiệp lần thứ nhất khởi phát ở nước Anh với phát minh tiêu biểu là máy hơi nước của Giêm Oát.",
+          "correct": true,
+          "level": "biet",
+          "competency": "THLS"
+        },
+        {
+          "text": "Cách mạng công nghiệp lần thứ hai gắn liền với điện năng, động cơ đốt trong và dây chuyền sản xuất hàng loạt.",
+          "correct": true,
+          "level": "biet",
+          "competency": "THLS"
+        },
+        {
+          "text": "Cách mạng công nghiệp lần thứ ba hoàn toàn không sử dụng máy tính điện tử và Internet.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Cách mạng công nghiệp lần thứ tư (4.0) đặt ra yêu cầu cấp thiết về năng lực số và học tập suốt đời đối với người lao động trẻ.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: máy tính điện tử, tự động hóa và Internet chính là thành tựu trung tâm của Cách mạng công nghiệp lần thứ ba.\nd) Đúng.",
+      "contentHash": "f490a43e4ee332598ea648aeeae415f5a31a1a6590d5af04dfe87c7295e4bcd8"
+    },
+    {
+      "id": "q_hist10_mcq_exp1",
+      "subject": "hist",
+      "grade": 10,
+      "chapterId": "hist10-hk2",
+      "unitId": "hist10-b4b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "THLS",
+      "content": "Cộng đồng các dân tộc Việt Nam hiện nay gồm bao nhiêu dân tộc anh em cùng sinh sống đoàn kết trên lãnh thổ Việt Nam?",
+      "options": [
+        "54 dân tộc",
+        "48 dân tộc",
+        "63 dân tộc",
+        "36 dân tộc"
+      ],
+      "answer": "A",
+      "solution": "Việt Nam là quốc gia đa dân tộc thống nhất gồm 54 dân tộc anh em (dân tộc Kinh và 53 dân tộc thiểu số). Chọn A.",
+      "contentHash": "cdd7bad4bcbe26aaa90ec28d5ec77d0ea50ecb092a52aa395c1913b204dddfde"
+    },
+    {
+      "id": "q_hist10_essay_exp1",
+      "subject": "hist",
+      "grade": 10,
+      "chapterId": "hist10-hk1",
+      "unitId": "hist10-b1",
+      "type": "essay",
+      "level": "vd",
+      "competency": "VDKT",
+      "content": "Phân tích mối quan hệ hai chiều giữa công tác bảo tồn di sản văn hóa với phát triển du lịch bền vững ở địa phương hiện nay.",
+      "solution": "- Di sản văn hóa (vật thể và phi vật thể) là tài nguyên đặc sắc tạo sức hấp dẫn, bản sắc riêng cho sản phẩm du lịch.\n- Du lịch bền vững tạo nguồn thu tài chính tái đầu tư tu bổ, tôn tạo di sản, tạo sinh kế cho người dân địa phương và quảng bá giá trị lịch sử – văn hóa rộng rãi.\n- Ngược lại, nếu khai thác du lịch ồ ạt, thiếu quy hoạch sẽ làm biến dạng, xuống cấp di sản; do đó cần bảo tồn nguyên gốc gắn với giáo dục ý thức du khách.",
+      "rubric": [
+        {
+          "step": "Làm rõ vai trò của di sản là nền tảng tạo sức hút cho du lịch",
+          "point": 0.4
+        },
+        {
+          "step": "Làm rõ tác động tích cực và nguy cơ cần kiểm soát của du lịch đối với công tác bảo tồn di sản",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "ffb0b26b1c6e6649d886bc59d56c678a25c9530e3bb84f0d366b40cb583a53ec"
+    },
+    {
+      "id": "q_hist11_tf_exp1",
+      "subject": "hist",
+      "grade": 11,
+      "chapterId": "hist11-hk2",
+      "unitId": "hist11-b3b",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTLS",
+      "content": "Xét các cuộc cải cách lớn trong lịch sử Việt Nam thời quân chủ (Hồ Quý Ly, Lê Thánh Tông, Minh Mạng):",
+      "tfItems": [
+        {
+          "text": "Vua Lê Thánh Tông thực hiện cuộc cải cách toàn diện thế kỉ XV, đưa chế độ quân chủ chuyên chế Đại Việt đạt tới đỉnh cao thịnh trị.",
+          "correct": true,
+          "level": "biet",
+          "competency": "THLS"
+        },
+        {
+          "text": "Cuộc cải cách của vua Minh Mạng (nửa đầu thế kỉ XIX) đã thống nhất đơn vị hành chính cả nước thành 30 tỉnh và phủ Thừa Thiên.",
+          "correct": true,
+          "level": "biet",
+          "competency": "THLS"
+        },
+        {
+          "text": "Cải cách của Hồ Quý Ly cuối thế kỉ XIV – đầu thế kỉ XV không hề đề cập đến lĩnh vực tiền tệ và giáo dục.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTLS"
+        },
+        {
+          "text": "Bài học kinh nghiệm xuyên suốt từ các cuộc cải cách lịch sử là cải cách phải xuất phát từ thực tiễn, lấy dân làm gốc và chú trọng xây dựng bộ máy hành chính liêm chính, hiệu quả.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng: cải cách hành chính năm 1831–1832 của vua Minh Mạng đặt nền móng phân cấp tỉnh.\nc) Sai: Hồ Quý Ly phát hành tiền giấy Thông bảo hội sao và cải cách thi cử, đề cao chữ Nôm.\nd) Đúng.",
+      "contentHash": "a222e524f91b5e4c82ff9cbcb643ab5d043407619695995e240bc476694297da"
+    },
+    {
+      "id": "q_hist11_mcq_exp1",
+      "subject": "hist",
+      "grade": 11,
+      "chapterId": "hist11-hk1",
+      "unitId": "hist11-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "THLS",
+      "content": "Quốc gia Đông Nam Á nào sau đây đã giữ được nền độc lập tương đối trước làn sóng xâm lược thực dân phương Tây cuối thế kỉ XIX nhờ tiến hành cải cách đất nước và chính sách ngoại giao mềm dẻo?",
+      "options": [
+        "Việt Nam",
+        "Xiêm (Thái Lan)",
+        "In-đô-nê-xi-a",
+        "Phi-líp-pin"
+      ],
+      "answer": "B",
+      "solution": "Dưới triều vua Ra-ma IV và Ra-ma V, Xiêm tiến hành cải cách mở cửa và lợi dụng vị trí \"vùng đệm\" giữa Anh – Pháp nên không bị biến thành thuộc địa. Chọn B.",
+      "contentHash": "b9a30e1e2ab8bfaabad1027da232534d7a0fe141c299bf6941e1fbd56c236c8b"
+    },
+    {
+      "id": "q_hist11_essay_exp1",
+      "subject": "hist",
+      "grade": 11,
+      "chapterId": "hist11-hk2",
+      "unitId": "hist11-b3",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NTLS",
+      "content": "Trình bày những nguyên nhân chủ yếu tạo nên thắng lợi của các cuộc chiến tranh bảo vệ Tổ quốc trong lịch sử Việt Nam trước năm 1945 và liên hệ ý nghĩa đối với thế hệ trẻ ngày nay.",
+      "solution": "- Nguyên nhân thắng lợi: (1) Tính chất chính nghĩa của cuộc chiến đấu bảo vệ độc lập dân tộc; (2) Tinh thần yêu nước nồng nàn và khối đại đoàn kết toàn dân tộc; (3) Nghệ thuật quân sự sáng tạo, lấy nhỏ thắng lớn, lấy ít địch nhiều của các danh tướng kiệt xuất (Ngô Quyền, Lý Thường Kiệt, Trần Hưng Đạo, Nguyễn Huệ...).\n- Liên hệ thế hệ trẻ: trân trọng lịch sử dựng nước – giữ nước, rèn luyện tri thức, đạo đức, sẵn sàng góp sức xây dựng và bảo vệ Tổ quốc trong thời kì mới.",
+      "rubric": [
+        {
+          "step": "Nêu đủ 3 nhóm nguyên nhân cốt lõi: chính nghĩa, đoàn kết toàn dân và nghệ thuật quân sự sáng tạo",
+          "point": 0.7
+        },
+        {
+          "step": "Liên hệ trách nhiệm thiết thực của học sinh THPT hiện nay",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "72b2c65f49bccd7d27282715a09fee45113fb66cec1f8c4457d1d2073d1ac34c"
+    },
+    {
+      "id": "q_hist12_mcq_exp1",
+      "subject": "hist",
+      "grade": 12,
+      "chapterId": "hist12-hk1",
+      "unitId": "hist12-b2b",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "THLS",
+      "content": "Chiến dịch nào đã kết thúc thắng lợi hoàn toàn cuộc kháng chiến chống Mĩ, cứu nước của nhân dân Việt Nam vào ngày 30/4/1975?",
+      "options": [
+        "Chiến dịch Việt Bắc thu – đông",
+        "Chiến dịch Điện Biên Phủ",
+        "Chiến dịch Hồ Chí Minh",
+        "Chiến dịch Biên giới thu – đông"
+      ],
+      "answer": "C",
+      "solution": "Chiến dịch Hồ Chí Minh lịch sử (26/4 – 30/4/1975) giải phóng Sài Gòn – Gia Định, hoàn thành sự nghiệp giải phóng miền Nam, thống nhất đất nước. Chọn C.",
+      "contentHash": "515f75d8e2b16828328e90080a28e85d6edc285a55d2c46eed659c56b7ceca09"
+    },
+    {
+      "id": "q_hist12_mcq_exp2",
+      "subject": "hist",
+      "grade": 12,
+      "chapterId": "hist12-hk2",
+      "unitId": "hist12-b4",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTLS",
+      "content": "Sự kiện Nguyễn Ái Quốc đọc *Sơ thảo lần thứ nhất những luận cương về vấn đề dân tộc và vấn đề thuộc địa* của V.I. Lênin (tháng 7/1920) có ý nghĩa quyết định như thế nào?",
+      "options": [
+        "Chuyển hướng cách mạng Việt Nam sang con đường cải lương tư sản",
+        "Đánh dấu sự kết thúc hoàn toàn phong trào yêu nước ở Việt Nam đầu thế kỉ XX",
+        "Trực tiếp thành lập ngay nước Việt Nam Dân chủ Cộng hòa vào năm 1920",
+        "Giúp Nguyễn Ái Quốc tìm thấy con đường cứu nước đúng đắn cho dân tộc Việt Nam — con đường cách mạng vô sản"
+      ],
+      "answer": "D",
+      "solution": "Tháng 7/1920, khi đọc Luận cương của Lênin, Nguyễn Ái Quốc đã tìm thấy con đường giải phóng dân tộc gắn liền với cách mạng vô sản, chấm dứt khủng hoảng về đường lối cứu nước. Chọn D.",
+      "contentHash": "b078731d5995116597e275a84043b991645addc452906a3f1819de7fd6cda8f4"
+    },
+    {
+      "id": "q_geo10_tf_exp1",
+      "subject": "geo",
+      "grade": 10,
+      "chapterId": "geo10-hk1",
+      "unitId": "geo10-b2",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTĐL",
+      "content": "Xét quy luật thống nhất và hoàn chỉnh của lớp vỏ địa lí (Địa lí 10):",
+      "tfItems": [
+        {
+          "text": "Mọi thành phần tự nhiên của lớp vỏ địa lí (địa hình, khí hậu, nước, đất, sinh vật) luôn tác động qua lại và gắn bó mật thiết với nhau.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Khi một thành phần tự nhiên bị biến đổi mạnh thì các thành phần khác vẫn hoàn toàn đứng yên không bị ảnh hưởng.",
+          "correct": false,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Phá rừng đầu nguồn dẫn tới xói mòn đất, gia tăng lũ quét mùa mưa và suy giảm mực nước ngầm mùa khô.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "VDKT"
+        },
+        {
+          "text": "Hiểu quy luật thống nhất và hoàn chỉnh giúp con người phải đánh giá tác động môi trường cẩn trọng trước khi khai thác tự nhiên.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Sai: sự thay đổi một thành phần sẽ kéo theo biến đổi dây chuyền ở các thành phần còn lại.\nc) Đúng.\nd) Đúng.",
+      "contentHash": "83e1b299b46fee0dc0b52d800b998350305e28bcdc26898a0be45138cbb6dbfa"
+    },
+    {
+      "id": "q_geo10_mcq_exp1",
+      "subject": "geo",
+      "grade": 10,
+      "chapterId": "geo10-hk2",
+      "unitId": "geo10-b4",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "NTĐL",
+      "content": "Phát triển bền vững được hiểu đúng là sự phát triển đáp ứng nhu cầu của thế hệ hiện tại mà không làm tổn hại khả năng đáp ứng nhu cầu của thế hệ tương lai trên cả ba trụ cột nào?",
+      "options": [
+        "Kinh tế – Xã hội – Môi trường",
+        "Công nghiệp nặng – Khai khoáng – Đô thị hóa",
+        "Xuất khẩu thô – Tiêu dùng nhanh – Mở rộng diện tích rừng trồng đơn loài",
+        "Thương mại – Tín dụng – Quảng cáo"
+      ],
+      "answer": "A",
+      "solution": "Ba trụ cột cốt lõi của phát triển bền vững là tăng trưởng kinh tế gắn với công bằng xã hội và bảo vệ tài nguyên, môi trường. Chọn A.",
+      "contentHash": "9d5c3a3d3d464348d15a6064e98c627e069bda115a5e03c273b80a24321f8e7e"
+    },
+    {
+      "id": "q_geo10_essay_exp1",
+      "subject": "geo",
+      "grade": 10,
+      "chapterId": "geo10-hk2",
+      "unitId": "geo10-b3",
+      "type": "essay",
+      "level": "vd",
+      "competency": "NTĐL",
+      "content": "Trình bày những đặc điểm nổi bật của sản xuất nông nghiệp và giải thích vì sao hoạt động sản xuất nông nghiệp có tính mùa vụ rõ rệt.",
+      "solution": "- Đặc điểm chính: đất trồng là tư liệu sản xuất chủ yếu không thể thay thế; đối tượng sản xuất là cơ thể sống (cây trồng, vật nuôi); phụ thuộc chặt chẽ vào điều kiện tự nhiên; có tính mùa vụ và phân bố rộng theo không gian.\n- Giải thích tính mùa vụ: do thời gian sinh trưởng, phát triển của cây trồng, vật nuôi phụ thuộc vào chu kì biến đổi của khí hậu, thời tiết, ánh sáng và nguồn nước theo các mùa trong năm.",
+      "rubric": [
+        {
+          "step": "Nêu đúng các đặc điểm đặc trưng của sản xuất nông nghiệp (đất trồng, đối tượng sống, phụ thuộc tự nhiên, tính mùa vụ)",
+          "point": 0.6
+        },
+        {
+          "step": "Giải thích chính xác nguyên nhân tạo ra tính mùa vụ trong nông nghiệp",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "e550d20c8db45cf2bee0098bbcbc552c49718bc4cc60567bcb16069d1af21233"
+    },
+    {
+      "id": "q_geo11_tf_exp1",
+      "subject": "geo",
+      "grade": 11,
+      "chapterId": "geo11-hk1",
+      "unitId": "geo11-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "NTĐL",
+      "content": "Xét xu hướng toàn cầu hóa kinh tế trên thế giới hiện nay (Địa lí 11):",
+      "tfItems": [
+        {
+          "text": "Thương mại thế giới phát triển mạnh và dòng vốn đầu tư trực tiếp nước ngoài (FDI) gia tăng nhanh chóng.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Các công ty đa quốc gia giữ vai trò ngày càng quan trọng trong chuỗi cung ứng và phân công lao động toàn cầu.",
+          "correct": true,
+          "level": "biet",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Toàn cầu hóa xóa bỏ hoàn toàn mọi thách thức về chênh lệch giàu nghèo và cạnh tranh kinh tế giữa các nước.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "NTĐL"
+        },
+        {
+          "text": "Đối với các nước đang phát triển như Việt Nam, toàn cầu hóa vừa mở rộng thị trường xuất khẩu, thu hút công nghệ vừa đòi hỏi nâng cao chất lượng nguồn nhân lực.",
+          "correct": true,
+          "level": "vd",
+          "competency": "VDKT"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: toàn cầu hóa vẫn tiềm ẩn thách thức về phân hóa giàu nghèo, phụ thuộc chuỗi cung ứng và áp lực cạnh tranh.\nd) Đúng.",
+      "contentHash": "837410cc460dfda308b59e2f9bc39c72dcbda291ca2ee5705e39e6423326cc42"
+    },
+    {
+      "id": "q_geo11_short_exp1",
+      "subject": "geo",
+      "grade": 11,
+      "chapterId": "geo11-hk2",
+      "unitId": "geo11-b4",
+      "type": "short",
+      "level": "hieu",
+      "competency": "THĐL",
+      "content": "Năm 2023, một quốc gia có trị giá xuất khẩu hàng hóa đạt $355,5\\text{ tỉ USD}$ và trị giá nhập khẩu đạt $327,5\\text{ tỉ USD}$. Cán cân xuất nhập khẩu (xuất khẩu trừ nhập khẩu) của quốc gia đó là bao nhiêu tỉ USD?",
+      "answer": "28",
+      "solution": "Cán cân xuất nhập khẩu $= 355,5 - 327,5 = 28\\text{ tỉ USD}$ (xuất siêu $28\\text{ tỉ USD}$).",
+      "contentHash": "cce60ffb5dd78b892f75926377e914f8ea5da3b11b2512b69be45a7d714e6b20"
+    },
+    {
+      "id": "q_gdcd6_tf_exp1",
+      "subject": "gdcd",
+      "grade": 6,
+      "chapterId": "gdcd6-hk2",
+      "unitId": "gdcd6-b2c",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Xét quyền và bổn phận cơ bản của trẻ em theo Luật Trẻ em Việt Nam (GDCD 6):",
+      "tfItems": [
+        {
+          "text": "Trẻ em có quyền được khai sinh, có quốc tịch, được chăm sóc sức khỏe và được học tập.",
+          "correct": true,
+          "level": "biet",
+          "competency": "PTBT"
+        },
+        {
+          "text": "Trẻ em được quyền tham gia ý kiến về những vấn đề liên quan đến bản thân phù hợp với độ tuổi.",
+          "correct": true,
+          "level": "biet",
+          "competency": "PTBT"
+        },
+        {
+          "text": "Vì có nhiều quyền được pháp luật bảo vệ nên trẻ em không cần thực hiện bổn phận đối với gia đình và nhà trường.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Kính trọng ông bà cha mẹ, chăm chỉ học tập và chấp hành nội quy nhà trường là bổn phận thiết thực của học sinh.",
+          "correct": true,
+          "level": "vd",
+          "competency": "THHĐ"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: quyền luôn gắn liền với bổn phận của trẻ em đối với gia đình, nhà trường, cộng đồng và bản thân.\nd) Đúng.",
+      "contentHash": "95bbf8efb062a345a6c4a88610c4d1256c413da6bbfd511a1164a86c7fb31bf2"
+    },
+    {
+      "id": "q_gdcd6_mcq_exp1",
+      "subject": "gdcd",
+      "grade": 6,
+      "chapterId": "gdcd6-hk2",
+      "unitId": "gdcd6-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Khi gặp tình huống nguy hiểm từ thiên tai (như mưa dông kèm sấm sét ngoài trời), cách ứng phó an toàn nhất của học sinh là gì?",
+      "options": [
+        "Đứng trú ngay dưới tán cây cổ thụ lớn ở giữa cánh đồng trống",
+        "Nhanh chóng tìm nơi trú ẩn kiên cố an toàn, tránh đứng dưới gốc cây to, cột điện cao thế hoặc khu vực trống trải",
+        "Cầm ô kim loại chạy nhanh qua bãi đất trống",
+        "Tiếp tục vui chơi ngoài trời vì sấm sét ít khi xảy ra"
+      ],
+      "answer": "B",
+      "solution": "Tránh xa cây cao, cột điện và vật kim loại; tìm nơi trú ẩn kín, an toàn là nguyên tắc ứng phó đúng khi có dông sét. Chọn B.",
+      "contentHash": "a3b47c603a09e49610bd4828e9220ffb6dbb19c45c1e224a0977118971d70ac7"
+    },
+    {
+      "id": "q_gdcd6_essay_exp1",
+      "subject": "gdcd",
+      "grade": 6,
+      "chapterId": "gdcd6-hk1",
+      "unitId": "gdcd6-b1c",
+      "type": "essay",
+      "level": "vd",
+      "competency": "PTBT",
+      "content": "Thế nào là tính tự lập? Hãy nêu $3$ việc làm cụ thể thể hiện tính tự lập của học sinh ở nhà hoặc trong môi trường trường nội trú.",
+      "solution": "- Tự lập là tự làm lấy, tự giải quyết công việc của mình, tự tạo dựng cho cuộc sống của mình mà không trông chờ, dựa dẫm, phụ thuộc vào người khác.\n- 3 việc làm cụ thể: (1) Tự giác thức dậy đúng giờ, sắp xếp chăn màn, góc học tập gọn gàng; (2) Tự giặt giũ đồ cá nhân, chuẩn bị sách vở đầy đủ trước giờ lên lớp; (3) Chủ động tự học, làm bài tập và tự tìm cách tháo gỡ khó khăn trước khi nhờ hỗ trợ.",
+      "rubric": [
+        {
+          "step": "Nêu đúng khái niệm tính tự lập",
+          "point": 0.4
+        },
+        {
+          "step": "Nêu được ít nhất 3 việc làm cụ thể, thiết thực với lứa tuổi học sinh lớp 6",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "01ebd6d24abc7fd98c7e9515c25445dbd235340f1c7a920082414cc8cb372d8a"
+    },
+    {
+      "id": "q_gdcd7_tf_exp1",
+      "subject": "gdcd",
+      "grade": 7,
+      "chapterId": "gdcd7-hk2",
+      "unitId": "gdcd7-b2b",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Xét kĩ năng quản lí tiền hiệu quả đối với học sinh lớp 7:",
+      "tfItems": [
+        {
+          "text": "Quản lí tiền hiệu quả giúp học sinh biết chi tiêu hợp lí, có khoản tiết kiệm dự phòng và tránh lãng phí.",
+          "correct": true,
+          "level": "biet",
+          "competency": "PTBT"
+        },
+        {
+          "text": "Trước khi mua một món đồ, nên phân biệt rõ giữa \"nhu cầu thiết yếu\" và \"mong muốn nhất thời\".",
+          "correct": true,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Khi có tiền mừng tuổi, cách quản lí tốt nhất là chi tiêu hết ngay lập tức vào các trò chơi trực tuyến.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Ghi chép sổ thu chi cá nhân và đặt mục tiêu tiết kiệm dài hạn là thói quen tài chính lành mạnh.",
+          "correct": true,
+          "level": "vd",
+          "competency": "THHĐ"
+        }
+      ],
+      "solution": "a) Đúng.\nb) Đúng.\nc) Sai: tiêu hết vào trò chơi trực tuyến là chi tiêu thiếu kiểm soát, gây lãng phí và ảnh hưởng học tập.\nd) Đúng.",
+      "contentHash": "0fbd6db69b3df1588af5024e72de4cf022c4348e895c334b0a5fa3c1e76a8aa0"
+    },
+    {
+      "id": "q_gdcd7_mcq_exp1",
+      "subject": "gdcd",
+      "grade": 7,
+      "chapterId": "gdcd7-hk1",
+      "unitId": "gdcd7-b1c",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "THHĐ",
+      "content": "Hành vi nào sau đây góp phần bảo tồn di sản văn hóa địa phương?",
+      "options": [
+        "Tự ý bẻ cành cây, xả rác trong khuôn viên đình chùa cổ",
+        "Khắc tên cá nhân lên tường đá của khu di tích cổ để làm kỉ niệm",
+        "Tham gia tìm hiểu, giới thiệu vẻ đẹp lễ hội truyền thống và giữ gìn vệ sinh khi tham quan di tích lịch sử",
+        "Thờ ơ, coi thường các làn điệu dân ca truyền thống của quê hương"
+      ],
+      "answer": "C",
+      "solution": "Giữ gìn vệ sinh, tôn trọng cảnh quan di tích và lan tỏa giá trị văn hóa truyền thống là trách nhiệm bảo tồn di sản của học sinh. Chọn C.",
+      "contentHash": "f03914380018c1a746db4572a05ccc5c4fd65244868159fea3ec773b6eb1e6cc"
+    },
+    {
+      "id": "q_gdcd7_essay_exp1",
+      "subject": "gdcd",
+      "grade": 7,
+      "chapterId": "gdcd7-hk2",
+      "unitId": "gdcd7-b2c",
+      "type": "essay",
+      "level": "vd",
+      "competency": "ĐCHV",
+      "content": "Nếu có người lạ hoặc bạn xấu rủ rê thử sử dụng thuốc lá điện tử tại khu vực ngoài cổng trường, em sẽ ứng xử như thế nào? Giải thích lí do.",
+      "solution": "- Cách ứng xử: kiên quyết từ chối dứt khoát (\"Không, mình không sử dụng\"), giữ bình tĩnh, nhanh chóng rời khỏi khu vực đó đến nơi an toàn và báo ngay cho thầy cô giáo, ban quản lí nội trú hoặc cha mẹ.\n- Giải thích: thuốc lá điện tử chứa nicotine và hóa chất độc hại gây nghiện, tổn thương phổi, não bộ thanh thiếu niên và bị nghiêm cấm đối với học sinh; kiên quyết từ chối giúp bảo vệ sức khỏe và tránh sa vào tệ nạn xã hội.",
+      "rubric": [
+        {
+          "step": "Nêu được cách từ chối kiên quyết, rời khỏi tình huống nguy hiểm và báo thầy cô/người lớn",
+          "point": 0.6
+        },
+        {
+          "step": "Giải thích hợp lí tác hại của thuốc lá điện tử và ý nghĩa bảo vệ bản thân khỏi tệ nạn",
+          "point": 0.4
+        }
+      ],
+      "contentHash": "3b68ea09d59543e15ea45fee5da1057c6b40b9b3e23a1a59a3b1cfce580e1650"
+    },
+    {
+      "id": "q_gdcd8_mcq_exp1",
+      "subject": "gdcd",
+      "grade": 8,
+      "chapterId": "gdcd8-hk1",
+      "unitId": "gdcd8-b1c",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "THHĐ",
+      "content": "Hành vi nào sau đây thể hiện trách nhiệm bảo vệ môi trường và tài nguyên thiên nhiên của công dân?",
+      "options": [
+        "Chặt phá cây rừng phòng hộ trái phép làm nương rẫy",
+        "Đốt rác thải nhựa ngay sát khu dân cư để xử lí cho nhanh",
+        "Đánh bắt cá bằng xung điện ở sông, hồ để tăng sản lượng",
+        "Sử dụng tiết kiệm điện, nước sạch, phân loại rác thải và tố giác hành vi xả thải gây ô nhiễm"
+      ],
+      "answer": "D",
+      "solution": "Tiết kiệm tài nguyên, phân loại rác và ngăn chặn hành vi gây ô nhiễm là nghĩa vụ bảo vệ môi trường theo Luật Bảo vệ môi trường. Chọn D.",
+      "contentHash": "799dd3f9483fc6add23e6e38692e9a1d2af6d8f18517dda90fe9426fab4613c6"
+    },
+    {
+      "id": "q_gdcd8_essay_exp1",
+      "subject": "gdcd",
+      "grade": 8,
+      "chapterId": "gdcd8-hk2",
+      "unitId": "gdcd8-b2",
+      "type": "essay",
+      "level": "vd",
+      "competency": "PTBT",
+      "content": "Vì sao học sinh cần xác định mục tiêu cá nhân rõ ràng trong học tập và rèn luyện? Hãy lập một mục tiêu học tập cụ thể của bản thân cho học kì này kèm $2$ giải pháp thực hiện.",
+      "solution": "- Ý nghĩa: mục tiêu cá nhân giúp định hướng hành động, tạo động lực vượt khó, sử dụng hiệu quả thời gian và dễ dàng tự đánh giá tiến bộ của bản thân.\n- Ví dụ mục tiêu cụ thể: đạt danh hiệu Học sinh Giỏi học kì này, nâng điểm trung bình môn Tiếng Anh từ $7,5$ lên $8,5$.\n- 2 giải pháp: (1) Lập thời gian biểu học $15$ từ vựng mới mỗi tối và làm đủ bài tập thực hành; (2) Tham gia câu lạc bộ học tập với bạn bè và chủ động trao đổi với giáo viên những phần còn vướng mắc.",
+      "rubric": [
+        {
+          "step": "Giải thích rõ ý nghĩa của việc xác định mục tiêu cá nhân",
+          "point": 0.4
+        },
+        {
+          "step": "Đề ra được mục tiêu học tập cụ thể, khả thi và ít nhất 2 giải pháp thực hiện rõ ràng",
+          "point": 0.6
+        }
+      ],
+      "contentHash": "e04b86fc4aacb238d6013784b31523f6a74faead62833db4f53e65bbadeaeec0"
+    },
+    {
+      "id": "q_gdcd9_tf_exp1",
+      "subject": "gdcd",
+      "grade": 9,
+      "chapterId": "gdcd9-hk2",
+      "unitId": "gdcd9-b2c",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Xét các quy định về vi phạm pháp luật và trách nhiệm pháp lí trong chương trình GDCD 9:",
+      "tfItems": [
+        {
+          "text": "Vi phạm pháp luật là hành vi trái pháp luật, có lỗi, do người có năng lực trách nhiệm pháp lí thực hiện, xâm hại các quan hệ xã hội được pháp luật bảo vệ.",
+          "correct": true,
+          "level": "biet",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Học sinh điều khiển xe gắn máy vượt đèn đỏ khi tham gia giao thông là hành vi vi phạm hành chính.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Người chưa đủ 18 tuổi trong mọi trường hợp đều không bao giờ phải chịu bất kì loại trách nhiệm pháp lí nào.",
+          "correct": false,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Nâng cao hiểu biết và tự giác tuân thủ pháp luật là cách tốt nhất để công dân bảo vệ quyền lợi hợp pháp của mình và cộng đồng.",
+          "correct": true,
+          "level": "vd",
+          "competency": "THHĐ"
+        }
+      ],
+      "solution": "a) Đúng: đủ 4 dấu hiệu cơ bản của vi phạm pháp luật.\nb) Đúng: vi phạm quy tắc quản lí nhà nước về trật tự an toàn giao thông.\nc) Sai: theo pháp luật Việt Nam, người từ đủ 14 tuổi trở lên đã có thể chịu trách nhiệm hành chính hoặc hình sự tùy mức độ vi phạm.\nd) Đúng.",
+      "contentHash": "59fae13e7fcdcabdadf2fad64095b8bb09e9bd6f103128076b834e0db1e50403"
+    },
+    {
+      "id": "q_gdcd9_mcq_exp1",
+      "subject": "gdcd",
+      "grade": 9,
+      "chapterId": "gdcd9-hk1",
+      "unitId": "gdcd9-b1c",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "THHĐ",
+      "content": "Hoạt động nào sau đây thể hiện tinh thần bảo vệ hòa bình, hữu nghị phù hợp với lứa tuổi học sinh?",
+      "options": [
+        "Giải quyết mâu thuẫn với bạn bè bằng đối thoại ôn hòa, tôn trọng sự khác biệt và tham gia các hoạt động giao lưu văn hóa",
+        "Kì thị, chế giễu phong tục tập quán của các dân tộc khác",
+        "Sử dụng bạo lực để áp đặt ý kiến cá nhân lên người khác",
+        "Chia sẻ bài viết kích động thù hằn, chia rẽ trên mạng xã hội"
+      ],
+      "answer": "A",
+      "solution": "Xây dựng tinh thần hòa bình bắt đầu từ lối sống bao dung, đối thoại hòa bình, tôn trọng sự đa dạng văn hóa và đoàn kết. Chọn A.",
+      "contentHash": "53072545855bfdb2688b910ec8fbca28589aee27fa323d4ff9b76318263ce3f2"
+    },
+    {
+      "id": "q_gdcd9_mcq_exp2",
+      "subject": "gdcd",
+      "grade": 9,
+      "chapterId": "gdcd9-hk2",
+      "unitId": "gdcd9-b2",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "PTBT",
+      "content": "Biện pháp nào giúp học sinh quản lí thời gian hiệu quả nhất khi chuẩn bị cho kì thi tuyển sinh vào lớp 10?",
+      "options": [
+        "Thức thâu đêm học dồn tất cả các môn ngay sát đêm trước ngày thi",
+        "Lập danh sách công việc theo thứ tự ưu tiên (khẩn cấp – quan trọng), chia nhỏ mục tiêu ôn tập và tránh trì hoãn",
+        "Vừa học bài vừa mở nhiều ứng dụng giải trí trên điện thoại cùng lúc",
+        "Không lập kế hoạch, thích môn nào thì chỉ học duy nhất môn đó"
+      ],
+      "answer": "B",
+      "solution": "Xác định mức độ ưu tiên, phân bổ thời gian khoa học kết hợp nghỉ ngơi hợp lí là cốt lõi của quản lí thời gian hiệu quả. Chọn B.",
+      "contentHash": "c4d50c1186f585b39acf008d348d5da75cd6d74c0f9223d3168403e95155c43c"
+    },
+    {
+      "id": "q_ktpl10_tf_exp1",
+      "subject": "ktpl",
+      "grade": 10,
+      "chapterId": "ktpl10-hk1",
+      "unitId": "ktpl10-b1",
+      "type": "tf",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Xét vai trò của Ngân sách nhà nước và Thuế trong nền kinh tế thị trường (GD KTPL 10):",
+      "tfItems": [
+        {
+          "text": "Thuế là một khoản nộp ngân sách nhà nước bắt buộc của tổ chức, hộ gia đình, cá nhân theo quy định của các luật thuế.",
+          "correct": true,
+          "level": "biet",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Ngân sách nhà nước chỉ được sử dụng để hỗ trợ lợi nhuận cho các doanh nghiệp tư nhân.",
+          "correct": false,
+          "level": "biet",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Ngân sách nhà nước là công cụ quan trọng để đầu tư kết cấu hạ tầng, giáo dục, y tế và đảm bảo an sinh xã hội.",
+          "correct": true,
+          "level": "hieu",
+          "competency": "ĐCHV"
+        },
+        {
+          "text": "Công dân khi mua hàng hóa lấy hóa đơn đầy đủ là hành động thiết thực góp phần chống thất thu thuế cho Nhà nước.",
+          "correct": true,
+          "level": "vd",
+          "competency": "THHĐ"
+        }
+      ],
+      "solution": "a) Đúng: định nghĩa chuẩn theo Luật Quản lí thuế.\nb) Sai: Ngân sách nhà nước phục vụ lợi ích chung toàn xã hội (quốc phòng, an ninh, giáo dục, y tế, hạ tầng, an sinh...).\nc) Đúng.\nd) Đúng.",
+      "contentHash": "5bb893a43a2554e2a99d5e6702fabc821b2ff31ce55bd04e9e39cf9b1d8b2f31"
+    },
+    {
+      "id": "q_ktpl10_essay_exp1",
+      "subject": "ktpl",
+      "grade": 10,
+      "chapterId": "ktpl10-hk2",
+      "unitId": "ktpl10-b3b",
+      "type": "essay",
+      "level": "vd",
+      "competency": "ĐCHV",
+      "content": "Phân biệt $4$ hình thức thực hiện pháp luật (sử dụng pháp luật, thi hành pháp luật, tuân thủ pháp luật, áp dụng pháp luật) và lấy $1$ ví dụ ngắn gọn minh họa cho hình thức \"tuân thủ pháp luật\".",
+      "solution": "- Sử dụng pháp luật: công dân thực hiện những điều pháp luật cho phép làm (quyền).\n- Thi hành pháp luật: công dân chủ động làm những điều pháp luật quy định phải làm (nghĩa vụ).\n- Tuân thủ pháp luật: công dân kiềm chế không làm những điều pháp luật cấm.\n- Áp dụng pháp luật: cơ quan, công chức nhà nước có thẩm quyền căn cứ pháp luật ra quyết định làm phát sinh, thay đổi hoặc chấm dứt quyền, nghĩa vụ cụ thể.\n- Ví dụ tuân thủ pháp luật: công dân không điều khiển phương tiện giao thông khi đã sử dụng rượu, bia.",
+      "rubric": [
+        {
+          "step": "Phân biệt chính xác 4 hình thức thực hiện pháp luật",
+          "point": 0.7
+        },
+        {
+          "step": "Nêu được ví dụ phù hợp, chính xác cho hình thức tuân thủ pháp luật",
+          "point": 0.3
+        }
+      ],
+      "contentHash": "25a0b2437ec65df925e51bddeec682a2e895fddfca50e60eeb329415bcc23949"
+    },
+    {
+      "id": "q_ktpl11_mcq_exp1",
+      "subject": "ktpl",
+      "grade": 11,
+      "chapterId": "ktpl11-hk2",
+      "unitId": "ktpl11-b3c",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Hành vi tự ý mở thư, đọc trộm tin nhắn riêng tư và phát tán thông tin cá nhân của người khác lên mạng xã hội khi chưa được đồng ý là xâm phạm quyền tự do cơ bản nào của công dân?",
+      "options": [
+        "Quyền bầu cử đại biểu Hội đồng nhân dân",
+        "Quyền tự do kinh doanh ngành nghề",
+        "Quyền được bảo đảm an toàn và bí mật thư tín, điện thoại, điện tín",
+        "Quyền sở hữu tài sản thừa kế"
+      ],
+      "answer": "C",
+      "solution": "Hiến pháp 2013 bảo hộ quyền bí mật đời tư và an toàn thư tín, điện thoại, điện tín của công dân; mọi hành vi xâm phạm trái pháp luật đều bị xử lí. Chọn C.",
+      "contentHash": "e71d60cbb85b3d145da58a1f5fe9eeb7112e102b270d9ac316bdcfb18204c315"
+    },
+    {
+      "id": "q_ktpl11_essay_exp1",
+      "subject": "ktpl",
+      "grade": 11,
+      "chapterId": "ktpl11-hk1",
+      "unitId": "ktpl11-b2",
+      "type": "essay",
+      "level": "vd",
+      "competency": "THHĐ",
+      "content": "Trình bày các biểu hiện cốt lõi của đạo đức kinh doanh và giải thích vì sao thực hiện tốt đạo đức kinh doanh giúp doanh nghiệp phát triển bền vững.",
+      "solution": "- Biểu hiện cốt lõi: trung thực, giữ chữ tín với khách hàng và đối tác; tuân thủ pháp luật và bảo đảm chất lượng, an toàn sản phẩm; cạnh tranh lành mạnh; gắn lợi ích doanh nghiệp với lợi ích cộng đồng và bảo vệ môi trường.\n- Ý nghĩa: tạo dựng uy tín, niềm tin bền chặt nơi khách hàng, thu hút nhân lực giỏi, giảm thiểu rủi ro pháp lí và nâng cao năng lực cạnh tranh dài hạn.",
+      "rubric": [
+        {
+          "step": "Nêu được các biểu hiện cơ bản của đạo đức kinh doanh (trung thực, tôn trọng pháp luật, trách nhiệm xã hội)",
+          "point": 0.5
+        },
+        {
+          "step": "Giải thích rõ vai trò đối với uy tín, khách hàng và sự phát triển bền vững của doanh nghiệp",
+          "point": 0.5
+        }
+      ],
+      "contentHash": "3f53cabd59bc1aca06b78ea8190c094908cb94b96dd81fffba0bf0347524cbeb"
+    },
+    {
+      "id": "q_ktpl12_mcq_exp1",
+      "subject": "ktpl",
+      "grade": 12,
+      "chapterId": "ktpl12-hk1",
+      "unitId": "ktpl12-b1",
+      "type": "mcq",
+      "level": "biet",
+      "competency": "ĐCHV",
+      "content": "Loại hình bảo hiểm nào do Nhà nước tổ chức thực hiện nhằm chăm sóc sức khỏe nhân dân, không vì mục đích lợi nhuận và mọi học sinh đều tham gia theo quy định?",
+      "options": [
+        "Bảo hiểm cháy nổ tự nguyện",
+        "Bảo hiểm nhân thọ thương mại",
+        "Bảo hiểm tài sản hàng hải",
+        "Bảo hiểm y tế"
+      ],
+      "answer": "D",
+      "solution": "Bảo hiểm y tế là chính sách an sinh xã hội do Nhà nước tổ chức thực hiện không vì mục đích lợi nhuận để chia sẻ rủi ro chi phí khám chữa bệnh; học sinh thuộc nhóm tham gia BHYT bắt buộc được Nhà nước hỗ trợ mức đóng. Chọn D.",
+      "contentHash": "b056444ff8c975bb573a610e9da5ac0ad640b386402bceb3e00cbc2e82255639"
+    },
+    {
+      "id": "q_ktpl12_mcq_exp2",
+      "subject": "ktpl",
+      "grade": 12,
+      "chapterId": "ktpl12-hk2",
+      "unitId": "ktpl12-b3",
+      "type": "mcq",
+      "level": "hieu",
+      "competency": "ĐCHV",
+      "content": "Theo quy định của pháp luật Việt Nam về quyền và nghĩa vụ của công dân trong hôn nhân và gia đình, nguyên tắc cơ bản của chế độ hôn nhân là gì?",
+      "options": [
+        "Hôn nhân tự nguyện, tiến bộ, một vợ một chồng, vợ chồng bình đẳng",
+        "Hôn nhân do cha mẹ quyết định hoàn toàn, con cái không cần tự nguyện",
+        "Chỉ người chồng có quyền quyết định tài sản chung của gia đình",
+        "Không cần đăng kí kết hôn tại cơ quan nhà nước có thẩm quyền vẫn phát sinh quan hệ vợ chồng hợp pháp"
+      ],
+      "answer": "A",
+      "solution": "Điều 2 Luật Hôn nhân và Gia đình quy định chế độ hôn nhân tự nguyện, tiến bộ, một vợ một chồng, vợ chồng bình đẳng. Chọn A.",
+      "contentHash": "396289fd7ab9930c701018744e1d9e47285a237e2bdf213ce2756f191fc41630"
+    },
+    {
+      "id": "q_ktpl12_short_exp1",
+      "subject": "ktpl",
+      "grade": 12,
+      "chapterId": "ktpl12-hk1",
+      "unitId": "ktpl12-b2",
+      "type": "short",
+      "level": "hieu",
+      "competency": "THHĐ",
+      "content": "Một gia đình có tổng thu nhập hằng tháng là $20\\text{ triệu đồng}$. Gia đình áp dụng quy tắc quản lí tài chính dành $50\\%$ cho chi tiêu thiết yếu, $30\\%$ cho nhu cầu cá nhân – học tập và $20\\%$ cho tiết kiệm dự phòng. Số tiền gia đình tiết kiệm được mỗi tháng là bao nhiêu triệu đồng?",
+      "answer": "4",
+      "solution": "Số tiền tiết kiệm mỗi tháng $= 20 \\times 20\\% = 4\\text{ triệu đồng}$.",
+      "contentHash": "45d9293a983b9e695d87c44d23a9dba63f8973c7180ba26e2505c5e5ff16b872"
     }
   ],
-  "totalQuestions": 86,
-  "totalCount": 329
+  "totalQuestions": 498,
+  "totalCount": 498
 }

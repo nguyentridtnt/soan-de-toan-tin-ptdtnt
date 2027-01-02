@@ -193,7 +193,10 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <h3>1. Xuất trọn bộ hồ sơ Word (.docx), PDF (.pdf), Excel (.xlsx) &amp; Phiếu tô 2025</h3>
             <p class="card-subtitle">Tạo file Word OOXML hoàn chỉnh offline 100% (font Times New Roman; A4 Ngang/Dọc cho Ma trận &amp; Đặc tả, A4 dọc cho Đề, Đáp án &amp; Phiếu tô trắc nghiệm 2025).</p>
           </div>
-          <button type="button" class="btn btn-soft btn-sm" id="btnGoTab4Review">📋 Mở Phản biện đề (Tab 4)</button>
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline btn-sm" id="btnBackToExamTop">← Trở về Bước 4: Đề gốc</button>
+            <button type="button" class="btn btn-soft btn-sm" id="btnGoTab4Review">📋 Mở Phản biện đề</button>
+          </div>
         </div>
 
         ${(profile._variantsStale || profile._backupVariantsStale) ? `
@@ -481,7 +484,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     <th>Số lần làm bài</th>
                     <th>Điểm TB (cao nhất)</th>
                     <th>Cao nhất / Thấp nhất</th>
-                    <th>Đạt (≥ 5,0đ)</th>
+                    <th>Đạt (≥ 50%)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -490,7 +493,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                       <td style="font-weight:700;text-align:center;">${esc(c.className)}</td>
                       <td class="u-center">${c.studentCount} HS</td>
                       <td style="text-align:center;font-weight:700;color:#1d4ed8;">${c.totalAttempts} lượt</td>
-                      <td class="u-center-bold">${fmt(c.avgBest)}</td>
+                      <td class="u-center-bold">${fmt(c.avgBest)}${c.scaleMax && c.scaleMax < 9.99 ? ` / ${fmt(c.scaleMax)}` : ''}</td>
                       <td class="u-center">${fmt(c.maxScore)} / ${fmt(c.minScore)}</td>
                       <td style="text-align:center;font-weight:700;color:${c.passedPct >= 80 ? '#15803d' : '#b45309'};">${c.passedPct}%</td>
                     </tr>
@@ -507,7 +510,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                     <th style="width:76px;">Lớp</th>
                     <th style="width:96px;">Số lần làm</th>
                     <th style="width:86px;">Gần nhất</th>
-                    <th style="width:86px;">Cao nhất</th>
+                    <th style="width:96px;">Cao nhất</th>
                     <th style="width:80px;">Điểm TB</th>
                     <th>Chi tiết các lần</th>
                   </tr>
@@ -520,7 +523,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                       <td class="u-center-bold">${esc(st.className)}</td>
                       <td style="text-align:center;font-weight:700;color:#1d4ed8;">${st.attemptCount} lần</td>
                       <td class="u-center">${fmt(st.latestScore)}</td>
-                      <td style="text-align:center;font-weight:700;color:#15803d;">${fmt(st.bestScore)}</td>
+                      <td style="text-align:center;font-weight:700;color:#15803d;">${fmt(st.bestScore)}${st.maxScore && st.maxScore < 9.99 ? `/${fmt(st.maxScore)}` : ''}</td>
                       <td class="u-center">${fmt(st.avgScore)}</td>
                       <td style="font-size:11.5px;color:#475569;">${esc(st.attempts.map((a, i) => {
                         const mDur = String(a.examCode || '').match(/_(\d+m\d+s|\d+s)$/);
@@ -642,12 +645,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <strong>⚙️ Cài đặt hệ thống &amp; Quản trị Tổ:</strong>
             Đăng nhập/Đăng xuất Gmail, cấu hình trợ lý AI, Duyệt đề Tổ chuyên môn &amp; Sao lưu JSON đều nằm gọn tại Tab đầu tiên.
           </div>
-          <button type="button" class="btn btn-outline btn-sm" id="btnGoAccountFromExport">⚙️ Mở Tài khoản &amp; Cài đặt</button>
+          <div class="btn-group">
+            <button type="button" class="btn btn-outline btn-sm" id="btnBackToExamBottom">← Trở về Bước 4: Đề gốc &amp; Trộn mã đề</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnGoAccountFromExport">⚙️ Mở Tài khoản &amp; Cài đặt</button>
+          </div>
         </div>
       </div>
     `;
 
     // ===== Bind Tab 5 Export events =====
+    const btnBackTop = container.querySelector('#btnBackToExamTop');
+    const btnBackBot = container.querySelector('#btnBackToExamBottom');
+    if (btnBackTop) btnBackTop.addEventListener('click', () => ExamApp.App.switchTab('exam'));
+    if (btnBackBot) btnBackBot.addEventListener('click', () => ExamApp.App.switchTab('exam'));
     container.querySelector('#btnGoTab4Review').addEventListener('click', () => ExamApp.App.switchTab('exam'));
     container.querySelector('#btnGoAccountFromExport').addEventListener('click', () => ExamApp.App.switchTab('account'));
 

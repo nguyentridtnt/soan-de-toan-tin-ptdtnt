@@ -214,17 +214,36 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <input type="text" class="form-control" id="metaSchoolYear" value="${esc(m.schoolYear)}">
           </div>
         </div>
-        <div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:12.5px;color:#166534;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span>📚 <strong>Bộ sách giáo khoa thống nhất:</strong> ${esc(subjBook)} · Bám sát YCCĐ Thông tư 32/2018 &amp; Công văn 7991/BGDĐT-GDTrH.</span>
-          <button type="button" class="btn btn-xs btn-outline" id="btnApplySubjectPreset">⚡ Áp dụng khung điểm chuẩn môn này</button>
+        ${(() => {
+          const curRegMode = (ExamApp.Presets && ExamApp.Presets.getRegulationMode) ? ExamApp.Presets.getRegulationMode(m) : (m.regulationMode === 'cv7991' ? 'cv7991' : 'school_custom');
+          const regInfo = (ExamApp.Presets && ExamApp.Presets.getRegulationModeInfo) ? ExamApp.Presets.getRegulationModeInfo(m) : { defaultRefDoc: '' };
+          const refVal = (m.referenceDoc !== undefined && m.referenceDoc !== null) ? m.referenceDoc : regInfo.defaultRefDoc;
+          return `
+        <div class="grid-2" style="margin-top:12px;">
+          <div class="form-group">
+            <label>Chế độ quy định Ma trận (không bắt buộc CV 7991)</label>
+            <select class="form-control" id="metaRegMode">
+              <option value="school_custom" ${curRegMode === 'school_custom' ? 'selected' : ''}>🏫 Linh hoạt theo quy định trường (tự điều chỉnh Ma trận)</option>
+              <option value="cv7991" ${curRegMode === 'cv7991' ? 'selected' : ''}>📜 Tham chiếu chuẩn Công văn 7991/BGDĐT-GDTrH</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Dòng căn cứ in trên Ma trận &amp; Bảng đặc tả (tùy sửa theo trường)</label>
+            <input type="text" class="form-control" id="metaReferenceDoc" value="${esc(refVal)}" placeholder="VD: Theo quy định kiểm tra, đánh giá của nhà trường / Tổ chuyên môn">
+          </div>
         </div>
+        <div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;font-size:12.5px;color:#166534;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>📚 <strong>SGK:</strong> ${esc(subjBook)} · ${curRegMode === 'school_custom' ? '<strong>Chế độ linh hoạt:</strong> Thầy/cô tự do chỉnh số câu, điểm/câu, tỉ lệ TN–TL, Biết–Hiểu–VD và thời lượng theo quy định trường.' : 'Đối chiếu tham khảo theo TT 32/2018 &amp; Công văn 7991/BGDĐT-GDTrH.'}</span>
+          <button type="button" class="btn btn-xs btn-outline" id="btnApplySubjectPreset">⚡ Nạp khung điểm gợi ý môn này</button>
+        </div>`;
+        })()}
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
             <h3>2. Thiết lập Số câu, Điểm mỗi câu &amp; Tỉ lệ mức độ nhận thức</h3>
-            <p class="card-subtitle">Điều chỉnh số câu, điểm từng dạng thức câu hỏi và tỉ lệ mục tiêu Biết – Hiểu – Vận dụng.</p>
+            <p class="card-subtitle">Tự do điều chỉnh số câu, trọng số điểm từng dạng và tỉ lệ Biết – Hiểu – Vận dụng theo quy định của trường hoặc mẫu gợi ý.</p>
           </div>
           <span class="stat-pill ${Math.abs(totalPlannedPts - 10) <= 0.01 ? 'ok' : 'error'}">
             Tổng dự kiến: ${totalPlannedQ} câu · ${fmt(totalPlannedPts, 2)} / 10,00 điểm
@@ -237,7 +256,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <table class="cv-table" style="min-width:680px;">
               <thead>
                 <tr>
-                  <th>Dạng câu hỏi (CV 7991)</th>
+                  <th>Dạng câu hỏi</th>
                   <th style="width:130px;">Số câu</th>
                   <th style="width:165px;">Điểm / câu (hoặc / ý)</th>
                   <th style="width:120px;">Thành điểm</th>
@@ -258,7 +277,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
                   </td>
                   <td style="text-align:center;"><input type="number" min="0" max="15" class="form-control" id="cntTf" value="${mt.tfCount}" style="text-align:center;"></td>
                   <td style="text-align:center;">
-                    <input type="number" step="0.05" min="0" class="form-control" id="wTf" value="${m.weights.tf}" ${(!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026') ? 'readonly style="background:#e2e8f0;text-align:center;"' : 'style="text-align:center;"'}>
+                    <input type="number" step="0.05" min="0" class="form-control" id="wTf" value="${m.weights.tf}" style="text-align:center;" title="Điểm quy đổi mỗi ý (1 câu 4 ý = 4 × điểm/ý; thang lũy tiến tự nhân theo điểm câu)">
                   </td>
                   <td style="text-align:center;font-weight:700;">${fmt(pTf, 2)} đ</td>
                   <td style="text-align:center;">${fmt((pTf / denomPts) * 100)}%</td>
@@ -292,8 +311,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <div class="form-group">
               <label>Cách tính điểm Phần II (Trắc nghiệm Đúng – Sai)</label>
               <select class="form-control" id="tfScoringMode">
-                <option value="per_item" ${m.tfScoringMode === 'per_item' ? 'selected' : ''}>Mỗi ý đúng 0,25 điểm (tính độc lập từng ý)</option>
-                <option value="tnthpt_2026" ${(!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026') ? 'selected' : ''}>Theo cấu trúc Đề thi Tốt nghiệp THPT 2026 (0,1 – 0,25 – 0,5 – 1,0đ)</option>
+                <option value="per_item" ${m.tfScoringMode === 'per_item' ? 'selected' : ''}>${esc(ExamApp.Presets.getTfScoringText(Object.assign({}, m, { tfScoringMode: 'per_item' })).name)}</option>
+                <option value="tnthpt_2026" ${(!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026') ? 'selected' : ''}>${esc(ExamApp.Presets.getTfScoringText(Object.assign({}, m, { tfScoringMode: 'tnthpt_2026' })).name)}</option>
               </select>
             </div>
             <div style="padding:8px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px;color:#1e3a8a;">
@@ -331,7 +350,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>
     `;
 
+    const numOr = (raw, def) => {
+      const n = parseFloat(raw);
+      return Number.isFinite(n) ? n : def;
+    };
+
     const saveFields = () => {
+      const prevRegMode = (ExamApp.Presets && ExamApp.Presets.getRegulationMode) ? ExamApp.Presets.getRegulationMode(m) : (m.regulationMode === 'cv7991' ? 'cv7991' : 'school_custom');
       m.department = container.querySelector('#metaDept').value.trim();
       m.school = container.querySelector('#metaSchool').value.trim();
       m.group = container.querySelector('#metaGroup').value.trim();
@@ -342,6 +367,19 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       m.duration = Number(container.querySelector('#metaDuration').value) || 90;
       m.examType = container.querySelector('#metaExamType').value.trim();
       m.schoolYear = container.querySelector('#metaSchoolYear').value.trim();
+      const regSel = container.querySelector('#metaRegMode');
+      const refInp = container.querySelector('#metaReferenceDoc');
+      const nextRegMode = regSel ? (regSel.value === 'cv7991' ? 'cv7991' : 'school_custom') : prevRegMode;
+      m.regulationMode = nextRegMode;
+      let nextRefDoc = refInp ? refInp.value.trim() : (m.referenceDoc || '');
+      if (nextRegMode !== prevRegMode && ExamApp.Presets && ExamApp.Presets.REGULATION_MODES) {
+        const defSchool = ExamApp.Presets.REGULATION_MODES.school_custom.defaultRefDoc;
+        const defCv = ExamApp.Presets.REGULATION_MODES.cv7991.defaultRefDoc;
+        if (!nextRefDoc || nextRefDoc === defSchool || nextRefDoc === defCv) {
+          nextRefDoc = ExamApp.Presets.REGULATION_MODES[nextRegMode].defaultRefDoc;
+        }
+      }
+      m.referenceDoc = nextRefDoc;
       m.tfScoringMode = container.querySelector('#tfScoringMode').value;
       m.targets = {
         mcqCount: Math.max(0, parseInt(container.querySelector('#cntMcq').value, 10) || 0),
@@ -349,13 +387,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         shortCount: Math.max(0, parseInt(container.querySelector('#cntShort').value, 10) || 0),
         essayCount: Math.max(0, parseInt(container.querySelector('#cntEssay').value, 10) || 0)
       };
-      m.weights.mcq = parseFloat(container.querySelector('#wMcq').value) || 0;
-      m.weights.tf = m.tfScoringMode === 'tnthpt_2026' ? 0.25 : (parseFloat(container.querySelector('#wTf').value) || 0.25);
-      m.weights.short = parseFloat(container.querySelector('#wShort').value) || 0;
-      m.weights.essayDefault = parseFloat(container.querySelector('#wEssay').value) || 0;
-      m.targetLevels.biet = parseFloat(container.querySelector('#tBiet').value) || 40;
-      m.targetLevels.hieu = parseFloat(container.querySelector('#tHieu').value) || 30;
-      m.targetLevels.vd = parseFloat(container.querySelector('#tVd').value) || 30;
+      m.weights.mcq = Math.max(0, numOr(container.querySelector('#wMcq').value, 0));
+      m.weights.tf = Math.max(0, numOr(container.querySelector('#wTf').value, 0.25));
+      m.weights.short = Math.max(0, numOr(container.querySelector('#wShort').value, 0));
+      m.weights.essayDefault = Math.max(0, numOr(container.querySelector('#wEssay').value, 0));
+      m.targetLevels.biet = Math.max(0, Math.min(100, numOr(container.querySelector('#tBiet').value, 40)));
+      m.targetLevels.hieu = Math.max(0, Math.min(100, numOr(container.querySelector('#tHieu').value, 30)));
+      m.targetLevels.vd = Math.max(0, Math.min(100, numOr(container.querySelector('#tVd').value, 30)));
       profile.updatedAt = new Date().toISOString();
       ExamApp.Store.save();
       ExamApp.App.refreshHeader();
@@ -644,7 +682,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         profile.updatedAt = new Date().toISOString();
         ExamApp.Store.save();
         ExamApp.App.refreshHeader();
-        ExamApp.App.showToast(`Đã áp dụng khung điểm chuẩn CV 7991 cho môn ${sInfo.name} Lớp ${m.grade}!`, 'success');
+        ExamApp.App.showToast(`Đã nạp khung điểm gợi ý cho môn ${sInfo.name} Lớp ${m.grade} (thầy/cô có thể chỉnh tự do)!`, 'success');
         render(container);
       });
     }
@@ -653,7 +691,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       if (el.classList.contains('chip-qty-input')) return;
       el.addEventListener('change', async () => {
         const prevSubj = m.subject;
-        const shouldRerender = ['metaSubject', 'metaGrade', 'metaSemester', 'tfScoringMode', 'cntMcq', 'cntTf', 'cntShort', 'cntEssay', 'wMcq', 'wTf', 'wShort', 'wEssay'].includes(el.id);
+        const shouldRerender = ['metaSubject', 'metaGrade', 'metaSemester', 'metaRegMode', 'tfScoringMode', 'cntMcq', 'cntTf', 'cntShort', 'cntEssay', 'wMcq', 'wTf', 'wShort', 'wEssay'].includes(el.id);
         saveFields();
         if (el.id === 'metaExamType') {
           ExamApp.App.refreshProfileSelect && ExamApp.App.refreshProfileSelect();

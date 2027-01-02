@@ -339,7 +339,14 @@ window.ExamApp = window.ExamApp || {};
     const students = Array.from(studentMap.values()).map(st => {
       const scores = st.attempts.map(a => a.score);
       const maxAtt = st.attempts.reduce((mx, a) => Math.max(mx, Number(a.attemptNo) || 0), st.attempts.length);
-      const bestScore = Math.max(...scores);
+      let bestIdx = 0;
+      for (let i = 1; i < st.attempts.length; i++) {
+        if (st.attempts[i].score > st.attempts[bestIdx].score) bestIdx = i;
+      }
+      const bestAtt = st.attempts[bestIdx] || { score: 0, maxScore: 10 };
+      const bestScore = bestAtt.score;
+      const bestMaxScore = bestAtt.maxScore > 0 ? bestAtt.maxScore : 10;
+      const bestRatio = bestMaxScore > 0 ? (bestScore / bestMaxScore) : 0;
       const latestScore = scores[scores.length - 1];
       const avgScore = Math.round((scores.reduce((s, x) => s + x, 0) / scores.length) * 100) / 100;
       return {
@@ -349,6 +356,8 @@ window.ExamApp = window.ExamApp || {};
         recordedCount: st.attempts.length,
         latestScore,
         bestScore,
+        maxScore: bestMaxScore,
+        bestPct: Math.round(bestRatio * 100),
         avgScore,
         attempts: st.attempts
       };
@@ -362,6 +371,7 @@ window.ExamApp = window.ExamApp || {};
           studentCount: 0,
           totalAttempts: 0,
           bestScores: [],
+          maxScoreRef: st.maxScore || 10,
           passedCount: 0
         });
       }
@@ -369,18 +379,21 @@ window.ExamApp = window.ExamApp || {};
       c.studentCount++;
       c.totalAttempts += st.attemptCount;
       c.bestScores.push(st.bestScore);
-      if (st.bestScore >= 5) c.passedCount++;
+      const effMax = st.maxScore > 0 ? st.maxScore : 10;
+      if (st.bestScore + 1e-6 >= effMax * 0.5) c.passedCount++;
     });
 
     const byClass = Array.from(classMap.values()).map(c => ({
       className: c.className,
       studentCount: c.studentCount,
       totalAttempts: c.totalAttempts,
+      maxScore: c.maxScoreRef,
       avgBest: c.bestScores.length > 0 ? Math.round((c.bestScores.reduce((s, x) => s + x, 0) / c.bestScores.length) * 100) / 100 : 0,
-      maxScore: c.bestScores.length > 0 ? Math.max(...c.bestScores) : 0,
+      maxScoreVal: c.bestScores.length > 0 ? Math.max(...c.bestScores) : 0,
+      maxScoreEarned: c.bestScores.length > 0 ? Math.max(...c.bestScores) : 0,
       minScore: c.bestScores.length > 0 ? Math.min(...c.bestScores) : 0,
       passedPct: c.studentCount > 0 ? Math.round((c.passedCount / c.studentCount) * 100) : 0
-    })).sort((a, b) => a.className.localeCompare(b.className, 'vi'));
+    })).map(c => Object.assign(c, { maxScore: c.maxScoreEarned, scaleMax: c.maxScore })).sort((a, b) => a.className.localeCompare(b.className, 'vi'));
 
     return {
       allClasses,
@@ -493,7 +506,12 @@ window.ExamApp = window.ExamApp || {};
       answerDisplay: normMath(q.answer || ''),
       tfItems: Array.isArray(q.tfItems) ? q.tfItems.map(it => ({ text: normMath(stripTfPrefix(it.text)), correct: Boolean(it.correct) })) : [],
       solution: normMath(q.solution || ''),
-      rubric: Array.isArray(q.rubric) ? q.rubric : [],
+      rubric: Array.isArray(q.rubric)
+        ? q.rubric.filter(r => r && String(r.step || '').trim()).map(r => ({
+            step: normMath(r.step || ''),
+            point: Number(r.point ?? r.points ?? 0) || 0
+          }))
+        : [],
       visualHtml: (() => {
         const safeSvg = (ExamApp.GraphBuilder && typeof ExamApp.GraphBuilder.getSafeVisualSvg === 'function')
           ? ExamApp.GraphBuilder.getSafeVisualSvg(q)
@@ -1109,15 +1127,48 @@ window.ExamApp = window.ExamApp || {};
       .replace(/\\\\left|\\\\right/g, '')
       .replace(/\\\\text\\{([^}]*)\\}/g, '$1')
       .replace(/\\\\mathrm\\{([^}]*)\\}/g, '$1')
+      .replace(/\\\\pu\\{([^}]*)\\}/g, '$1')
+      .replace(/\\\\,/g, ' ')
       .replace(/\\{\\s*,\\s*\\}/g, '.')
       .replace(/[−–—]/g, '-')
-      .replace(/\\\\cdot|\\\\times/g, '*');
+      .replace(/[×·]/g, '*')
+      .replace(/\\\\cdot|\\\\times/g, '*')
+      .replace(/\\\\pi\\b|π/gi, 'π')
+      .replace(/\\bpi\\b|(?<=\\d)pi\\b/gi, 'π');
+    t = t.replace(/sqrt\\s*\\(([^()]+)\\)/gi, '\\\\sqrt{$1}')
+      .replace(/√\\s*\\(([^()]+)\\)/g, '\\\\sqrt{$1}')
+      .replace(/√\\s*(\\d+(?:[.,]\\d+)?)/g, '\\\\sqrt{$1}');
     for (let i = 0; i < 4; i++) {
       const next = t.replace(/\\\\[dt]?frac\\s*\\{((?:[^{}]|\\{[^{}]*\\})+)\\}\\s*\\{((?:[^{}]|\\{[^{}]*\\})+)\\}/g, '($1)/($2)');
       if (next === t) break;
       t = next;
     }
     return t.trim();
+  }
+  function splitAnswerKeys(raw) {
+    const s = String(raw || '');
+    const out = [];
+    let buf = '';
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+      if ((ch === ';' || ch === '|') && depth === 0) {
+        if (buf.trim()) out.push(buf.trim());
+        buf = '';
+      } else {
+        buf += ch;
+      }
+    }
+    if (buf.trim()) out.push(buf.trim());
+    return out;
+  }
+  function stripTrailingUnit(s) {
+    const t = String(s || '').trim();
+    if (!t) return '';
+    const m = t.match(/^([+-]?(?:\\d+(?:[.,]\\d+)?|\\.\\d+|\\\\sqrt\\{[0-9.,]+\\}|[()/*^eE0-9.,+\\-\\\\sqrt{}π]+))\\s*(%|°|độ|rad|cm\\^?[23]|m\\^?[23]|mm\\^?[23]|dm\\^?[23]|km\\^?[23]|m\\/s\\^?2|m\\/s|km\\/h|cm\\/s|mm|cm|dm|km|m|kg|mg|g|tấn|tạ|yến|ml|lít|l|mol\\/l|mol|M|giây|phút|giờ|s|p|h|Hz|kHz|MHz|V|mV|kV|A|mA|W|kW|J|kJ|N|Pa|kPa|Ω|ohm|triệu\\s*đồng|nghìn\\s*đồng|tỉ\\s*đồng|tỷ\\s*đồng|đồng|đvdt|đvtt|người|học\\s*sinh|xe|chiếc|cây)\\s*\\.?$/i);
+    return m ? m[1].trim() : t;
   }
   function normNum(s) {
     return stripLatexMathAnswer(s).replace(/,/g, '.').replace(/\\s+/g, '').replace(/[()]/g, '').toLowerCase();
@@ -1136,9 +1187,15 @@ window.ExamApp = window.ExamApp || {};
         if (mp) { e = mp[1]; continue; }
         break;
       }
-      if (/^(?:\\d+(?:\\.\\d+)?|\\.\\d+)$/.test(e)) {
+      if (/^(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(e)) {
         const v = Number(e);
         return Number.isFinite(v) ? sign * v : null;
+      }
+      const sci = e.match(/^(?:(\\d+(?:\\.\\d+)?|\\.\\d+)\\*)?10\\^\\{?([+-]?\\d+)\\}?$/);
+      if (sci) {
+        const mant = sci[1] ? Number(sci[1]) : 1;
+        const exp = parseInt(sci[2], 10);
+        if (Number.isFinite(mant) && Number.isFinite(exp) && Math.abs(exp) <= 30) return sign * mant * Math.pow(10, exp);
       }
       const sq = e.match(/^((?:\\d+(?:\\.\\d+)?)?)\\*?\\\\sqrt\\{(\\d+(?:\\.\\d+)?)\\}$/);
       if (sq) {
@@ -1164,15 +1221,23 @@ window.ExamApp = window.ExamApp || {};
     const uNorm = normNum(userRaw);
     const uTxt = normTextAns(userRaw);
     if (!uNorm && !uTxt) return false;
-    const keys = String(keyRaw || '').split(/[;|]/).map(k => k.trim()).filter(Boolean);
+    const keys = splitAnswerKeys(keyRaw);
     if (keys.length === 0) return false;
-    const uNum = parseMathNum(userRaw);
+    const uNumDirect = parseMathNum(userRaw);
+    const uNoUnit = stripTrailingUnit(stripLatexMathAnswer(userRaw));
+    const uNumNoUnit = uNumDirect !== null ? uNumDirect : parseMathNum(uNoUnit);
+    const uNormNoUnit = normNum(uNoUnit);
     return keys.some(k => {
       if (uNorm && uNorm === normNum(k)) return true;
       if (uTxt && uTxt === normTextAns(k)) return true;
-      if (uNum !== null) {
-        const kNum = parseMathNum(k);
-        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-4) return true;
+      const kNum = parseMathNum(k);
+      if (kNum !== null) {
+        const uNum = uNumNoUnit;
+        if (uNum !== null) {
+          const tol = Math.max(1e-4, Math.abs(kNum) * 1e-6);
+          if (Math.abs(uNum - kNum) <= tol) return true;
+        }
+        if (uNormNoUnit && uNormNoUnit === normNum(k)) return true;
       }
       return false;
     });
@@ -1437,7 +1502,15 @@ window.ExamApp = window.ExamApp || {};
       }
     } else if (item.type === 'short') {
       const curVal = userAnswers.short[item.subIdx] || '';
-      bodyHtml = '<div><input type="text" inputmode="decimal" class="sh-inp" id="inp_short_' + item.subIdx + '" data-short-idx="' + item.subIdx + '" value="' + esc(curVal) + '"' + (submitted ? ' disabled' : '') + ' placeholder="Nhập đáp số (VD: 12,5 hoặc -3)"></div>';
+      const subjId = String(DATA.subjectId || '').toLowerCase();
+      const isTextSubj = subjId === 'eng' || subjId === 'lit' || subjId === 'hist' || subjId === 'gdcd';
+      const placeholderTxt = isTextSubj ? 'Nhập câu trả lời ngắn...' : 'Nhập đáp số (VD: 12,5 · -3/2 · 2√3)';
+      const symBarHtml = (!submitted && !isTextSubj)
+        ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">'
+          + ['-', ',', '/', '√', 'π', '^'].map(sym => '<button type="button" class="sym-btn" data-sym-target="' + item.subIdx + '" data-sym="' + sym + '" style="min-width:38px;height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#0f294a;font-size:15px;font-weight:700;cursor:pointer;">' + (sym === '-' ? '−' : sym) + '</button>').join('')
+          + '</div>'
+        : '';
+      bodyHtml = '<div><input type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" class="sh-inp" id="inp_short_' + item.subIdx + '" data-short-idx="' + item.subIdx + '" value="' + esc(curVal) + '"' + (submitted ? ' disabled' : '') + ' placeholder="' + placeholderTxt + '">' + symBarHtml + '</div>';
       if (submitted && ev) {
         bodyHtml += '<div class="sol-box' + (ev.status === 'bad' ? ' is-wrong' : '') + '">'
           + '<div class="sol-cmp"><span><strong>Em đã nhập:</strong> ' + esc(ev.userText) + '</span><span><strong>Đáp số chuẩn:</strong> <strong style="color:#15803d;">' + renderMath(q.answerDisplay || q.answer) + '</strong></span><span><strong>Điểm câu:</strong> ' + esc(ev.badgeText) + '</span></div>'
@@ -1447,7 +1520,14 @@ window.ExamApp = window.ExamApp || {};
       const curVal = userAnswers.essay[item.subIdx] || '';
       bodyHtml = '<textarea class="essay-ta" id="inp_essay_' + item.subIdx + '" data-essay-idx="' + item.subIdx + '"' + (submitted ? ' disabled' : '') + ' placeholder="Ghi nháp ý chính bài làm tự luận...">' + esc(curVal) + '</textarea>';
       if (submitted) {
-        bodyHtml += '<div class="sol-box"><div class="sol-title">📝 Hướng dẫn chấm &amp; Lời giải chi tiết (' + ptsText + '):</div><div>' + renderMath(q.solution || 'Xem biểu điểm chi tiết.') + '</div></div>';
+        const rub = Array.isArray(q.rubric) ? q.rubric.filter(r => r && String(r.step || '').trim()) : [];
+        const rubTbl = rub.length > 0
+          ? '<table style="width:100%;border-collapse:collapse;margin:6px 0 8px;font-size:13.5px;background:#fff;"><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">Các bước / Yêu cầu chấm</th><th style="border:1px solid #cbd5e1;padding:6px 8px;width:78px;text-align:center;">Điểm</th></tr></thead><tbody>'
+            + rub.map(r => '<tr><td style="border:1px solid #cbd5e1;padding:6px 8px;">' + renderMath(r.step) + '</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;font-weight:700;color:#15803d;">' + fmtPt(r.point !== undefined ? r.point : (r.points || 0)) + 'đ</td></tr>').join('')
+            + '</tbody></table>'
+          : '';
+        const solPart = q.solution ? '<div style="margin-top:' + (rub.length ? '6px' : '0') + ';">' + (rub.length ? '<strong>Lời giải tham khảo:</strong> ' : '') + renderMath(q.solution) + '</div>' : '';
+        bodyHtml += '<div class="sol-box"><div class="sol-title">📝 Hướng dẫn chấm &amp; Biểu điểm chi tiết (' + ptsText + '):</div>' + rubTbl + (solPart || (!rub.length ? '<div><em style="color:#64748b;">Xem hướng dẫn chấm của giáo viên.</em></div>' : '')) + '</div>';
       }
     }
 
@@ -1511,6 +1591,21 @@ window.ExamApp = window.ExamApp || {};
     root.querySelectorAll('.sh-inp[data-short-idx]').forEach(inp => {
       inp.addEventListener('input', () => {
         userAnswers.short[Number(inp.getAttribute('data-short-idx'))] = inp.value;
+        updateChrome();
+      });
+    });
+    root.querySelectorAll('.sym-btn[data-sym-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = btn.getAttribute('data-sym-target');
+        const sym = btn.getAttribute('data-sym') || '';
+        const inp = root.querySelector('.sh-inp[data-short-idx="' + idx + '"]');
+        if (!inp || inp.disabled) return;
+        const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+        const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : inp.value.length;
+        inp.value = inp.value.slice(0, start) + sym + inp.value.slice(end);
+        userAnswers.short[Number(idx)] = inp.value;
+        inp.focus();
+        try { inp.setSelectionRange(start + sym.length, start + sym.length); } catch (_) {}
         updateChrome();
       });
     });
@@ -1761,7 +1856,15 @@ window.ExamApp = window.ExamApp || {};
                 return '<div style="margin:3px 0;font-size:13px;"><strong>' + subL[si] + ')</strong> ' + renderMath(tfIt.text) + ' — <span style="color:' + (ok ? '#15803d' : '#dc2626') + ';font-weight:700;">Em: ' + picked + (ok ? ' ✓' : ' ✗ (Đáp án: ' + right + ')') + '</span></div>';
               }).join('') + '</div>';
             }
-            detailInner += '<div style="padding-top:6px;border-top:1px dashed #e2e8f0;"><strong>💡 Lời giải chi tiết:</strong><div style="margin-top:4px;">' + (q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Chưa có lời giải chi tiết — đối chiếu đáp án chuẩn ở trên.</em>') + '</div></div>';
+            if (item.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
+              const validRub = q.rubric.filter(r => r && String(r.step || '').trim());
+              if (validRub.length > 0) {
+                detailInner += '<div style="margin:6px 0 8px;"><strong>📋 Biểu điểm từng ý:</strong><table style="width:100%;border-collapse:collapse;margin-top:4px;font-size:12.5px;background:#fff;"><thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:5px 7px;text-align:left;">Bước giải / Yêu cầu</th><th style="border:1px solid #cbd5e1;padding:5px 7px;width:68px;text-align:center;">Điểm</th></tr></thead><tbody>'
+                  + validRub.map(r => '<tr><td style="border:1px solid #cbd5e1;padding:5px 7px;">' + renderMath(r.step) + '</td><td style="border:1px solid #cbd5e1;padding:5px 7px;text-align:center;font-weight:700;color:#15803d;">' + fmtPt(r.point !== undefined ? r.point : (r.points || 0)) + 'đ</td></tr>').join('')
+                  + '</tbody></table></div>';
+              }
+            }
+            detailInner += '<div style="padding-top:6px;border-top:1px dashed #e2e8f0;"><strong>💡 Lời giải chi tiết:</strong><div style="margin-top:4px;">' + (q.solution ? renderMath(q.solution) : (item.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0 ? '<em style="color:#64748b;">Xem biểu điểm từng ý ở bảng trên.</em>' : '<em style="color:#64748b;">Chưa có lời giải chi tiết — đối chiếu đáp án chuẩn ở trên.</em>')) + '</div></div>';
             return '<div class="detail-row ' + ev.status + '">'
               + '<div class="dr-head"><div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><strong style="font-size:14px;color:#0f294a;">' + esc(item.qNumLabel) + '</strong><span class="q-score ' + ev.status + '">' + esc(ev.badgeText) + '</span></div>'
               + '<button type="button" class="bar-btn" data-detail-jump="' + item.idx + '" style="font-size:12px;padding:4px 9px;">Xem thẻ câu</button></div>'

@@ -491,25 +491,81 @@ window.ExamApp = window.ExamApp || {};
     return TF_SCORING_MODES[modeId] || TF_SCORING_MODES.tnthpt_2026;
   }
 
+  // Chế độ áp dụng quy định Ma trận – Đề kiểm tra (không ép buộc CV 7991)
+  const REGULATION_MODES = {
+    school_custom: {
+      id: 'school_custom',
+      name: 'Linh hoạt theo quy định của trường (tự điều chỉnh Ma trận)',
+      shortLabel: 'Quy định trường (linh hoạt)',
+      defaultRefDoc: 'Theo quy định kiểm tra, đánh giá của nhà trường / Tổ chuyên môn'
+    },
+    cv7991: {
+      id: 'cv7991',
+      name: 'Theo Công văn 7991/BGDĐT-GDTrH (tham chiếu chuẩn BGD&ĐT)',
+      shortLabel: 'Chuẩn CV 7991',
+      defaultRefDoc: DEFAULT_ORG.referenceDoc
+    }
+  };
+
+  function getRegulationMode(meta) {
+    const m = meta || {};
+    return m.regulationMode === 'cv7991' ? 'cv7991' : 'school_custom';
+  }
+
+  function getRegulationModeInfo(meta) {
+    return REGULATION_MODES[getRegulationMode(meta)] || REGULATION_MODES.school_custom;
+  }
+
+  function getTfStepPoints(meta) {
+    const m = meta || {};
+    const mode = getTfScoringMode(m.tfScoringMode);
+    const wTf = (m.weights && Number(m.weights.tf) > 0) ? Number(m.weights.tf) : 0.25;
+    const perQ = Math.round((wTf * 4 + Number.EPSILON) * 1000) / 1000;
+    const scale = mode.id === 'per_item' ? [0.25, 0.5, 0.75, 1.0] : [0.1, 0.25, 0.5, 1.0];
+    return {
+      modeId: mode.id,
+      perItem: Math.round((wTf + Number.EPSILON) * 1000) / 1000,
+      perQuestion: perQ,
+      steps: scale.map(k => Math.round((perQ * k + Number.EPSILON) * 1000) / 1000)
+    };
+  }
+
   function getTfScoringText(meta) {
     const m = meta || {};
     const mode = getTfScoringMode(m.tfScoringMode);
+    const info = getTfStepPoints(m);
+    const fmt = (v) => {
+      const r = Math.round((Number(v) + Number.EPSILON) * 1000) / 1000;
+      return String(r).replace('.', ',');
+    };
+    const perQ = fmt(info.perQuestion);
+    const perI = fmt(info.perItem);
+    const [p1, p2, p3, p4] = info.steps.map(fmt);
+
     if (mode.id === 'per_item') {
-      const wTf = (m.weights && Number(m.weights.tf) > 0) ? Number(m.weights.tf) : 0.25;
-      if (Math.abs(wTf - 0.25) > 0.001) {
-        const fmt = (v) => String(Math.round((v + Number.EPSILON) * 100) / 100).replace('.', ',');
-        const perQ = fmt(wTf * 4);
-        const perI = fmt(wTf);
-        return {
-          id: 'per_item',
-          name: mode.name,
-          examNote: `Mỗi ý trả lời đúng thí sinh được ${perI} điểm (tối đa ${perQ} điểm/câu).`,
-          keyRule: `Mỗi câu hỏi phần Đúng/Sai gồm 04 ý (a, b, c, d): trả lời đúng mỗi ý được ${perI} điểm; đúng cả 04 ý được ${perQ} điểm.`,
-          matrixNote: `Cách tính điểm Phần Đúng – Sai: Mỗi ý trả lời đúng được ${perI} điểm.`
-        };
-      }
+      return {
+        id: 'per_item',
+        name: `Mỗi ý đúng ${perI} điểm (tính độc lập từng ý)`,
+        examNote: `Mỗi ý trả lời đúng thí sinh được ${perI} điểm (tối đa ${perQ} điểm/câu).`,
+        keyRule: `Mỗi câu hỏi phần Đúng/Sai gồm 04 ý (a, b, c, d): trả lời đúng mỗi ý được ${perI} điểm; đúng cả 04 ý được ${perQ} điểm.`,
+        matrixNote: `Cách tính điểm Phần Đúng – Sai: Mỗi ý trả lời đúng được ${perI} điểm.`,
+        bulletLines: [`Mỗi ý trả lời đúng thí sinh được ${perI} điểm.`]
+      };
     }
-    return mode;
+
+    return {
+      id: 'tnthpt_2026',
+      name: `Lũy tiến theo tỉ lệ TN THPT 2026 (${p1} – ${p2} – ${p3} – ${p4}đ)`,
+      examNote: `Điểm tối đa của 01 câu hỏi là ${perQ} điểm: đúng 01 ý được ${p1} điểm; đúng 02 ý được ${p2} điểm; đúng 03 ý được ${p3} điểm; đúng cả 04 ý được ${p4} điểm.`,
+      keyRule: `Tính điểm lũy tiến theo tỉ lệ Đề thi Tốt nghiệp THPT 2026: trong mỗi câu gồm 04 ý (a, b, c, d), trả lời đúng 01 ý được ${p1} điểm; đúng 02 ý được ${p2} điểm; đúng 03 ý được ${p3} điểm; đúng cả 04 ý được ${p4} điểm.`,
+      matrixNote: `Cách tính điểm Phần Đúng – Sai: Áp dụng thang lũy tiến (đúng 1 ý: ${p1}đ; 2 ý: ${p2}đ; 3 ý: ${p3}đ; 4 ý: ${p4}đ; quy đổi ${perI}đ/ý để thống kê phân bổ ma trận).`,
+      bulletLines: [
+        `Thí sinh chỉ lựa chọn chính xác 01 ý trong 01 câu hỏi được ${p1} điểm;`,
+        `Thí sinh chỉ lựa chọn chính xác 02 ý trong 01 câu hỏi được ${p2} điểm;`,
+        `Thí sinh chỉ lựa chọn chính xác 03 ý trong 01 câu hỏi được ${p3} điểm;`,
+        `Thí sinh chỉ lựa chọn chính xác 04 ý trong 01 câu hỏi được ${p4} điểm.`
+      ]
+    };
   }
 
   // Các chuẩn xuất bảng đáp án Excel (.xlsx)
@@ -615,6 +671,7 @@ window.ExamApp = window.ExamApp || {};
     PRESETS,
     COMPETENCIES,
     THINKING_VERBS,
+    REGULATION_MODES,
     TF_SCORING_MODES,
     TF_SCORING_RULE,
     CT2018_LEGAL_DOCS,
@@ -631,7 +688,10 @@ window.ExamApp = window.ExamApp || {};
     getAllowedGrades,
     renderSubjectOptionsHtml,
     getDefaultPresetForSubject,
+    getRegulationMode,
+    getRegulationModeInfo,
     getTfScoringMode,
+    getTfStepPoints,
     getTfScoringText,
     getActivePartRomans,
     getCompetenciesBySubject(subject) {

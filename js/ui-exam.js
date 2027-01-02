@@ -501,14 +501,13 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       : { mcq: 'I', tf: 'II', short: 'III', essay: 'IV' };
     const isReserve = (base && base.examSet === 'backup') || /dự\s*phòng/i.test(m.examType || '');
 
-    const tfRuleHtml = (!m.tfScoringMode || m.tfScoringMode === 'tnthpt_2026')
-      ? `<div style="margin:2px 0 6px;font-size:11pt;line-height:1.4;">
-          - Thí sinh chỉ lựa chọn chính xác 01 ý trong 01 câu hỏi được 0,1 điểm;<br>
-          - Thí sinh chỉ lựa chọn chính xác 02 ý trong 01 câu hỏi được 0,25 điểm;<br>
-          - Thí sinh chỉ lựa chọn chính xác 03 ý trong 01 câu hỏi được 0,5 điểm;<br>
-          - Thí sinh chỉ lựa chọn chính xác 04 ý trong 01 câu hỏi được 1 điểm.
-        </div>`
-      : `<div style="margin:2px 0 6px;font-size:11pt;">- Mỗi ý trả lời đúng thí sinh được ${fmt(m.weights.tf)} điểm.</div>`;
+    const tfTextObj = (ExamApp.Presets && typeof ExamApp.Presets.getTfScoringText === 'function')
+      ? ExamApp.Presets.getTfScoringText(m)
+      : null;
+    const tfBullets = (tfTextObj && Array.isArray(tfTextObj.bulletLines) && tfTextObj.bulletLines.length > 0)
+      ? tfTextObj.bulletLines
+      : [`Mỗi ý trả lời đúng thí sinh được ${fmt(m.weights.tf)} điểm.`];
+    const tfRuleHtml = `<div style="margin:2px 0 6px;font-size:11pt;line-height:1.4;">${tfBullets.map(l => `- ${esc(l)}`).join('<br>')}</div>`;
 
     return `<div class="a4-paper ans-key-paper" data-footer-left="Đáp án &amp; Hướng dẫn chấm">
       <div class="ans-key-header">
@@ -1333,10 +1332,14 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </div>`;
     })() : '';
 
+    const regModeTab4 = (ExamApp.Presets && ExamApp.Presets.getRegulationMode) ? ExamApp.Presets.getRegulationMode(profile.meta) : (profile.meta && profile.meta.regulationMode === 'cv7991' ? 'cv7991' : 'school_custom');
+    const isSchoolCustomTab4 = regModeTab4 === 'school_custom';
+
     container.innerHTML = `
       <div class="card no-print" id="examDualSetBar" style="padding:14px 16px;margin-bottom:14px;background:linear-gradient(135deg,#f8fafc 0%,#eff6ff 100%);border:1px solid #bfdbfe;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div class="u-flex-wrap">
+            <button type="button" class="btn btn-outline btn-sm" id="btnBackToSpecTop">← Trở về Bảng đặc tả</button>
             <strong style="font-size:13.5px;color:#0f294a;">Bộ 2 Đề gốc (chung Ma trận – Đặc tả):</strong>
             <button type="button" class="btn btn-sm ${activeExamSet === 'official' ? 'btn-primary' : 'btn-outline'}" id="btnSwitchSetOfficial" style="font-weight:700;">
               📘 Đề gốc CHÍNH THỨC (${officialCount}/${totalNeed} câu${officialVariants.length > 0 ? ` · ${officialVariants.length} mã trộn` : ''})
@@ -1356,7 +1359,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         ${cloudRevBannerHtml}
       </div>
 
-      <div class="grid-2 no-print">
+      <div class="grid-2 exam-workspace-grid no-print">
         <div class="card" style="${activeExamSet === 'backup' ? 'border-top:3px solid #d97706;' : 'border-top:3px solid #1d4ed8;'}">
           <div class="card-header">
             <div>
@@ -1374,8 +1377,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
             <button class="btn btn-primary btn-sm" id="btnAutoPick">🎲 Bốc ${activeExamSet === 'backup' ? 'Đề Dự phòng' : 'Đề Chính thức'} từ Ngân hàng</button>
             <button class="btn btn-warning btn-sm" id="btnAiFillGaps" title="Tự động chia lô 6 câu/lượt để AI sinh đầy đủ các ô còn thiếu và kiểm định chuẩn SGK">✨ AI sinh ô thiếu</button>
             <button class="btn btn-soft btn-sm" id="btnExamImport">📥 Nhập Đề</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnExamUndo" ${uSt.canUndo ? '' : 'disabled'} title="${uSt.canUndo ? 'Hoàn tác: ' + esc(uSt.lastLabel || '') : 'Chưa có thao tác để hoàn tác'}">↩</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnExamRedo" ${uSt.canRedo ? '' : 'disabled'} title="Làm lại thao tác vừa hoàn tác">↪</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnExamUndo" ${uSt.canUndo ? '' : 'disabled'} title="${uSt.canUndo ? 'Hoàn tác: ' + esc(uSt.lastLabel || '') : 'Chưa có thao tác để hoàn tác'}">↩ Hoàn tác${uSt.undoCount ? ` (${uSt.undoCount})` : ''}</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnExamRedo" ${uSt.canRedo ? '' : 'disabled'} title="Làm lại thao tác vừa hoàn tác">↪ Làm lại</button>
 
             <div class="bank-dropdown" id="ddExamTools">
               <button type="button" class="btn btn-outline btn-sm bank-dd-trigger" id="btnToggleExamTools" aria-expanded="false">⋯ Công cụ AI &amp; Tiện ích ▾</button>
@@ -1439,7 +1442,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         <div class="card" style="${mixExamSet === 'backup' ? 'border-top:3px solid #d97706;' : 'border-top:3px solid #15803d;'}">
           <div class="card-header">
             <div>
-              <h3>2. Trộn nhiều mã đề chuẩn CV 7991 – <span style="color:${mixExamSet === 'backup' ? '#b45309' : '#15803d'};">${mixSetLabel}</span></h3>
+              <h3>2. Trộn nhiều mã đề – <span style="color:${mixExamSet === 'backup' ? '#b45309' : '#15803d'};">${mixSetLabel}</span></h3>
               <p class="card-subtitle">Chọn nguồn trộn riêng cho Đề Chính thức hoặc Đề Dự phòng; giữ nguyên cấu trúc các phần và cập nhật bảng đáp án độc lập.</p>
             </div>
           </div>
@@ -1476,7 +1479,7 @@ window.ExamApp.UI = window.ExamApp.UI || {};
           <div style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;">
             <label style="font-size:12px;font-weight:700;color:#0f294a;display:block;margin-bottom:5px;">Xuất Đáp án Excel (.xlsx) – ${mixSetLabel}:</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <select class="form-control" id="examExcelFormat" style="flex:1;min-width:220px;">
+              <select class="form-control" id="examExcelFormat" style="flex:1;min-width:200px;">
                 ${ExamApp.Presets.EXCEL_FORMATS.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}
               </select>
               <button class="btn btn-primary btn-sm" id="btnExamExportExcel">Tải Excel (.xlsx)</button>
@@ -1491,8 +1494,8 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       <div class="card no-print" id="examAuditReviewCard">
         <div class="card-header">
           <div>
-            <h3>3. Phản biện đề &amp; Kiểm định Hồ sơ bộ ba (CT 2018 – CV 7991)</h3>
-            <p class="card-subtitle">Đối chiếu tự động theo Thông tư 32/2018, TT 13/2022, TT 22/2021, Công văn 7991/BGDĐT-GDTrH (17/12/2024), CV 1760, CV 471 và đối chiếu chéo từng mã đề trộn với Đề gốc.</p>
+            <h3>3. Phản biện đề &amp; Kiểm định Hồ sơ bộ ba (${isSchoolCustomTab4 ? 'Quy định trường – linh hoạt' : 'CT 2018 – CV 7991'})</h3>
+            <p class="card-subtitle">${isSchoolCustomTab4 ? 'Kiểm định độ chính xác đề gốc, đáp án sau trộn và tính thống nhất Ma trận – Đặc tả – Đề theo cấu trúc riêng của trường (không ràng buộc CV 7991).' : 'Đối chiếu tự động theo Thông tư 32/2018, TT 13/2022, TT 22/2021, Công văn 7991/BGDĐT-GDTrH (17/12/2024), CV 1760, CV 471 và đối chiếu chéo từng mã đề trộn với Đề gốc.'}</p>
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-primary btn-sm" id="btnReviewAiExam">🤖 AI Phản biện toàn bộ đề</button>
@@ -1545,7 +1548,21 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         </div>
         ${previewHtml}
       </div>
+
+      <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
+        <button type="button" class="btn btn-outline" id="btnBackToSpecBottom">← Trở về Bước 3: Bảng đặc tả</button>
+        <button type="button" class="btn btn-primary" id="btnExamBottomGoExport">Sang Bước 5: Xuất Word / Excel &amp; Ôn tập →</button>
+      </div>
     `;
+
+    const bindBackToSpec = (id) => {
+      const b = container.querySelector(id);
+      if (b) b.addEventListener('click', () => ExamApp.App.switchTab('spec'));
+    };
+    bindBackToSpec('#btnBackToSpecTop');
+    bindBackToSpec('#btnBackToSpecBottom');
+    const btnBotExp = container.querySelector('#btnExamBottomGoExport');
+    if (btnBotExp) btnBotExp.addEventListener('click', () => ExamApp.App.switchTab('export'));
 
     // Nút 1 chạm lưu biểu điểm Tự luận đã quy đổi khớp Ma trận
     const btnSyncEssayRubric = container.querySelector('#btnSyncEssayRubricToMatrix');

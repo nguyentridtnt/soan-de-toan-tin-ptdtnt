@@ -89,9 +89,18 @@ window.ExamApp = window.ExamApp || {};
       .replace(/\\left|\\right/g, '')
       .replace(/\\text\{([^}]*)\}/g, '$1')
       .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+      .replace(/\\pu\{([^}]*)\}/g, '$1')
+      .replace(/\\,/g, ' ')
       .replace(/\{\s*,\s*\}/g, '.')
       .replace(/[−–—]/g, '-')
-      .replace(/\\cdot|\\times/g, '*');
+      .replace(/[×·]/g, '*')
+      .replace(/\\cdot|\\times/g, '*')
+      .replace(/\\pi\b|π/gi, 'π')
+      .replace(/\bpi\b|(?<=\d)pi\b/gi, 'π');
+    // Chuẩn hóa căn thức dạng unicode √ hoặc sqrt(...) -> \sqrt{...}
+    t = t.replace(/sqrt\s*\(([^()]+)\)/gi, '\\sqrt{$1}')
+      .replace(/√\s*\(([^()]+)\)/g, '\\sqrt{$1}')
+      .replace(/√\s*(\d+(?:[.,]\d+)?)/g, '\\sqrt{$1}');
     // Chuyển \frac{a}{b}, \dfrac{a}{b}, \tfrac{a}{b} -> (a)/(b)
     for (let i = 0; i < 4; i++) {
       const next = t.replace(/\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})+)\}\s*\{((?:[^{}]|\{[^{}]*\})+)\}/g, '($1)/($2)');
@@ -99,6 +108,34 @@ window.ExamApp = window.ExamApp || {};
       t = next;
     }
     return t.trim();
+  }
+
+  function splitAnswerKeys(raw) {
+    const s = String(raw || '');
+    const out = [];
+    let buf = '';
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+      if ((ch === ';' || ch === '|') && depth === 0) {
+        if (buf.trim()) out.push(buf.trim());
+        buf = '';
+      } else {
+        buf += ch;
+      }
+    }
+    if (buf.trim()) out.push(buf.trim());
+    return out;
+  }
+
+  function stripTrailingUnit(s) {
+    const t = String(s || '').trim();
+    if (!t) return '';
+    // Chỉ bóc đơn vị phía sau một biểu thức số/căn (không đụng đáp án thuần chữ như Tiếng Anh/Tin học)
+    const m = t.match(/^([+-]?(?:\d+(?:[.,]\d+)?|\.\d+|\\sqrt\{[0-9.,]+\}|[()/*^eE0-9.,+\-\\sqrt{}π]+))\s*(%|°|độ|rad|cm\^?[23]|m\^?[23]|mm\^?[23]|dm\^?[23]|km\^?[23]|m\/s\^?2|m\/s|km\/h|cm\/s|mm|cm|dm|km|m|kg|mg|g|tấn|tạ|yến|ml|lít|l|mol\/l|mol|M|giây|phút|giờ|s|p|h|Hz|kHz|MHz|V|mV|kV|A|mA|W|kW|J|kJ|N|Pa|kPa|Ω|ohm|triệu\s*đồng|nghìn\s*đồng|tỉ\s*đồng|tỷ\s*đồng|đồng|đvdt|đvtt|người|học\s*sinh|xe|chiếc|cây)\s*\.?$/i);
+    return m ? m[1].trim() : t;
   }
 
   function normNum(s) {
@@ -110,7 +147,7 @@ window.ExamApp = window.ExamApp || {};
     if (!clean) return null;
     // Bỏ dấu ngoặc bao ngoài thừa: (-3)/(4) -> -3/4
     clean = clean.replace(/^\(([^()]+)\)$/, '$1');
-    // Hỗ trợ \sqrt{n} đơn giản (VD: \sqrt{2}, 2\sqrt{3}, -\sqrt{5}/2)
+    // Hỗ trợ số thực, dạng khoa học (1.5e-3, 1.5*10^-3, 10^{-4}) và \sqrt{n} đơn giản
     const evalSimpleAtom = (expr) => {
       let e = String(expr || '').trim();
       let sign = 1;
@@ -121,9 +158,17 @@ window.ExamApp = window.ExamApp || {};
         if (mp) { e = mp[1]; continue; }
         break;
       }
-      if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(e)) {
+      if (/^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(e)) {
         const v = Number(e);
         return Number.isFinite(v) ? sign * v : null;
+      }
+      const sci = e.match(/^(?:(\d+(?:\.\d+)?|\.\d+)\*)?10\^\{?([+-]?\d+)\}?$/);
+      if (sci) {
+        const mant = sci[1] ? Number(sci[1]) : 1;
+        const exp = parseInt(sci[2], 10);
+        if (Number.isFinite(mant) && Number.isFinite(exp) && Math.abs(exp) <= 30) {
+          return sign * mant * Math.pow(10, exp);
+        }
       }
       const sq = e.match(/^((?:\d+(?:\.\d+)?)?)\*?\\sqrt\{(\d+(?:\.\d+)?)\}$/);
       if (sq) {
@@ -152,15 +197,23 @@ window.ExamApp = window.ExamApp || {};
     const uNorm = normNum(userRaw);
     const uTxt = normTextAns(userRaw);
     if (!uNorm && !uTxt) return false;
-    const keys = String(keyRaw || '').split(/[;|]/).map(k => k.trim()).filter(Boolean);
+    const keys = splitAnswerKeys(keyRaw);
     if (keys.length === 0) return false;
-    const uNum = parseMathNum(userRaw);
+    const uNumDirect = parseMathNum(userRaw);
+    const uNoUnit = stripTrailingUnit(stripLatexMathAnswer(userRaw));
+    const uNumNoUnit = uNumDirect !== null ? uNumDirect : parseMathNum(uNoUnit);
+    const uNormNoUnit = normNum(uNoUnit);
     return keys.some(k => {
       if (uNorm && uNorm === normNum(k)) return true;
       if (uTxt && uTxt === normTextAns(k)) return true;
-      if (uNum !== null) {
-        const kNum = parseMathNum(k);
-        if (kNum !== null && Math.abs(uNum - kNum) <= 1e-4) return true;
+      const kNum = parseMathNum(k);
+      if (kNum !== null) {
+        const uNum = uNumNoUnit;
+        if (uNum !== null) {
+          const tol = Math.max(1e-4, Math.abs(kNum) * 1e-6);
+          if (Math.abs(uNum - kNum) <= tol) return true;
+        }
+        if (uNormNoUnit && uNormNoUnit === normNum(k)) return true;
       }
       return false;
     });
@@ -873,7 +926,15 @@ window.ExamApp = window.ExamApp || {};
       }
     } else if (item.type === 'short') {
       const curVal = userAnswers.short[item.subIdx] || '';
-      bodyHtml = `<input type="text" inputmode="decimal" class="sp-inp" style="max-width:340px;font-weight:700;" data-short-idx="${item.subIdx}" value="${esc(curVal)}" ${submitted ? 'disabled' : ''} placeholder="Nhập đáp số (VD: 12,5 hoặc -3)">`;
+      const subjId = String((roomData && roomData.payload && roomData.payload.subjectId) || '').toLowerCase();
+      const isTextSubj = subjId === 'eng' || subjId === 'lit' || subjId === 'hist' || subjId === 'gdcd';
+      const placeholderTxt = isTextSubj ? 'Nhập câu trả lời ngắn...' : 'Nhập đáp số (VD: 12,5 · -3/2 · 2√3)';
+      const symBarHtml = (!submitted && !isTextSubj)
+        ? `<div class="sp-sym-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;">
+            ${['-', ',', '/', '√', 'π', '^'].map(sym => `<button type="button" class="sp-sym-btn" data-sym-target="${item.subIdx}" data-sym="${sym}" style="min-width:38px;height:34px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#0f294a;font-size:15px;font-weight:700;cursor:pointer;">${sym === '-' ? '−' : sym}</button>`).join('')}
+          </div>`
+        : '';
+      bodyHtml = `<input type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" class="sp-inp" style="max-width:360px;font-weight:700;" data-short-idx="${item.subIdx}" value="${esc(curVal)}" ${submitted ? 'disabled' : ''} placeholder="${placeholderTxt}">${symBarHtml}`;
       if (submitted && ev) {
         bodyHtml += `<div class="sp-sol${ev.status === 'bad' ? ' is-wrong' : ''}">
           <div class="sp-sol-cmp">
@@ -889,9 +950,17 @@ window.ExamApp = window.ExamApp || {};
       const curVal = userAnswers.essay[item.subIdx] || '';
       bodyHtml = `<textarea class="sp-inp" style="min-height:100px;font-family:inherit;font-size:15px;" data-essay-idx="${item.subIdx}" ${submitted ? 'disabled' : ''} placeholder="Ghi nháp ý chính bài làm tự luận...">${esc(curVal)}</textarea>`;
       if (submitted) {
+        const rub = Array.isArray(q.rubric) ? q.rubric.filter(r => r && String(r.step || '').trim()) : [];
+        const rubTableHtml = rub.length > 0
+          ? `<table style="width:100%;border-collapse:collapse;margin:6px 0 8px;font-size:13.5px;background:#fff;">
+              <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">Các bước / Yêu cầu chấm</th><th style="border:1px solid #cbd5e1;padding:6px 8px;width:78px;text-align:center;">Điểm</th></tr></thead>
+              <tbody>${rub.map(r => `<tr><td style="border:1px solid #cbd5e1;padding:6px 8px;">${renderMath(r.step)}</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;font-weight:700;color:#15803d;">${fmtPt(r.point ?? r.points ?? 0)}đ</td></tr>`).join('')}</tbody>
+            </table>`
+          : '';
+        const solHtml = q.solution ? `<div style="margin-top:${rub.length ? '6px' : '0'};">${rub.length ? '<strong>Lời giải tham khảo:</strong> ' : ''}${renderMath(q.solution)}</div>` : '';
         bodyHtml += `<div class="sp-sol">
-          <div class="sp-sol-detail-title">📝 Hướng dẫn chấm &amp; Lời giải chi tiết (${ptsText}):</div>
-          <div>${renderMath(q.solution || 'Xem biểu điểm chi tiết.')}</div>
+          <div class="sp-sol-detail-title">📝 Hướng dẫn chấm &amp; Biểu điểm chi tiết (${ptsText}):</div>
+          ${rubTableHtml}${solHtml || (!rub.length ? '<div><em style="color:#64748b;">Xem hướng dẫn chấm của giáo viên.</em></div>' : '')}
         </div>`;
       }
     }
@@ -1098,6 +1167,21 @@ window.ExamApp = window.ExamApp || {};
           updateExamChrome();
         });
       });
+      stage.querySelectorAll('.sp-sym-btn[data-sym-target]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = btn.getAttribute('data-sym-target');
+          const sym = btn.getAttribute('data-sym') || '';
+          const inp = stage.querySelector(`[data-short-idx="${idx}"]`);
+          if (!inp || inp.disabled) return;
+          const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+          const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : inp.value.length;
+          inp.value = inp.value.slice(0, start) + sym + inp.value.slice(end);
+          userAnswers.short[Number(idx)] = inp.value;
+          inp.focus();
+          try { inp.setSelectionRange(start + sym.length, start + sym.length); } catch (_) {}
+          updateExamChrome();
+        });
+      });
       stage.querySelectorAll('[data-essay-idx]').forEach(ta => {
         ta.addEventListener('input', () => {
           userAnswers.essay[Number(ta.getAttribute('data-essay-idx'))] = ta.value;
@@ -1264,7 +1348,17 @@ window.ExamApp = window.ExamApp || {};
                 return `<div style="margin:3px 0;font-size:13px;"><strong>${subL[si]})</strong> ${renderMath(tfIt.text)} — <span style="color:${ok ? '#15803d' : '#dc2626'};font-weight:700;">Em: ${picked} ${ok ? '✓' : `✗ (Đáp án: ${right})`}</span></div>`;
               }).join('') + '</div>';
             }
-            detailInner += `<div style="padding-top:6px;border-top:1px dashed #e2e8f0;"><strong>💡 Lời giải chi tiết:</strong><div style="margin-top:4px;">${q.solution ? renderMath(q.solution) : '<em style="color:#64748b;">Chưa có lời giải chi tiết — đối chiếu đáp án chuẩn ở trên.</em>'}</div></div>`;
+            if (item.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0) {
+              const validRub = q.rubric.filter(r => r && String(r.step || '').trim());
+              if (validRub.length > 0) {
+                detailInner += `<div style="margin:6px 0 8px;"><strong>📋 Biểu điểm từng ý:</strong>
+                  <table style="width:100%;border-collapse:collapse;margin-top:4px;font-size:12.5px;background:#fff;">
+                    <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:5px 7px;text-align:left;">Bước giải / Yêu cầu</th><th style="border:1px solid #cbd5e1;padding:5px 7px;width:68px;text-align:center;">Điểm</th></tr></thead>
+                    <tbody>${validRub.map(r => `<tr><td style="border:1px solid #cbd5e1;padding:5px 7px;">${renderMath(r.step)}</td><td style="border:1px solid #cbd5e1;padding:5px 7px;text-align:center;font-weight:700;color:#15803d;">${fmtPt(r.point ?? r.points ?? 0)}đ</td></tr>`).join('')}</tbody>
+                  </table></div>`;
+              }
+            }
+            detailInner += `<div style="padding-top:6px;border-top:1px dashed #e2e8f0;"><strong>💡 Lời giải chi tiết:</strong><div style="margin-top:4px;">${q.solution ? renderMath(q.solution) : (item.type === 'essay' && Array.isArray(q.rubric) && q.rubric.length > 0 ? '<em style="color:#64748b;">Xem biểu điểm từng ý ở bảng trên.</em>' : '<em style="color:#64748b;">Chưa có lời giải chi tiết — đối chiếu đáp án chuẩn ở trên.</em>')}</div></div>`;
 
             return `<div class="sp-detail-row ${ev.status}">
               <div class="sp-dr-head">

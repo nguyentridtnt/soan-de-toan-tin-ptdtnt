@@ -299,12 +299,15 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       </tr>
     `;
 
+    const regMode = (ExamApp.Presets && ExamApp.Presets.getRegulationMode) ? ExamApp.Presets.getRegulationMode(m) : (m.regulationMode === 'cv7991' ? 'cv7991' : 'school_custom');
+    const isSchoolCustom = regMode === 'school_custom';
+
     container.innerHTML = `
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Phụ lục I – Ma trận phân bổ 4 mức độ (NB – TH – VDT – VDC) & Tự quy đổi chuẩn CV 7991</h3>
-            <p class="card-subtitle">Môn ${ExamApp.Presets.getSubjectName(m.subject)} – Lớp ${m.grade} (${ExamApp.Presets.getSubjectBookName(m.subject)}) | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> để tính tỉ lệ <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong> và xuất Word chuẩn CV 7991.</p>
+            <h3>Phụ lục I – Ma trận phân bổ 4 mức độ (NB – TH – VDT – VDC) <span class="badge" style="font-size:11.5px;vertical-align:middle;margin-left:6px;background:${isSchoolCustom ? '#ecfdf5;color:#065f46;border:1px solid #6ee7b7;' : '#eff6ff;color:#1e40af;border:1px solid #93c5fd;'}">${isSchoolCustom ? '🏫 Linh hoạt theo quy định trường' : '📜 Theo chuẩn CV 7991'}</span></h3>
+            <p class="card-subtitle">Môn ${ExamApp.Presets.getSubjectName(m.subject)} – Lớp ${m.grade} (${ExamApp.Presets.getSubjectBookName(m.subject)}) | Nhập số câu theo 4 mức <strong>NB – TH – VDT – VDC</strong> (Đúng–Sai nhập theo <strong>số ý</strong>); app tự gộp <strong>VD = VDT + VDC</strong> theo mục tiêu <strong>${guide.target.biet}% – ${guide.target.hieu}% – ${guide.target.vd}%</strong>${isSchoolCustom ? ' (tự do tùy chỉnh theo quy định của trường, không bắt buộc CV 7991)' : ' và xuất Word chuẩn CV 7991'}.</p>
           </div>
           <div class="btn-group">
             <button type="button" class="btn btn-outline btn-sm" id="btnBackToSetupTop">← Trở về Thiết lập</button>

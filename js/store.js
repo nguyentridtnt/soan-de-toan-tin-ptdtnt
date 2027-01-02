@@ -749,7 +749,7 @@ window.ExamApp = window.ExamApp || {};
         : null;
       const scopeTag = `${scopeSubj === null ? '*' : (Array.isArray(scopeSubj) ? scopeSubj.slice().sort().join(',') : '')}|${Array.isArray(scopeLvls) ? scopeLvls.slice().sort().join(',') : '*'}`;
 
-      const resp = await fetch('./data/shared-bank.json', { cache: 'default' });
+      const resp = await fetch('./data/shared-bank.json?v=20270102_pkg3flex1', { cache: 'default' });
       if (!resp.ok) return { added: 0, version: '' };
       const data = await resp.json();
       const items = data && Array.isArray(data.questions) ? data.questions : [];
@@ -1071,7 +1071,12 @@ window.ExamApp = window.ExamApp || {};
         examType: o.examType || semExamDefaults[semKey] || 'KIỂM TRA CUỐI KÌ I',
         schoolYear: ExamApp.Presets.DEFAULT_ORG.schoolYear,
         duration: (subjInfo && subjInfo.defaultDuration) ? Number(subjInfo.defaultDuration) : (subject === 'it' ? 45 : 90),
-        referenceDoc: ExamApp.Presets.DEFAULT_ORG.referenceDoc,
+        regulationMode: o.regulationMode || 'school_custom',
+        referenceDoc: o.referenceDoc || ((o.regulationMode === 'cv7991')
+          ? ExamApp.Presets.DEFAULT_ORG.referenceDoc
+          : (ExamApp.Presets && ExamApp.Presets.REGULATION_MODES && ExamApp.Presets.REGULATION_MODES.school_custom
+            ? ExamApp.Presets.REGULATION_MODES.school_custom.defaultRefDoc
+            : ExamApp.Presets.DEFAULT_ORG.referenceDoc)),
         presetId: preset.id,
         tfScoringMode: preset.tfScoringMode || 'tnthpt_2026',
         weights: clone(preset.weights),
@@ -1476,10 +1481,14 @@ window.ExamApp = window.ExamApp || {};
     const w = m.weights || { mcq: 0.25, tf: 0.25, short: 0.5, essayDefault: 1.0 };
     const target = m.targetLevels || { biet: 40, hieu: 30, vd: 30 };
 
+    const numOr = (v, def) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : def;
+    const tBiet = Math.max(0, numOr(target.biet, 40));
+    const tHieu = Math.max(0, numOr(target.hieu, 30));
+    const tVd = Math.max(0, numOr(target.vd, 30));
     const targetPts = {
-      biet: round2((10 * (Number(target.biet) || 40)) / 100),
-      hieu: round2((10 * (Number(target.hieu) || 30)) / 100),
-      vd: round2((10 * (Number(target.vd) || 30)) / 100)
+      biet: round2((10 * tBiet) / 100),
+      hieu: round2((10 * tHieu) / 100),
+      vd: round2((10 * tVd) / 100)
     };
     const deltaPts = {
       biet: round2(targetPts.biet - stats.levelPoints.biet),
@@ -1640,9 +1649,10 @@ window.ExamApp = window.ExamApp || {};
       return { ok: false, message: 'Tổng điểm dự kiến ở Tab 1 đang bằng 0.' };
     }
 
-    const goalBiet = round2((plannedPts * (Number(target.biet) || 40)) / 100);
-    const goalHieu = round2((plannedPts * (Number(target.hieu) || 30)) / 100);
-    const goalVd = round2(plannedPts - goalBiet - goalHieu);
+    const numOr = (v, def) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : def;
+    const goalBiet = round2((plannedPts * Math.max(0, numOr(target.biet, 40))) / 100);
+    const goalHieu = round2((plannedPts * Math.max(0, numOr(target.hieu, 30))) / 100);
+    const goalVd = Math.max(0, round2(plannedPts - goalBiet - goalHieu));
     const goalVdc = round2(goalVd / 3);
     const goalVdt = round2(goalVd - goalVdc);
 
@@ -2689,20 +2699,25 @@ window.ExamApp = window.ExamApp || {};
       const coverageOk = totalQuestionUnits < rows.length || covered === rows.length;
       const evalStats = computeMatrixStats(Object.assign({}, profile, { matrixRows: candidateRows }));
       const ptsOk = Math.abs(evalStats.totalPoints - plannedPts) <= 0.05;
-      const goalBietPct = Number(target.biet || 40);
-      const goalHieuPct = Number(target.hieu || 30);
-      const goalVdPct = Number(target.vd || 30);
+      const numOr = (v, def) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : def;
+      const goalBietPct = Math.max(0, numOr(target.biet, 40));
+      const goalHieuPct = Math.max(0, numOr(target.hieu, 30));
+      const goalVdPct = Math.max(0, numOr(target.vd, 30));
+      const isSchoolCustom = (ExamApp.Presets && typeof ExamApp.Presets.getRegulationMode === 'function')
+        ? ExamApp.Presets.getRegulationMode(profile.meta) === 'school_custom'
+        : ((profile.meta && profile.meta.regulationMode) !== 'cv7991');
       // Bắt buộc khớp CHÍNH XÁC tỉ lệ mục tiêu (sai số <= 0.5%, tức <= 0.05đ); nếu AI ước lượng lệch (VD: 45-32.5-22.5 thay vì 50-30-20) thì chuyển sang bộ giải chuẩn theo trọng số AI
       const ratioOk =
         Math.abs(evalStats.levelPercents.biet - goalBietPct) <= 0.5 &&
         Math.abs(evalStats.levelPercents.hieu - goalHieuPct) <= 0.5 &&
         Math.abs(evalStats.levelPercents.vd - goalVdPct) <= 0.5;
       const goalVdPts = round2((plannedPts * goalVdPct) / 100);
-      const vdcOk = goalVdPts < 1.0 || (evalStats.levelPoints4 && evalStats.levelPoints4.vdc >= 0.25);
+      const vdcOk = isSchoolCustom || goalVdPts < 1.0 || (evalStats.levelPoints4 && evalStats.levelPoints4.vdc >= 0.25);
       const tfSplitOk = mt.tfCount === 0 || candidateRows.every(r => {
         const tfSum = (r.counts.tf.biet || 0) + (r.counts.tf.hieu || 0) + (r.counts.tf.vdt || 0) + (r.counts.tf.vdc || 0);
         if (tfSum === 0) return true;
         if (tfSum % 4 !== 0) return false;
+        if (isSchoolCustom) return true;
         const activeLvs = [r.counts.tf.biet > 0, r.counts.tf.hieu > 0, (r.counts.tf.vdt + r.counts.tf.vdc) > 0].filter(Boolean).length;
         return activeLvs >= 2;
       });
@@ -2773,6 +2788,16 @@ window.ExamApp = window.ExamApp || {};
     const subjCode = (profile.meta && profile.meta.subject) || 'math';
     const gradeNum = Number((profile.meta && profile.meta.grade) || 10);
     const subjLabel = (ExamApp.Presets && ExamApp.Presets.getSubjectName) ? ExamApp.Presets.getSubjectName(subjCode) : (subjCode === 'it' ? 'Tin học' : 'Toán');
+    const regMode = (ExamApp.Presets && typeof ExamApp.Presets.getRegulationMode === 'function')
+      ? ExamApp.Presets.getRegulationMode(profile.meta)
+      : ((profile.meta && profile.meta.regulationMode) === 'cv7991' ? 'cv7991' : 'school_custom');
+    const isSchoolCustom = regMode === 'school_custom';
+    const numOr = (v, def) => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) ? Number(v) : def;
+    const goalTarget = {
+      biet: Math.max(0, numOr(target.biet, 40)),
+      hieu: Math.max(0, numOr(target.hieu, 30)),
+      vd: Math.max(0, numOr(target.vd, 30))
+    };
 
     // 1. Tổng điểm = 10 (TT 22/2021)
     if (Math.abs(stats.totalPoints - 10) > 0.01) {
@@ -2791,10 +2816,20 @@ window.ExamApp = window.ExamApp || {};
       });
     }
 
-    // 1b. Thời lượng kiểm tra định kì (Điều 7 Thông tư 22/2021/TT-BGDĐT)
+    // 1b. Thời lượng kiểm tra định kì (Điều 7 Thông tư 22/2021/TT-BGDĐT hoặc linh hoạt theo quy định trường)
     const durationMin = Number((profile.meta && profile.meta.duration) || 0);
     const over70Subjects = ['math', 'lit', 'eng', 'khtn', 'lsdl'];
-    if (subjCode === 'lit') {
+    const isEng12TnThpt = subjCode === 'eng' && gradeNum === 12 && durationMin === 50;
+    if (isSchoolCustom) {
+      findings.push({
+        level: durationMin >= 15 && durationMin <= 180 ? 'ok' : 'warn',
+        category: 'Thời lượng làm bài',
+        legalRef: 'Quy định trường (linh hoạt)',
+        message: durationMin >= 15 && durationMin <= 180
+          ? `Thời gian làm bài ${durationMin} phút áp dụng linh hoạt theo quy định của trường.`
+          : `Thời gian làm bài đang là ${durationMin} phút (nên nằm trong khoảng 15–180 phút).`
+      });
+    } else if (subjCode === 'lit') {
       if (durationMin >= 60 && durationMin <= 120) {
         findings.push({
           level: 'ok',
@@ -2810,6 +2845,13 @@ window.ExamApp = window.ExamApp || {};
           message: `Thời gian làm bài đang là ${durationMin} phút; môn Ngữ văn nên bố trí từ 60 đến 90 phút (tối đa 120 phút).`
         });
       }
+    } else if (isEng12TnThpt) {
+      findings.push({
+        level: 'ok',
+        category: 'Thời lượng làm bài',
+        legalRef: 'Cấu trúc TN THPT 2025',
+        message: 'Thời gian làm bài 50 phút đúng chuẩn cấu trúc đề thi Tốt nghiệp THPT 2025 môn Tiếng Anh lớp 12.'
+      });
     } else if (over70Subjects.includes(subjCode)) {
       if (durationMin >= 60 && durationMin <= 90) {
         findings.push({
@@ -2823,7 +2865,7 @@ window.ExamApp = window.ExamApp || {};
           level: 'warn',
           category: 'Thời lượng làm bài',
           legalRef: 'TT 22/2021 – Điều 7',
-          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn ${subjLabel} (> 70 tiết/năm) quy định từ 60 đến 90 phút.`
+          message: `Thời gian làm bài đang là ${durationMin} phút; theo Điều 7 TT 22/2021/TT-BGDĐT, môn ${subjLabel} (> 70 tiết/năm) quy định từ 60 đến 90 phút${subjCode === 'eng' && gradeNum === 12 ? ' (hoặc 50 phút theo mẫu TN THPT 2025)' : ''}.`
         });
       }
     } else {
@@ -2844,34 +2886,42 @@ window.ExamApp = window.ExamApp || {};
       }
     }
 
-    // 2. Tỉ lệ Biết - Hiểu - Vận dụng (CV 7991 ngày 17/12/2024)
-    const dB = Math.abs(stats.levelPercents.biet - target.biet);
-    const dH = Math.abs(stats.levelPercents.hieu - target.hieu);
-    const dV = Math.abs(stats.levelPercents.vd - target.vd);
+    // 2. Tỉ lệ Biết - Hiểu - Vận dụng (đối chiếu đúng mục tiêu giáo viên đã thiết lập ở Tab 1)
+    const dB = Math.abs(stats.levelPercents.biet - goalTarget.biet);
+    const dH = Math.abs(stats.levelPercents.hieu - goalTarget.hieu);
+    const dV = Math.abs(stats.levelPercents.vd - goalTarget.vd);
+    const levelLegalRef = isSchoolCustom ? 'Quy định trường (Tab 1)' : 'CV 7991 (17/12/2024)';
     if (dB > 5 || dH > 5 || dV > 5) {
       findings.push({
         level: 'warn',
         category: 'Mức độ nhận thức',
-        legalRef: 'CV 7991 (17/12/2024)',
-        message: `Tỉ lệ hiện tại là ${formatVnNum(stats.levelPercents.biet)}% Biết – ${formatVnNum(stats.levelPercents.hieu)}% Hiểu – ${formatVnNum(stats.levelPercents.vd)}% Vận dụng (mục tiêu chuẩn: ${target.biet}% – ${target.hieu}% – ${target.vd}%).`
+        legalRef: levelLegalRef,
+        message: `Tỉ lệ hiện tại là ${formatVnNum(stats.levelPercents.biet)}% Biết – ${formatVnNum(stats.levelPercents.hieu)}% Hiểu – ${formatVnNum(stats.levelPercents.vd)}% Vận dụng (mục tiêu đã đặt ở Tab 1: ${goalTarget.biet}% – ${goalTarget.hieu}% – ${goalTarget.vd}%).`
       });
     } else {
       findings.push({
         level: 'ok',
         category: 'Mức độ nhận thức',
-        legalRef: 'CV 7991 (17/12/2024)',
-        message: `Tỉ lệ mức độ nhận thức cân đối (${formatVnNum(stats.levelPercents.biet)}% Biết – ${formatVnNum(stats.levelPercents.hieu)}% Hiểu – ${formatVnNum(stats.levelPercents.vd)}% Vận dụng).`
+        legalRef: levelLegalRef,
+        message: `Tỉ lệ mức độ nhận thức khớp mục tiêu đã thiết lập (${formatVnNum(stats.levelPercents.biet)}% Biết – ${formatVnNum(stats.levelPercents.hieu)}% Hiểu – ${formatVnNum(stats.levelPercents.vd)}% Vận dụng).`
       });
     }
 
-    // 2b. Tỉ lệ Trắc nghiệm – Tự luận (CV 7991, CV 3175 Ngữ văn & CV 471 Tây Ninh)
+    // 2b. Tỉ lệ Trắc nghiệm – Tự luận (linh hoạt theo quy định trường hoặc tham chiếu CV 7991)
     const tnPct = Math.round(((stats.typePercents.mcq || 0) + (stats.typePercents.tf || 0) + (stats.typePercents.short || 0)) * 10) / 10;
     const tlPct = Math.round((stats.typePercents.essay || 0) * 10) / 10;
     const allowFullMcq = (gradeNum === 12 && subjCode !== 'lit') || (subjCode === 'it' && gradeNum >= 10) || (subjCode === 'eng' && gradeNum >= 10);
     const is7030 = Math.abs(tnPct - 70) <= 5 && Math.abs(tlPct - 30) <= 5;
     const is100Tn = Math.abs(tnPct - 100) <= 2;
     const is100Tl = Math.abs(tlPct - 100) <= 2;
-    if (subjCode === 'lit' && is100Tl) {
+    if (isSchoolCustom) {
+      findings.push({
+        level: 'ok',
+        category: 'Cấu trúc TN – TL',
+        legalRef: 'Quy định trường (linh hoạt)',
+        message: `Tỉ lệ ${formatVnNum(tnPct)}% Trắc nghiệm – ${formatVnNum(tlPct)}% Tự luận đang áp dụng linh hoạt theo Ma trận riêng của trường (không ràng buộc CV 7991).`
+      });
+    } else if (subjCode === 'lit' && is100Tl) {
       findings.push({
         level: 'ok',
         category: 'Cấu trúc TN – TL',
@@ -2890,7 +2940,7 @@ window.ExamApp = window.ExamApp || {};
         level: 'warn',
         category: 'Cấu trúc TN – TL',
         legalRef: 'CV 7991 (17/12/2024)',
-        message: `Tỉ lệ hiện tại ${formatVnNum(tnPct)}% Trắc nghiệm – ${formatVnNum(tlPct)}% Tự luận (định hướng chung CV 7991 là ${subjCode === 'lit' ? '100% Tự luận cho Ngữ văn' : ('70% TN – 30% TL' + (allowFullMcq ? ' hoặc 100% TN cho Lớp 12 / Tin – Anh THPT' : ''))}).`
+        message: `Tỉ lệ hiện tại ${formatVnNum(tnPct)}% Trắc nghiệm – ${formatVnNum(tlPct)}% Tự luận (định hướng chung CV 7991 là ${subjCode === 'lit' ? '100% Tự luận cho Ngữ văn' : ('70% TN – 30% TL' + (allowFullMcq ? ' hoặc 100% TN cho Lớp 12 / Tin – Anh THPT' : ''))}). Nếu trường dùng cấu trúc riêng, chọn "Linh hoạt theo quy định trường" ở Tab 1.`
       });
     }
 
@@ -2901,8 +2951,8 @@ window.ExamApp = window.ExamApp || {};
         findings.push({
           level: 'error',
           category: 'Đúng – Sai',
-          legalRef: 'CV 7991 & CV 1760',
-          message: `Tổng số lệnh hỏi Đúng – Sai hiện tại là ${totalTf} ý (không chia hết cho 4; mỗi câu Đúng – Sai bắt buộc gồm 4 ý a, b, c, d).`
+          legalRef: isSchoolCustom ? 'Cấu trúc câu Đ/S (4 ý)' : 'CV 7991 & CV 1760',
+          message: `Tổng số lệnh hỏi Đúng – Sai hiện tại là ${totalTf} ý (không chia hết cho 4; mỗi câu Đúng – Sai gồm 4 ý a, b, c, d).`
         });
       } else {
         // Kiểm tra xem có câu Đ/S nào mà cả 4 ý dồn vào đúng 1 mức độ không
@@ -2917,7 +2967,7 @@ window.ExamApp = window.ExamApp || {};
           });
         });
         const singleLevelGroups = Object.entries(tfByGroup).filter(([, set]) => set.size === 1).map(([k]) => k);
-        if (singleLevelGroups.length > 0) {
+        if (singleLevelGroups.length > 0 && !isSchoolCustom) {
           findings.push({
             level: 'warn',
             category: 'Đúng – Sai (Phản biện)',
@@ -2928,8 +2978,8 @@ window.ExamApp = window.ExamApp || {};
           findings.push({
             level: 'ok',
             category: 'Đúng – Sai',
-            legalRef: 'CV 7991 & CV 1760',
-            message: `${stats.tfQuestionCount} câu Đúng – Sai (${totalTf} ý) đã tách ý phân tầng mức độ hợp lí.`
+            legalRef: isSchoolCustom ? 'Quy định trường (linh hoạt)' : 'CV 7991 & CV 1760',
+            message: `${stats.tfQuestionCount} câu Đúng – Sai (${totalTf} ý) hợp lệ${singleLevelGroups.length > 0 ? ' (áp dụng linh hoạt theo Ma trận của trường)' : ' và đã tách ý phân tầng mức độ hợp lí'}.`
           });
         }
       }
@@ -2942,18 +2992,19 @@ window.ExamApp = window.ExamApp || {};
     if (stats.counters.tf !== mt.tfCount * 4) diffs.push(`Đúng–Sai ${stats.counters.tf}/${mt.tfCount * 4} ý`);
     if (stats.counters.short !== mt.shortCount) diffs.push(`Trả lời ngắn ${stats.counters.short}/${mt.shortCount} câu`);
     if (stats.counters.essay !== mt.essayCount) diffs.push(`Tự luận ${stats.counters.essay}/${mt.essayCount} câu`);
+    const structLegalRef = isSchoolCustom ? 'Ma trận ↔ Tab 1' : 'CV 7991 (17/12/2024)';
     if (diffs.length > 0) {
       findings.push({
         level: 'warn',
         category: 'Khớp cấu trúc Tab 1',
-        legalRef: 'CV 7991 (17/12/2024)',
+        legalRef: structLegalRef,
         message: `Số câu trên Ma trận chưa khớp cấu trúc đã thiết lập ở Tab 1: ${diffs.join('; ')}.`
       });
     } else {
       findings.push({
         level: 'ok',
         category: 'Khớp cấu trúc Tab 1',
-        legalRef: 'CV 7991 (17/12/2024)',
+        legalRef: structLegalRef,
         message: `Ma trận khớp đủ số câu đã thiết lập (${mt.mcqCount} NLC, ${mt.tfCount} Đ/S, ${mt.shortCount} TLN, ${mt.essayCount} Tự luận).`
       });
     }
@@ -3013,7 +3064,7 @@ window.ExamApp = window.ExamApp || {};
         legalRef: 'TT 32/2018 & TT 13/2022',
         message: `Cần rà soát lại: ${msgs.join('; ')}.`
       });
-    } else if (otherSemesterUnits.length > 0) {
+    } else if (otherSemesterUnits.length > 0 && !isSchoolCustom) {
       findings.push({
         level: 'warn',
         category: 'Phạm vi CT & Năng lực',
@@ -3025,11 +3076,13 @@ window.ExamApp = window.ExamApp || {};
         level: 'ok',
         category: 'Phạm vi CT & Năng lực',
         legalRef: 'TT 32/2018 & TT 13/2022',
-        message: `100% đơn vị kiến thức, học kì và mã năng lực đặc thù khớp đúng Chương trình GDPT 2018 môn ${subjLabel} lớp ${gradeNum}.`
+        message: otherSemesterUnits.length > 0
+          ? `Đơn vị kiến thức và mã năng lực khớp CT GDPT 2018 môn ${subjLabel} lớp ${gradeNum} (cho phép tích hợp ${otherSemesterUnits.length} bài khác học kì theo kế hoạch trường).`
+          : `100% đơn vị kiến thức, học kì và mã năng lực đặc thù khớp đúng Chương trình GDPT 2018 môn ${subjLabel} lớp ${gradeNum}.`
       });
     }
 
-    // 4. Kiểm tra cân đối theo Chương (tránh 1 chương chỉ toàn Biết)
+    // 4. Kiểm tra cân đối theo Chương (tránh 1 chương chỉ toàn Biết — chỉ cảnh báo ở chế độ CV 7991)
     const chapMap = {};
     rows.forEach(row => {
       const key = row.chapterName || 'Chưa phân chương';
@@ -3043,7 +3096,7 @@ window.ExamApp = window.ExamApp || {};
     const onlyBietChaps = Object.entries(chapMap)
       .filter(([, v]) => v.biet > 0 && v.hieu === 0 && v.vd === 0)
       .map(([k]) => k);
-    if (onlyBietChaps.length > 0) {
+    if (onlyBietChaps.length > 0 && !isSchoolCustom) {
       findings.push({
         level: 'warn',
         category: 'Phân bổ chủ đề',

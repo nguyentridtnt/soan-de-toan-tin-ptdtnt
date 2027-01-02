@@ -71,25 +71,33 @@ window.ExamApp.UI = window.ExamApp.UI || {};
         return;
       }
 
-      // Tìm vị trí trống khớp tốt nhất: (1) đúng bài + đúng mức, (2) đúng bài, (3) đúng mức, (4) trống bất kỳ cùng dạng
-      const findBestEmpty = () => {
+      // Tìm vị trí trống khớp chặt Ma trận:
+      // - Với Đ/S (tf): kiểm tra tập s.unitIds (Set) khớp bài học
+      // - Với NLC/TLN/Tự luận: bắt buộc khớp đúng bài học & mức độ (tránh làm lệch Ma trận âm thầm)
+      const findBestMatchingEmpty = () => {
         let bestIdx = -1;
         let bestScore = -1;
         for (let i = 0; i < slots.length; i++) {
           if (assigned[t][i]) continue;
           const s = slots[i] || {};
-          let sc = 1;
-          if (q.unitId && s.unitId === q.unitId) sc += 10;
-          if (q.level && s.level === q.level) sc += 5;
-          if (sc > bestScore) {
-            bestScore = sc;
-            bestIdx = i;
+          if (t === 'tf') {
+            const unitMatch = !s.unitIds || s.unitIds.size === 0 || (q.unitId && s.unitIds.has(q.unitId));
+            if (!unitMatch) continue;
+            const lvMatch = q.level && Array.isArray(s.tfLevels) && s.tfLevels.includes(q.level);
+            const sc = (unitMatch ? 10 : 0) + (lvMatch ? 5 : 0);
+            if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+          } else {
+            const unitMatch = !s.unitId || (q.unitId && s.unitId === q.unitId);
+            const lvMatch = !s.level || (q.level && s.level === q.level);
+            if (!unitMatch || !lvMatch) continue;
+            const sc = 15;
+            if (sc > bestScore) { bestScore = sc; bestIdx = i; }
           }
         }
         return bestIdx;
       };
 
-      const emptyIdx = findBestEmpty();
+      const emptyIdx = findBestMatchingEmpty();
       if (emptyIdx >= 0) {
         assigned[t][emptyIdx] = q.id;
         added++;
@@ -104,11 +112,12 @@ window.ExamApp.UI = window.ExamApp.UI || {};
       ExamApp.Store.save();
       if (ExamApp.App && ExamApp.App.refreshHeader) ExamApp.App.refreshHeader();
       const previewTxt = placedLabels.length <= 2 ? ` (${placedLabels.join(', ')})` : '';
-      ExamApp.App.showToast(`🎯 Đã đưa +${added} câu vào Đề chính thức đang soạn${previewTxt}!`, 'success');
+      const skipTxt = noSlot > 0 ? ` · Bỏ qua ${noSlot} câu không khớp ô trống bài học/mức độ trên Ma trận` : '';
+      ExamApp.App.showToast(`🎯 Đã đưa +${added} câu khớp Ma trận vào Đề chính thức${previewTxt}${skipTxt}!`, 'success');
     } else if (alreadyIn > 0 && noSlot === 0) {
       ExamApp.App.showToast('Câu hỏi này đã có sẵn trong Đề chính thức đang soạn.', 'info');
     } else {
-      ExamApp.App.showToast('Đề hiện tại không còn ô trống khớp dạng câu này (có thể mở Tab 4 để đổi trực tiếp tại từng vị trí).', 'warn');
+      ExamApp.App.showToast('Không còn ô trống nào trên Ma trận khớp đúng Bài học & Mức độ của câu này (mở Tab 4 nếu muốn thay trực tiếp tại từng vị trí).', 'warn');
     }
     return { added, alreadyIn, noSlot };
   }
