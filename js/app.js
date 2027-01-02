@@ -571,8 +571,39 @@ window.ExamApp = window.ExamApp || {};
     setTimeout(doScroll, 60);
   }
 
-  const LAZY_VERSION = '20270102_bbtfix1';
+  const LAZY_VERSION = '20270102_fastauth1';
   const LAZY_GROUPS = {
+    ai: {
+      check: () => Boolean(ExamApp.GeminiAI),
+      files: ['js/gemini-ai.js']
+    },
+    drive: {
+      check: () => Boolean(ExamApp.DriveBank),
+      files: ['js/google-drive-bank.js']
+    },
+    help: {
+      check: () => Boolean(ExamApp.UI && ExamApp.UI.Help),
+      files: ['js/ui-help.js']
+    },
+    account: {
+      check: () => Boolean(ExamApp.UI && ExamApp.UI.Account),
+      files: ['js/ui-account.js']
+    },
+    matrix: {
+      check: () => Boolean(ExamApp.UI && ExamApp.UI.Matrix),
+      files: ['js/ui-matrix.js']
+    },
+    spec: {
+      check: () => Boolean(ExamApp.UI && ExamApp.UI.Spec),
+      files: ['js/ui-spec.js']
+    },
+    exam: {
+      check: () => Boolean(ExamApp.SolidBuilder && ExamApp.UI && ExamApp.UI.Exam),
+      files: [
+        'js/solid-svg.js',
+        'js/ui-exam.js'
+      ]
+    },
     export: {
       check: () => Boolean(ExamApp.DocxExport && ExamApp.PracticeExport && ExamApp.XlsxExport && ExamApp.BankExport && ExamApp.UI && ExamApp.UI.Export),
       files: [
@@ -585,6 +616,9 @@ window.ExamApp = window.ExamApp || {};
         'js/bank-export.js',
         'js/xlsx-export.js',
         'js/ui-export.js'
+      ],
+      optionalCdn: [
+        'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'
       ]
     },
     importer: {
@@ -593,33 +627,49 @@ window.ExamApp = window.ExamApp || {};
         'js/mathtype-mtef.js',
         'js/exam-importer.js',
         'js/ui-importer.js'
+      ],
+      optionalCdn: [
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'
       ]
     },
     bank: {
-      check: () => Boolean(ExamApp.UI && ExamApp.UI.Bank),
+      check: () => Boolean(ExamApp.SolidBuilder && ExamApp.UI && ExamApp.UI.Bank),
       files: [
+        'js/solid-svg.js',
         'js/ui-bank.js'
       ]
+    },
+    practice: {
+      check: () => Boolean(ExamApp.StudentPractice),
+      files: ['js/student-practice.js']
     }
   };
   const TAB_LAZY_DEPS = {
-    exam: ['bank', 'export', 'importer'],
-    export: ['export', 'bank'],
-    bank: ['bank', 'export', 'importer']
+    account: ['ai', 'drive', 'help', 'account'],
+    matrix: ['ai', 'matrix'],
+    spec: ['ai', 'spec'],
+    exam: ['ai', 'exam', 'bank', 'export', 'importer'],
+    export: ['ai', 'exam', 'export', 'bank'],
+    bank: ['ai', 'drive', 'bank', 'export', 'importer']
   };
   const lazyScriptPromises = new Map();
   const lazyGroupPromises = new Map();
   let tabSwitchSeq = 0;
 
-  function loadScriptOnce(relPath) {
+  function loadScriptOnce(relPath, opts) {
+    const o = opts || {};
     if (lazyScriptPromises.has(relPath)) return lazyScriptPromises.get(relPath);
+    const isExternal = /^https?:\/\//i.test(relPath);
+    const isHttp = typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:');
+    if (isExternal && !isHttp) {
+      return Promise.resolve(false);
+    }
     const p = new Promise((resolve, reject) => {
       if (typeof document === 'undefined' || !document.head) {
         resolve(false);
         return;
       }
-      const isHttp = typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:');
-      const src = isHttp ? `${relPath}?v=${LAZY_VERSION}` : relPath;
+      const src = (isHttp && !isExternal) ? `${relPath}?v=${LAZY_VERSION}` : relPath;
       const existing = Array.from(document.scripts || []).find(s => {
         const attr = s.getAttribute('src') || '';
         return attr === relPath || attr.startsWith(relPath + '?');
@@ -630,7 +680,10 @@ window.ExamApp = window.ExamApp || {};
           return;
         }
         existing.addEventListener('load', () => resolve(true), { once: true });
-        existing.addEventListener('error', () => reject(new Error(`Không tải được module ${relPath}`)), { once: true });
+        existing.addEventListener('error', () => {
+          if (o.optional) resolve(false);
+          else reject(new Error(`Không tải được module ${relPath}`));
+        }, { once: true });
         return;
       }
       const el = document.createElement('script');
@@ -642,7 +695,8 @@ window.ExamApp = window.ExamApp || {};
       };
       el.onerror = () => {
         lazyScriptPromises.delete(relPath);
-        reject(new Error(`Không tải được module ${relPath}`));
+        if (o.optional) resolve(false);
+        else reject(new Error(`Không tải được module ${relPath}`));
       };
       document.head.appendChild(el);
     });
@@ -665,9 +719,12 @@ window.ExamApp = window.ExamApp || {};
     if (!g || isGroupLoaded(groupName)) return Promise.resolve(true);
     if (lazyGroupPromises.has(groupName)) return lazyGroupPromises.get(groupName);
     const p = (async () => {
-      for (const file of g.files) {
-        await loadScriptOnce(file);
+      // Tạo toàn bộ thẻ <script async="false"> cùng lúc để trình duyệt tải SONG SONG trong 1 đợt mà vẫn thực thi đúng thứ tự!
+      const reqPromises = g.files.map(file => loadScriptOnce(file));
+      if (Array.isArray(g.optionalCdn)) {
+        g.optionalCdn.forEach(url => { loadScriptOnce(url, { optional: true }).catch(() => {}); });
       }
+      await Promise.all(reqPromises);
       return true;
     })().catch(err => {
       lazyGroupPromises.delete(groupName);
@@ -680,12 +737,7 @@ window.ExamApp = window.ExamApp || {};
   function ensureGroups(groupNames) {
     const list = (groupNames || []).filter(g => LAZY_GROUPS[g] && !isGroupLoaded(g));
     if (list.length === 0) return Promise.resolve(true);
-    return (async () => {
-      for (const g of list) {
-        await ensureGroup(g);
-      }
-      return true;
-    })();
+    return Promise.all(list.map(g => ensureGroup(g))).then(() => true);
   }
 
   ExamApp.LazyLoader = {
@@ -746,7 +798,7 @@ window.ExamApp = window.ExamApp || {};
 
   async function openBankWithSubject(subjId) {
     try {
-      await ensureGroups(['bank', 'export', 'importer']);
+      await ensureGroups(['ai', 'drive', 'bank', 'export', 'importer']);
       if (subjId && ExamApp.UI && ExamApp.UI.Bank && typeof ExamApp.UI.Bank.setSubjectFilter === 'function') {
         ExamApp.UI.Bank.setSubjectFilter(subjId);
       }
@@ -983,7 +1035,15 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function ensureAiKeyOrPrompt(onReady) {
-    if (ExamApp.GeminiAI && typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey()) {
+    if (!ExamApp.GeminiAI) {
+      ensureGroup('ai').then(() => {
+        ensureAiKeyOrPrompt(onReady);
+      }).catch(err => {
+        showToast('Không tải được mô-đun AI: ' + (err && err.message ? err.message : String(err)), 'error');
+      });
+      return false;
+    }
+    if (typeof ExamApp.GeminiAI.hasValidSharedKey === 'function' && ExamApp.GeminiAI.hasValidSharedKey()) {
       if (typeof onReady === 'function') onReady();
       return true;
     }
@@ -995,9 +1055,37 @@ window.ExamApp = window.ExamApp || {};
     const practiceRoomId = (typeof window !== 'undefined' && window.location)
       ? (new URLSearchParams(window.location.search).get('practice') || '').trim()
       : '';
-    if (practiceRoomId && ExamApp.StudentPractice && typeof ExamApp.StudentPractice.init === 'function') {
-      ExamApp.StudentPractice.init(practiceRoomId);
+    if (practiceRoomId) {
+      ensureGroup('practice').then(() => {
+        if (ExamApp.StudentPractice && typeof ExamApp.StudentPractice.init === 'function') {
+          ExamApp.StudentPractice.init(practiceRoomId);
+        }
+      }).catch(() => {});
       return;
+    }
+
+    // Khởi động Firebase Auth sớm nhất có thể (song song với Store.init):
+    // - Người dùng đã từng đăng nhập: nạp song song Auth + Firestore ngay lập tức để tự khôi phục phiên nhanh nhất.
+    // - Người dùng mới / chưa đăng nhập: chỉ nạp Firebase Auth trước (~105 KB) để popup Gmail mở tức thì, sau đó tải nền Firestore lúc rảnh.
+    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.initAuthOnly === 'function') {
+      const cstBoot = typeof ExamApp.CloudBank.getStatus === 'function' ? ExamApp.CloudBank.getStatus() : null;
+      if (cstBoot && cstBoot.accessStatus === 'checking') {
+        ExamApp.CloudBank.init().catch(() => {});
+      } else {
+        ExamApp.CloudBank.initAuthOnly().catch(() => {});
+        const warmFs = () => {
+          if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
+            ExamApp.CloudBank.init().catch(() => {});
+          }
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(warmFs, { timeout: 1400 });
+        } else {
+          setTimeout(warmFs, 900);
+        }
+      }
+    } else if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
+      ExamApp.CloudBank.init().catch(() => {});
     }
 
     ExamApp.Store.init();
@@ -1030,7 +1118,7 @@ window.ExamApp = window.ExamApp || {};
 
     document.getElementById('btnOpenImporter').addEventListener('click', async () => {
       try {
-        await ensureGroup('importer');
+        await ensureGroups(['ai', 'drive', 'importer']);
         if (ExamApp.UI && ExamApp.UI.Importer) ExamApp.UI.Importer.openModal();
       } catch (err) {
         showToast('Không tải được mô-đun Nhập đề: ' + (err && err.message ? err.message : String(err)), 'error');
@@ -1039,9 +1127,14 @@ window.ExamApp = window.ExamApp || {};
 
     const btnGuide = document.getElementById('btnOpenUserGuide');
     if (btnGuide) {
-      btnGuide.addEventListener('click', () => {
-        if (ExamApp.UI.Help && typeof ExamApp.UI.Help.openUserGuideModal === 'function') {
-          ExamApp.UI.Help.openUserGuideModal();
+      btnGuide.addEventListener('click', async () => {
+        try {
+          await ensureGroup('help');
+          if (ExamApp.UI.Help && typeof ExamApp.UI.Help.openUserGuideModal === 'function') {
+            ExamApp.UI.Help.openUserGuideModal();
+          }
+        } catch (err) {
+          showToast('Không tải được Hướng dẫn sử dụng.', 'error');
         }
       });
     }
@@ -1129,6 +1222,8 @@ window.ExamApp = window.ExamApp || {};
     }
 
     let seedBankLoadedOnce = false;
+    let postLoginPrefetchScheduled = false;
+    let hasRenderedWorkspaceOnce = false;
     let lastKnownUsersCount = -1;
     let justSignedOut = false;
 
@@ -1154,18 +1249,50 @@ window.ExamApp = window.ExamApp || {};
     const triggerSeedLoadOnce = () => {
       if (seedBankLoadedOnce) return;
       seedBankLoadedOnce = true;
-      if (ExamApp.Store && typeof ExamApp.Store.loadStaticSeedBank === 'function') {
-        ExamApp.Store.loadStaticSeedBank().then(res => {
-          if (res && res.added > 0) {
-            showToast(`Đã tự động cập nhật +${res.added} câu hỏi mới có sẵn từ trang web!`, 'success');
+      // Trì hoãn nhẹ nạp shared-bank.json (309 KB) sau khi giao diện chính đã mở mượt và Firestore đã đồng bộ xong lô đầu
+      const runSeed = () => {
+        if (ExamApp.Store && typeof ExamApp.Store.loadStaticSeedBank === 'function') {
+          ExamApp.Store.loadStaticSeedBank().then(res => {
+            if (res && res.added > 0) {
+              showToast(`Đã tự động cập nhật +${res.added} câu hỏi mới có sẵn từ trang web!`, 'success');
+            }
+          }).catch(() => {});
+        }
+      };
+      setTimeout(runSeed, 1400);
+    };
+
+    const schedulePostLoginPrefetch = () => {
+      if (postLoginPrefetchScheduled) return;
+      if (typeof location === 'undefined' || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
+      postLoginPrefetchScheduled = true;
+      // Chỉ prefetch các mô-đun tab nặng SAU KHI giáo viên đã đăng nhập & vào làm việc (không cạnh tranh băng thông lúc đăng nhập/đăng ký)
+      const runPhase1 = () => {
+        ensureGroups(['ai', 'matrix', 'spec', 'help']).then(() => {
+          if (ExamApp.UI && ExamApp.UI.Help && typeof ExamApp.UI.Help.initHoverTooltips === 'function') {
+            ExamApp.UI.Help.initHoverTooltips();
           }
         }).catch(() => {});
-      }
+      };
+      const runPhase2 = () => {
+        ensureGroups(['account', 'drive', 'exam', 'bank', 'export', 'importer']).catch(() => {});
+      };
+      const idle = (fn, timeout) => {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(fn, { timeout });
+        } else {
+          setTimeout(fn, Math.min(timeout, 1500));
+        }
+      };
+      setTimeout(() => idle(runPhase1, 2500), 900);
+      setTimeout(() => idle(runPhase2, 6000), 3200);
     };
 
     const googleLogoSvg = `<span class="auth-gate-g-badge" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.86-3c-1.07.72-2.44 1.15-3.42 1.15-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/></svg></span>`;
 
-    function renderAuthGate() {
+    let lastGateRenderKey = '';
+
+    function renderAuthGate(force) {
       const overlay = document.getElementById('authGateOverlay');
       if (!overlay) return;
       const cst = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
@@ -1174,13 +1301,34 @@ window.ExamApp = window.ExamApp || {};
 
       // Cho phép chạy trực tiếp dưới file:// offline; trên web (http/https) bắt buộc đăng nhập Gmail & chọn môn/khối (dùng ngay không cần chờ duyệt)
       if (!cst.isHttp || cst.approved) {
+        lastGateRenderKey = '';
         justSignedOut = false;
         document.body.classList.remove('auth-gate-locked');
         overlay.style.display = 'none';
         overlay.innerHTML = '';
+        if (!hasRenderedWorkspaceOnce) {
+          hasRenderedWorkspaceOnce = true;
+          renderAll();
+        }
         triggerSeedLoadOnce();
+        schedulePostLoginPrefetch();
         return;
       }
+
+      const recForKey = cst.myAccessRecord || null;
+      const gateKey = [
+        cst.accessStatus || '',
+        (cst.user && cst.user.uid) || '',
+        justSignedOut ? '1' : '0',
+        (recForKey && recForKey.status) || '',
+        (recForKey && Array.isArray(recForKey.allowedSubjects) ? recForKey.allowedSubjects.join(',') : ''),
+        (recForKey && Array.isArray(recForKey.allowedLevels) ? recForKey.allowedLevels.join(',') : ''),
+        cst.accessStatus === 'error' ? String(cst.lastError || '') : ''
+      ].join('|');
+      if (!force && gateKey === lastGateRenderKey && overlay.style.display === 'flex' && overlay.innerHTML) {
+        return;
+      }
+      lastGateRenderKey = gateKey;
 
       closeModal();
       document.body.classList.add('auth-gate-locked');
@@ -1432,6 +1580,7 @@ window.ExamApp = window.ExamApp || {};
           }
           const noteEl = overlay.querySelector('#inpGateReqNote');
           const noteVal = noteEl ? noteEl.value.trim() : '';
+          const origOnboardText = btnOnboard.textContent;
           btnOnboard.disabled = true;
           btnOnboard.textContent = '⏳ Đang kích hoạt tài khoản...';
           try {
@@ -1445,7 +1594,8 @@ window.ExamApp = window.ExamApp || {};
             }
           } catch (err) {
             showToast('Không thể kích hoạt tài khoản: ' + (err && err.message ? err.message : String(err)), 'error');
-            renderAuthGate();
+            btnOnboard.disabled = false;
+            btnOnboard.textContent = origOnboardText;
           }
         });
       }
@@ -1453,13 +1603,20 @@ window.ExamApp = window.ExamApp || {};
       const btnSignIn = overlay.querySelector('#btnGateGoogleSignIn') || overlay.querySelector('#btnGateRetryLogin');
       if (btnSignIn) {
         btnSignIn.addEventListener('click', async () => {
+          const origHtml = btnSignIn.innerHTML;
           btnSignIn.disabled = true;
+          btnSignIn.innerHTML = '<span>⏳ Đang mở cửa sổ đăng nhập Gmail...</span>';
           try {
             justSignedOut = false;
-            await ExamApp.CloudBank.signIn();
+            const signedUser = await ExamApp.CloudBank.signIn();
+            if (!signedUser) {
+              btnSignIn.disabled = false;
+              btnSignIn.innerHTML = origHtml;
+            }
           } catch (err) {
             showToast('Lỗi đăng nhập Gmail: ' + (err && err.message ? err.message : String(err)), 'error');
             btnSignIn.disabled = false;
+            btnSignIn.innerHTML = origHtml;
           }
         });
       }
@@ -1491,6 +1648,7 @@ window.ExamApp = window.ExamApp || {};
             } else if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedSubjects === 'function') {
               ExamApp.Store.enforceAllowedSubjects(cst.allowedSubjects);
             }
+            hasRenderedWorkspaceOnce = true;
             refreshProfileSelect();
             renderAll();
           }
@@ -1517,20 +1675,23 @@ window.ExamApp = window.ExamApp || {};
       });
     }
 
-    renderAll();
+    // Hiển thị cổng đăng nhập ngay lập tức (tránh tốn CPU vẽ workspace ẩn phía sau khi chưa đăng nhập)
+    const initCst = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getStatus === 'function')
+      ? ExamApp.CloudBank.getStatus()
+      : { isHttp: false, approved: true };
+    if (!initCst.isHttp || initCst.approved) {
+      hasRenderedWorkspaceOnce = true;
+      renderAll();
+    }
     renderAuthGate();
 
     if (ExamApp.Store && typeof ExamApp.Store.hydrateFromIndexedDB === 'function') {
       ExamApp.Store.hydrateFromIndexedDB().then((res) => {
-        if (res && res.hydrated) {
+        if (res && res.hydrated && hasRenderedWorkspaceOnce) {
           refreshProfileSelect();
           renderAll();
         }
       }).catch(() => {});
-    }
-
-    if (ExamApp.CloudBank && typeof ExamApp.CloudBank.init === 'function') {
-      ExamApp.CloudBank.init().catch(() => {});
     }
 
     // Đăng ký PWA Service Worker (chỉ trên http/https, tuyệt đối không chạy trên file://)
@@ -1558,21 +1719,6 @@ window.ExamApp = window.ExamApp || {};
           }
         }).catch(() => {});
       });
-    }
-
-    // Prefetch nhẹ các mô-đun nặng sau khi giao diện giáo viên ổn định (chỉ trên http/https, không chạy ở chế độ học sinh ?practice=)
-    if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      const schedulePrefetch = () => {
-        const runPrefetch = () => {
-          ensureGroups(['bank', 'export', 'importer']).catch(() => {});
-        };
-        if (typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(runPrefetch, { timeout: 6000 });
-        } else {
-          setTimeout(runPrefetch, 3500);
-        }
-      };
-      setTimeout(schedulePrefetch, 2500);
     }
 
     // Đảm bảo luôn lưu an toàn toàn bộ cập nhật trước khi thoát/chuyển app (Zalo, di động, trình duyệt)

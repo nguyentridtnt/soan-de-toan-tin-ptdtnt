@@ -194,6 +194,44 @@
     return true;
   }
 
+  let gsiLoadPromise = null;
+  function ensureGsiLoaded() {
+    if (typeof window !== 'undefined' && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      return Promise.resolve(true);
+    }
+    if (gsiLoadPromise) return gsiLoadPromise;
+    gsiLoadPromise = new Promise((resolve) => {
+      if (typeof document === 'undefined' || !document.head) {
+        resolve(false);
+        return;
+      }
+      const existing = Array.from(document.scripts || []).find(s => (s.getAttribute('src') || '').includes('accounts.google.com/gsi/client'));
+      if (existing) {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+          resolve(true);
+          return;
+        }
+        existing.addEventListener('load', () => resolve(Boolean(window.google && window.google.accounts && window.google.accounts.oauth2)), { once: true });
+        existing.addEventListener('error', () => { gsiLoadPromise = null; resolve(false); }, { once: true });
+        return;
+      }
+      const el = document.createElement('script');
+      el.src = 'https://accounts.google.com/gsi/client';
+      el.async = true;
+      el.defer = true;
+      el.onload = () => {
+        emit();
+        resolve(Boolean(window.google && window.google.accounts && window.google.accounts.oauth2));
+      };
+      el.onerror = () => {
+        gsiLoadPromise = null;
+        resolve(false);
+      };
+      document.head.appendChild(el);
+    });
+    return gsiLoadPromise;
+  }
+
   async function getAccessToken(options) {
     const opts = options || { interactive: true };
     const interactive = opts.interactive !== false;
@@ -207,11 +245,15 @@
       throw err;
     }
 
+    if (typeof window === 'undefined' || !window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+      await ensureGsiLoaded();
+    }
+
     if (!authInitialized || initializedClientId !== cid) {
       initGoogleAuth(cid);
     }
     if (!tokenClient) {
-      const err = new Error('Thư viện Google Identity Services (GSI) chưa tải xong. Vui lòng đợi 2 giây rồi thử lại.');
+      const err = new Error('Không tải được thư viện Google Identity Services (GSI). Vui lòng kiểm tra kết nối mạng và thử lại.');
       err.code = 'GSI_NOT_LOADED';
       throw err;
     }

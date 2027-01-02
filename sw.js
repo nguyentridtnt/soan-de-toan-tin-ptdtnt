@@ -2,15 +2,14 @@
  * Chiến lược: Network-First kèm dự phòng Offline Cache cho tài nguyên cục bộ.
  * Không bao giờ chặn hay lưu đệm API Firebase, Google, Gemini, OpenAI, Anthropic.
  */
-const CACHE_NAME = 'soande-ptdtnt-v20270102-bbtfix1';
+const CACHE_NAME = 'soande-ptdtnt-v20270102-fastauth1';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './practice.html',
   './favicon.svg',
   './manifest.webmanifest',
-  './css/styles.css',
-  './data/shared-bank.json'
+  './css/styles.css'
 ];
 
 const BYPASS_HOSTS = [
@@ -57,6 +56,24 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = url.origin === self.location.origin;
   const isCdnAsset = url.hostname === 'cdn.jsdelivr.net' && /katex|mhchem|pdfjs|html2canvas/i.test(url.pathname);
   if (!isSameOrigin && !isCdnAsset) return;
+
+  const isImmutableAsset = isCdnAsset || (isSameOrigin && /[?&]v=/.test(url.search));
+  if (isImmutableAsset) {
+    // Cache-First cho tài nguyên tĩnh đã gắn phiên bản (?v=...) và thư viện CDN cố định giúp tải lại gần như 0ms
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   const fetchReq = isSameOrigin
     ? new Request(req, { cache: 'no-cache' })

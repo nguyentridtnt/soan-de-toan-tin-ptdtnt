@@ -31,11 +31,27 @@ window.ExamApp = window.ExamApp || {};
     WRITE: 'write'
   };
 
+  const AUTH_HINT_KEY = 'examapp_auth_hint_v1';
+  function readAuthHint() {
+    try { return localStorage.getItem(AUTH_HINT_KEY) === '1'; } catch (e) { return false; }
+  }
+  function writeAuthHint(signedInFlag) {
+    try {
+      if (signedInFlag) localStorage.setItem(AUTH_HINT_KEY, '1');
+      else localStorage.removeItem(AUTH_HINT_KEY);
+    } catch (e) {}
+  }
+
   let sdk = null; // { app, db, auth, authMod, fsMod }
+  let authSdk = null; // { app, auth, authMod, cfg } — sẵn sàng nhanh hơn để mở popup Gmail tức thì không cần chờ firebase-firestore.js
   let initPromise = null;
+  let authInitPromise = null;
   let currentUser = null;
   let status = 'idle'; // idle | offline_file | loading | ready | signed_in | error
-  let accessStatus = 'checking'; // checking | signed_out | pending | approved | rejected | offline_file | error
+  // Người dùng mới / chưa từng đăng nhập hiện nút Đăng nhập Gmail ngay tức thì (0ms chờ) thay vì đứng ở màn hình "Đang kiểm tra..."
+  let accessStatus = (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:'))
+    ? (readAuthHint() ? 'checking' : 'signed_out')
+    : 'offline_file';
   let myAccessRecord = null;
   let allUserAccessList = [];
   let lastError = '';
@@ -44,6 +60,9 @@ window.ExamApp = window.ExamApp || {};
   let unsubExamProfiles = null;
   let unsubMyAccess = null;
   let unsubAdminUsers = null;
+  let activeAccessUid = '';
+  let secondaryListenersTimer = null;
+  let inviteCheckCache = { email: '', promise: null, result: null };
   let cloudDocsById = new Map();
   let olderCloudDocsById = new Map();
   let cloudSigSet = new Set();
@@ -562,8 +581,15 @@ window.ExamApp = window.ExamApp || {};
     return { docId, hash: built.hash, sig: computeLocalSig(built.fields), payload };
   }
 
+  let activeListenerScopeKey = '';
+
   function detachBankListeners() {
     listenerGeneration++;
+    activeListenerScopeKey = '';
+    if (secondaryListenersTimer) {
+      clearTimeout(secondaryListenersTimer);
+      secondaryListenersTimer = null;
+    }
     olderCloudDocsById = new Map();
     didFetchOlderPagesThisSession = false;
     if (unsubQuestions) {
@@ -582,6 +608,8 @@ window.ExamApp = window.ExamApp || {};
 
   function detachAllListeners() {
     detachBankListeners();
+    activeAccessUid = '';
+    inviteCheckCache = { email: '', promise: null, result: null };
     if (unsubMyAccess) {
       try { unsubMyAccess(); } catch (e) {}
       unsubMyAccess = null;
@@ -601,12 +629,18 @@ window.ExamApp = window.ExamApp || {};
   }
 
   function attachRealtimeListeners() {
-    detachBankListeners();
     if (!sdk || !currentUser || currentUser.emailVerified !== true || currentUser.isAnonymous === true || !isApproved()) return;
     const { db, fsMod } = sdk;
     const allowed = getAllowedSubjects();
     const allowedLvls = getAllowedLevels();
     if ((Array.isArray(allowed) && allowed.length === 0) || (Array.isArray(allowedLvls) && allowedLvls.length === 0)) return;
+
+    const scopeKey = `${(allowed || ['all']).join(',')}_${(allowedLvls || ['all']).join(',')}`;
+    // Tránh hủy & kết nối lại nếu bộ lắng nghe cho đúng phạm vi môn/khối này đang hoạt động
+    if (unsubQuestions && activeListenerScopeKey === scopeKey) return;
+
+    detachBankListeners();
+    activeListenerScopeKey = scopeKey;
 
     const isDualOrAdminLevels = (allowedLvls === null) || (allowedLvls.includes('THCS') && allowedLvls.includes('THPT'));
     const gradeConstraints = isDualOrAdminLevels
@@ -673,7 +707,6 @@ window.ExamApp = window.ExamApp || {};
     };
 
     const myGen = listenerGeneration;
-    const scopeKey = `${(allowed || ['all']).join(',')}_${(allowedLvls || ['all']).join(',')}`;
     const fullSyncKey = `examapp_cloud_full_sync_v1_${scopeKey}`;
     let lastFullSyncAt = 0;
     try { lastFullSyncAt = Number(localStorage.getItem(fullSyncKey) || 0); } catch (e) {}
@@ -717,118 +750,123 @@ window.ExamApp = window.ExamApp || {};
 
         if (!didFetchOlderPagesThisSession) {
           didFetchOlderPagesThisSession = true;
-          (async () => {
-            try {
-              const deltaAlreadyCovered = isFreshFullCache && cachedMaxUpdatedMs > 0 && oldestSnapMs <= cachedMaxUpdatedMs;
-              if (!deltaAlreadyCovered && snap.docs && snap.docs.length >= 200 && typeof fsMod.startAfter === 'function' && typeof fsMod.getDocs === 'function') {
-                let cursorDoc = snap.docs[snap.docs.length - 1];
-                const extraMap = new Map(olderCloudDocsById);
-                let reachedFullEnd = false;
-                for (let pageIdx = 0; pageIdx < MAX_EXTRA_PAGES && cursorDoc; pageIdx++) {
-                  if (myGen !== listenerGeneration) return;
-                  const nextPageQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt', cursorDoc);
-                  const pageSnap = await fsMod.getDocs(nextPageQuery);
-                  if (myGen !== listenerGeneration) return;
-                  if (!pageSnap || pageSnap.empty) { reachedFullEnd = true; break; }
-                  let pageOldestMs = Infinity;
-                  pageSnap.forEach((dSnap) => {
-                    const sd = normalizeCloudDoc(dSnap);
-                    if (sd) {
-                      extraMap.set(sd.id, sd);
-                      const ms = tsToMillis(sd.updatedAt);
-                      if (ms > 0 && ms < pageOldestMs) pageOldestMs = ms;
+          // Nhường luồng UI 450ms sau khi vào app để giao diện mượt 60fps rồi mới phân trang nền các lô cũ hơn
+          setTimeout(() => {
+            if (myGen !== listenerGeneration) return;
+            (async () => {
+              try {
+                const deltaAlreadyCovered = isFreshFullCache && cachedMaxUpdatedMs > 0 && oldestSnapMs <= cachedMaxUpdatedMs;
+                if (!deltaAlreadyCovered && snap.docs && snap.docs.length >= 200 && typeof fsMod.startAfter === 'function' && typeof fsMod.getDocs === 'function') {
+                  let cursorDoc = snap.docs[snap.docs.length - 1];
+                  const extraMap = new Map(olderCloudDocsById);
+                  let reachedFullEnd = false;
+                  for (let pageIdx = 0; pageIdx < MAX_EXTRA_PAGES && cursorDoc; pageIdx++) {
+                    if (myGen !== listenerGeneration) return;
+                    const nextPageQuery = buildScopedListQuery('shared_questions', 200, 'updatedAt', cursorDoc);
+                    const pageSnap = await fsMod.getDocs(nextPageQuery);
+                    if (myGen !== listenerGeneration) return;
+                    if (!pageSnap || pageSnap.empty) { reachedFullEnd = true; break; }
+                    let pageOldestMs = Infinity;
+                    pageSnap.forEach((dSnap) => {
+                      const sd = normalizeCloudDoc(dSnap);
+                      if (sd) {
+                        extraMap.set(sd.id, sd);
+                        const ms = tsToMillis(sd.updatedAt);
+                        if (ms > 0 && ms < pageOldestMs) pageOldestMs = ms;
+                      }
+                    });
+                    // Cập nhật tiến trình mỗi 5 trang (1.000 câu) và nhường luồng UI tránh đứng máy trên điện thoại
+                    if ((pageIdx + 1) % 5 === 0 && extraMap.size > 0) {
+                      olderCloudDocsById = new Map(extraMap);
+                      publishMergedCloudDocs(latestRealtimeMap);
                     }
-                  });
-                  // Cập nhật tiến trình mỗi 5 trang (1.000 câu) và nhường luồng UI tránh đứng máy trên điện thoại
-                  if ((pageIdx + 1) % 5 === 0 && extraMap.size > 0) {
-                    olderCloudDocsById = new Map(extraMap);
+                    if (pageSnap.docs.length < 200) { reachedFullEnd = true; break; }
+                    // Dừng sớm khi đã nối khớp mốc thời gian của bản đệm IndexedDB trong vòng 24 giờ
+                    if (isFreshFullCache && cachedMaxUpdatedMs > 0 && pageOldestMs <= cachedMaxUpdatedMs) {
+                      reachedFullEnd = true;
+                      break;
+                    }
+                    cursorDoc = pageSnap.docs[pageSnap.docs.length - 1];
+                    await new Promise(r => setTimeout(r, 16));
+                  }
+                  if (myGen !== listenerGeneration) return;
+                  if (extraMap.size > 0) {
+                    olderCloudDocsById = extraMap;
                     publishMergedCloudDocs(latestRealtimeMap);
                   }
-                  if (pageSnap.docs.length < 200) { reachedFullEnd = true; break; }
-                  // Dừng sớm khi đã nối khớp mốc thời gian của bản đệm IndexedDB trong vòng 24 giờ
-                  if (isFreshFullCache && cachedMaxUpdatedMs > 0 && pageOldestMs <= cachedMaxUpdatedMs) {
-                    reachedFullEnd = true;
-                    break;
+                  if (reachedFullEnd) {
+                    try { localStorage.setItem(fullSyncKey, String(Date.now())); } catch (e) {}
                   }
-                  cursorDoc = pageSnap.docs[pageSnap.docs.length - 1];
-                  await new Promise(r => setTimeout(r, 0));
-                }
-                if (myGen !== listenerGeneration) return;
-                if (extraMap.size > 0) {
-                  olderCloudDocsById = extraMap;
-                  publishMergedCloudDocs(latestRealtimeMap);
-                }
-                if (reachedFullEnd) {
+                } else if (snap.docs && snap.docs.length < 200) {
                   try { localStorage.setItem(fullSyncKey, String(Date.now())); } catch (e) {}
                 }
-              } else if (snap.docs && snap.docs.length < 200) {
-                try { localStorage.setItem(fullSyncKey, String(Date.now())); } catch (e) {}
+              } catch (pageErr) {
+                console.warn('Cloud pagination skipped:', pageErr && pageErr.message ? pageErr.message : pageErr);
               }
-            } catch (pageErr) {
-              console.warn('Cloud pagination skipped:', pageErr && pageErr.message ? pageErr.message : pageErr);
-            }
 
-            if (myGen !== listenerGeneration) return;
-            if (!didFlushPendingThisSession) {
-              didFlushPendingThisSession = true;
-              try {
-                await flushPendingLocalChanges();
-              } catch (e) {}
-              // Tự động rà soát, chuẩn hóa công thức, xóa câu trùng & đồng bộ các câu hỏi cục bộ lên Ngân hàng dùng chung
-              try {
-                // Dọn ngay các bản cục bộ đã tồn tại sẵn trong cloudDocsById (tránh kẹt trạng thái Cục bộ do _localModified cũ)
-                let cleanedStaleLocal = 0;
-                if (ExamApp.Store && typeof ExamApp.Store.getState === 'function' && typeof ExamApp.Store.deleteQuestion === 'function') {
-                  const cloudIdBySig = new Map();
-                  cloudDocsById.forEach((cd, cid) => cloudIdBySig.set(computeLocalSig(cd), cid));
-                  const curBank = (ExamApp.Store.getState().questionBank || []).slice();
-                  curBank.forEach(lq => {
-                    if (!lq || lq._source === 'cloud' || !lq.id) return;
-                    const sig = computeLocalSig(lq);
-                    if (cloudIdBySig.has(sig)) {
-                      const keepCloudId = cloudIdBySig.get(sig);
-                      ExamApp.Store.deleteQuestion(lq.id, {
-                        replaceWithId: (keepCloudId && keepCloudId !== lq.id) ? keepCloudId : '',
-                        skipSave: true,
-                        skipEmit: true
-                      });
-                      cleanedStaleLocal++;
+              if (myGen !== listenerGeneration) return;
+              if (!didFlushPendingThisSession) {
+                didFlushPendingThisSession = true;
+                try {
+                  await flushPendingLocalChanges();
+                } catch (e) {}
+                // Tự động rà soát, chuẩn hóa công thức, xóa câu trùng & đồng bộ các câu hỏi do giáo viên TỰ TẠO/NHẬP cục bộ lên Ngân hàng dùng chung
+                // (KHÔNG tự đẩy lại câu hỏi mẫu/seed có sẵn gây lag & tốn băng thông cho người dùng mới đăng ký!)
+                try {
+                  let cleanedStaleLocal = 0;
+                  if (ExamApp.Store && typeof ExamApp.Store.getState === 'function' && typeof ExamApp.Store.deleteQuestion === 'function') {
+                    const cloudIdBySig = new Map();
+                    cloudDocsById.forEach((cd, cid) => cloudIdBySig.set(computeLocalSig(cd), cid));
+                    const curBank = (ExamApp.Store.getState().questionBank || []).slice();
+                    curBank.forEach(lq => {
+                      if (!lq || lq._source === 'cloud' || !lq.id) return;
+                      const sig = computeLocalSig(lq);
+                      if (cloudIdBySig.has(sig)) {
+                        const keepCloudId = cloudIdBySig.get(sig);
+                        ExamApp.Store.deleteQuestion(lq.id, {
+                          replaceWithId: (keepCloudId && keepCloudId !== lq.id) ? keepCloudId : '',
+                          skipSave: true,
+                          skipEmit: true
+                        });
+                        cleanedStaleLocal++;
+                      }
+                    });
+                    if (cleanedStaleLocal > 0) {
+                      if (typeof ExamApp.Store.saveDeferred === 'function') ExamApp.Store.saveDeferred();
+                      else if (typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
+                      if (typeof ExamApp.Store.emitBankChange === 'function') ExamApp.Store.emitBankChange('delete');
                     }
-                  });
-                  if (cleanedStaleLocal > 0) {
-                    if (typeof ExamApp.Store.save === 'function') ExamApp.Store.save();
-                    if (typeof ExamApp.Store.emitBankChange === 'function') ExamApp.Store.emitBankChange('delete');
                   }
-                }
 
-                const unsynced = getUnsyncedLocalQuestions();
-                if (unsynced.length > 0) {
-                  const upRes = await uploadQuestions(unsynced, {
-                    fileName: 'Tu_dong_cap_nhat_ngan_hang_dung_chung',
-                    fileType: 'auto_sync',
-                    grade: 0
-                  });
-                  if (upRes && (upRes.uploaded > 0 || upRes.duplicatesDeleted > 0 || cleanedStaleLocal > 0)) {
-                    if (upRes.uploaded > 0 && ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
-                      ExamApp.DriveBank.autoSyncIfAuthorized(unsynced, { interactive: false }).catch(() => {});
-                    }
-                    if (ExamApp.App && typeof ExamApp.App.showToast === 'function') {
-                      const parts = [];
-                      if (upRes.uploaded > 0) parts.push(`cập nhật +${upRes.uploaded} câu vào Ngân hàng dùng chung`);
-                      if (upRes.autoFixed > 0) parts.push(`tự chỉnh sửa/chuẩn hóa ${upRes.autoFixed} câu`);
-                      const delTotal = (upRes.duplicatesDeleted || 0) + cleanedStaleLocal;
-                      if (delTotal > 0) parts.push(`tự xóa ${delTotal} câu trùng`);
-                      if (parts.length > 0) {
-                        ExamApp.App.showToast(`☁️ Đã tự động rà soát: ${parts.join(' · ')}!`, 'success');
+                  const unsynced = getUnsyncedLocalQuestions({ userAuthoredOnly: true });
+                  if (unsynced.length > 0) {
+                    const upRes = await uploadQuestions(unsynced, {
+                      fileName: 'Tu_dong_cap_nhat_ngan_hang_dung_chung',
+                      fileType: 'auto_sync',
+                      grade: 0
+                    });
+                    if (upRes && (upRes.uploaded > 0 || upRes.duplicatesDeleted > 0 || cleanedStaleLocal > 0)) {
+                      if (upRes.uploaded > 0 && ExamApp.DriveBank && typeof ExamApp.DriveBank.autoSyncIfAuthorized === 'function') {
+                        ExamApp.DriveBank.autoSyncIfAuthorized(unsynced, { interactive: false }).catch(() => {});
+                      }
+                      if (ExamApp.App && typeof ExamApp.App.showToast === 'function') {
+                        const parts = [];
+                        if (upRes.uploaded > 0) parts.push(`cập nhật +${upRes.uploaded} câu vào Ngân hàng dùng chung`);
+                        if (upRes.autoFixed > 0) parts.push(`tự chỉnh sửa/chuẩn hóa ${upRes.autoFixed} câu`);
+                        const delTotal = (upRes.duplicatesDeleted || 0) + cleanedStaleLocal;
+                        if (delTotal > 0) parts.push(`tự xóa ${delTotal} câu trùng`);
+                        if (parts.length > 0) {
+                          ExamApp.App.showToast(`☁️ Đã tự động rà soát: ${parts.join(' · ')}!`, 'success');
+                        }
                       }
                     }
                   }
+                } catch (autoErr) {
+                  console.warn('Auto sync unsynced local questions skipped:', autoErr && autoErr.message ? autoErr.message : autoErr);
                 }
-              } catch (autoErr) {
-                console.warn('Auto sync unsynced local questions skipped:', autoErr && autoErr.message ? autoErr.message : autoErr);
               }
-            }
-          })();
+            })();
+          }, 450);
         }
       },
       (err) => {
@@ -836,55 +874,62 @@ window.ExamApp = window.ExamApp || {};
       }
     );
 
-    const batchesQuery = buildScopedListQuery('import_batches', 20, 'createdAt');
+    // Trì hoãn nhẹ 2 luồng phụ (lịch sử đợt nhập & hồ sơ đề trên mây) 550ms để ưu tiên băng thông & CPU cho thao tác đầu tiên sau đăng nhập
+    secondaryListenersTimer = setTimeout(() => {
+      secondaryListenersTimer = null;
+      if (myGen !== listenerGeneration || !sdk || !currentUser || !isApproved()) return;
 
-    unsubBatches = fsMod.onSnapshot(
-      batchesQuery,
-      (snap) => {
-        const arr = [];
-        snap.forEach((docSnap) => {
-          const d = docSnap.data();
-          if (!d) return;
-          if (d.grade && Number(d.grade) >= 6 && !isGradeAllowed(d.grade)) return;
-          arr.push(Object.assign({ id: docSnap.id }, d));
-        });
-        arr.sort((a, b) => tsToMillis(b.createdAt) - tsToMillis(a.createdAt));
-        recentBatches = arr;
-        emit();
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'import_batches');
-      }
-    );
+      const batchesQuery = buildScopedListQuery('import_batches', 20, 'createdAt');
+      unsubBatches = fsMod.onSnapshot(
+        batchesQuery,
+        (snap) => {
+          if (myGen !== listenerGeneration) return;
+          const arr = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (!d) return;
+            if (d.grade && Number(d.grade) >= 6 && !isGradeAllowed(d.grade)) return;
+            arr.push(Object.assign({ id: docSnap.id }, d));
+          });
+          arr.sort((a, b) => tsToMillis(b.createdAt) - tsToMillis(a.createdAt));
+          recentBatches = arr;
+          emit();
+        },
+        (err) => {
+          handleFirestoreError(err, OperationType.LIST, 'import_batches');
+        }
+      );
 
-    // Đồng bộ hồ sơ đề trên Đám mây (Admin thấy tất cả để duyệt; giáo viên thấy hồ sơ của chính mình)
-    const profilesQuery = isAdmin(currentUser)
-      ? fsMod.query(
-          fsMod.collection(db, 'exam_profiles'),
-          fsMod.orderBy('updatedAt', 'desc'),
-          fsMod.limit(100)
-        )
-      : fsMod.query(
-          fsMod.collection(db, 'exam_profiles'),
-          fsMod.where('ownerId', '==', currentUser.uid),
-          fsMod.limit(100)
-        );
-    unsubExamProfiles = fsMod.onSnapshot(
-      profilesQuery,
-      (snap) => {
-        const arr = [];
-        snap.forEach((docSnap) => {
-          const d = docSnap.data();
-          if (d) arr.push(Object.assign({ id: docSnap.id }, d));
-        });
-        arr.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
-        cloudProfilesList = arr;
-        emit();
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'exam_profiles');
-      }
-    );
+      // Đồng bộ hồ sơ đề trên Đám mây (Admin thấy tất cả để duyệt; giáo viên thấy hồ sơ của chính mình)
+      const profilesQuery = isAdmin(currentUser)
+        ? fsMod.query(
+            fsMod.collection(db, 'exam_profiles'),
+            fsMod.orderBy('updatedAt', 'desc'),
+            fsMod.limit(100)
+          )
+        : fsMod.query(
+            fsMod.collection(db, 'exam_profiles'),
+            fsMod.where('ownerId', '==', currentUser.uid),
+            fsMod.limit(100)
+          );
+      unsubExamProfiles = fsMod.onSnapshot(
+        profilesQuery,
+        (snap) => {
+          if (myGen !== listenerGeneration) return;
+          const arr = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d) arr.push(Object.assign({ id: docSnap.id }, d));
+          });
+          arr.sort((a, b) => tsToMillis(b.updatedAt) - tsToMillis(a.updatedAt));
+          cloudProfilesList = arr;
+          emit();
+        },
+        (err) => {
+          handleFirestoreError(err, OperationType.LIST, 'exam_profiles');
+        }
+      );
+    }, 550);
   }
 
   function attachAdminUsersListener() {
@@ -915,12 +960,36 @@ window.ExamApp = window.ExamApp || {};
     );
   }
 
+  // Tra trước danh sách mời giáo viên /teacher_invites/{emailLower} ngay khi mở màn hình chọn môn/khối (0ms chờ khi bấm Xác nhận!)
+  function prefetchInviteStatus(emailLower) {
+    const em = String(emailLower || '').trim().toLowerCase();
+    if (!em || !sdk || !sdk.db || !sdk.fsMod) return Promise.resolve(false);
+    if (inviteCheckCache.email === em && inviteCheckCache.promise) {
+      return inviteCheckCache.promise;
+    }
+    const { db, fsMod } = sdk;
+    const p = fsMod.getDoc(fsMod.doc(db, 'teacher_invites', em))
+      .then((invSnap) => {
+        const exists = Boolean(invSnap && invSnap.exists());
+        if (inviteCheckCache.email === em) inviteCheckCache.result = exists;
+        return exists;
+      })
+      .catch(() => {
+        if (inviteCheckCache.email === em) inviteCheckCache.result = false;
+        return false;
+      });
+    inviteCheckCache = { email: em, promise: p, result: null };
+    return p;
+  }
+
   function attachMyAccessListener(user) {
+    if (!sdk || !user || !user.uid) return;
+    if (unsubMyAccess && activeAccessUid === user.uid) return;
     if (unsubMyAccess) {
       try { unsubMyAccess(); } catch (e) {}
       unsubMyAccess = null;
     }
-    if (!sdk || !user || !user.uid) return;
+    activeAccessUid = user.uid;
     const { db, fsMod } = sdk;
     let hadDocPreviously = false;
     let prevScopeKey = '';
@@ -941,6 +1010,7 @@ window.ExamApp = window.ExamApp || {};
           } else {
             // Đăng nhập Gmail lần đầu: hiển thị màn hình chọn môn dạy & khối THCS/THPT để vào sử dụng ngay
             accessStatus = 'onboarding';
+            prefetchInviteStatus(user.email);
           }
           emit();
           return;
@@ -958,6 +1028,7 @@ window.ExamApp = window.ExamApp || {};
           prevScopeKey = '';
         } else if (st === 'pending') {
           accessStatus = 'pending';
+          prefetchInviteStatus(user.email);
           detachBankListeners();
           cloudDocsById = new Map();
           cloudSigSet = new Set();
@@ -971,6 +1042,7 @@ window.ExamApp = window.ExamApp || {};
           if (st !== 'approved' || !hasSubj || !hasLvl) {
             // Tài khoản cũ đã được duyệt nhưng chưa có khối dạy -> mở màn hình chọn bổ sung khối
             accessStatus = 'onboarding';
+            prefetchInviteStatus(user.email);
             detachBankListeners();
             cloudDocsById = new Map();
             cloudSigSet = new Set();
@@ -1003,6 +1075,7 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function completeTeacherOnboarding(subjects, levels, note) {
+    await init();
     if (!sdk || !currentUser || isAdmin(currentUser)) return { status: 'approved' };
     const cleanSubjs = normalizeSubjectList(subjects, false);
     const cleanLvls = normalizeLevelList(levels);
@@ -1011,19 +1084,31 @@ window.ExamApp = window.ExamApp || {};
     const emailLower = String(currentUser.email || '').trim().toLowerCase();
     const safeNote = safeStr(note || '', 300);
 
+    const activateApprovedImmediately = (recordObj, effSubjs, effLvls) => {
+      myAccessRecord = Object.assign({ uid: currentUser.uid }, recordObj);
+      accessStatus = 'approved';
+      const effAllowed = effSubjs.includes('*') ? null : effSubjs;
+      if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedScope === 'function') {
+        ExamApp.Store.enforceAllowedScope(effAllowed, effLvls);
+      } else if (ExamApp.Store && typeof ExamApp.Store.enforceAllowedSubjects === 'function') {
+        ExamApp.Store.enforceAllowedSubjects(effAllowed);
+      }
+      emit();
+      attachRealtimeListeners();
+    };
+
     try {
       if (myAccessRecord && myAccessRecord.status === 'rejected') {
         throw new Error('Tài khoản của thầy/cô hiện đang bị Quản trị viên tạm khóa.');
       }
 
-      // Kiểm tra email có trong danh sách mời giáo viên /teacher_invites/{emailLower} của Admin hay không
+      // Dùng ngay kết quả tra cứu /teacher_invites/{emailLower} đã chạy ngầm từ lúc mở màn hình chọn môn (0ms chờ!)
       let isInvitedTeacher = false;
       if (emailLower) {
-        try {
-          const invSnap = await fsMod.getDoc(fsMod.doc(db, 'teacher_invites', emailLower));
-          isInvitedTeacher = invSnap.exists();
-        } catch (e) {
-          isInvitedTeacher = false;
+        if (inviteCheckCache.email === emailLower && inviteCheckCache.result !== null) {
+          isInvitedTeacher = Boolean(inviteCheckCache.result);
+        } else {
+          isInvitedTeacher = await prefetchInviteStatus(emailLower);
         }
       }
 
@@ -1043,6 +1128,10 @@ window.ExamApp = window.ExamApp || {};
             note: safeNote,
             updatedAt: fsMod.serverTimestamp()
           });
+          activateApprovedImmediately(Object.assign({}, myAccessRecord, {
+            allowedLevels: cleanLvls,
+            note: safeNote
+          }), oldSubjs, cleanLvls);
           return { status: 'approved' };
         }
         if (oldStatus === 'pending' && isInvitedTeacher && oldSubjs.length === 0 && oldLvls.length === 0) {
@@ -1057,6 +1146,13 @@ window.ExamApp = window.ExamApp || {};
             note: safeNote,
             updatedAt: fsMod.serverTimestamp()
           });
+          activateApprovedImmediately(Object.assign({}, myAccessRecord, {
+            status: 'approved',
+            allowedSubjects: cleanSubjs,
+            allowedLevels: cleanLvls,
+            requestedSubjects: cleanSubjs,
+            note: safeNote
+          }), cleanSubjs, cleanLvls);
           return { status: 'approved' };
         }
         const pendingNote = safeStr(cleanLvls.length > 0 ? `[Khối: ${cleanLvls.join(', ')}] ${safeNote}`.trim() : safeNote, 300);
@@ -1065,6 +1161,9 @@ window.ExamApp = window.ExamApp || {};
           note: pendingNote,
           updatedAt: fsMod.serverTimestamp()
         });
+        myAccessRecord = Object.assign({}, myAccessRecord, { requestedSubjects: cleanSubjs, note: pendingNote });
+        accessStatus = 'pending';
+        emit();
         return { status: 'pending' };
       }
 
@@ -1079,7 +1178,7 @@ window.ExamApp = window.ExamApp || {};
       }
 
       if (isInvitedTeacher) {
-        await fsMod.setDoc(ref, {
+        const approvedPayload = {
           uid: currentUser.uid,
           email: emailLower,
           displayName: sanitizeAuthorName(currentUser),
@@ -1094,12 +1193,14 @@ window.ExamApp = window.ExamApp || {};
           reviewedBy: '',
           createdAt: fsMod.serverTimestamp(),
           updatedAt: fsMod.serverTimestamp()
-        });
+        };
+        await fsMod.setDoc(ref, approvedPayload);
+        activateApprovedImmediately(approvedPayload, cleanSubjs, cleanLvls);
         return { status: 'approved' };
       }
 
       const pendingNote = safeStr(`[Khối đề nghị: ${cleanLvls.join(', ')}] ${safeNote}`.trim(), 300);
-      await fsMod.setDoc(ref, {
+      const pendingPayload = {
         uid: currentUser.uid,
         email: emailLower,
         displayName: sanitizeAuthorName(currentUser),
@@ -1113,7 +1214,11 @@ window.ExamApp = window.ExamApp || {};
         reviewedBy: '',
         createdAt: fsMod.serverTimestamp(),
         updatedAt: fsMod.serverTimestamp()
-      });
+      };
+      await fsMod.setDoc(ref, pendingPayload);
+      myAccessRecord = Object.assign({ uid: currentUser.uid }, pendingPayload);
+      accessStatus = 'pending';
+      emit();
       return { status: 'pending' };
     } catch (err) {
       throw handleFirestoreError(err, myAccessRecord ? OperationType.UPDATE : OperationType.CREATE, `user_access/${currentUser.uid}`);
@@ -1268,6 +1373,117 @@ window.ExamApp = window.ExamApp || {};
     }
   }
 
+  function isStudentPracticeUrl() {
+    try {
+      return Boolean(window.location && new URLSearchParams(window.location.search).get('practice'));
+    } catch (e) { return false; }
+  }
+
+  let authListenerBound = false;
+
+  function initAuthOnly() {
+    if (authInitPromise) return authInitPromise;
+    authInitPromise = (async () => {
+      if (!isHttpProtocol()) {
+        status = 'offline_file';
+        accessStatus = 'offline_file';
+        emit();
+        return null;
+      }
+      if (status === 'idle') status = 'loading';
+      // Chỉ hiện trạng thái 'checking' nếu có dấu hiệu đã đăng nhập trước đó; người dùng mới giữ 'signed_out' để thấy nút Gmail ngay 0ms
+      if (readAuthHint() && accessStatus === 'signed_out') {
+        accessStatus = 'checking';
+      }
+      lastError = '';
+
+      try {
+        const cfg = FALLBACK_FIREBASE_CONFIG;
+        const [appMod, authMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js')
+        ]);
+        const app = appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(cfg);
+        const auth = authMod.getAuth(app);
+        authSdk = { app, auth, authMod, cfg };
+
+        if (!authListenerBound) {
+          authListenerBound = true;
+          authMod.onAuthStateChanged(auth, (user) => {
+            const verifiedUser = (user && user.emailVerified === true && user.isAnonymous !== true) ? user : null;
+            currentUser = verifiedUser;
+            writeAuthHint(Boolean(verifiedUser));
+            lastError = '';
+            if (isStudentPracticeUrl()) {
+              detachAllListeners();
+              status = currentUser ? 'signed_in' : 'ready';
+              accessStatus = currentUser ? 'student' : 'signed_out';
+              emit();
+              return;
+            }
+            if (currentUser) {
+              status = 'signed_in';
+              if (isAdmin(currentUser)) {
+                accessStatus = 'approved';
+                myAccessRecord = {
+                  uid: currentUser.uid,
+                  email: String(currentUser.email || '').toLowerCase(),
+                  displayName: sanitizeAuthorName(currentUser),
+                  status: 'approved',
+                  role: 'admin'
+                };
+                emit();
+                const attachAdmin = () => {
+                  if (!sdk || !currentUser || !isAdmin(currentUser)) return;
+                  attachRealtimeListeners();
+                  attachAdminUsersListener();
+                };
+                if (sdk) attachAdmin();
+                else init().then(attachAdmin).catch(() => {});
+              } else {
+                const alreadyApprovedSameUid = accessStatus === 'approved' && myAccessRecord && myAccessRecord.uid === currentUser.uid;
+                if (!alreadyApprovedSameUid) accessStatus = 'checking';
+                allUserAccessList = [];
+                emit();
+                const targetUser = currentUser;
+                const attachTeacher = () => {
+                  if (!sdk || !currentUser || currentUser.uid !== targetUser.uid) return;
+                  attachMyAccessListener(targetUser);
+                };
+                if (sdk) attachTeacher();
+                else init().then(attachTeacher).catch(() => {});
+              }
+            } else {
+              const hadCloudDocs = cloudDocsById.size > 0 || olderCloudDocsById.size > 0;
+              detachAllListeners();
+              cloudDocsById = new Map();
+              olderCloudDocsById = new Map();
+              cloudSigSet = new Set();
+              recentBatches = [];
+              cloudProfilesList = [];
+              myAccessRecord = null;
+              allUserAccessList = [];
+              inviteCheckCache = { email: '', promise: null, result: null };
+              status = 'ready';
+              accessStatus = 'signed_out';
+              if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
+                const curBank = (typeof ExamApp.Store.getState === 'function' && ExamApp.Store.getState().questionBank) || [];
+                const bankHasCloud = hadCloudDocs || curBank.some(q => q && q._source === 'cloud');
+                if (bankHasCloud) ExamApp.Store.syncCloudQuestions([]);
+              }
+              emit();
+            }
+          });
+        }
+        return authSdk;
+      } catch (err) {
+        authInitPromise = null;
+        throw err;
+      }
+    })();
+    return authInitPromise;
+  }
+
   async function init() {
     if (initPromise) return initPromise;
     initPromise = (async () => {
@@ -1277,86 +1493,39 @@ window.ExamApp = window.ExamApp || {};
         emit();
         return getStatus();
       }
-      status = 'loading';
-      accessStatus = 'checking';
+      if (status === 'idle') status = 'loading';
+      if (readAuthHint() && accessStatus === 'signed_out') {
+        accessStatus = 'checking';
+      }
       lastError = '';
       emit();
 
       try {
-        let cfg = FALLBACK_FIREBASE_CONFIG;
-        try {
-          const resp = await fetch('./firebase-applet-config.json', { cache: 'no-cache' });
-          if (resp.ok) {
-            const parsed = await resp.json();
-            if (parsed && parsed.apiKey && parsed.projectId) cfg = parsed;
-          }
-        } catch (e) {}
-
-        const [appMod, authMod, fsMod] = await Promise.all([
-          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js')
+        // Song song hóa tối đa: Auth khởi chạy ngay lập tức bằng FALLBACK_FIREBASE_CONFIG, đồng thời tải firebase-firestore.js + config song song
+        const [aSdk, fsMod, fetchedCfg] = await Promise.all([
+          initAuthOnly(),
+          import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js'),
+          fetch('./firebase-applet-config.json', { cache: 'default' })
+            .then(r => (r && r.ok ? r.json() : null))
+            .catch(() => null)
         ]);
+        if (!aSdk) return getStatus();
 
-        const app = appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(cfg);
-        const db = fsMod.getFirestore(app, cfg.firestoreDatabaseId || 'soan-de-bank-db');
-        const auth = authMod.getAuth(app);
-        sdk = { app, db, auth, authMod, fsMod };
+        const dbId = (fetchedCfg && fetchedCfg.firestoreDatabaseId) || (aSdk.cfg && aSdk.cfg.firestoreDatabaseId) || 'soan-de-bank-db';
+        const db = fsMod.getFirestore(aSdk.app, dbId);
+        sdk = { app: aSdk.app, db, auth: aSdk.auth, authMod: aSdk.authMod, fsMod };
 
-        const isStudentPracticeUrl = () => {
-          try {
-            return Boolean(window.location && new URLSearchParams(window.location.search).get('practice'));
-          } catch (e) { return false; }
-        };
-
-        authMod.onAuthStateChanged(auth, (user) => {
-          const verifiedUser = (user && user.emailVerified === true && user.isAnonymous !== true) ? user : null;
-          currentUser = verifiedUser;
-          lastError = '';
-          if (isStudentPracticeUrl()) {
-            detachAllListeners();
-            status = currentUser ? 'signed_in' : 'ready';
-            accessStatus = currentUser ? 'student' : 'signed_out';
-            emit();
-            return;
-          }
-          if (currentUser) {
-            status = 'signed_in';
-            if (isAdmin(currentUser)) {
-              accessStatus = 'approved';
-              myAccessRecord = {
-                uid: currentUser.uid,
-                email: String(currentUser.email || '').toLowerCase(),
-                displayName: sanitizeAuthorName(currentUser),
-                status: 'approved',
-                role: 'admin'
-              };
-              attachRealtimeListeners();
-              attachAdminUsersListener();
-            } else {
-              accessStatus = 'checking';
-              allUserAccessList = [];
-              attachMyAccessListener(currentUser);
-            }
+        if (currentUser && !isStudentPracticeUrl()) {
+          if (isAdmin(currentUser)) {
+            attachRealtimeListeners();
+            attachAdminUsersListener();
           } else {
-            detachAllListeners();
-            cloudDocsById = new Map();
-            cloudSigSet = new Set();
-            recentBatches = [];
-            cloudProfilesList = [];
-            myAccessRecord = null;
-            allUserAccessList = [];
-            status = 'ready';
-            accessStatus = 'signed_out';
-            if (ExamApp.Store && typeof ExamApp.Store.syncCloudQuestions === 'function') {
-              ExamApp.Store.syncCloudQuestions([]);
-            }
+            attachMyAccessListener(currentUser);
           }
-          emit();
-        });
-
+        }
         emit();
       } catch (err) {
+        initPromise = null;
         status = 'error';
         accessStatus = 'error';
         lastError = err && err.message ? err.message : String(err);
@@ -1417,23 +1586,55 @@ window.ExamApp = window.ExamApp || {};
       return null;
     }
 
-    await init();
-    if (!sdk || !sdk.authMod) {
+    // Khởi chạy tải Firestore ngầm song song trong lúc mở popup Gmail — không bắt người dùng chờ firebase-firestore.js (~380 KB)
+    const firestoreWarmup = init().catch(() => {});
+    const aSdk = authSdk || await initAuthOnly();
+    if (!aSdk || !aSdk.authMod) {
       throw new Error(lastError || 'Chưa kết nối được dịch vụ Firebase Auth.');
     }
 
     try {
-      const provider = new sdk.authMod.GoogleAuthProvider();
+      const provider = new aSdk.authMod.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      const cred = await sdk.authMod.signInWithPopup(sdk.auth, provider);
+      const cred = await aSdk.authMod.signInWithPopup(aSdk.auth, provider);
       if (!cred.user || cred.user.emailVerified !== true || cred.user.isAnonymous === true) {
-        await sdk.authMod.signOut(sdk.auth);
+        await aSdk.authMod.signOut(aSdk.auth);
         throw new Error('Vui lòng đăng nhập bằng tài khoản Gmail/Google đã xác minh email.');
       }
       currentUser = cred.user;
+      writeAuthHint(true);
       status = 'signed_in';
       lastError = '';
-      emit();
+      if (!isStudentPracticeUrl()) {
+        if (isAdmin(cred.user)) {
+          accessStatus = 'approved';
+          myAccessRecord = {
+            uid: cred.user.uid,
+            email: String(cred.user.email || '').toLowerCase(),
+            displayName: sanitizeAuthorName(cred.user),
+            status: 'approved',
+            role: 'admin'
+          };
+          emit();
+          firestoreWarmup.then(() => {
+            if (sdk && currentUser && currentUser.uid === cred.user.uid && isAdmin(currentUser)) {
+              attachRealtimeListeners();
+              attachAdminUsersListener();
+            }
+          });
+        } else {
+          accessStatus = 'checking';
+          emit();
+          firestoreWarmup.then(() => {
+            if (sdk && currentUser && currentUser.uid === cred.user.uid) {
+              attachMyAccessListener(cred.user);
+            }
+          });
+        }
+      } else {
+        accessStatus = 'student';
+        emit();
+      }
       return cred.user;
     } catch (err) {
       const code = err && err.code ? err.code : '';
@@ -1451,14 +1652,19 @@ window.ExamApp = window.ExamApp || {};
   }
 
   async function signOut() {
-    if (!sdk || !sdk.authMod) return;
+    const activeAuth = (sdk && sdk.authMod) ? sdk : authSdk;
+    if (!activeAuth || !activeAuth.authMod) return;
     didFlushPendingThisSession = false;
+    writeAuthHint(false);
+    inviteCheckCache = { email: '', promise: null, result: null };
     detachAllListeners();
-    await sdk.authMod.signOut(sdk.auth);
+    await activeAuth.authMod.signOut(activeAuth.auth);
     currentUser = null;
     cloudDocsById = new Map();
+    olderCloudDocsById = new Map();
     cloudSigSet = new Set();
     recentBatches = [];
+    cloudProfilesList = [];
     myAccessRecord = null;
     allUserAccessList = [];
     status = 'ready';
@@ -1635,11 +1841,13 @@ window.ExamApp = window.ExamApp || {};
       : isGradeAllowed(g);
   }
 
-  function getUnsyncedLocalQuestions() {
+  function getUnsyncedLocalQuestions(opts) {
     if (!ExamApp.Store) return [];
+    const userAuthoredOnly = Boolean(opts && opts.userAuthoredOnly);
     const bank = ExamApp.Store.getState().questionBank || [];
     return bank.filter(q => {
       if (!q || q._source === 'cloud' || !String(q.content || '').trim()) return false;
+      if (userAuthoredOnly && q._source === 'seed' && q._localModified !== true) return false;
       if (cloudSigSet.size > 0 && cloudSigSet.has(computeLocalSig(q))) return false;
       const s = VALID_SUBJECTS.has(q.subject) ? q.subject : 'math';
       let gr = parseInt(q.grade, 10);
@@ -3215,6 +3423,7 @@ window.ExamApp = window.ExamApp || {};
   ExamApp.CloudBank = {
     OperationType,
     DRIVE_BANK,
+    initAuthOnly,
     init,
     signIn,
     signOut,

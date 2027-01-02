@@ -63,6 +63,7 @@ window.ExamApp = window.ExamApp || {};
         if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
           state = Object.assign(state, parsed);
           state.settings = state.settings || {};
+          let didMigrate = false;
           if (!state.settings.migratedSchoolYear2026_2027) {
             state.profiles.forEach(p => {
               if (p && p.meta && /^2025\s*[-–]\s*2026$/.test(String(p.meta.schoolYear || '').trim())) {
@@ -70,7 +71,7 @@ window.ExamApp = window.ExamApp || {};
               }
             });
             state.settings.migratedSchoolYear2026_2027 = true;
-            save();
+            didMigrate = true;
           }
           if (!state.settings.migratedCleanItLabel) {
             state.profiles.forEach(p => {
@@ -79,7 +80,7 @@ window.ExamApp = window.ExamApp || {};
               }
             });
             state.settings.migratedCleanItLabel = true;
-            save();
+            didMigrate = true;
           }
           if (!state.settings.unifiedApiKey) {
             state.settings.unifiedApiKey = state.settings.geminiApiKey || state.settings.openaiApiKey || state.settings.claudeApiKey || '';
@@ -87,32 +88,10 @@ window.ExamApp = window.ExamApp || {};
           if (/^gemini-2\./i.test(String(state.settings.geminiModel || '').trim())) {
             state.settings.geminiModel = 'gemini-3.5-flash-lite';
             state.settings.manualModelOverride = false;
-            save();
+            didMigrate = true;
           }
-          if (!state.settings.migratedRepairLatexV1) {
-            if (Array.isArray(state.questionBank)) {
-              state.questionBank.forEach(q => sanitizeQuestionLatex(q));
-            }
-            state.settings.migratedRepairLatexV1 = true;
-            save();
-          }
-          if (!state.settings.migratedRepairLatexV2) {
-            if (Array.isArray(state.questionBank)) {
-              state.questionBank.forEach(q => sanitizeQuestionLatex(q));
-            }
-            state.profiles.forEach(p => {
-              if (p && Array.isArray(p.mixedVariants)) {
-                p.mixedVariants.forEach(v => {
-                  ['mcq', 'tf', 'short', 'essay'].forEach(t => {
-                    (v && Array.isArray(v[t]) ? v[t] : []).forEach(q => sanitizeQuestionLatex(q));
-                  });
-                });
-              }
-            });
-            state.settings.migratedRepairLatexV2 = true;
-            save();
-          }
-          if (!state.settings.migratedSanitizeBbtV3) {
+          // Gộp 3 đợt chuẩn hóa LaTeX/BBT thành 1 lần quét duy nhất để tránh duyệt lặp toàn kho khi khởi động
+          if (!state.settings.migratedRepairLatexV1 || !state.settings.migratedRepairLatexV2 || !state.settings.migratedSanitizeBbtV3) {
             if (Array.isArray(state.questionBank)) {
               state.questionBank.forEach(q => sanitizeQuestionLatex(q));
             }
@@ -127,14 +106,16 @@ window.ExamApp = window.ExamApp || {};
                 }
               });
             });
+            state.settings.migratedRepairLatexV1 = true;
+            state.settings.migratedRepairLatexV2 = true;
             state.settings.migratedSanitizeBbtV3 = true;
-            save();
+            didMigrate = true;
           }
           try {
             const sharedKey = localStorage.getItem('ptdtnt_shared_ai_api_key_v1') || '';
             if (sharedKey && !state.settings.unifiedApiKey) {
               state.settings.unifiedApiKey = sharedKey;
-              save();
+              didMigrate = true;
             } else if (state.settings.unifiedApiKey && sharedKey !== state.settings.unifiedApiKey) {
               localStorage.setItem('ptdtnt_shared_ai_api_key_v1', state.settings.unifiedApiKey);
             }
@@ -142,6 +123,7 @@ window.ExamApp = window.ExamApp || {};
           if (!state.activeProfileId || !state.profiles.find(p => p.id === state.activeProfileId)) {
             state.activeProfileId = state.profiles[0].id;
           }
+          if (didMigrate) save();
           return;
         }
       }
@@ -557,6 +539,13 @@ window.ExamApp = window.ExamApp || {};
     state.profiles = sampleProfiles;
     state.activeProfileId = sampleProfiles[0].id;
     state.questionBank = clone(ExamApp.SampleBank.SAMPLE_QUESTIONS).map(q => Object.assign({}, q, { _source: 'seed' }));
+    state.settings = Object.assign({}, state.settings, {
+      migratedSchoolYear2026_2027: true,
+      migratedCleanItLabel: true,
+      migratedRepairLatexV1: true,
+      migratedRepairLatexV2: true,
+      migratedSanitizeBbtV3: true
+    });
     if (saveNow) save();
   }
 
@@ -687,7 +676,9 @@ window.ExamApp = window.ExamApp || {};
     };
   }
 
-  function save() {
+  let localSaveTimer = null;
+
+  function writeLocalStorageMirrorNow() {
     state.settings = state.settings || {};
     state.settings.lastSavedAt = new Date().toISOString();
     scheduleIdbWrite();
@@ -718,22 +709,64 @@ window.ExamApp = window.ExamApp || {};
     } catch (_) {}
   }
 
+  function save() {
+    if (localSaveTimer) {
+      clearTimeout(localSaveTimer);
+      localSaveTimer = null;
+    }
+    writeLocalStorageMirrorNow();
+  }
+
+  function saveDeferred(delayMs) {
+    const ms = (typeof delayMs === 'number' && delayMs >= 0) ? delayMs : 260;
+    if (localSaveTimer) clearTimeout(localSaveTimer);
+    localSaveTimer = setTimeout(() => {
+      localSaveTimer = null;
+      writeLocalStorageMirrorNow();
+    }, ms);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', () => {
+      if (localSaveTimer) {
+        clearTimeout(localSaveTimer);
+        localSaveTimer = null;
+        writeLocalStorageMirrorNow();
+      }
+    });
+  }
+
   async function loadStaticSeedBank() {
     if (location.protocol !== 'http:' && location.protocol !== 'https:') {
       return { added: 0, version: '' };
     }
     try {
-      const resp = await fetch('./data/shared-bank.json', { cache: 'no-cache' });
+      const scopeSubj = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedSubjects === 'function')
+        ? ExamApp.CloudBank.getAllowedSubjects()
+        : null;
+      const scopeLvls = (ExamApp.CloudBank && typeof ExamApp.CloudBank.getAllowedLevels === 'function')
+        ? ExamApp.CloudBank.getAllowedLevels()
+        : null;
+      const scopeTag = `${scopeSubj === null ? '*' : (Array.isArray(scopeSubj) ? scopeSubj.slice().sort().join(',') : '')}|${Array.isArray(scopeLvls) ? scopeLvls.slice().sort().join(',') : '*'}`;
+
+      const resp = await fetch('./data/shared-bank.json', { cache: 'default' });
       if (!resp.ok) return { added: 0, version: '' };
       const data = await resp.json();
       const items = data && Array.isArray(data.questions) ? data.questions : [];
-      if (items.length === 0) return { added: 0, version: String((data && data.version) || '') };
+      const nextVer = String((data && data.version) || '');
+      if (items.length === 0) return { added: 0, version: nextVer };
+
+      const seedKey = `${nextVer || items.length}|${scopeTag}`;
+      const existingBank = Array.isArray(state.questionBank) ? state.questionBank : [];
+      if (state.settings && state.settings.seedBankSyncedKey === seedKey && existingBank.some(q => q && q._source === 'seed')) {
+        return { added: 0, version: nextVer, cached: true };
+      }
 
       const trackers = ensureDeletedTrackers();
       const deletedIds = new Set(trackers.deletedQuestionIds);
       const deletedSigs = new Set(trackers.deletedQuestionSigs);
 
-      const bank = Array.isArray(state.questionBank) ? state.questionBank : [];
+      const bank = existingBank;
       const byId = new Map();
       const sigSet = new Set();
       bank.forEach(q => {
@@ -779,12 +812,13 @@ window.ExamApp = window.ExamApp || {};
 
       state.questionBank = bank;
       state.settings = state.settings || {};
-      const nextVer = String(data.version || '');
       const verChanged = nextVer && state.settings.seedBankVersion !== nextVer;
+      const keyChanged = state.settings.seedBankSyncedKey !== seedKey;
       if (nextVer) state.settings.seedBankVersion = nextVer;
-      if (added > 0 || verChanged) {
-        save();
-        emitBankChange('seed');
+      state.settings.seedBankSyncedKey = seedKey;
+      if (added > 0 || verChanged || keyChanged) {
+        saveDeferred(300);
+        if (added > 0) emitBankChange('seed');
       }
       return { added, version: nextVer };
     } catch (err) {
@@ -874,7 +908,7 @@ window.ExamApp = window.ExamApp || {};
       finalBank.push(merged[i]);
     }
     state.questionBank = finalBank;
-    save();
+    saveDeferred(280);
     emitBankChange('cloud');
   }
 
@@ -4731,6 +4765,7 @@ window.ExamApp = window.ExamApp || {};
     getStorageDiagnostics,
     resetToSampleData,
     save,
+    saveDeferred,
     getState,
     getVisibleProfiles,
     getActiveProfile,
